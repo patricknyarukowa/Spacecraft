@@ -64,7 +64,8 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnviron
         $"connect-src 'self' blob:{_connectExtra}; " +
         "worker-src 'self' blob:; " +
         "font-src 'self'; " +
-        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; " +
+        // base-uri 'self': the Angular app declares <base href="/">.
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
         "upgrade-insecure-requests";
 
     /// <summary>Scalar API reference (Development only) uses inline bootstrap script; it is never mapped in other environments.</summary>
