@@ -55,3 +55,9 @@ apps/mobile/android/capacitor-cordova-android-plugins/
 .data/
 logs/
 *.log
+
+.angular
+
+__screenshots__/
+vitest.config.*.timestamp*
+.vitest

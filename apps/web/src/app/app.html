@@ -1,0 +1,39 @@
+<a class="sc-skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="sc-container site-header__inner">
+    <a routerLink="/" class="wordmark" aria-label="Spacecraft home">
+      <svg class="wordmark__mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9.5 12 4l8 5.5V20H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+        <path d="M9.5 20v-6h5v6" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+      <span>Spacecraft</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary">
+      <a routerLink="/" fragment="how-it-works">How it works</a>
+      <a routerLink="/" fragment="who-its-for">Who it's for</a>
+    </nav>
+
+    <div class="site-header__actions">
+      <a scButton="ghost" size="sm" routerLink="/auth/login" routerLinkActive="is-active">Sign in</a>
+      <a scButton size="sm" routerLink="/auth/register">Get started</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer class="site-footer">
+  <div class="sc-container site-footer__inner">
+    <p class="sc-muted">© {{ year }} Spacecraft</p>
+    <nav aria-label="Footer">
+      <a routerLink="/privacy">Privacy</a>
+    </nav>
+    <sc-status-badge [tone]="healthTone[health.status()]" role="status" aria-live="polite">
+      {{ healthLabel[health.status()] }}
+    </sc-status-badge>
+  </div>
+</footer>

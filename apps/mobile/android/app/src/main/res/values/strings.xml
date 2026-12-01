@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Spacecraft</string>
+    <string name="title_activity_main">Spacecraft</string>
+    <string name="package_name">dev.spacecraft.app</string>
+    <string name="custom_url_scheme">dev.spacecraft.app</string>
+</resources>

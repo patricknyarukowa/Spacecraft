@@ -1,0 +1,75 @@
+// Maps Spacecraft tokens onto Ionic's CSS variables so the Android app and the
+// web app read as one product. Used by apps/mobile only (after Ionic core CSS).
+@use 'tokens';
+
+:root {
+  --ion-font-family: var(--sc-font-sans);
+  --ion-background-color: var(--sc-color-bg);
+  --ion-background-color-rgb: 250, 248, 245;
+  --ion-text-color: var(--sc-color-text);
+  --ion-text-color-rgb: 30, 30, 30;
+  --ion-border-color: var(--sc-color-border);
+  --ion-item-background: var(--sc-color-surface);
+  --ion-card-background: var(--sc-color-surface);
+  --ion-toolbar-background: var(--sc-color-bg);
+  --ion-toolbar-border-color: var(--sc-color-border);
+  --ion-tab-bar-background: var(--sc-color-surface);
+  --ion-tab-bar-color-selected: var(--sc-color-accent-strong);
+
+  --ion-color-primary: #4f6250;
+  --ion-color-primary-rgb: 79, 98, 80;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #3f4f40;
+  --ion-color-primary-tint: #617362;
+
+  --ion-color-secondary: #7a8f7b;
+  --ion-color-secondary-rgb: 122, 143, 123;
+  --ion-color-secondary-contrast: #1e1e1e;
+  --ion-color-secondary-contrast-rgb: 30, 30, 30;
+  --ion-color-secondary-shade: #6b7e6c;
+  --ion-color-secondary-tint: #879a88;
+
+  --ion-color-success: #3f6b4a;
+  --ion-color-success-rgb: 63, 107, 74;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #375e41;
+  --ion-color-success-tint: #527a5c;
+
+  --ion-color-warning: #8a5a12;
+  --ion-color-warning-rgb: 138, 90, 18;
+  --ion-color-warning-contrast: #ffffff;
+  --ion-color-warning-contrast-rgb: 255, 255, 255;
+  --ion-color-warning-shade: #794f10;
+  --ion-color-warning-tint: #966b2a;
+
+  --ion-color-danger: #a03c2b;
+  --ion-color-danger-rgb: 160, 60, 43;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #8d3526;
+  --ion-color-danger-tint: #aa5040;
+
+  --ion-color-medium: #6b655d;
+  --ion-color-medium-rgb: 107, 101, 93;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #5e5952;
+  --ion-color-medium-tint: #7a746d;
+
+  --ion-color-light: #f3f0eb;
+  --ion-color-light-rgb: 243, 240, 235;
+  --ion-color-light-contrast: #1e1e1e;
+  --ion-color-light-contrast-rgb: 30, 30, 30;
+  --ion-color-light-shade: #d6d3cf;
+  --ion-color-light-tint: #f4f2ed;
+}
+
+ion-title,
+h1,
+h2,
+h3 {
+  font-family: var(--sc-font-display);
+  font-weight: var(--sc-weight-regular);
+}

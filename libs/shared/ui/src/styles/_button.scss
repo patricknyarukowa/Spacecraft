@@ -1,0 +1,97 @@
+.sc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sc-space-2);
+  min-height: 2.75rem; // 44px touch target (WCAG 2.5.8 / mobile)
+  padding: 0 var(--sc-space-5);
+  border: var(--sc-border-width) solid transparent;
+  border-radius: var(--sc-radius-sm);
+  font-family: var(--sc-font-sans);
+  font-size: var(--sc-text-sm);
+  font-weight: var(--sc-weight-medium);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--sc-duration-fast) var(--sc-ease-out),
+    border-color var(--sc-duration-fast) var(--sc-ease-out),
+    color var(--sc-duration-fast) var(--sc-ease-out),
+    transform var(--sc-duration-fast) var(--sc-ease-out);
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+.sc-button--primary {
+  background: var(--sc-color-accent-strong);
+  color: var(--sc-color-text-inverse);
+
+  &:hover:not(:disabled) {
+    background: var(--sc-color-accent-stronger);
+    color: var(--sc-color-text-inverse);
+  }
+}
+
+.sc-button--secondary {
+  background: var(--sc-color-surface);
+  border-color: var(--sc-color-border-strong);
+  color: var(--sc-color-text);
+
+  &:hover:not(:disabled) {
+    background: var(--sc-color-surface-sunken);
+    color: var(--sc-color-text);
+  }
+}
+
+.sc-button--ghost {
+  background: transparent;
+  color: var(--sc-color-text);
+
+  &:hover:not(:disabled) {
+    background: var(--sc-color-surface-sunken);
+    color: var(--sc-color-text);
+  }
+}
+
+.sc-button--danger {
+  background: var(--sc-color-danger);
+  color: var(--sc-color-text-inverse);
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.92);
+    color: var(--sc-color-text-inverse);
+  }
+}
+
+.sc-button--sm {
+  min-height: 2.25rem;
+  padding: 0 var(--sc-space-3);
+}
+
+.sc-button--lg {
+  min-height: 3.25rem;
+  padding: 0 var(--sc-space-8);
+  font-size: var(--sc-text-md);
+}
+
+.sc-button--block {
+  display: flex;
+  width: 100%;
+}

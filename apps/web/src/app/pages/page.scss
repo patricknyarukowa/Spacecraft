@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  padding-block: var(--sc-space-20);
+}
+
+.page {
+  display: grid;
+  gap: var(--sc-space-6);
+  max-width: 40rem;
+}
+
+.page p {
+  color: var(--sc-color-text-muted);
+}

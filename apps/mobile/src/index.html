@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en-ZA">
+  <head>
+    <meta charset="utf-8" />
+    <title>Spacecraft</title>
+    <base href="/" />
+    <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="theme-color" content="#faf8f5" />
+    <!--
+      The app is served from local files inside the WebView, so its CSP is a meta tag. Ionic's web components
+      inject inline styles, hence style-src 'unsafe-inline'; scripts stay 'self'-only. Production: connect-src is the production API origin only (set before release, Phase 8).
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.spacecraft.invalid; connect-src 'self' blob: https://api.spacecraft.invalid; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  </head>
+  <body>
+    <sc-root></sc-root>
+  </body>
+</html>

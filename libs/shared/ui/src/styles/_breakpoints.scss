@@ -1,0 +1,20 @@
+// Breakpoints (mobile-first). CSS custom properties cannot be used in media queries,
+// so these live as Sass values and are mirrored in docs/PLAN.md §7.4.
+$sc-breakpoints: (
+  'sm': 600px,
+  'md': 900px,
+  'lg': 1200px,
+  'xl': 1600px,
+);
+
+@mixin up($name) {
+  @media (min-width: map-get($sc-breakpoints, $name)) {
+    @content;
+  }
+}
+
+@mixin down($name) {
+  @media (max-width: map-get($sc-breakpoints, $name) - 0.02px) {
+    @content;
+  }
+}

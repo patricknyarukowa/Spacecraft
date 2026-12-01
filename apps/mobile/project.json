@@ -1,0 +1,132 @@
+{
+  "name": "mobile",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "sc",
+  "sourceRoot": "apps/mobile/src",
+  "tags": ["type:app", "scope:mobile"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/mobile",
+        "browser": "apps/mobile/src/main.ts",
+        "tsConfig": "apps/mobile/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/mobile/public"
+          }
+        ],
+        "styles": [
+          "node_modules/@fontsource-variable/fraunces/opsz.css",
+          "node_modules/@fontsource-variable/inter/opsz.css",
+          "apps/mobile/src/styles.scss"
+        ],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs/shared/ui/src/styles"]
+        },
+        "index": "apps/mobile/src/index.html"
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "600kb",
+              "maximumError": "900kb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "6kb",
+              "maximumError": "10kb"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "fileReplacements": [
+            {
+              "replace": "apps/mobile/src/environments/environment.ts",
+              "with": "apps/mobile/src/environments/environment.development.ts"
+            }
+          ],
+          "index": {
+            "input": "apps/mobile/src/index.development.html",
+            "output": "index.html"
+          }
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "production": {
+          "buildTarget": "mobile:build:production"
+        },
+        "development": {
+          "buildTarget": "mobile:build:development"
+        }
+      },
+      "options": {
+        "port": 8100
+      }
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "watch": false
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"],
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "mobile:build",
+        "staticFilePath": "dist/apps/mobile/browser",
+        "spa": true
+      }
+    },
+    "cap-sync": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "npx cap sync android",
+        "cwd": "apps/mobile"
+      },
+      "configurations": {
+        "development": {}
+      }
+    },
+    "android-debug": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["cap-sync"],
+      "options": {
+        "command": "gradlew assembleDebug",
+        "cwd": "apps/mobile/android"
+      }
+    },
+    "cap-open": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx cap open android",
+        "cwd": "apps/mobile"
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+<section class="hero" aria-labelledby="hero-title">
+  <div class="sc-container hero__grid">
+    <div class="hero__copy">
+      <p class="sc-eyebrow">Room &amp; house planner</p>
+      <h1 id="hero-title" class="sc-display">See a space before you change it.</h1>
+      <p class="hero__lede">
+        Photograph a room, model it to the millimetre, then repaint, refloor and refurnish it in 3D before you
+        lift a brush or move a sofa.
+      </p>
+      <div class="hero__actions">
+        <a scButton size="lg" routerLink="/auth/register">Start a project</a>
+        <a scButton="secondary" size="lg" routerLink="/" fragment="how-it-works">How it works</a>
+      </div>
+    </div>
+    <sc-hero-illustration class="hero__art" />
+  </div>
+</section>
+
+<section id="how-it-works" class="section" aria-labelledby="how-title">
+  <div class="sc-container">
+    <header class="section__header">
+      <p class="sc-eyebrow">How it works</p>
+      <h2 id="how-title">Three steps from photo to proposal</h2>
+    </header>
+
+    <ol class="steps">
+      @for (step of steps; track step.number) {
+        <li class="step">
+          <span class="step__icon" aria-hidden="true">
+            @switch (step.icon) {
+              @case ('camera') {
+                <svg lucideCamera></svg>
+              }
+              @case ('ruler') {
+                <svg lucideRuler></svg>
+              }
+              @case ('roller') {
+                <svg lucidePaintRoller></svg>
+              }
+            }
+          </span>
+          <span class="step__number" aria-hidden="true">{{ step.number }}</span>
+          <h3>{{ step.title }}</h3>
+          <p class="sc-muted">{{ step.body }}</p>
+        </li>
+      }
+    </ol>
+  </div>
+</section>
+
+<section id="who-its-for" class="section section--sunken" aria-labelledby="who-title">
+  <div class="sc-container">
+    <header class="section__header">
+      <p class="sc-eyebrow">Who it's for</p>
+      <h2 id="who-title">Made for people who plan spaces</h2>
+    </header>
+
+    <ul class="personas">
+      @for (persona of personas; track persona.title) {
+        <li class="persona">
+          <h3>{{ persona.title }}</h3>
+          <p class="sc-muted">{{ persona.body }}</p>
+        </li>
+      }
+    </ul>
+  </div>
+</section>
+
+<section class="section cta" aria-labelledby="cta-title">
+  <div class="sc-container cta__inner">
+    <h2 id="cta-title">Start with the room you have.</h2>
+    <a scButton size="lg" routerLink="/auth/register">Create your first project</a>
+  </div>
+</section>

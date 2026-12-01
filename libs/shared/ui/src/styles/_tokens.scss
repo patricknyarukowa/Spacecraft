@@ -1,0 +1,117 @@
+// Spacecraft design tokens.
+// Semantic CSS custom properties: components reference these, never raw values.
+// Dark mode (future) overrides this block only. Contrast ratios are against --sc-color-bg.
+
+:root {
+  // ---- Colour: neutrals (warm) ----
+  --sc-color-bg: #faf8f5;
+  --sc-color-surface: #ffffff;
+  --sc-color-surface-sunken: #f3f0eb;
+  --sc-color-border: #e6e1d9;
+  --sc-color-border-strong: #d3ccc1;
+  --sc-color-text: #1e1e1e; // ≈15.7:1
+  --sc-color-text-muted: #6b655d; // ≈5.4:1
+  --sc-color-text-inverse: #ffffff;
+
+  // ---- Colour: accent (sage, ADR-025) ----
+  --sc-color-accent: #7a8f7b; // ≈3.3:1: decorative / non-text / large text only
+  --sc-color-accent-strong: #4f6250; // ≈6.2:1: buttons, links, focus ring
+  --sc-color-accent-stronger: #3f4f40; // hover/pressed for accent-strong
+  --sc-color-accent-soft: #e7ece6; // selected rows, chips
+
+  // ---- Colour: status (muted, earthy; text variants ≥ 4.5:1 on their soft bg) ----
+  --sc-color-success: #3f6b4a;
+  --sc-color-success-soft: #e4eee6;
+  --sc-color-warning: #8a5a12;
+  --sc-color-warning-soft: #f6ecd9;
+  --sc-color-danger: #a03c2b;
+  --sc-color-danger-soft: #f6e3df;
+
+  // ---- Typography ----
+  --sc-font-display: 'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --sc-font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sc-font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+
+  --sc-text-display: 3.5rem; // 56
+  --sc-leading-display: 4rem; // 64
+  --sc-text-h1: 2.5rem; // 40
+  --sc-leading-h1: 3rem;
+  --sc-text-h2: 2rem; // 32
+  --sc-leading-h2: 2.5rem;
+  --sc-text-h3: 1.5rem; // 24
+  --sc-leading-h3: 2rem;
+  --sc-text-lg: 1.125rem; // 18
+  --sc-leading-lg: 1.75rem;
+  --sc-text-md: 1rem; // 16
+  --sc-leading-md: 1.625rem;
+  --sc-text-sm: 0.875rem; // 14
+  --sc-leading-sm: 1.375rem;
+  --sc-text-xs: 0.75rem; // 12
+  --sc-leading-xs: 1.125rem;
+
+  --sc-weight-regular: 400;
+  --sc-weight-medium: 500;
+  --sc-weight-semibold: 600;
+
+  // ---- Spacing (4px base) ----
+  --sc-space-1: 0.25rem;
+  --sc-space-2: 0.5rem;
+  --sc-space-3: 0.75rem;
+  --sc-space-4: 1rem;
+  --sc-space-5: 1.25rem;
+  --sc-space-6: 1.5rem;
+  --sc-space-8: 2rem;
+  --sc-space-10: 2.5rem;
+  --sc-space-12: 3rem;
+  --sc-space-16: 4rem;
+  --sc-space-20: 5rem;
+  --sc-space-24: 6rem;
+
+  // ---- Shape & depth ----
+  --sc-radius-sm: 8px;
+  --sc-radius-md: 12px;
+  --sc-radius-lg: 16px;
+  --sc-radius-pill: 999px;
+  --sc-border-width: 1px;
+  --sc-shadow-sm: 0 1px 2px rgb(60 48 30 / 0.06), 0 1px 1px rgb(60 48 30 / 0.04);
+  --sc-shadow-md: 0 8px 24px rgb(60 48 30 / 0.08), 0 2px 6px rgb(60 48 30 / 0.05);
+  --sc-focus-ring: 0 0 0 2px var(--sc-color-bg), 0 0 0 4px var(--sc-color-accent-strong);
+
+  // ---- Motion ----
+  --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sc-duration-fast: 150ms;
+  --sc-duration-base: 200ms;
+  --sc-duration-slow: 250ms;
+
+  // ---- Layout ----
+  --sc-container-max: 1200px;
+  --sc-container-wide: 1440px;
+  --sc-gutter: var(--sc-space-6);
+  --sc-header-height: 4rem;
+
+  // ---- Layers ----
+  --sc-z-header: 100;
+  --sc-z-panel: 200;
+  --sc-z-overlay: 1000;
+  --sc-z-toast: 1100;
+
+  color-scheme: light;
+}
+
+@media (max-width: 599.98px) {
+  :root {
+    --sc-text-display: 2.5rem;
+    --sc-leading-display: 3rem;
+    --sc-text-h1: 2rem;
+    --sc-leading-h1: 2.5rem;
+    --sc-gutter: var(--sc-space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sc-duration-fast: 0ms;
+    --sc-duration-base: 0ms;
+    --sc-duration-slow: 0ms;
+  }
+}

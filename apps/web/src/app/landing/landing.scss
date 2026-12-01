@@ -1,0 +1,138 @@
+@use 'breakpoints' as bp;
+
+.hero {
+  padding-block: var(--sc-space-16) var(--sc-space-20);
+
+  @include bp.up('md') {
+    padding-block: var(--sc-space-24);
+  }
+}
+
+.hero__grid {
+  display: grid;
+  gap: var(--sc-space-12);
+  align-items: center;
+
+  @include bp.up('md') {
+    grid-template-columns: 1.05fr 1fr;
+    gap: var(--sc-space-16);
+  }
+}
+
+.hero__copy {
+  display: grid;
+  gap: var(--sc-space-6);
+  max-width: 36rem;
+}
+
+.hero__lede {
+  font-size: var(--sc-text-lg);
+  line-height: var(--sc-leading-lg);
+  color: var(--sc-color-text-muted);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-3);
+  margin-top: var(--sc-space-2);
+}
+
+.hero__art {
+  display: block;
+  width: 100%;
+  max-width: 34rem;
+  justify-self: center;
+}
+
+.section {
+  padding-block: var(--sc-space-20);
+}
+
+.section--sunken {
+  background: var(--sc-color-surface-sunken);
+}
+
+.section__header {
+  display: grid;
+  gap: var(--sc-space-3);
+  margin-bottom: var(--sc-space-12);
+  max-width: 40rem;
+}
+
+.steps,
+.personas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sc-space-6);
+}
+
+.steps {
+  @include bp.up('md') {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--sc-space-10);
+  }
+}
+
+.step {
+  position: relative;
+  display: grid;
+  gap: var(--sc-space-3);
+  align-content: start;
+  padding-top: var(--sc-space-6);
+  border-top: var(--sc-border-width) solid var(--sc-color-border-strong);
+}
+
+.step__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-color-accent-soft);
+  color: var(--sc-color-accent-strong);
+}
+
+.step__number {
+  position: absolute;
+  top: var(--sc-space-6);
+  right: 0;
+  font-family: var(--sc-font-display);
+  font-size: var(--sc-text-h3);
+  color: var(--sc-color-border-strong);
+}
+
+.personas {
+  @include bp.up('sm') {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @include bp.up('lg') {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.persona {
+  display: grid;
+  gap: var(--sc-space-3);
+  align-content: start;
+  padding: var(--sc-space-6);
+  background: var(--sc-color-surface);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-md);
+
+  h3 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+  }
+}
+
+.cta__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-6);
+}

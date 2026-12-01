@@ -1,0 +1,35 @@
+.intro {
+  display: grid;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-6) var(--sc-space-1) var(--sc-space-8);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: var(--sc-text-xs);
+  font-weight: var(--sc-weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sc-color-text-muted);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--sc-text-h1);
+  line-height: var(--sc-leading-h1);
+  letter-spacing: -0.01em;
+}
+
+.lede {
+  margin: 0;
+  font-size: var(--sc-text-lg);
+  line-height: var(--sc-leading-lg);
+  color: var(--sc-color-text-muted);
+}
+
+ion-card {
+  margin-inline: 0;
+  box-shadow: var(--sc-shadow-sm);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-md);
+}

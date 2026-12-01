@@ -1,0 +1,6 @@
+// Entry point for plain-Angular apps (apps/web): tokens + reset/base + global primitives.
+// Fonts are registered via the app's `styles` array (self-hosted @fontsource-variable).
+@forward 'breakpoints';
+@use 'tokens';
+@use 'base';
+@use 'button';
