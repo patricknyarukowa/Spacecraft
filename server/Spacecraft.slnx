@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Spacecraft.Api/Spacecraft.Api.csproj" />
+    <Project Path="src/Spacecraft.Application/Spacecraft.Application.csproj" />
+    <Project Path="src/Spacecraft.Domain/Spacecraft.Domain.csproj" />
+    <Project Path="src/Spacecraft.Infrastructure/Spacecraft.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Spacecraft.Api.IntegrationTests/Spacecraft.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Spacecraft.Application.Tests/Spacecraft.Application.Tests.csproj" />
+    <Project Path="tests/Spacecraft.Domain.Tests/Spacecraft.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

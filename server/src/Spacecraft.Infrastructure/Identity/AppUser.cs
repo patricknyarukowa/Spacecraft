@@ -1,0 +1,37 @@
+using Microsoft.AspNetCore.Identity;
+using Spacecraft.Domain.Common;
+using Spacecraft.Domain.Users;
+
+namespace Spacecraft.Infrastructure.Identity;
+
+/// <summary>
+/// Application user (ASP.NET Core Identity). Holds only what the product needs (POPIA minimisation):
+/// no phone number use, no profile photo, no address.
+/// </summary>
+public sealed class AppUser : IdentityUser<Guid>
+{
+    public AppUser()
+    {
+        Id = Ids.New();
+        SecurityStamp = Guid.NewGuid().ToString("N");
+    }
+
+    public string DisplayName { get; set; } = string.Empty;
+
+    public UserStatus Status { get; set; } = UserStatus.Active;
+
+    /// <summary>Set for seeded admins and admin-issued temporary passwords; login yields only a password-change token.</summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>Consecutive lockouts, used to escalate the next lockout duration (ADR-038).</summary>
+    public int ConsecutiveLockouts { get; set; }
+
+    /// <summary>Version of the photo privacy notice the user consented to (ADR-037).</summary>
+    public int? PhotoConsentVersion { get; set; }
+
+    public DateTimeOffset? PhotoConsentAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? LastLoginAt { get; set; }
+}

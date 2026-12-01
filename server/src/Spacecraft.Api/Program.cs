@@ -1,0 +1,109 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Scalar.AspNetCore;
+using Serilog;
+using Spacecraft.Api.Configuration;
+using Spacecraft.Api.Features.Health;
+using Spacecraft.Api.Security;
+using Spacecraft.Api.Spa;
+using Spacecraft.Infrastructure;
+using Spacecraft.Infrastructure.Persistence;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+
+// ---- Logging (PLAN §4.11): structured, no secrets; request logging records path templates, not query strings.
+builder.Services.AddSerilog((services, logger) => logger
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext());
+
+// ---- Configuration (validated at startup).
+builder.Services.AddOptions<CorsSettings>().Bind(builder.Configuration.GetSection(CorsSettings.Section)).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<CorsSettings>, CorsSettingsValidator>();
+builder.Services.AddOptions<SpaSettings>().Bind(builder.Configuration.GetSection(SpaSettings.Section));
+builder.Services.AddOptions<CspSettings>().Bind(builder.Configuration.GetSection(CspSettings.Section));
+
+// ---- Errors: RFC 9457 ProblemDetails everywhere, with a trace id and no stack traces outside Development.
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>
+    ctx.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier);
+
+// ---- Security.
+builder.Services.AddSpacecraftAuth(builder.Configuration);
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+{
+    // Origins are bound at startup from validated settings; AllowCredentials is never enabled (ADR-011).
+    var origins = builder.Configuration.GetSection(CorsSettings.Section).Get<CorsSettings>()?.AllowedOrigins ?? [];
+    policy.WithOrigins(origins)
+        .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+        .WithHeaders("Authorization", "Content-Type", "If-Match", "X-Requested-With")
+        .WithExposedHeaders("ETag", "Location")
+        .SetPreflightMaxAge(TimeSpan.FromMinutes(10));
+}));
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = true;
+});
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    // Only proxies explicitly listed in configuration are trusted (prod: App Service front end).
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+    {
+        options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    }
+});
+
+// ---- Application layers.
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseSerilogRequestLogging();
+app.UseSpaStaticFiles();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthEndpoints();
+
+// All feature endpoints live under /api/v1 (ADR-022) and inherit the deny-by-default fallback policy.
+var api = app.MapGroup("/api/v1");
+_ = api; // Feature groups are added from Phase 2 onwards.
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
+}
+
+app.MapSpaFallback();
+
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    // Development convenience only (ADR-029). Production applies EF migration bundles from the pipeline.
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
+await app.RunAsync();
+
+/// <summary>Entry point; public so integration tests can host the API with WebApplicationFactory.</summary>
+public partial class Program;
