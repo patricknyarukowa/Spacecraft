@@ -1,0 +1,41 @@
+{
+  "name": "server",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["type:app", "scope:server"],
+  "namedInputs": {
+    "dotnet": [
+      "{projectRoot}/**/*",
+      "!{projectRoot}/**/bin/**",
+      "!{projectRoot}/**/obj/**",
+      "!{projectRoot}/**/TestResults/**"
+    ]
+  },
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "inputs": ["dotnet"],
+      "cache": true,
+      "options": { "command": "dotnet build Spacecraft.slnx --nologo", "cwd": "server" }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "inputs": ["dotnet"],
+      "options": { "command": "dotnet test --solution Spacecraft.slnx --nologo", "cwd": "server" }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "inputs": ["dotnet"],
+      "cache": true,
+      "options": { "command": "dotnet format Spacecraft.slnx --verify-no-changes", "cwd": "server" }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "command": "dotnet run --project src/Spacecraft.Api --launch-profile https",
+        "cwd": "server"
+      }
+    }
+  }
+}
