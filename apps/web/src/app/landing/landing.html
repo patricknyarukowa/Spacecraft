@@ -25,24 +25,20 @@
 
     <ol class="steps">
       @for (step of steps; track step.number) {
-        <li class="step">
-          <span class="step__icon" aria-hidden="true">
-            @switch (step.icon) {
-              @case ('camera') {
-                <svg lucideCamera></svg>
-              }
-              @case ('ruler') {
-                <svg lucideRuler></svg>
-              }
-              @case ('roller') {
-                <svg lucidePaintRoller></svg>
-              }
-            }
-          </span>
-          <span class="step__number" aria-hidden="true">{{ step.number }}</span>
-          <h3>{{ step.title }}</h3>
-          <p class="sc-muted">{{ step.body }}</p>
-        </li>
+      <li class="step">
+        <span class="step__icon" aria-hidden="true">
+          @switch (step.icon) { @case ('camera') {
+          <svg lucideCamera></svg>
+          } @case ('ruler') {
+          <svg lucideRuler></svg>
+          } @case ('roller') {
+          <svg lucidePaintRoller></svg>
+          } }
+        </span>
+        <span class="step__number" aria-hidden="true">{{ step.number }}</span>
+        <h3>{{ step.title }}</h3>
+        <p class="sc-muted">{{ step.body }}</p>
+      </li>
       }
     </ol>
   </div>
@@ -57,10 +53,10 @@
 
     <ul class="personas">
       @for (persona of personas; track persona.title) {
-        <li class="persona">
-          <h3>{{ persona.title }}</h3>
-          <p class="sc-muted">{{ persona.body }}</p>
-        </li>
+      <li class="persona">
+        <h3>{{ persona.title }}</h3>
+        <p class="sc-muted">{{ persona.body }}</p>
+      </li>
       }
     </ul>
   </div>

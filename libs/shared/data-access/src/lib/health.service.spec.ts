@@ -39,7 +39,9 @@ describe('HealthService', () => {
 
     it('reports degraded on 503 (API up, dependency down)', () => {
       service.check();
-      http.expectOne('/health/ready').flush({ status: 'Unhealthy' }, { status: 503, statusText: 'Service Unavailable' });
+      http
+        .expectOne('/health/ready')
+        .flush({ status: 'Unhealthy' }, { status: 503, statusText: 'Service Unavailable' });
 
       expect(service.status()).toBe('degraded');
     });
@@ -74,16 +76,21 @@ describe('HealthService', () => {
 });
 
 describe('provideApiConfig', () => {
-  it.each(['', 'https://api.example.com', 'http://10.0.2.2:5180', 'http://localhost:5180'])('accepts %j', (baseUrl) => {
-    expect(() => provideApiConfig({ baseUrl })).not.toThrow();
-  });
-
-  it.each(['http://api.example.com', 'https://api.example.com/', 'https://api.example.com/v1', 'javascript:alert(1)'])(
-    'rejects %j',
+  it.each(['', 'https://api.example.com', 'http://10.0.2.2:5180', 'http://localhost:5180'])(
+    'accepts %j',
     (baseUrl) => {
-      expect(() => provideApiConfig({ baseUrl })).toThrow();
+      expect(() => provideApiConfig({ baseUrl })).not.toThrow();
     },
   );
+
+  it.each([
+    'http://api.example.com',
+    'https://api.example.com/',
+    'https://api.example.com/v1',
+    'javascript:alert(1)',
+  ])('rejects %j', (baseUrl) => {
+    expect(() => provideApiConfig({ baseUrl })).toThrow();
+  });
 
   it('joins origin and path', () => {
     expect(apiUrl({ baseUrl: 'https://a.example' }, '/health/live')).toBe('https://a.example/health/live');

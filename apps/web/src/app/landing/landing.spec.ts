@@ -4,7 +4,10 @@ import { Landing } from './landing';
 
 describe('Landing', () => {
   async function render() {
-    await TestBed.configureTestingModule({ imports: [Landing], providers: [provideRouter([])] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [Landing],
+      providers: [provideRouter([])],
+    }).compileComponents();
     const fixture = TestBed.createComponent(Landing);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -20,7 +23,9 @@ describe('Landing', () => {
 
   it('explains the three steps in order', async () => {
     const el = await render();
-    const titles = Array.from(el.querySelectorAll('#how-it-works .step h3')).map((h) => h.textContent?.trim());
+    const titles = Array.from(el.querySelectorAll('#how-it-works .step h3')).map((h) =>
+      h.textContent?.trim(),
+    );
     expect(titles).toEqual(['Capture', 'Model', 'Redesign']);
   });
 

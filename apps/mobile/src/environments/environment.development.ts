@@ -5,5 +5,6 @@
  */
 export const environment = {
   production: false,
-  apiBaseUrl: globalThis.location?.hostname === 'localhost' ? 'http://localhost:5180' : 'http://10.0.2.2:5180',
+  apiBaseUrl:
+    globalThis.location?.hostname === 'localhost' ? 'http://localhost:5180' : 'http://10.0.2.2:5180',
 };

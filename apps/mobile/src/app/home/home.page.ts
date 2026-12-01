@@ -30,7 +30,18 @@ const TONE: Record<ApiHealth, StatusTone> = {
 /** Phase 1 home: brand, value proposition and live API status (health wired end to end on mobile). */
 @Component({
   selector: 'sc-home',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, StatusBadge],
+  imports: [
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonContent,
+    IonCard,
+    IonCardHeader,
+    IonCardTitle,
+    IonCardSubtitle,
+    IonCardContent,
+    StatusBadge,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './home.page.scss',
   template: `

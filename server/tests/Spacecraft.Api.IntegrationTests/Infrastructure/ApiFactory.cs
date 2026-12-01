@@ -74,7 +74,7 @@ internal static class TestSpa
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, "index.html"), IndexHtml);
         File.WriteAllText(Path.Combine(root, "main-ABCD1234.js"), "console.log('app');");
-        File.WriteAllText(Path.Combine(root, "favicon.ico"), "ico");
+        File.WriteAllText(Path.Combine(root, "favicon.svg"), "ico");
         return root;
     }
 

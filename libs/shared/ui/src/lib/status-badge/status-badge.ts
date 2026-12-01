@@ -28,9 +28,18 @@ export type StatusTone = 'neutral' | 'success' | 'warning' | 'danger';
       line-height: var(--sc-leading-xs);
       font-weight: var(--sc-weight-medium);
     }
-    :host([data-tone='success']) { --_fg: var(--sc-color-success); --_bg: var(--sc-color-success-soft); }
-    :host([data-tone='warning']) { --_fg: var(--sc-color-warning); --_bg: var(--sc-color-warning-soft); }
-    :host([data-tone='danger'])  { --_fg: var(--sc-color-danger);  --_bg: var(--sc-color-danger-soft); }
+    :host([data-tone='success']) {
+      --_fg: var(--sc-color-success);
+      --_bg: var(--sc-color-success-soft);
+    }
+    :host([data-tone='warning']) {
+      --_fg: var(--sc-color-warning);
+      --_bg: var(--sc-color-warning-soft);
+    }
+    :host([data-tone='danger']) {
+      --_fg: var(--sc-color-danger);
+      --_bg: var(--sc-color-danger-soft);
+    }
     .dot {
       width: 0.5rem;
       height: 0.5rem;

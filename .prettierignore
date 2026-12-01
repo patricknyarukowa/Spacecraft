@@ -5,3 +5,15 @@
 /.nx/workspace-data
 package-lock.json
 .angular
+
+# Hand-formatted documentation (tables are aligned for reading in plain text)
+**/*.md
+
+# Generated / native / isolated toolchains
+apps/mobile/android
+tools/openapi/node_modules
+server/**/bin
+server/**/obj
+server/**/packages.lock.json
+server/**/TestResults
+**/*.cs

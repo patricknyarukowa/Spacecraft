@@ -1,5 +1,10 @@
 {
   "/api": { "target": "https://localhost:7180", "secure": false, "changeOrigin": false, "logLevel": "warn" },
-  "/health": { "target": "https://localhost:7180", "secure": false, "changeOrigin": false, "logLevel": "warn" },
+  "/health": {
+    "target": "https://localhost:7180",
+    "secure": false,
+    "changeOrigin": false,
+    "logLevel": "warn"
+  },
   "/media": { "target": "https://localhost:7180", "secure": false, "changeOrigin": false, "logLevel": "warn" }
 }

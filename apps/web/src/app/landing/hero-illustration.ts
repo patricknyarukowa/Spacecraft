@@ -16,7 +16,9 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       stroke-linejoin="round"
       stroke-linecap="round"
     >
-      <title id="hero-art-title">A living room modelled in 3D, with a sage feature wall and its measured length.</title>
+      <title id="hero-art-title">
+        A living room modelled in 3D, with a sage feature wall and its measured length.
+      </title>
 
       <!-- floor -->
       <polygon class="floor" points="300,220 525.2,350 317.4,470 92.2,340" />
@@ -95,26 +97,76 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       stroke-opacity: 0.55;
       stroke-width: 1.25;
     }
-    .floor { fill: #e9dfcf; }
-    .planks line { stroke: #b9a98f; stroke-width: 1; stroke-opacity: 0.5; }
-    .wall-left { fill: #f3f0eb; }
-    .wall-feature { fill: var(--sc-color-accent); }
-    .window { fill: #fdfcfa; }
-    .print { fill: var(--sc-color-bg); }
-    .print-inner { fill: #d9c3a5; stroke-opacity: 0.25; }
-    .rug { fill: #f4efe6; }
-    .sofa-top, .sofa-back-top { fill: #e3d9ca; }
-    .sofa-front, .sofa-back-front { fill: #d6cab8; }
-    .sofa-side { fill: #c8bba7; }
-    .table-top { fill: #ffffff; }
-    .table-edge { fill: #ddd3c4; }
-    .shade { fill: #f7f1e6; }
-    .pot { fill: #c9a98b; }
-    .leaf { fill: #6f8670; stroke-opacity: 0.35; }
-    .leaf--dark { fill: #4f6250; }
-    .line { stroke: var(--sc-color-text); stroke-opacity: 0.55; stroke-width: 1.25; fill: none; }
-    .line-fill { fill: #ddd3c4; }
-    .dimension line { stroke: var(--sc-color-accent-strong); stroke-width: 1.25; }
+    .floor {
+      fill: #e9dfcf;
+    }
+    .planks line {
+      stroke: #b9a98f;
+      stroke-width: 1;
+      stroke-opacity: 0.5;
+    }
+    .wall-left {
+      fill: #f3f0eb;
+    }
+    .wall-feature {
+      fill: var(--sc-color-accent);
+    }
+    .window {
+      fill: #fdfcfa;
+    }
+    .print {
+      fill: var(--sc-color-bg);
+    }
+    .print-inner {
+      fill: #d9c3a5;
+      stroke-opacity: 0.25;
+    }
+    .rug {
+      fill: #f4efe6;
+    }
+    .sofa-top,
+    .sofa-back-top {
+      fill: #e3d9ca;
+    }
+    .sofa-front,
+    .sofa-back-front {
+      fill: #d6cab8;
+    }
+    .sofa-side {
+      fill: #c8bba7;
+    }
+    .table-top {
+      fill: #ffffff;
+    }
+    .table-edge {
+      fill: #ddd3c4;
+    }
+    .shade {
+      fill: #f7f1e6;
+    }
+    .pot {
+      fill: #c9a98b;
+    }
+    .leaf {
+      fill: #6f8670;
+      stroke-opacity: 0.35;
+    }
+    .leaf--dark {
+      fill: #4f6250;
+    }
+    .line {
+      stroke: var(--sc-color-text);
+      stroke-opacity: 0.55;
+      stroke-width: 1.25;
+      fill: none;
+    }
+    .line-fill {
+      fill: #ddd3c4;
+    }
+    .dimension line {
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 1.25;
+    }
     .dimension text {
       fill: var(--sc-color-accent-strong);
       font-family: var(--sc-font-sans);

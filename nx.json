@@ -11,10 +11,7 @@
       "!{projectRoot}/vitest.config.*",
       "!{projectRoot}/.eslintrc.json"
     ],
-    "sharedGlobals": [
-      "{workspaceRoot}/.nvmrc",
-      "{workspaceRoot}/package-lock.json"
-    ]
+    "sharedGlobals": ["{workspaceRoot}/.nvmrc", "{workspaceRoot}/package-lock.json"]
   },
   "plugins": [
     {

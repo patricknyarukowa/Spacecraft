@@ -63,7 +63,7 @@ public sealed partial class SpaHostingTests(ApiFactory factory) : IClassFixture<
         bundle.StatusCode.Should().Be(HttpStatusCode.OK);
         bundle.Headers.CacheControl!.ToString().Should().Contain("immutable");
 
-        var favicon = await client.GetAsync("/favicon.ico", _ct);
+        var favicon = await client.GetAsync("/favicon.svg", _ct);
         favicon.Headers.CacheControl!.NoCache.Should().BeTrue();
     }
 

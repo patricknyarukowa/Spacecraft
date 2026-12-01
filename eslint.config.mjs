@@ -13,7 +13,14 @@ const eslintConfig = [
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: ['**/dist', '**/out-tsc', '**/vite.config.*.timestamp*', '**/vitest.config.*.timestamp*', '**/android/**', '**/tools/openapi/**'],
+    ignores: [
+      '**/dist',
+      '**/out-tsc',
+      '**/vite.config.*.timestamp*',
+      '**/vitest.config.*.timestamp*',
+      '**/android/**',
+      '**/tools/openapi/**',
+    ],
   },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
@@ -26,20 +33,42 @@ const eslintConfig = [
           depConstraints: [
             {
               sourceTag: 'type:app',
-              onlyDependOnLibsWithTags: ['type:feature', 'type:state', 'type:data-access', 'type:ui', 'type:engine', 'type:models', 'type:util'],
+              onlyDependOnLibsWithTags: [
+                'type:feature',
+                'type:state',
+                'type:data-access',
+                'type:ui',
+                'type:engine',
+                'type:models',
+                'type:util',
+              ],
             },
             {
               sourceTag: 'type:feature',
-              onlyDependOnLibsWithTags: ['type:feature', 'type:state', 'type:data-access', 'type:ui', 'type:engine', 'type:models', 'type:util'],
+              onlyDependOnLibsWithTags: [
+                'type:feature',
+                'type:state',
+                'type:data-access',
+                'type:ui',
+                'type:engine',
+                'type:models',
+                'type:util',
+              ],
             },
-            { sourceTag: 'type:state', onlyDependOnLibsWithTags: ['type:data-access', 'type:models', 'type:util'] },
+            {
+              sourceTag: 'type:state',
+              onlyDependOnLibsWithTags: ['type:data-access', 'type:models', 'type:util'],
+            },
             { sourceTag: 'type:data-access', onlyDependOnLibsWithTags: ['type:models', 'type:util'] },
             { sourceTag: 'type:engine', onlyDependOnLibsWithTags: ['type:models', 'type:util'] },
             { sourceTag: 'type:ui', onlyDependOnLibsWithTags: ['type:util'] },
             { sourceTag: 'type:models', onlyDependOnLibsWithTags: [] },
             { sourceTag: 'type:util', onlyDependOnLibsWithTags: [] },
             { sourceTag: 'scope:mobile', notDependOnLibsWithTags: ['scope:admin', 'scope:web'] },
-            { sourceTag: 'scope:shared', notDependOnLibsWithTags: ['scope:admin', 'scope:web', 'scope:mobile'] },
+            {
+              sourceTag: 'scope:shared',
+              notDependOnLibsWithTags: ['scope:admin', 'scope:web', 'scope:mobile'],
+            },
           ],
         },
       ],
@@ -51,15 +80,23 @@ const eslintConfig = [
       'no-restricted-syntax': [
         'error',
         {
-          selector: "MemberExpression[property.name=/^bypassSecurityTrust/]",
-          message: 'Bypassing Angular sanitisation is banned unless reviewed; document the justification and disable this rule inline.',
+          selector: 'MemberExpression[property.name=/^bypassSecurityTrust/]',
+          message:
+            'Bypassing Angular sanitisation is banned unless reviewed; document the justification and disable this rule inline.',
         },
         {
           selector: "Property[key.name='innerHTML'], Literal[value=/\\[innerHTML\\]/]",
-          message: 'innerHTML bindings are banned unless reviewed; use text bindings or a sanitised component.',
+          message:
+            'innerHTML bindings are banned unless reviewed; use text bindings or a sanitised component.',
         },
       ],
-      'no-restricted-globals': ['error', { name: 'localStorage', message: 'Never store tokens or personal data in localStorage (CLAUDE.md §7).' }],
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'localStorage',
+          message: 'Never store tokens or personal data in localStorage (CLAUDE.md §7).',
+        },
+      ],
     },
   },
   {

@@ -14,7 +14,10 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
     ),
     // Same-origin API (ADR-011). XSRF header names match the server's antiforgery config (ADR-014, Phase 2).
-    provideHttpClient(withFetch(), withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' })),
+    provideHttpClient(
+      withFetch(),
+      withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
+    ),
     provideApiConfig({ baseUrl: '' }),
     provideLucideConfig({ strokeWidth: 1.5, size: 20 }),
   ],

@@ -66,7 +66,15 @@ export function formatLength(mm: number, system: UnitSystem, options: FormatLeng
   return `${sign}${feet}′ ${wholeInches}${formatFraction(fractionUnits, denominator)}″`;
 }
 
-const VULGAR: Record<string, string> = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
+const VULGAR: Record<string, string> = {
+  '1/2': '½',
+  '1/4': '¼',
+  '3/4': '¾',
+  '1/8': '⅛',
+  '3/8': '⅜',
+  '5/8': '⅝',
+  '7/8': '⅞',
+};
 
 function formatFraction(numerator: number, denominator: number): string {
   if (numerator === 0) {

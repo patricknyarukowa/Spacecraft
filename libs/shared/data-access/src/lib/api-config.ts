@@ -11,7 +11,10 @@ export interface ApiConfig {
 export const API_CONFIG = new InjectionToken<ApiConfig>('API_CONFIG');
 
 export function provideApiConfig(config: ApiConfig): EnvironmentProviders {
-  if (config.baseUrl !== '' && !/^https:\/\/[^/]+$|^http:\/\/(10\.0\.2\.2|localhost)(:\d+)?$/.test(config.baseUrl)) {
+  if (
+    config.baseUrl !== '' &&
+    !/^https:\/\/[^/]+$|^http:\/\/(10\.0\.2\.2|localhost)(:\d+)?$/.test(config.baseUrl)
+  ) {
     // Plain HTTP is tolerated only for the Android emulator / local dev host (see network security config).
     throw new Error(`API baseUrl must be '' or an https origin without a path; got '${config.baseUrl}'.`);
   }

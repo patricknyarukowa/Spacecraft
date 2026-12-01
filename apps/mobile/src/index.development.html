@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <title>Spacecraft</title>
     <base href="/" />
-    <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0" />
+    <meta
+      name="viewport"
+      content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0"
+    />
     <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="theme-color" content="#faf8f5" />
@@ -12,8 +15,11 @@
       The app is served from local files inside the WebView, so its CSP is a meta tag. Ionic's web components
       inject inline styles, hence style-src 'unsafe-inline'; scripts stay 'self'-only. Development: the Android emulator reaches the host API over http://10.0.2.2 (debug builds only).
     -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://10.0.2.2:5180 http://localhost:5180; connect-src 'self' blob: http://10.0.2.2:5180 http://localhost:5180; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://10.0.2.2:5180 http://localhost:5180; connect-src 'self' blob: http://10.0.2.2:5180 http://localhost:5180; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   </head>
   <body>
     <sc-root></sc-root>
