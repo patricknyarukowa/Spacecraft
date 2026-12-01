@@ -1,0 +1,64 @@
+# Dependency updates (CLAUDE.md §7 A06). Weekly, grouped to keep PR volume manageable.
+# Majors are opened individually so each gets an ADR review (PLAN §11).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 10
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*', '@schematics/angular', 'angular-eslint']
+        update-types: [minor, patch]
+      nx:
+        patterns: ['nx', '@nx/*']
+        update-types: [minor, patch]
+      capacitor:
+        patterns: ['@capacitor/*']
+        update-types: [minor, patch]
+      tooling:
+        patterns:
+          [
+            'eslint*',
+            '@eslint/*',
+            'typescript-eslint',
+            '@typescript-eslint/*',
+            'prettier',
+            'vitest',
+            '@vitest/*',
+            'vite',
+            '@analogjs/*',
+            'jsdom',
+            '@playwright/test',
+            '@axe-core/*',
+          ]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /tools/openapi
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: nuget
+    directory: /server
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 10
+    groups:
+      microsoft:
+        patterns: ['Microsoft.*', 'System.*']
+        update-types: [patch] # stay on the 10.0 LTS line (ADR-002)
+      testing:
+        patterns:
+          ['xunit*', 'AwesomeAssertions', 'NSubstitute', 'Respawn', 'Testcontainers*', 'Microsoft.Testing.*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: gradle
+    directory: /apps/mobile/android
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday }

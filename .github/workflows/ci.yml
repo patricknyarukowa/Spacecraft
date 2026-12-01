@@ -1,0 +1,179 @@
+# CI: secret scan, frontend, backend, API-type drift, E2E and Android build.
+# Third-party actions are pinned to commit SHAs (tag in the trailing comment); Dependabot keeps them current.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  NX_NO_CLOUD: 'true'
+  ContinuousIntegrationBuild: 'true' # enables NuGet locked-mode restore (Directory.Build.props)
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks 8.30.1 (checksum verified)
+        run: |
+          set -euo pipefail
+          base=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1
+          curl -sSfLO "$base/gitleaks_8.30.1_linux_x64.tar.gz"
+          curl -sSfLO "$base/gitleaks_8.30.1_checksums.txt"
+          grep ' gitleaks_8.30.1_linux_x64.tar.gz$' gitleaks_8.30.1_checksums.txt | sha256sum -c -
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+      - name: Scan full history
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
+
+  frontend:
+    name: Frontend (lint, test, build, audit)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Formatting (Prettier)
+        run: npx prettier --check .
+      - name: Lint, test and build
+        run: npx nx run-many -t lint test build --exclude=server,web-e2e --output-style=static
+      - name: Three.js stays out of the initial bundle
+        run: node scripts/check-initial-bundle.mjs dist/apps/web/browser
+      - name: Dependency audit (fail on high/critical)
+        run: |
+          npm audit --audit-level=high
+          npm audit --audit-level=high --prefix tools/openapi
+
+  backend:
+    name: Backend (format, build, test, coverage, vulnerable packages)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: server/global.json
+      - run: dotnet restore Spacecraft.slnx --locked-mode
+      - run: dotnet format Spacecraft.slnx --verify-no-changes --no-restore
+      - run: dotnet build Spacecraft.slnx --no-restore -c Release
+      - name: Test (Testcontainers uses the runner's Docker)
+        run: dotnet test --solution Spacecraft.slnx --no-build -c Release -- --coverage --coverage-output-format cobertura --report-trx
+      - name: Coverage gate (Domain + Application >= 80%)
+        shell: pwsh
+        run: ../scripts/check-coverage.ps1
+      - name: Vulnerable packages (fail on High/Critical)
+        shell: pwsh
+        run: ../scripts/check-vulnerable-packages.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: server-test-results
+          path: server/**/TestResults/**
+          retention-days: 7
+
+  api-types:
+    name: API types up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: server/global.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Regenerate and diff
+        shell: pwsh
+        run: ./scripts/gen-api-types.ps1 -Check
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-24.04
+    needs: [frontend, backend]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: server/global.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Generate per-run credentials for the throwaway CI database
+        # Random values that exist only for this job; registered with the log masker so they never print.
+        run: |
+          set -euo pipefail
+          sql="Ci-$(openssl rand -hex 16)-Aa1!"
+          jwt="$(openssl rand -base64 32)"
+          echo "::add-mask::$sql"
+          echo "::add-mask::$jwt"
+          {
+            echo "MSSQL_SA_PASSWORD=$sql"
+            echo "Jwt__SigningKey=$jwt"
+            echo "ConnectionStrings__Default=Server=localhost,1433;Database=Spacecraft;User Id=sa;Password=$sql;TrustServerCertificate=true;Encrypt=true"
+          } >> "$GITHUB_ENV"
+      - name: Start SQL Server
+        run: |
+          set -euo pipefail
+          docker run -d --name sqlserver -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD \
+            -p 1433:1433 mcr.microsoft.com/mssql/server:2025-CU9-GDR1-ubuntu-24.04
+          for i in $(seq 1 60); do
+            if docker exec sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q 'SELECT 1' -b >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          docker logs sqlserver
+          exit 1
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: dotnet dev-certs https
+      - run: dotnet build server/src/Spacecraft.Api -c Debug
+      - name: Run E2E (the API applies migrations on startup in Development)
+        run: npx nx e2e web-e2e --output-style=static
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: dist/.playwright/**
+          retention-days: 7
+
+  android:
+    name: Android debug build
+    runs-on: ubuntu-24.04
+    needs: [frontend]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: npm ci
+      - run: npx nx run mobile:cap-sync --output-style=static
+      - name: Assemble debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon
