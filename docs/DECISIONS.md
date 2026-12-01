@@ -4,7 +4,7 @@ Short ADR-style entries. Each records **Context → Decision → Consequences**.
 
 Status values: **Accepted** (in force) · **Proposed** (awaiting owner review) · **Superseded**.
 
-All Phase 0 entries are **Proposed** until the plan is approved. After that they become Accepted.
+Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approved on 2026-12-01. Phase 1 entries start at ADR-039.
 
 ---
 
@@ -253,3 +253,56 @@ All Phase 0 entries are **Proposed** until the plan is approved. After that they
 - **Context:** The brief asks for lockout "with backoff". Identity's lockout is a fixed duration.
 - **Decision:** Identity locks after 5 failures. `User.ConsecutiveLockouts` doubles the next lockout duration (15 min → 30 → 60…, capped at 24 h) and resets on successful login. Combined with per-IP and per-email rate limits.
 - **Consequences:** Online guessing becomes impractical. The rate limits and the 24-hour cap keep the lockout-DoS risk bounded.
+
+---
+
+## Phase 1
+
+### ADR-039: Vitest 4.1.x; Angular's runner for apps, Analog for libraries
+- **Context:** Vitest 5.1.2 is current, but Nx 24.1's Vitest plugin and library generator only support Vitest ≤ 4. Angular's `@angular/build:unit-test` builder needs a buildable or publishable library, and making every library buildable (ng-packagr) adds build complexity for no benefit.
+- **Decision:** Pin Vitest 4.1.12. Apps use `@angular/build:unit-test` (the Angular default). Non-buildable Angular libraries use `@analogjs/vitest-angular` 3.0.1 through `@nx/vitest`. Pure TypeScript libraries use plain Vitest in a Node environment. This refines ADR-032.
+- **Consequences:** Two Angular test setups, both on Vitest and both run by `nx test`. Move to Vitest 5 when Nx supports it.
+
+### ADR-040: Microsoft Testing Platform runner for .NET tests
+- **Context:** xUnit v3 (4.x) runs on Microsoft.Testing.Platform (MTP). On the .NET 10 SDK, `dotnet test` refuses the VSTest bridge unless the repo opts in.
+- **Decision:** Opt in through `server/global.json` (`"test": { "runner": "Microsoft.Testing.Platform" }`). Drop `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` and coverlet. Use `Microsoft.Testing.Extensions.CodeCoverage` (Cobertura output) and `TrxReport`. `scripts/check-coverage.ps1` merges the per-project reports and enforces ≥ 80 % on Domain + Application.
+- **Consequences:** The command line changes to `dotnet test --solution server/Spacecraft.slnx -- <MTP options>` (for example `--filter-not-class`, `--coverage`). Visual Studio and VS Code support MTP natively.
+
+### ADR-041: `TimeProvider` instead of a custom clock abstraction
+- **Decision:** Use the built-in `System.TimeProvider` (registered as `TimeProvider.System`; tests use `FakeTimeProvider`) instead of the `IClock` interface named in PLAN.md.
+- **Consequences:** One less custom abstraction. Framework types such as rate limiters and the Identity token providers take the same `TimeProvider`.
+
+### ADR-042: CSP specifics: nonce without `'strict-dynamic'`, `base-uri 'self'`, production-like E2E
+- **Context:** PLAN §4.8 sketched `'strict-dynamic'` and `base-uri 'none'`. Running the real build in a browser showed that Angular's `<base href="/">` violates `base-uri 'none'`. `'strict-dynamic'` would make browsers ignore `'self'`, which every bundled script relies on.
+- **Decision:**
+  - `script-src 'self' 'nonce-…' 'wasm-unsafe-eval'` and `style-src 'self' 'nonce-…'`, with `base-uri 'self'` for documents. Non-HTML responses get `default-src 'none'`.
+  - The Angular dev server sends no CSP. CSP is verified by E2E against the API-hosted production build over HTTPS (HTTPS is required because of `upgrade-insecure-requests`), and the E2E fixture fails on any `securitypolicyviolation` event.
+  - The Android WebView CSP is a meta tag with `style-src 'unsafe-inline'`, which Ionic's web components require.
+- **Consequences:** Strict policy with no `'unsafe-inline'` or `'unsafe-eval'` on the web. Any regression is caught in a real browser, not only by header assertions.
+
+### ADR-043: Ionic 9 standalone APIs from the package root; zoneless in both apps
+- **Context:** Ionic 9 removed the `@ionic/angular/standalone` entry point. Standalone components, `provideIonicAngular` and `IonicRouteStrategy` are exported from `@ionic/angular` itself.
+- **Decision:** Import from `@ionic/angular`. The mobile app runs zoneless like the web app; it builds, unit tests pass and the Android debug APK assembles. Behaviour on a device or emulator still has to be checked (Phase 2 adds the first interactive Ionic screens). The zone fallback from ADR-026 remains available.
+
+### ADR-044: Local development secrets handling
+- **Decision:**
+  - `scripts/dev-up.ps1` generates a random SQL Server SA password into the git-ignored `.env`, used by docker-compose.
+  - The connection string and a 256-bit JWT key go into `dotnet user-secrets`. Values are written through stdin (a short-lived temp file, because Windows PowerShell 5.1 adds a BOM when piping).
+  - `dotnet ef database update/drop` receives the connection string through the `ConnectionStrings__Default` environment variable, read by the design-time factory.
+  - Secrets therefore never appear as process arguments.
+  - SQL Server listens on `127.0.0.1:14333` only.
+- **Consequences:** Running `dev-up.ps1` on a fresh clone is the only setup step, and nothing secret is ever committed.
+
+### ADR-045: Provisional Android application id
+- **Decision:** Use `dev.spacecraft.app` as the Capacitor `appId` and Android `applicationId` for now. It **must be finalised before the first Play Store upload** (Phase 8), because it can't change afterwards.
+
+### ADR-046: Unknown server routes return 401 to anonymous callers
+- **Context:** If unknown routes return 404 while protected ones return 401, an anonymous caller can map the API surface.
+- **Decision:** Requests under `/api`, `/health`, `/media`, `/openapi` and `/scalar` never fall back to the SPA. Anonymous callers get 401 for any unmatched route, the same as for existing protected routes. Authenticated callers get 404.
+
+### ADR-047: Isolated openapi-typescript toolchain
+- **Context:** openapi-typescript 7.13 requires TypeScript 5 as a peer, and the workspace uses TypeScript 6 (ADR-004).
+- **Decision:** It lives in `tools/openapi` with its own `package.json` and lock file (openapi-typescript 7.13.0 + TypeScript 5.9.3). `scripts/gen-api-types.ps1` installs it with `npm ci` and runs it. CI audits it separately. This refines ADR-023.
+
+### ADR-048: Updated pins at the start of Phase 1
+- Node.js **26.14.0** LTS (released after Phase 0; supersedes 26.13.1 in ADR-003). `@lucide/angular` 1.85.0. Vitest 4.1.12 (ADR-039). Every other Phase 0 pin was unchanged on 2026-12-01.

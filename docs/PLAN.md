@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 0, awaiting approval.** Written 2026-11-30.
+> Status: **Phase 1 (Foundations), awaiting approval.** Written 2026-11-30, updated 2026-12-01. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -125,7 +125,7 @@ This rule set, combined with lazy routes, guarantees Three.js never enters the l
 | Project | Contains | References |
 |---|---|---|
 | **Domain** | Entities (`Project`, `Room`, `Photo`, `WallTexture`, `Design`, `CatalogueItem`, `RoomTemplate`, `AuditLog`), value objects (`RoomGeometry`, `SceneDocument`, `Dimensions`, `HexColour`), enums, invariants (for example "a room has exactly one current-state design" and "geometry polygon is simple and closed") | nothing |
-| **Application** | One handler class per use case (`CreateProjectHandler`, `UploadPhotoHandler`…), FluentValidation validators, request/response DTOs, ports (`IAppDbContext`, `ICurrentUser`, `IFileStorage`, `IImageProcessor`, `IGlbValidator`, `IEmailSender`, `IBreachedPasswordChecker`, `IAuditLogger`, `IClock`, `IRoomReconstructionProvider`), a small `Result<T>`/`Error` type | Domain |
+| **Application** | One handler class per use case (`CreateProjectHandler`, `UploadPhotoHandler`…), FluentValidation validators, request/response DTOs, ports (`IAppDbContext`, `ICurrentUser`, `IFileStorage`, `IImageProcessor`, `IGlbValidator`, `IEmailSender`, `IBreachedPasswordChecker`, `IAuditLogger`, `IRoomReconstructionProvider`; time comes from the built-in `TimeProvider` (ADR-041)), a small `Result<T>`/`Error` type | Domain |
 | **Infrastructure** | `AppDbContext` (Identity + entities + configurations + migrations), `JwtTokenService`, `RefreshTokenService`, `LocalFileStorage`/`AzureBlobFileStorage`, `MagickImageProcessor`, `GlbValidator`, `SmtpEmailSender`/`AcsEmailSender`, `HibpBreachedPasswordChecker`, background jobs | Application |
 | **Api** | Minimal-API endpoint groups per feature, endpoint filters (validation, antiforgery-when-cookie), exception→ProblemDetails, security headers + CSP nonce middleware, rate-limiter policies, Serilog, OpenAPI + Scalar (dev only), SPA static hosting | Application, Infrastructure (composition only) |
 
@@ -266,13 +266,13 @@ The CSP is applied to HTML responses. Its nonce is generated per request and inj
 
 ```
 default-src 'self';
-script-src 'self' 'nonce-{n}' 'strict-dynamic' 'wasm-unsafe-eval';   # Draco/Basis WASM decoders
+script-src 'self' 'nonce-{n}' 'wasm-unsafe-eval';   # Draco/Basis WASM decoders; no 'strict-dynamic' (ADR-042)
 style-src 'self' 'nonce-{n}';
 img-src 'self' data: blob: https://{storage-host};
 connect-src 'self' blob: https://{storage-host};
 worker-src 'self' blob:;
 font-src 'self';
-object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none';
+object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';   # base-uri 'self' for Angular's <base href>
 upgrade-insecure-requests
 ```
 
@@ -473,7 +473,7 @@ erDiagram
 - All primary keys are **Guid v7** (`Guid.CreateVersion7()`), so they are unguessable for public use but still insert in near order into the clustered index (ADR-016). No integer IDs are exposed anywhere.
 - Identity's standard tables (`AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`) exist but are unused in the MVP. They are ready for Google sign-in and TOTP. `USER_ROLE` is a real many-to-many, so promoting a user to admin later is just a row (future role UI).
 - `Design.SceneJson` references catalogue items **by id without a foreign key**. Retired items keep their rows (`IsActive = false`) so old scenes still render. Hard-deleting a catalogue item is not offered.
-- Cascades: User → Projects → Rooms → Photos, WallTextures and Designs (DB cascade), plus outbox entries for the blobs. Every entity's `CreatedAt` and `UpdatedAt` are set by a `SaveChanges` interceptor using `IClock`.
+- Cascades: User → Projects → Rooms → Photos, WallTextures and Designs (DB cascade), plus outbox entries for the blobs. Every entity's `CreatedAt` and `UpdatedAt` are set by a `SaveChanges` interceptor using `TimeProvider`.
 - **Optimistic concurrency.** `Room` (geometry) and `Design` (scene) expose `RowVersion` as an `ETag`. Writes require `If-Match` and get **412** on mismatch, which lets the client resolve conflicts between autosave and other devices.
 - Ceiling height lives **inside** `GeometryJson` (single source of truth). The Room DTO surfaces it as a top-level field.
 - Indexes: `(OwnerId, DeletedAt, UpdatedAt DESC)` on Project; `(ProjectId, SortOrder)` on Room; `(RoomId)` on Photo and Design; `(RoomId) WHERE IsCurrentState = 1` unique; `(TokenHash)` unique and `(UserId, FamilyId)` on RefreshToken; `(OccurredAt DESC)` and `(ActorUserId, OccurredAt)` on AuditLog; `(Category, IsActive)` on CatalogueItem.
@@ -682,7 +682,7 @@ Both apps use standalone components, signals, `OnPush` everywhere and **zoneless
 /admin                 lazy (adminGuard, scope:admin): users, audit log, catalogue, templates
 ```
 
-`angular.json` budgets: initial bundle ≤ 250 kB gzip (warn) / 350 kB (error). A CI check asserts that no initial chunk contains `three`.
+Build budgets (raw, uncompressed): web initial ≤ 400 kB (warn) / 600 kB (error); mobile 600 kB / 900 kB. Phase 1 web initial is about 297 kB raw. `scripts/check-initial-bundle.mjs` fails CI if any initial file contains Three.js.
 
 ### 7.4 Design system (`libs/shared/ui`)
 
@@ -854,7 +854,7 @@ flowchart TB
 | Area | Package / tool | Version | Note |
 |---|---|---|---|
 | Runtime | .NET SDK / runtime | **10.0.404 / 10.0.15** | LTS. .NET 11.0.0 (STS) is out but not LTS (ADR-002). |
-| | Node.js | **26.13.1** | Active LTS "Lithium" (ADR-003). npm bundled. |
+| | Node.js | **26.14.0** | Active LTS "Lithium" (ADR-003, ADR-048). npm 11 bundled. |
 | | JDK | 21 (Temurin) | Required by Capacitor 8 / AGP |
 | Frontend | Angular (core, cli, build, cdk) | **22.3.0** | |
 | | TypeScript | **6.0.3** | Angular 22 requires `>=6.0 <6.1`. TS 7.0.2 is incompatible (ADR-004). |
@@ -866,9 +866,11 @@ flowchart TB
 | | three / @types/three | **0.187.0** | |
 | | @ngrx/signals | **22.0.1** | |
 | | rxjs | 7.8.2 | |
-| | @lucide/angular | 1.84.0 | ISC. The legacy `lucide-angular` caps at Angular 21. |
+| | @lucide/angular | 1.85.0 | ISC. The legacy `lucide-angular` caps at Angular 21. |
 | | @fontsource-variable/fraunces, /inter | 5.3.0 | OFL |
-| | vitest / jsdom | **5.1.2** / 31.0.1 | |
+| | vitest / @vitest/coverage-v8 / jsdom | **4.1.12** / 4.1.12 / 31.0.1 | Vitest 5 not yet supported by Nx 24.1 (ADR-039) |
+| | @analogjs/vitest-angular, vite-plugin-angular / vite | 3.0.1 / 8.4.0 | Library unit tests (ADR-039) |
+| | @axe-core/playwright | 4.14.1 | E2E accessibility scans (MPL-2.0, dev only) |
 | | @playwright/test | **1.65.1** | |
 | | eslint / angular-eslint / typescript-eslint / prettier | 10.16.0 / 22.8.0 / 8.74.0 / 3.10.1 | |
 | | openapi-typescript | 7.13.0 | |
@@ -881,10 +883,10 @@ flowchart TB
 | | Azure.Storage.Blobs / Azure.Identity | 12.30.2 / 1.21.0 | |
 | | Azure.Extensions.AspNetCore.DataProtection.Blobs / .Keys | 1.5.5 / 1.6.5 | |
 | | MailKit / Azure.Communication.Email | 5.0.0 / 1.1.0 | |
-| Tests | xunit.v3 / xunit.runner.visualstudio / Microsoft.NET.Test.Sdk | 4.0.3 / 4.0.1 / 18.12.0 | |
+| Tests | xunit.v3 / Microsoft.Testing.Extensions.CodeCoverage / .TrxReport | 4.0.3 / 18.12.0 / 2.5.3 | Microsoft Testing Platform runner (ADR-040) |
 | | AwesomeAssertions | **9.6.0** | Apache-2.0 fork of FluentAssertions 7 (ADR-009) |
 | | Testcontainers.MsSql / Testcontainers.XunitV3 | 4.17.0 | |
-| | NSubstitute / Respawn / coverlet.collector | 6.2.0 / 7.0.0 / 10.1.1 | |
+| | NSubstitute / Respawn | 6.2.0 / 7.0.0 | |
 | Containers | SQL Server | `mcr.microsoft.com/mssql/server:2025-CU9-GDR1-ubuntu-24.04` | Developer edition locally |
 | | Azurite | `mcr.microsoft.com/azure-storage/azurite:3.38.0` | optional profile |
 | | Mailpit | `axllent/mailpit:v1.34.1` | dev SMTP + UI |
@@ -900,15 +902,15 @@ Versions are re-checked at the start of each phase. Patch bumps arrive through D
 Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and a stop for approval.
 
 - [x] **Phase 0: Plan.** This document, DECISIONS.md, pinned versions.
-- [ ] **Phase 1: Foundations.**
-  - [ ] Prerequisites verified (§13). `docker-compose.yml` with SQL Server, Mailpit and Azurite (profile).
-  - [ ] .NET solution (4 projects + 3 test projects), CPM, lock files, analyzers, `global.json`, Serilog, ProblemDetails, security headers, health checks.
-  - [ ] EF Core `AppDbContext` with Identity schema and the first migration. Integration test harness (Testcontainers + Respawn).
-  - [ ] Nx workspace, `apps/web`, `apps/mobile` (Capacitor Android platform added), the libs skeleton with tags and boundaries.
-  - [ ] `libs/shared/ui`: tokens, fonts, base styles, Ionic theme map, base layout (header/footer/shell), button/field/card primitives.
-  - [ ] Health wired end to end: the web footer status dot and the mobile about screen call `/health/ready` through the proxy or CORS.
-  - [ ] Dev proxy, CSP nonce injection, SPA hosting from the API (prod config).
-  - [ ] CI pipeline (all jobs green), Dependabot, `scripts/dev-up.ps1` and `dev-down.ps1`, README, SECURITY.md skeleton, ASSETS.md.
+- [x] **Phase 1: Foundations.** (awaiting approval; see the phase summary for the items verified once Docker is running)
+  - [x] Prerequisites verified (§13). `docker-compose.yml` with SQL Server, Mailpit and Azurite (profile).
+  - [x] .NET solution (4 projects + 3 test projects), CPM, lock files, analyzers, `global.json`, Serilog, ProblemDetails, security headers, health checks.
+  - [x] EF Core `AppDbContext` with Identity schema and the first migration. Integration test harness (Testcontainers + Respawn).
+  - [x] Nx workspace, `apps/web`, `apps/mobile` (Capacitor Android platform added), the libs skeleton with tags and boundaries.
+  - [x] `libs/shared/ui`: tokens, fonts, base styles, Ionic theme map, base layout (header/footer/shell), button/card/status-badge primitives (form fields move to Phase 2 with the first forms).
+  - [x] Health wired end to end: the web footer status badge and the mobile home screen call `/health/ready` through the proxy or CORS.
+  - [x] Dev proxy, CSP nonce injection, SPA hosting from the API (prod config).
+  - [x] CI pipeline (written; runs on first push to GitHub), Dependabot, `scripts/dev-up.ps1` and `dev-down.ps1`, README, SECURITY.md skeleton, ASSETS.md.
 - [ ] **Phase 2: Auth & accounts.** Identity configuration, JWT and refresh rotation with reuse detection, every auth endpoint, password policy and HIBP, lockout escalation, rate limits, antiforgery, security-stamp revocation, admin seeding, web and mobile token stores, interceptors and guards, auth screens on both apps, account screens and delete-account erasure, email templates (Mailpit). Full auth test suite (unit + integration + E2E login).
 - [ ] **Phase 3: Admin console.** Users table (search, sort, paginate), activate and deactivate with invariants, reset email, temporary password with forced change, audit log writer and viewer, catalogue and template CRUD with secure GLB and image uploads, storage abstraction (local + Azure) with signed URLs. Vertical-escalation tests. Admin E2E.
 - [ ] **Phase 4: Projects, rooms & photos.** CRUD with ownership filters, soft delete, the full photo upload pipeline (Magick.NET hardening, magic bytes, limits, strip, re-encode, thumbnails), consent flow, web drag-and-drop upload, mobile camera and gallery, gallery with wall tagging, storage-deletion outbox and jobs. IDOR test matrix.
@@ -925,12 +927,12 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
 
 | Item | Found | Needed |
 |---|---|---|
-| .NET SDK | 10.0.402, 10.0.403 | **10.0.404** (pinned in `global.json`) |
-| Node.js | 24.22.1 | **26.13.1 LTS** (24 is in maintenance; Angular 22 supports both) |
-| Docker Desktop | **not installed / not on PATH** | Needed for SQL Server, Mailpit and Testcontainers (Phase 1) |
-| Android SDK | `ANDROID_HOME` not set | Android Studio + SDK for the Capacitor 8 targets (Phase 1) |
+| .NET SDK | 10.0.402, 10.0.403 → **10.0.404 installed** | **10.0.404** (pinned in `global.json`) |
+| Node.js | 24.22.1 → **26.14.0 installed** | **26.14.0 LTS** |
+| Docker Desktop | **installed (29.10.1)**; WSL 2 enabled, reboot pending | Needed for SQL Server, Mailpit and Testcontainers |
+| Android SDK | present (platform 36); **`ANDROID_HOME` set** | Debug APK builds locally |
 | JDK | Temurin 21.0.12 ✓ | 21 |
-| Git identity | `user.name` / `user.email` not configured | Needed before the first commit |
+| Git identity | **set for this repo** | |
 
 ### Risks
 

@@ -1,0 +1,127 @@
+# Spacecraft
+
+**See a space before you change it.** Photograph a room, model it accurately in 3D, then repaint, refloor and refurnish it before you change a thing.
+
+Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android app and an ASP.NET Core API on SQL Server.
+
+| | |
+|---|---|
+| Brief and standing instructions | [CLAUDE.md](CLAUDE.md) |
+| Architecture, data model, API and phases | [docs/PLAN.md](docs/PLAN.md) |
+| Decision log (ADRs) | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| Security controls and tests | [docs/SECURITY.md](docs/SECURITY.md) |
+| Asset licences | [ASSETS.md](ASSETS.md) |
+
+**Status:** Phase 1 (Foundations). Health checks are wired end to end. Accounts arrive in Phase 2.
+
+---
+
+## Prerequisites (Windows + PowerShell)
+
+| Tool | Version | Install |
+|---|---|---|
+| .NET SDK | 10.0.404 (pinned in `server/global.json`) | `winget install Microsoft.DotNet.SDK.10 --version 10.0.404` |
+| Node.js | 26.14.0 LTS (pinned in `.nvmrc`) | `winget install OpenJS.NodeJS.LTS` |
+| Docker Desktop | current, WSL 2 backend | `winget install Docker.DockerDesktop`, then reboot and start Docker Desktop |
+| JDK | 21 (Temurin) | `winget install EclipseAdoptium.Temurin.21.JDK` (Android only) |
+| Android Studio + SDK 36 | current | Android only. Set `ANDROID_HOME` to `%LOCALAPPDATA%\Android\Sdk`. |
+
+Trust the ASP.NET Core HTTPS development certificate once:
+
+```powershell
+dotnet dev-certs https --trust
+```
+
+## First run
+
+```powershell
+git clone <repo-url> Spacecraft
+cd Spacecraft
+npm ci
+./scripts/dev-up.ps1
+```
+
+`dev-up.ps1` does the following, and is safe to re-run:
+1. Generates `.env` with a random SQL Server password (git-ignored) and stores the connection string and a 256-bit JWT key in `dotnet user-secrets`.
+2. Starts SQL Server 2025 and Mailpit in Docker (loopback-only ports) and waits until they are healthy.
+3. Applies EF Core migrations.
+4. Opens the API and the web app in two new windows.
+
+| Service | URL |
+|---|---|
+| Web app (dev server, proxies `/api`, `/health`, `/media`) | http://localhost:4200 |
+| API | https://localhost:7180 |
+| API reference (Scalar, Development only) | https://localhost:7180/scalar |
+| Mailpit (dev email inbox) | http://localhost:8025 |
+| SQL Server | `localhost,14333` (user `sa`, password in `.env`) |
+
+`./scripts/dev-up.ps1 -ServicesOnly` starts only Docker and migrations. `./scripts/dev-down.ps1` stops the services (`-RemoveData` also deletes the volumes). `./scripts/reset-db.ps1` recreates the database.
+
+## Everyday commands
+
+```powershell
+# Frontend: all projects, or one
+npx nx run-many -t lint test build
+npx nx serve web
+npx nx test web
+npx nx lint shared-ui
+
+# Backend (Docker must be running for the database integration tests)
+dotnet build server/Spacecraft.slnx
+dotnet test --solution server/Spacecraft.slnx
+dotnet format server/Spacecraft.slnx
+# or through Nx
+npx nx test server
+
+# Coverage gate (Domain + Application >= 80%)
+dotnet test --solution server/Spacecraft.slnx -- --coverage --coverage-output-format cobertura
+./scripts/check-coverage.ps1
+
+# E2E: builds the web app; the API serves it production-style over HTTPS.
+# Needs the database: ./scripts/dev-up.ps1 -ServicesOnly
+npx nx e2e web-e2e
+
+# Regenerate TypeScript API types after changing endpoints (commit the result)
+./scripts/gen-api-types.ps1
+
+# Security checks run in CI
+./scripts/check-vulnerable-packages.ps1
+npm audit --audit-level=high
+```
+
+### Android
+
+```powershell
+npx nx run mobile:cap-sync                          # production web build + cap sync
+npx nx run mobile:cap-sync:development              # emulator build: API at http://10.0.2.2:5180
+npx nx run mobile:android-debug                     # assemble app-debug.apk
+npx nx run mobile:cap-open                          # open in Android Studio
+```
+
+The emulator reaches the host API at `http://10.0.2.2:5180`. Plain HTTP is allowed only for that host and only in debug builds. Release builds are HTTPS-only.
+
+## Repository layout
+
+```
+apps/web              Angular web app (landing, later: dashboard, planner, admin)
+apps/web-e2e          Playwright E2E (production-like, API-hosted build)
+apps/mobile           Ionic + Capacitor Android app (android/ is the native project)
+libs/shared/ui        Design tokens, base styles, Ionic theme map, UI primitives
+libs/shared/models    Generated API types (do not edit by hand)
+libs/shared/util      Pure helpers (unit conversion)
+libs/shared/data-access  API config, HTTP services
+server/               .NET 10 solution: Api, Application, Domain, Infrastructure + tests
+server/openapi        Generated OpenAPI document (committed)
+tools/openapi         Isolated, locked openapi-typescript toolchain
+scripts/              PowerShell dev scripts and CI checks
+docs/                 Plan, decisions, security
+```
+
+Later phases add `libs/projects/state`, `libs/admin/state` and `libs/planner/{engine,feature,floorplan}` (PLAN.md §3). Nx module-boundary rules for them are already enforced.
+
+## Troubleshooting
+
+- **"Docker is installed but not running".** Start Docker Desktop. On first install, Windows needs a reboot to enable WSL 2.
+- **Browser warns about the API certificate.** Run `dotnet dev-certs https --trust`.
+- **Port 14333, 7180 or 4200 is in use.** Stop the other process, or change the port in `docker-compose.yml` or `server/src/Spacecraft.Api/Properties/launchSettings.json`.
+- **`Connection string 'Default' is not configured`.** Run `./scripts/dev-up.ps1`; it writes user-secrets.
