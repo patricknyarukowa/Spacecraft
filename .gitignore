@@ -1,0 +1,57 @@
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.p12
+*.jks
+*.keystore
+!debug.keystore
+keystore.properties
+secrets.json
+
+# --- Node / Nx / Angular ---
+node_modules/
+dist/
+tmp/
+out-tsc/
+coverage/
+.nx/cache/
+.nx/workspace-data/
+.angular/
+*.tsbuildinfo
+npm-debug.log*
+playwright-report/
+test-results/
+blob-report/
+
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+artifacts/
+
+# --- Android / Capacitor ---
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+apps/mobile/android/app/release/
+apps/mobile/android/capacitor-cordova-android-plugins/
+
+# --- Local runtime data ---
+.data/
+logs/
+*.log

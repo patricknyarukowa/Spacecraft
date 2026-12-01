@@ -1,0 +1,963 @@
+# Spacecraft: Project Plan
+
+> Status: **Phase 0, awaiting approval.** Written 2026-11-30.
+> This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
+
+---
+
+## 1. Vision
+
+You stand in an empty bedroom of the house you just bought. You take six photos on your phone, one per wall plus two corners. That evening, on your laptop, you trace the room: four walls, 3.62 m by 4.10 m, a 2.7 m ceiling, a door on the south wall and a window on the east. The photos sit in a strip beside the plan, each tagged with the wall it shows. Spacecraft extrudes the room into 3D. You place a bed, wardrobe and desk from the catalogue so the model matches the photos, and save it as **"Current state."** Then you duplicate it as **"Proposal A,"** paint the feature wall sage, swap the carpet for oak, and move the bed under the window. Pressing **Compare** shows the two side by side with their cameras moving together. You export a PNG and send it to your partner.
+
+The product should feel like a premium interiors studio. It is quiet and confident, with generous whitespace, editorial serif headings and one muted sage accent. The UI steps back so the user's rooms and paint colours carry the visual weight.
+
+### Guiding principles
+
+1. **The room is the hero.** Chrome is minimal, neutral and collapsible. Colour in the UI is rare, so paint colours read clearly.
+2. **Real dimensions first.** All geometry is in millimetres and set by the user. Photos are references, not sources of truth (ADR-018).
+3. **One geometry contract.** Every reconstruction method produces the same `RoomGeometry`, so the planner never knows where geometry came from.
+4. **Secure by construction.** Deny by default, ownership enforced in the data layer, and nothing from the user is trusted, especially files.
+5. **Shared engine, native shells.** Planner logic is pure TypeScript shared by both apps. Each app keeps platform-appropriate screens (ADR-024).
+6. **Fast on a mid-range phone.** Render on demand, use compressed assets, lazy-load Three.js, and dispose everything.
+
+---
+
+## 2. Architecture overview
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    W["Web app<br/>Angular 22 (zoneless, signals)"]
+    M["Android app<br/>Ionic 9 + Capacitor 8"]
+  end
+  subgraph Platform["Azure (prod) / Docker + local disk (dev)"]
+    API["Spacecraft.Api<br/>ASP.NET Core 10<br/>(also serves the web SPA in prod)"]
+    SQL[("SQL Server 2025 / Azure SQL")]
+    BLOB[("Blob Storage<br/>local disk in dev")]
+    KV["Key Vault<br/>user-secrets in dev"]
+    MAIL["Email: Azure Communication Services<br/>Mailpit in dev"]
+  end
+  HIBP["HIBP range API<br/>(fixed host, allow-listed)"]
+
+  W -- "same origin · Bearer + HttpOnly refresh cookie" --> API
+  M -- "HTTPS · CORS · Bearer + refresh token in body" --> API
+  API --> SQL
+  API --> BLOB
+  API --> KV
+  API --> MAIL
+  API -- "5-char SHA-1 prefix only" --> HIBP
+  W -. "short-lived signed URL" .-> BLOB
+  M -. "short-lived signed URL" .-> BLOB
+```
+
+**Key topology decisions**
+
+- **Same-origin web hosting (ADR-011).** In production the API serves the built Angular app from `wwwroot`. In development the Angular dev server proxies `/api`, `/media` and `/health` to Kestrel. The browser therefore only ever talks to one origin, so the refresh cookie can be `SameSite=Strict`, CSRF uses the standard Angular/ASP.NET Core XSRF pair, and a per-request CSP nonce can be injected into `index.html`.
+- **CORS is only for the Android app.** The allow-list is `https://localhost` and `capacitor://localhost` (reserved for future iOS), and **no credentials are allowed**. Mobile never uses cookies.
+- **Files are never served by path.** Clients receive short-lived signed URLs: an HMAC-signed `/media/...` URL locally, or a user-delegation SAS on Azure (ADR-019).
+
+---
+
+## 3. Repository layout
+
+```
+/apps
+  /web                    Angular web app (landing, auth, dashboard, projects, planner, admin)
+  /web-e2e                Playwright E2E
+  /mobile                 Ionic Angular + Capacitor (Android); /mobile/android is the native project
+/libs
+  /shared
+    /ui                   design tokens (CSS custom properties), base styles, Ionic theme map,
+                          primitives: button, field, card, dialog, sheet, toast, badge, table, empty-state
+    /models               generated API types (openapi-typescript) + RoomGeometry/SceneDocument schema types
+    /data-access          ApiClient, AuthService, TokenStore (web/mobile impls), interceptors, guards
+    /util                 units (mm ⇄ imperial), formatting, ids, small pure helpers
+  /projects/state         headless SignalStores for projects/rooms/photos/designs (shared by both apps)
+  /admin/state            headless stores for the admin console (web only)
+  /planner
+    /engine               framework-agnostic TS: geometry, snapping, collision, command stack, Three.js scene
+    /feature              Angular planner UI: canvas host, toolbars, panels, catalogue, paint, floors, 2D plan
+    /floorplan            Angular 2D floor-plan editor (SVG), photo reference panel
+/server
+  Spacecraft.slnx
+  Directory.Build.props, Directory.Packages.props, global.json, .editorconfig
+  /src
+    Spacecraft.Api              endpoints (feature folders), middleware, DI composition, static SPA hosting
+    Spacecraft.Application      use-case handlers, validators, DTOs, ports (IFileStorage, IImageProcessor…)
+    Spacecraft.Domain           entities, value objects, enums, invariants, geometry/scene schema records
+    Spacecraft.Infrastructure   EF Core, Identity, JWT, storage, Magick.NET pipeline, email, HIBP, jobs
+  /tests
+    Spacecraft.Domain.Tests
+    Spacecraft.Application.Tests
+    Spacecraft.Api.IntegrationTests   WebApplicationFactory + Testcontainers SQL Server
+  /seed                        catalogue GLBs/thumbnails + room templates (processed, open licence)
+  project.json                 Nx wrapper targets: build, test, lint, serve (ADR-006)
+/assets-src                    raw downloaded assets + gltf-transform pipeline script (not shipped)
+/docs                          PLAN, DECISIONS, SECURITY, API, PRODUCTION, ANDROID-RELEASE
+/scripts                       dev-up.ps1, dev-down.ps1, seed-admin.ps1, gen-api-types.ps1,
+                               process-assets.ps1, reset-db.ps1
+/.github                       workflows/ci.yml, dependabot.yml, CODEOWNERS
+docker-compose.yml             sqlserver, azurite (optional profile), mailpit
+ASSETS.md                      licence + attribution for every third-party asset
+```
+
+**Nx module-boundary tags** (enforced by `@nx/enforce-module-boundaries`):
+
+| Tag | May depend on |
+|---|---|
+| `type:app` | anything below |
+| `type:feature` | `state`, `data-access`, `ui`, `engine`, `models`, `util` |
+| `type:state` | `data-access`, `models`, `util` |
+| `type:data-access` | `models`, `util` |
+| `type:engine` | `models`, `util` (**no Angular**) |
+| `type:ui` | `util` |
+| `type:models`, `type:util` | nothing internal |
+| `scope:admin` | only imported by `apps/web` |
+
+This rule set, combined with lazy routes, guarantees Three.js never enters the landing or auth bundles.
+
+---
+
+## 4. Backend design
+
+### 4.1 Layers
+
+| Project | Contains | References |
+|---|---|---|
+| **Domain** | Entities (`Project`, `Room`, `Photo`, `WallTexture`, `Design`, `CatalogueItem`, `RoomTemplate`, `AuditLog`), value objects (`RoomGeometry`, `SceneDocument`, `Dimensions`, `HexColour`), enums, invariants (for example "a room has exactly one current-state design" and "geometry polygon is simple and closed") | nothing |
+| **Application** | One handler class per use case (`CreateProjectHandler`, `UploadPhotoHandler`…), FluentValidation validators, request/response DTOs, ports (`IAppDbContext`, `ICurrentUser`, `IFileStorage`, `IImageProcessor`, `IGlbValidator`, `IEmailSender`, `IBreachedPasswordChecker`, `IAuditLogger`, `IClock`, `IRoomReconstructionProvider`), a small `Result<T>`/`Error` type | Domain |
+| **Infrastructure** | `AppDbContext` (Identity + entities + configurations + migrations), `JwtTokenService`, `RefreshTokenService`, `LocalFileStorage`/`AzureBlobFileStorage`, `MagickImageProcessor`, `GlbValidator`, `SmtpEmailSender`/`AcsEmailSender`, `HibpBreachedPasswordChecker`, background jobs | Application |
+| **Api** | Minimal-API endpoint groups per feature, endpoint filters (validation, antiforgery-when-cookie), exception→ProblemDetails, security headers + CSP nonce middleware, rate-limiter policies, Serilog, OpenAPI + Scalar (dev only), SPA static hosting | Application, Infrastructure (composition only) |
+
+There is no MediatR and no AutoMapper, because both are now commercially licensed (ADR-008). Endpoints inject their handler directly. Mapping is explicit code. Handlers return `Result<T>`, and one helper maps errors to `ProblemDetails`: `NotFound`→404, `Validation`→400, `Conflict`→409, `Forbidden`→403, `PreconditionFailed`→412.
+
+### 4.2 Request pipeline (order matters)
+
+1. `UseForwardedHeaders` (known proxies only, prod)
+2. Exception handler → RFC 9457 ProblemDetails (no stack traces outside Development)
+3. HSTS (prod) + HTTPS redirection
+4. Security headers + CSP nonce generation (§4.8)
+5. Serilog request logging (path template, status and elapsed time only; no query strings for `/media`)
+6. Static assets (SPA, prod) with `MapStaticAssets`
+7. CORS (Capacitor origins, no credentials)
+8. Rate limiter
+9. Authentication (JWT bearer) → `OnTokenValidated` checks the user's status and security stamp (ADR-015)
+10. Authorization: **fallback policy = authenticated full-session user** (deny by default). Public endpoints opt out with `.AllowAnonymous()`. `/api/v1/admin/*` requires the `Admin` policy.
+11. Antiforgery (validated only where the refresh cookie is the credential)
+12. Endpoints → `MapFallbackToFile("index.html")` for SPA routes (prod)
+
+### 4.3 Authentication and sessions
+
+**Identity** runs on `AddIdentityCore<AppUser>()` with Guid keys, roles, PBKDF2 (Identity v3 defaults, 100k+ iterations, HMAC-SHA512), email confirmation required, and unique email. We issue our own tokens rather than using `MapIdentityApi`, because its opaque bearer tokens don't give us rotation-chain reuse detection (ADR-012).
+
+| Token | Details |
+|---|---|
+| **Access token** | JWT, HS256 with a ≥256-bit key from secrets (key-id header to allow rotation). Lifetime 10 min. Claims: `sub`, `jti`, `role`, `sstamp` (hash of the security stamp), `sid` (refresh family id), `iss`, `aud`, `iat`, `nbf`, `exp`. No email or name. Validation covers issuer, audience, lifetime (30 s clock skew), signing key and algorithm pinning. |
+| **Refresh token** | 32 random bytes, base64url, stored as **SHA-256 hash** only. Sliding 14 days, absolute 30 days per family. Rotated on every use (`ReplacedById` chain). **Reuse of a rotated token revokes the entire family**, writes an audit entry and logs a security warning. No grace window (ADR-013). |
+| **Password-change token** | When `MustChangePassword` is set, login returns no session. It returns a 5-minute JWT with `scope=pwd-change`, accepted only by `POST /auth/change-password`. |
+
+**Web flow.** The access token lives only in a signal in memory. The refresh token is a cookie named `__Secure-sc_rt` with `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. At bootstrap the app calls `GET /auth/csrf`, which sets the antiforgery cookie plus a readable `XSRF-TOKEN` cookie, then `POST /auth/refresh` to restore the session silently. Angular's built-in XSRF support sends `X-XSRF-TOKEN`, and the server validates antiforgery on `refresh` and `logout`. Concurrent refreshes across tabs are serialised with the **Web Locks API** so a strict no-grace rotation never logs the user out by accident.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser (Angular)
+  participant A as API
+  participant D as SQL
+  B->>A: POST /api/v1/auth/login {email, password, client:"web"}
+  A->>D: verify password, lockout, status, email confirmed
+  A->>D: insert RefreshToken(hash, familyId)
+  A-->>B: 200 {accessToken, expiresIn, user} + Set-Cookie __Secure-sc_rt (HttpOnly, Strict, Path=/api/v1/auth)
+  Note over B: access token held in memory only
+  B->>A: GET /api/v1/projects (Authorization: Bearer …)
+  A-->>B: 200
+  Note over B: ~60 s before expiry, or on 401
+  B->>A: POST /api/v1/auth/refresh (cookie + X-XSRF-TOKEN)
+  A->>D: find by hash → valid? rotate (revoke old, insert new, ReplacedById)
+  alt token already rotated (reuse)
+    A->>D: revoke whole family + audit
+    A-->>B: 401 (session ended)
+  else ok
+    A-->>B: 200 {accessToken} + new cookie
+  end
+```
+
+**Mobile flow.** Login is sent with `client:"mobile"`, and the response body carries the refresh token. It is stored with `@aparajita/capacitor-secure-storage`, which uses the Android Keystore (never Preferences or localStorage). Refresh sends the token in the body. Because there are no cookies there is no CSRF surface and no CORS credentials.
+
+**Deactivation is effective immediately.** It revokes all refresh tokens and rotates the security stamp. Access tokens carry `sstamp`, and `OnTokenValidated` compares it with the current value through a 30-second memory cache, which is evicted locally on change. Any outstanding access token therefore dies within about 30 s worst case, and immediately on the same instance.
+
+**Lockout.** Identity locks the account after 5 failures. A custom escalation doubles the lockout duration for each consecutive lockout (15 min → 30 → 60…, capped at 24 h) and resets after a successful login. Every auth failure returns the same generic message with similar timing. Unknown emails still run a dummy hash so timing doesn't leak whether an account exists.
+
+**Password policy.** Minimum 12 characters, maximum 128, no composition rules. A custom `IPasswordValidator` checks breaches with the HIBP k-anonymity range API (with `Add-Padding: true`) and falls back to a bundled top-100k list if HIBP is unreachable (ADR-031).
+
+**Admin seeding.** On startup, if `Seed:Admin:Email` and `Seed:Admin:Password` are configured and no active admin exists, the seeder creates the admin with a confirmed email and `MustChangePassword = true`. The step is idempotent. `scripts/seed-admin.ps1` writes the values to user-secrets.
+
+**Admin invariants** (Domain plus a serializable transaction): an admin can't deactivate or demote themselves, and an operation that would leave zero active admins is rejected.
+
+### 4.4 Ownership enforcement (IDOR defence)
+
+- Every user-owned entity carries a denormalised **`OwnerId`** (`Project`, `Room`, `Photo`, `WallTexture`, `Design`), set from the parent when it's created and never from client input.
+- EF Core 10 **named query filters**: `"Owner"` (`e.OwnerId == currentUser.Id`) and `"SoftDelete"` (`DeletedAt == null`). Admin and job code must opt out explicitly with `IgnoreQueryFilters(["Owner"])`, which is easy to grep in review.
+- Handlers still load the parent through the filtered set before creating children, so a foreign `projectId` yields **404, never 403** and doesn't reveal that the resource exists.
+- Integration tests cover every user-owned endpoint with "user B attempts it on user A's resource" and expect 404 with no side effects. Every admin endpoint is tested as a normal user (expect 403) and anonymously (expect 401).
+
+### 4.5 File upload pipeline (photos)
+
+One file per request. The client uploads up to 3 in parallel with progress. Processing is synchronous (ADR-020).
+
+1. **Limits.** The endpoint's request body limit is 16 MB, the file limit is 15 MB, and the multipart section count is limited. The rate limit is 60 uploads/min/user. Consent must be recorded (see §4.10).
+2. **Magic-byte sniff** of the first 32 bytes:
+   - JPEG: `FF D8 FF`
+   - PNG: `89 50 4E 47 0D 0A 1A 0A`
+   - WebP: `RIFF????WEBP`
+   - HEIC/HEIF: `ftyp` with brand `heic|heix|heim|heis|mif1|msf1`
+
+   Extension and Content-Type are ignored except for logging mismatches.
+3. **Malware hook.** `IMalwareScanner.ScanAsync(stream)`. A no-op in dev. The production options (quarantine container + Defender for Storage) are documented in SECURITY.md.
+4. **Ping before decode.** Magick.NET reads only the header for dimensions. The file is rejected if either side is over 12,000 px or the total is over 50 MP (decompression-bomb guard).
+5. **Hardened decode** (ADR-010):
+   - The coder is set **explicitly** from the sniffed type (`MagickReadSettings.Format`), never auto-detected.
+   - A global `policy.xml` allow-lists only the JPEG, PNG, WEBP and HEIC coders.
+   - `ResourceLimits` cap memory, area, width, height and time, and set disk to 0.
+6. **Normalise.** Auto-orient from EXIF, convert to sRGB, **strip all profiles and metadata** (EXIF, GPS, XMP, IPTC) and downscale the long edge to 4096 px.
+7. **Re-encode.** The main image is WebP q82 and the thumbnail is WebP q75 at 480 px long edge. Each output gets a SHA-256 hash.
+8. **Store** under a random key, `users/{ownerId}/photos/{photoId}/{main|thumb}.webp`. The user's filename is never part of a path. The original filename is sanitised (strip path and control characters, NFC, max 100 chars) and kept for display only.
+9. **Persist** the `Photo` row. Write a structured log (user id, detected type, byte size, dimensions, outcome). Rejections are logged with a reason code and no filename.
+
+**Serving.** `GET /photos/{id}` checks ownership through the query filter and returns metadata plus signed URLs with a 5-minute TTL. The `/media/{key}?exp=&sig=` endpoint is anonymous but checks an HMAC-SHA256 signature over (key, variant, exp) with a constant-time compare. It responds with `X-Content-Type-Options: nosniff`, `Content-Disposition: inline; filename*=UTF-8''…`, `Cache-Control: private, max-age=300` and the stored content type. In Azure the URL is a user-delegation SAS with read-only access, a 5-minute expiry and the response headers pinned.
+
+**Admin GLB uploads.** These are capped at 25 MB. Validation checks the `glTF` magic, version 2 and that the declared length matches. The JSON chunk is parsed with `System.Text.Json` (depth-limited), external or `data:` URIs are rejected, and extensions must be on an allow-list (`KHR_draco_mesh_compression`, `KHR_texture_basisu`, `KHR_mesh_quantization`, `EXT_meshopt_compression`, `KHR_materials_*`). Files are served as `model/gltf-binary`. Catalogue assets go to content-hashed keys that are public, read-only and immutable-cached (ADR-019). They contain no personal data and are open-licensed.
+
+**Wall textures (Phase 5).** The user picks the 4 corners of a wall in a photo. The server applies a Magick.NET perspective distort to produce a rectified texture with a 2048 px long-edge cap, stored as a `WallTexture` linked to the photo and room (ADR-034). This is the same pipeline with the same limits, and it never re-reads anything the user supplied beyond the stored, already re-encoded photo.
+
+### 4.6 Storage abstraction
+
+```csharp
+public interface IFileStorage
+{
+    Task PutAsync(string key, Stream content, string contentType, CancellationToken ct);
+    Task<Stream> OpenReadAsync(string key, CancellationToken ct);
+    Task DeleteAsync(string key, CancellationToken ct);
+    Task DeletePrefixAsync(string prefix, CancellationToken ct);
+    Uri GetReadUrl(string key, TimeSpan ttl, string contentType, string? downloadName = null);
+}
+```
+
+- **Local:** a root folder outside the web root (`.data/storage`, git-ignored). Keys are validated against `^[a-z0-9/_\-.]+$` with no `..`, and the resolved path must stay under the root.
+- **Azure:** separate private containers (`user-content`, `catalogue`). Uses managed identity and user-delegation SAS.
+
+### 4.7 Background jobs
+
+These are `BackgroundService` instances with a `PeriodicTimer`. Each run takes a SQL Server application lock (`sp_getapplock`), so only one instance runs a job when the app is scaled out (ADR-021).
+
+| Job | Interval | Work |
+|---|---|---|
+| `StorageDeletionWorker` | 1 min | Drain the `StorageDeletion` outbox (keys and prefixes) with retry and backoff. Guarantees erasure even if storage was down during account deletion. |
+| `OrphanBlobSweeper` | daily | Find blobs with no DB row that are older than 24 h, and delete them. |
+| `SoftDeletePurger` | daily | Hard-delete projects that were soft-deleted more than 30 days ago, and enqueue their blobs. |
+| `TokenCleanup` | daily | Remove refresh tokens that expired or were revoked more than 30 days ago. |
+| `AuditRetention` | daily | Null the IP addresses on audit rows older than 12 months (POPIA minimisation). |
+
+**Account deletion** (`DELETE /account`) requires the current password. In one transaction it deletes the user and cascades to all owned data, writes an audit entry (actor id only), revokes tokens and enqueues `users/{id}/` for prefix deletion. It returns 202.
+
+### 4.8 Security headers and CSP
+
+The CSP is applied to HTML responses. Its nonce is generated per request and injected into `index.html` by replacing the `ngCspNonce="__CSP_NONCE__"` placeholder.
+
+```
+default-src 'self';
+script-src 'self' 'nonce-{n}' 'strict-dynamic' 'wasm-unsafe-eval';   # Draco/Basis WASM decoders
+style-src 'self' 'nonce-{n}';
+img-src 'self' data: blob: https://{storage-host};
+connect-src 'self' blob: https://{storage-host};
+worker-src 'self' blob:;
+font-src 'self';
+object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none';
+upgrade-insecure-requests
+```
+
+All responses also carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin` (except `/media`). The Draco and Basis transcoders are self-hosted from `three/examples/jsm/libs` and copied into the build, so no CDN is involved.
+
+### 4.9 Configuration and secrets
+
+Options classes are validated with `ValidateDataAnnotations().ValidateOnStart()`: `JwtOptions`, `RefreshTokenOptions`, `StorageOptions`, `EmailOptions`, `SeedAdminOptions`, `MediaSigningOptions`, `RateLimitOptions`, `CorsOptions`. In dev they come from `dotnet user-secrets`. In prod they come from App Service settings that reference Key Vault. `appsettings.Example.json` holds placeholders only. Data Protection keys (used by antiforgery) are persisted to Blob and wrapped with a Key Vault key in prod (ADR-030).
+
+### 4.10 Privacy (POPIA)
+
+- **Photo consent** is recorded on the user as `PhotoConsentVersion` and `PhotoConsentAt`. The upload UI shows the notice before the first upload and again whenever the notice version changes. The upload endpoint rejects requests from users without current consent (ADR-037).
+- A privacy notice page (public route) and a storage notice that lists only what is actually used. There are no analytics cookies, so no cookie banner is needed beyond a short notice about the session cookie.
+- Data minimisation: no profile photo, no phone number, IP only in the audit log with 12-month retention, no full names in logs.
+- **Data residency.** The recommended production region is **South Africa North** (documented in PRODUCTION.md).
+
+### 4.11 Logging
+
+Serilog writes to the console in compact JSON (prod) or text (dev), plus a rolling file. A destructuring policy and log filters cover `password`, `token`, `refreshToken`, `authorization`, `cookie` and `email` (emails are logged as a hashed or masked form, `p***@g***.com`). Every log entry carries a `traceId`. The structured events are `AuthLoginSucceeded/Failed/LockedOut`, `RefreshReuseDetected`, `AccessDenied` (403 plus 404 on owned-resource miss, at debug level), `UploadRejected` and `AdminAction`.
+
+---
+
+## 5. Data model
+
+### 5.1 ERD
+
+```mermaid
+erDiagram
+  USER ||--o{ USER_ROLE : has
+  ROLE ||--o{ USER_ROLE : grants
+  USER ||--o{ REFRESH_TOKEN : "signs in with"
+  USER ||--o{ PROJECT : owns
+  PROJECT ||--o{ ROOM : contains
+  ROOM ||--o{ PHOTO : "documented by"
+  ROOM ||--o{ DESIGN : "has versions"
+  ROOM ||--o{ WALL_TEXTURE : has
+  PHOTO ||--o{ WALL_TEXTURE : "source of"
+  ROOM_TEMPLATE |o--o{ ROOM : "created from"
+  REFRESH_TOKEN |o--o| REFRESH_TOKEN : "replaced by"
+  DESIGN |o--o{ DESIGN : "duplicated from"
+
+  USER {
+    uuid Id PK
+    string Email UK
+    string DisplayName
+    string Status "Active|Deactivated"
+    bool MustChangePassword
+    int ConsecutiveLockouts "escalating backoff"
+    int PhotoConsentVersion "nullable"
+    datetimeoffset PhotoConsentAt "nullable"
+    datetimeoffset CreatedAt
+    datetimeoffset LastLoginAt "nullable"
+  }
+  ROLE {
+    uuid Id PK
+    string Name "User|Admin"
+  }
+  USER_ROLE {
+    uuid UserId PK, FK
+    uuid RoleId PK, FK
+  }
+  REFRESH_TOKEN {
+    uuid Id PK
+    uuid UserId FK
+    binary TokenHash UK "SHA-256"
+    uuid FamilyId "rotation chain"
+    string ClientType "web|mobile"
+    string DeviceInfo "UA summary, 200 chars"
+    datetimeoffset CreatedAt
+    datetimeoffset ExpiresAt
+    datetimeoffset FamilyExpiresAt "absolute cap"
+    datetimeoffset RevokedAt "nullable"
+    string RevokedReason "Rotated|Reuse|Logout|Deactivated|PasswordChanged"
+    uuid ReplacedById FK "nullable"
+  }
+  PROJECT {
+    uuid Id PK
+    uuid OwnerId FK
+    string Name
+    string Type "Room|House"
+    string Description
+    string PreferencesJson "recent colours etc."
+    datetimeoffset CreatedAt
+    datetimeoffset UpdatedAt
+    datetimeoffset DeletedAt "soft delete"
+    rowversion RowVersion
+  }
+  ROOM {
+    uuid Id PK
+    uuid ProjectId FK
+    uuid OwnerId "denormalised"
+    string Name
+    int FloorLevel
+    int SortOrder
+    string GeometryJson "RoomGeometry v1"
+    int GeometrySchemaVersion
+    uuid TemplateId FK "nullable"
+    datetimeoffset CreatedAt
+    datetimeoffset UpdatedAt
+    rowversion RowVersion
+  }
+  PHOTO {
+    uuid Id PK
+    uuid RoomId FK
+    uuid OwnerId "denormalised"
+    string StorageKey
+    string ThumbnailKey
+    string OriginalFileName "sanitised, display only"
+    string ContentType "image/webp"
+    long SizeBytes
+    int Width
+    int Height
+    string WallTag "geometry wall id, nullable"
+    binary Sha256
+    datetimeoffset UploadedAt
+  }
+  WALL_TEXTURE {
+    uuid Id PK
+    uuid RoomId FK
+    uuid PhotoId FK
+    uuid OwnerId "denormalised"
+    string StorageKey
+    string CornersJson "4 points, normalised"
+    int Width
+    int Height
+    datetimeoffset CreatedAt
+  }
+  DESIGN {
+    uuid Id PK
+    uuid RoomId FK
+    uuid OwnerId "denormalised"
+    string Name
+    bool IsCurrentState "unique per room (filtered index)"
+    string SceneJson "SceneDocument v1"
+    int SceneSchemaVersion
+    string ThumbnailKey "nullable"
+    uuid DuplicatedFromId FK "nullable"
+    datetimeoffset CreatedAt
+    datetimeoffset UpdatedAt
+    rowversion RowVersion
+  }
+  CATALOGUE_ITEM {
+    uuid Id PK
+    string Name
+    string Category "Bedroom|Living|Kitchen|Bathroom|Office|Decor"
+    int WidthMm
+    int DepthMm
+    int HeightMm
+    decimal MinScale
+    decimal MaxScale
+    string ModelKey "nullable → placeholder box"
+    string ThumbnailKey
+    string VariantsJson
+    string Licence "CC0-1.0|CC-BY-4.0|..."
+    string Attribution
+    string SourceUrl
+    bool IsActive
+    datetimeoffset CreatedAt
+    datetimeoffset UpdatedAt
+    rowversion RowVersion
+  }
+  ROOM_TEMPLATE {
+    uuid Id PK
+    string Name
+    string Description
+    string GeometryJson
+    string ThumbnailKey
+    bool IsBuiltIn
+    bool IsActive
+    datetimeoffset CreatedAt
+    datetimeoffset UpdatedAt
+  }
+  AUDIT_LOG {
+    uuid Id PK
+    uuid ActorUserId "no FK; survives user deletion"
+    string Action "e.g. Admin.User.Deactivate"
+    string TargetType
+    string TargetId
+    string Outcome "Success|Denied|Failed"
+    string IpAddress "nulled after 12 months"
+    string DetailsJson "never secrets"
+    datetimeoffset OccurredAt
+  }
+  STORAGE_DELETION {
+    uuid Id PK
+    string Key
+    bool IsPrefix
+    string Reason
+    int Attempts
+    string LastError
+    datetimeoffset EnqueuedAt
+    datetimeoffset NextAttemptAt
+  }
+```
+
+**Notes**
+
+- All primary keys are **Guid v7** (`Guid.CreateVersion7()`), so they are unguessable for public use but still insert in near order into the clustered index (ADR-016). No integer IDs are exposed anywhere.
+- Identity's standard tables (`AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`) exist but are unused in the MVP. They are ready for Google sign-in and TOTP. `USER_ROLE` is a real many-to-many, so promoting a user to admin later is just a row (future role UI).
+- `Design.SceneJson` references catalogue items **by id without a foreign key**. Retired items keep their rows (`IsActive = false`) so old scenes still render. Hard-deleting a catalogue item is not offered.
+- Cascades: User → Projects → Rooms → Photos, WallTextures and Designs (DB cascade), plus outbox entries for the blobs. Every entity's `CreatedAt` and `UpdatedAt` are set by a `SaveChanges` interceptor using `IClock`.
+- **Optimistic concurrency.** `Room` (geometry) and `Design` (scene) expose `RowVersion` as an `ETag`. Writes require `If-Match` and get **412** on mismatch, which lets the client resolve conflicts between autosave and other devices.
+- Ceiling height lives **inside** `GeometryJson` (single source of truth). The Room DTO surfaces it as a top-level field.
+- Indexes: `(OwnerId, DeletedAt, UpdatedAt DESC)` on Project; `(ProjectId, SortOrder)` on Room; `(RoomId)` on Photo and Design; `(RoomId) WHERE IsCurrentState = 1` unique; `(TokenHash)` unique and `(UserId, FamilyId)` on RefreshToken; `(OccurredAt DESC)` and `(ActorUserId, OccurredAt)` on AuditLog; `(Category, IsActive)` on CatalogueItem.
+
+### 5.2 `RoomGeometry` v1 (the reconstruction contract)
+
+All lengths are **integer millimetres**. Plan coordinates are `x` (east) and `y` (north) in mm, and the polygon describes the **interior face** of the walls (the user's tape-measure dimensions). Walls extrude outward by `thicknessMm`.
+
+```json
+{
+  "schemaVersion": 1,
+  "source": { "provider": "manual", "providerVersion": 1 },
+  "ceilingHeightMm": 2700,
+  "corners": [
+    { "id": "c1", "x": 0,    "y": 0 },
+    { "id": "c2", "x": 3620, "y": 0 },
+    { "id": "c3", "x": 3620, "y": 4100 },
+    { "id": "c4", "x": 0,    "y": 4100 }
+  ],
+  "walls": [
+    { "id": "w1", "from": "c1", "to": "c2", "thicknessMm": 110 },
+    { "id": "w2", "from": "c2", "to": "c3", "thicknessMm": 110 },
+    { "id": "w3", "from": "c3", "to": "c4", "thicknessMm": 110 },
+    { "id": "w4", "from": "c4", "to": "c1", "thicknessMm": 110 }
+  ],
+  "openings": [
+    { "id": "o1", "wallId": "w1", "type": "door",   "offsetMm": 400,  "widthMm": 820,  "heightMm": 2040, "sillMm": 0,
+      "door": { "hinge": "left", "swing": "in" } },
+    { "id": "o2", "wallId": "w2", "type": "window", "offsetMm": 1100, "widthMm": 1500, "heightMm": 1200, "sillMm": 900 }
+  ]
+}
+```
+
+**Validation** runs in both the server's Domain and the engine:
+
+- 3–64 corners
+- the polygon is simple (no self-intersections) and closed by the walls in order, normalised to counter-clockwise
+- wall length ≥ 100 mm
+- ceiling height 1800–6000 mm
+- openings fit within their wall and below the ceiling, and don't overlap each other on the same wall
+- ids are unique, ≤ 16 chars, `[a-z0-9]`
+- the JSON is ≤ 64 KB
+
+`IRoomReconstructionProvider.ReconstructAsync(input) → RoomGeometry` is implemented in the MVP by `ManualReconstructionProvider`, which validates and normalises user-entered geometry. Future providers (depth estimation, ARCore) return the same contract with `source.provider` set and optional per-element `confidence`.
+
+### 5.3 `SceneDocument` v1 (stored in `Design.SceneJson`)
+
+```json
+{
+  "schemaVersion": 1,
+  "finishes": {
+    "wallDefault": { "kind": "paint", "colour": "#F2EEE8", "sheen": "matte" },
+    "walls": {
+      "w2": { "kind": "paint", "colour": "#7A8F7B", "sheen": "satin" },
+      "w3": { "kind": "photo", "wallTextureId": "0193…", "fallbackColour": "#E8E2D9" }
+    },
+    "floor":   { "materialId": "oak-natural", "rotationDeg": 0, "scale": 1.0 },
+    "ceiling": { "colour": "#FFFFFF" }
+  },
+  "items": [
+    { "id": "i1", "catalogueItemId": "0193…", "variantId": "linen",
+      "position": { "x": 1810, "y": 2600, "elevationMm": 0 },
+      "rotationDeg": 90, "dimensionsMm": { "w": 1600, "d": 2100, "h": 1100 }, "locked": false }
+  ],
+  "lighting": { "mode": "day" },
+  "view": { "camera": { "mode": "orbit", "target": [1810, 2050, 1000], "position": [5200, -1800, 4200] } }
+}
+```
+
+**Validation:**
+
+- ≤ 200 items
+- colours are `#RRGGBB`
+- sheen is `matte|satin|gloss` (roughness 0.9 / 0.55 / 0.25)
+- material ids are on the allow-list
+- dimensions fall within the catalogue item's `MinScale`–`MaxScale` of its base size
+- wall ids that no longer exist in the geometry are ignored at render time
+- the JSON is ≤ 256 KB
+
+The server validates structure and bounds. Positional rules (inside walls, overlaps) are UX warnings computed client-side and are not rejected.
+
+Both schemas ship as C# records in Domain and TS types in `libs/shared/models`. A shared set of JSON fixtures in `/server/tests/fixtures/schemas` is consumed by **both** test suites, so the two implementations can't drift. Each `schemaVersion` bump adds a migrator `vN → vN+1` on both sides.
+
+---
+
+## 6. API surface (`/api/v1`)
+
+Conventions:
+- JSON is camelCase. Errors use ProblemDetails (RFC 9457) with an `errors` map for validation and a `traceId`.
+- List endpoints return `{ items, page, pageSize, totalCount }`, with `pageSize` capped at 100.
+- The `sort` parameter takes allow-listed field names only.
+- Rows marked **Anon** are public. Everything else needs a full-session user unless marked **Admin**.
+- RL means rate limited.
+
+| Method & route | Auth | Notes |
+|---|---|---|
+| `GET /health/live`, `GET /health/ready` | Anon | Outside `/api`. `ready` checks SQL. Body is `{status}` only. |
+| **Auth** `/auth` | | |
+| `GET /auth/csrf` | Anon | Issues antiforgery cookie and readable `XSRF-TOKEN` (web). |
+| `POST /auth/register` | Anon, RL | Always 202 with a generic message. Sends the confirmation email, or a "you already have an account" email if the address exists, so the response doesn't enumerate accounts. |
+| `POST /auth/confirm-email` | Anon | `{userId, token}` |
+| `POST /auth/resend-confirmation` | Anon, RL | Always 202. |
+| `POST /auth/login` | Anon, RL | `{email, password, client}` → session, or `{passwordChangeRequired, changeToken}`. |
+| `POST /auth/refresh` | Anon (cookie+XSRF / body) | Rotation with reuse detection. |
+| `POST /auth/logout` | Anon (cookie+XSRF / body) | Revokes the current family. Idempotent. |
+| `POST /auth/forgot-password` | Anon, RL | Always 202. |
+| `POST /auth/reset-password` | Anon, RL | `{email, token, newPassword}`. Revokes all sessions. |
+| `POST /auth/change-password` | User or `pwd-change` scope | Revokes the user's other sessions and audits the change. |
+| **Account** `/account` | | |
+| `GET /account` / `PUT /account` | User | Profile (display name). |
+| `POST /account/photo-consent` | User | `{version}` |
+| `POST /account/logout-everywhere` | User | Revokes all families. |
+| `DELETE /account` | User, RL | `{password}` → 202. Full erasure (§4.7). |
+| **Projects** | | |
+| `GET /projects` | User | `search`, `type`, `sort`, `page`, `pageSize` |
+| `POST /projects` | User | |
+| `GET / PUT / DELETE /projects/{id}` | Owner | DELETE is soft. |
+| `PUT /projects/{id}/preferences` | Owner | Recent colours (max 16). |
+| **Rooms** | | |
+| `GET /projects/{projectId}/rooms` · `POST …` | Owner | POST takes an optional `templateId`, otherwise a 3×4 m rectangle. |
+| `PUT /projects/{projectId}/rooms/order` | Owner | |
+| `GET / PATCH / DELETE /rooms/{id}` | Owner | PATCH: name, floor level. |
+| `PUT /rooms/{id}/geometry` | Owner | `If-Match` required. Goes through `IRoomReconstructionProvider`. |
+| **Photos** | | |
+| `GET /rooms/{roomId}/photos` · `POST …` | Owner, RL | Multipart, single file, consent required. |
+| `GET / PATCH / DELETE /photos/{id}` | Owner | PATCH: `wallTag`. GET returns signed URLs. |
+| `POST /photos/{id}/wall-textures` | Owner, RL | `{wallId, corners[4]}` → `WallTexture`. |
+| `GET /rooms/{roomId}/wall-textures` · `DELETE /wall-textures/{id}` | Owner | |
+| `GET /media/{**key}?v=&exp=&sig=` | Signed (Anon) | Local storage only. |
+| **Designs** | | |
+| `GET /rooms/{roomId}/designs` · `POST …` | Owner | POST `{name, from: "blank"\|"current"\|designId}` |
+| `GET /designs/{id}` | Owner | Returns an `ETag`. |
+| `PATCH / DELETE /designs/{id}` | Owner | The current-state design can't be deleted. |
+| `PUT /designs/{id}/scene` | Owner | `If-Match` required (autosave target). |
+| `POST /designs/{id}/duplicate` | Owner | |
+| `PUT /designs/{id}/thumbnail` | Owner, RL | PNG/WebP render through the image pipeline. |
+| **Catalogue (read)** | | |
+| `GET /catalogue/items` | User | `category`, `search`, `maxWidthMm`, `maxDepthMm`, paging |
+| `GET /catalogue/items/{id}` | User | |
+| `GET /room-templates` | User | |
+| **Admin** `/admin` | Admin | Every mutation is audited. |
+| `GET /admin/users` | Admin | `search` (name/email), `status`, `role`, `sort` (name, email, createdAt, lastLoginAt), paging |
+| `GET /admin/users/{id}` | Admin | |
+| `POST /admin/users/{id}/deactivate` · `…/activate` | Admin | Self-protection and last-admin checks. |
+| `POST /admin/users/{id}/password-reset-email` | Admin, RL | Option A. |
+| `POST /admin/users/{id}/temporary-password` | Admin, RL | Option B: `{temporaryPassword}` policy-checked, sets `MustChangePassword`, revokes sessions. The password never appears in a response or log. |
+| `GET /admin/audit-logs` | Admin | `actor`, `action`, `targetType`, `from`, `to`, paging |
+| `GET / POST /admin/catalogue/items` · `PUT /admin/catalogue/items/{id}` | Admin | |
+| `PUT /admin/catalogue/items/{id}/model` · `…/thumbnail` | Admin, RL | GLB / image pipeline. |
+| `POST /admin/catalogue/items/{id}/retire` · `…/restore` | Admin | |
+| `GET / POST /admin/room-templates` · `PUT …/{id}` · `PUT …/{id}/thumbnail` · `POST …/{id}/retire` · `…/restore` | Admin | |
+
+**Initial rate limits.** These are configurable. Partitions are by IP for anonymous endpoints and by user id when authenticated.
+- login: 10/min/IP and 5/min per normalised email
+- register: 5/h/IP
+- forgot and resend: 3/h/IP+email
+- uploads: 60/min/user
+- account delete: 3/h/user
+- default authenticated: 300/min/user
+
+The OpenAPI document is generated at build time (`Microsoft.Extensions.ApiDescription.Server`) and turned into TS types (`openapi-typescript`) by `scripts/gen-api-types.ps1`. The output is committed, and CI fails on drift (ADR-023). Scalar UI is available at `/scalar` in Development only.
+
+---
+
+## 7. Frontend design
+
+### 7.1 Apps
+
+| | **Web** (`apps/web`) | **Mobile** (`apps/mobile`) |
+|---|---|---|
+| Shell | Plain Angular + `libs/shared/ui` + Angular CDK | Ionic 9 (`ion-*`), themed from the same tokens |
+| Screens | Landing, auth, dashboard, project, room, floor-plan editor, planner, compare, account, privacy, admin console | Auth, projects, project, room (camera/gallery), floor-plan editor, planner, compare, account, privacy |
+| Shared | `projects/state`, `shared/data-access`, `shared/models`, `planner/*`, `shared/ui` tokens | same |
+| Auth storage | Access token in memory, refresh token in HttpOnly cookie | Access token in memory, refresh token in Keystore secure storage |
+| Admin | Yes (lazy, `scope:admin`) | No (ADR-024) |
+
+Both apps use standalone components, signals, `OnPush` everywhere and **zoneless change detection** (Angular's default). Ionic's zoneless compatibility is verified in Phase 1, with `provideZoneChangeDetection` as a documented fallback for the mobile app only.
+
+### 7.2 State and data access
+
+- **`ApiClient`**: thin typed wrappers over `HttpClient`, using the generated types.
+- **Interceptors** (functional):
+  - `authInterceptor` attaches the bearer token to `/api` only.
+  - `refreshInterceptor` handles a 401 with a single-flight refresh, then retries once.
+  - `problemDetailsInterceptor` normalises errors.
+  - Antiforgery uses Angular's built-in `withXsrfConfiguration`.
+- **`TokenStore`** is an injection token with two implementations: `WebTokenStore` (memory + cookie refresh + Web Locks) and `MobileTokenStore` (memory + secure storage).
+- **Guards:** `authGuard`, `guestGuard`, `adminGuard` (the server is still the authority, so the guard is cosmetic) and `passwordChangeGuard`.
+- **Stores:** `@ngrx/signals` SignalStores in `libs/projects/state` (projects, rooms, photos, designs) hold the lists, loading and error state and optimistic updates. Views are dumb.
+- **Autosave:** the planner writes `PUT /designs/{id}/scene` 2 s after the last change and on route leave or `visibilitychange`, sending `If-Match`. A 412 opens a dialog: "This design changed elsewhere — reload theirs / keep mine (overwrite)". The save state shown in the top bar is *Saved · Saving… · Offline — retrying · Conflict*.
+
+### 7.3 Routing and bundle budgets
+
+```
+/                      landing (eager, tiny)
+/privacy               static
+/auth/*                lazy: login, register, check-email, confirm, forgot, reset, change-password
+/app                   lazy shell (authGuard)
+  /projects            dashboard
+  /projects/:id        project / house view
+  /rooms/:id           room: photos, designs
+  /rooms/:id/plan      floor-plan editor        ← lazy, loads planner/floorplan
+  /designs/:id         planner                  ← lazy, loads planner/feature + three
+  /compare?a=&b=       compare                  ← lazy, same chunk as planner
+  /account             profile, password, sessions, delete
+/admin                 lazy (adminGuard, scope:admin): users, audit log, catalogue, templates
+```
+
+`angular.json` budgets: initial bundle ≤ 250 kB gzip (warn) / 350 kB (error). A CI check asserts that no initial chunk contains `three`.
+
+### 7.4 Design system (`libs/shared/ui`)
+
+Tokens are CSS custom properties. They are semantic, so dark mode is just an override block.
+
+| Token | Value | Use |
+|---|---|---|
+| `--sc-color-bg` | `#FAF8F5` | page background |
+| `--sc-color-surface` | `#FFFFFF` | cards, panels |
+| `--sc-color-surface-sunken` | `#F3F0EB` | inputs, table stripes |
+| `--sc-color-border` | `#E6E1D9` | 1px borders |
+| `--sc-color-border-strong` | `#D3CCC1` | dividers, input borders |
+| `--sc-color-text` | `#1E1E1E` | body text (≈15.7:1 on bg) |
+| `--sc-color-text-muted` | `#6B655D` | secondary text (≈5.4:1 on bg) |
+| `--sc-color-accent` | `#7A8F7B` | sage: decorative, large text, icons (≈3.3:1, non-text only) |
+| `--sc-color-accent-strong` | `#4F6250` | primary buttons, links, focus ring (≈6.2:1 on bg, 6.6:1 under white text) |
+| `--sc-color-accent-soft` | `#E7ECE6` | selected rows, chips |
+| `--sc-color-danger` / `-warning` / `-success` | muted earthy tones, each ≥ 4.5:1 | status badges |
+| `--sc-radius-sm/md/lg/pill` | 8 / 12 / 16 / 999 px | |
+| `--sc-shadow-sm/md` | soft, warm-tinted, low-opacity | |
+| `--sc-space-*` | 4 px base scale (4…96) | |
+| `--sc-font-display` | Fraunces Variable (opsz, SOFT axes) | headings |
+| `--sc-font-sans` | Inter Variable | UI, body |
+| Type scale | 56/64, 40/48, 32/40, 24/32, 18/28, 16/26, 14/22, 12/18 | relaxed line heights |
+| `--sc-motion-fast/base/slow` | 150 / 200 / 250 ms, `cubic-bezier(0.2, 0.8, 0.2, 1)` | 0 ms under `prefers-reduced-motion` |
+| Breakpoints | 360 / 600 / 900 / 1200 / 1600 | |
+
+Fonts are self-hosted through `@fontsource-variable/*` (OFL) and bundled. Icons come from **Lucide** (ISC) via `@lucide/angular` at 1.5 px stroke. `ionic-theme.scss` maps `--ion-color-primary*`, `--ion-background-color`, `--ion-text-color`, `--ion-font-family`, `--ion-border-color` and the other Ionic variables to the tokens, so the two apps read as one product. Accessible primitives (dialog, menu, listbox and focus trap) are built on the Angular CDK. Angular Material and Tailwind are not used (ADR-025).
+
+### 7.5 Planner engine (`libs/planner/engine`, framework-agnostic)
+
+```mermaid
+flowchart TB
+  subgraph Doc["Document model (pure TS, immutable)"]
+    G["RoomGeometry"] --> SD["SceneDocument"]
+    CS["CommandStack<br/>do / undo / redo / merge"] --> SD
+  end
+  subgraph Logic["Pure logic (unit-tested in Node)"]
+    GEO["geometry: polygon, offsets, openings"]
+    SNAP["snapping: grid, 90°/45°, wall-flush, 15° rotate"]
+    COL["collision: OBB SAT + containment"]
+    MEAS["measure: nearest-wall distances"]
+    UNITS["units: mm ⇄ m / ft-in"]
+  end
+  subgraph View3D["Three.js view"]
+    HOST["SceneHost: renderer, render-on-demand loop, resize, dispose registry"]
+    RB["RoomBuilder: floor, ceiling, walls (ExtrudeGeometry with opening holes)"]
+    FM["FurnitureManager: GLTF + Draco + KTX2 loaders, model cache, placeholder boxes"]
+    MAT["MaterialLibrary: paint sheens, floor PBR sets, photo wall textures"]
+    CTRL["Controls: orbit · first-person (WASD / joystick) · top-down"]
+    PICK["Picking + gizmos: raycast, drag on floor plane, rotate handle"]
+  end
+  subgraph View2D["SVG plan view (Angular, libs/planner/floorplan)"]
+    PLAN["walls, openings, dimensions, furniture footprints"]
+  end
+  SD -- "reconcile by id" --> View3D
+  SD -- "reconcile by id" --> View2D
+  View3D -- "user intent → commands" --> CS
+  View2D -- "user intent → commands" --> CS
+```
+
+- **A single source of truth.** Every edit is a `Command` applied to the immutable `SceneDocument`. Both the 3D and SVG views *reconcile* from the document, diffing by item id much as React does. That gives undo and redo for free and keeps 2D and 3D in sync. Continuous drags merge into one command, so undo returns the item to where the drag started.
+- **Geometry:**
+  - Each wall is a 2D shape in wall-local coordinates with its openings as holes, extruded by the wall thickness. There is no CSG dependency.
+  - The floor and ceiling are `ShapeGeometry` from the polygon.
+  - Units are **1 Three.js unit = 1 m** (mm ÷ 1000 at the boundary).
+- **Placement:**
+  - Dragging raycasts onto the floor plane.
+  - Footprints are oriented bounding boxes. Separating-axis tests flag overlap (warning outline, not blocking).
+  - Polygon containment keeps items inside, clamping to the nearest valid point.
+  - Within 150 mm of a wall, the item snaps flush and aligns to the wall's angle.
+  - While dragging, the view shows live distances to the nearest wall on each side.
+- **Rendering performance:**
+  - Render on demand: frames run only on change or while controls are active. Walkthrough runs a continuous loop.
+  - `setPixelRatio(min(dpr, 2))`, with adaptive DPR on mobile if frame time exceeds 33 ms.
+  - One shadow-casting directional light (PCF soft; 1024 px map on mobile, 2048 px on desktop) plus a small Poly Haven HDRI as the environment.
+  - Repeated items share geometry and materials (instancing only where it measurably helps).
+  - GLBs are Draco/meshopt-compressed with KTX2 textures.
+  - Every created GPU resource registers with a disposer.
+- **2D:** all plan rendering is SVG, both the floor-plan editor and the planner's top-down plan. It gives crisp lines and dimension labels, simple hit-testing and accessible markup, and stays fast at ≤ 30 items.
+- **Compare:** one `WebGLRenderer` with two scissor viewports and linked cameras (toggle mode swaps documents in a single viewport). This avoids running two WebGL contexts on phones.
+- **Export:** renders an offscreen frame at 2× and calls `canvas.toBlob('image/png')`. The web app downloads it. The mobile app uses Filesystem plus the share sheet.
+- **Touch:**
+  - One finger orbits, or drags the selected item.
+  - Pinch zooms and two fingers pan.
+  - A rotate handle appears on the selected item.
+  - A virtual joystick drives walkthrough.
+
+### 7.6 Floor-plan editor (`libs/planner/floorplan`)
+
+- SVG canvas with pan and zoom, a grid (100 mm minor, 1 m major) and snapping to the grid and to 90°/45° angles.
+- Interactions:
+  - Click or tap to place corners.
+  - Drag corners or walls.
+  - Click a wall's dimension label to type an exact length; the room adjusts by moving the next corner.
+  - Toggle between metric and imperial.
+- Start from templates (rectangle, L-shape and admin templates).
+- Openings palette: door, window and open passage, dragged onto walls, with an inspector for width, height and sill.
+- Photo reference panel (a side strip, or a bottom sheet on mobile): enlarge a photo, tag it with a wall by clicking the wall, and create a wall texture with a 4-corner picker.
+- Inline validation messages (self-intersection, opening too wide) before saving.
+- A 3D preview pane extrudes the room live.
+
+---
+
+## 8. Screen list
+
+**Public:** Landing (hero render, value proposition, *Capture → Model → Redesign*, personas, footer) · Privacy notice · 404.
+
+**Auth:** Login · Register · Check your email · Confirm email (result) · Forgot password · Reset password · Forced password change.
+
+**App:**
+
+| Screen | Content |
+|---|---|
+| Dashboard | Masonry grid of project cards (thumbnail = latest design render), search, filter (Room/House), prominent *New project* |
+| New project | Dialog with name, type and description |
+| Project / House | Header, rooms grouped by floor level (cards with thumbnail, photo count, design count), add room (from template), reorder |
+| Room | Tabs: **Photos** (gallery, drag-and-drop upload, camera on mobile, wall tags, consent notice), **Model** (open floor-plan editor), **Designs** (cards; Current state pinned, duplicate, rename, delete, compare) |
+| Floor-plan editor | See §7.6 |
+| Planner | Slim top bar (name, undo/redo, view switcher Orbit/Walk/Plan, day/evening, save state, export). Collapsible left panel: Catalogue · Paint · Floors · Ceiling. Contextual right panel: selected item (dimensions, rotation, variant, lock, duplicate, delete). Bottom sheet on mobile. |
+| Compare | Two designs side by side (or toggle), linked cameras, design pickers |
+| Account | Profile · Change password · Sign out everywhere · Delete account (typed confirmation + password) |
+
+**Admin (web):** Users (data-dense table, search, status/role filters, sortable columns, pagination, row actions: activate/deactivate, send reset email, set temporary password, all through confirm dialogs) · Audit log (filterable table, expandable details) · Catalogue (table + edit drawer with GLB/thumbnail upload, 3D preview, licence fields, retire/restore) · Room templates (list + editor reusing the floor-plan editor).
+
+---
+
+## 9. Testing strategy
+
+| Layer | Tooling | What |
+|---|---|---|
+| Domain | xUnit v3 + AwesomeAssertions | Invariants, geometry validation, scene validation, admin rules, schema migrators. Shared JSON fixtures. |
+| Application | xUnit v3 + NSubstitute | Handlers with fakes, validators, refresh rotation and reuse logic, lockout escalation. **≥ 80 % line coverage gate** (Domain + Application). |
+| API integration | `WebApplicationFactory` + Testcontainers SQL Server 2025 (one container per assembly, Respawn between tests) | Every endpoint: happy path, validation, **401/403/404 matrix**, **IDOR (user B → user A)**, **vertical escalation (user → admin)**, upload pipeline with crafted files (polyglots, wrong magic, oversized dimensions, EXIF GPS stripped, SVG/MVG rejected), refresh reuse, cookie flags, security headers, rate limits. |
+| Frontend unit | Vitest (Angular's runner) | Services, interceptors (single-flight refresh), guards, stores, **engine**: geometry, snapping, OBB collision, containment, command stack, unit conversion, schema validators against the shared fixtures. |
+| Component | Vitest + Angular testing utilities | Auth forms, dashboard, admin users table, planner toolbar keyboard operation. |
+| E2E | Playwright (Chromium + mobile viewport 360×800) | register → confirm (Mailpit API) → create project → add room → place furniture → paint wall → save → reload shows same scene. Admin: deactivate user → user can't log in; temporary password → forced change. Axe accessibility scan on key pages. |
+| Mobile | Manual checklist + `assembleDebug` in CI | Camera/gallery upload, secure storage, back button, touch gestures. |
+
+---
+
+## 10. Tooling and CI
+
+- **Exact pins everywhere.**
+  - npm: `save-exact=true` in `.npmrc`, `package-lock.json` committed, CI runs `npm ci`.
+  - NuGet: Central Package Management (`Directory.Packages.props`), `RestorePackagesWithLockFile`, CI runs `--locked-mode`.
+  - `global.json` pins the SDK and `.nvmrc` pins Node.
+- **Backend quality.** `TreatWarningsAsErrors`, `AnalysisLevel=latest-recommended`, nullable enabled, `NuGetAudit` set to error on moderate or higher, and `dotnet format --verify-no-changes`.
+- **Frontend quality.** ESLint 10 (flat config) + angular-eslint + typescript-eslint, Prettier, Nx module boundaries, and a custom lint rule banning `bypassSecurityTrust*` and `innerHTML` bindings without review.
+- **GitHub Actions** (`ci.yml`) runs on PRs and on main:
+  1. `secrets`: gitleaks over the full history.
+  2. `frontend`: `npm ci`, `nx affected -t lint test build`, bundle-budget and "no three in initial chunk" check, `npm audit --audit-level=high`.
+  3. `backend`: restore `--locked-mode`, `dotnet format` check, build `-warnaserror`, tests with coverage gate (Testcontainers on the Ubuntu runner), and `dotnet list package --vulnerable --include-transitive`, failing on High or Critical.
+  4. `api-types`: regenerate the OpenAPI document and TS types, and fail on diff.
+  5. `e2e`: SQL service container + API + built web, then Playwright. Traces are uploaded on failure.
+  6. `android`: `cap sync` + Gradle `assembleDebug` (JDK 21).
+- **Dependabot** covers npm, NuGet, GitHub Actions, Gradle and Docker, grouped weekly. Third-party actions are pinned by commit SHA.
+- **Local scripts (PowerShell):**
+  - `dev-up.ps1` starts the containers, waits for SQL health, applies migrations, seeds the admin and catalogue, then starts the API and web.
+  - `dev-down.ps1` and `reset-db.ps1` stop the environment and reset the database.
+  - `seed-admin.ps1` prompts for credentials and writes them to user-secrets.
+  - `gen-api-types.ps1` regenerates the API types.
+  - `process-assets.ps1` runs gltf-transform with Draco and KTX2.
+
+---
+
+## 11. Pinned versions (checked 2026-11-30)
+
+| Area | Package / tool | Version | Note |
+|---|---|---|---|
+| Runtime | .NET SDK / runtime | **10.0.404 / 10.0.15** | LTS. .NET 11.0.0 (STS) is out but not LTS (ADR-002). |
+| | Node.js | **26.13.1** | Active LTS "Lithium" (ADR-003). npm bundled. |
+| | JDK | 21 (Temurin) | Required by Capacitor 8 / AGP |
+| Frontend | Angular (core, cli, build, cdk) | **22.3.0** | |
+| | TypeScript | **6.0.3** | Angular 22 requires `>=6.0 <6.1`. TS 7.0.2 is incompatible (ADR-004). |
+| | Nx (+ @nx/angular, @nx/playwright, @nx/eslint) | **24.1.0** | Supports Angular `<23` |
+| | Ionic (`@ionic/angular`) / ionicons | **9.0.14** / **8.1.1** | |
+| | Capacitor core / cli / android | **8.3.7** | 9.0.0 released today. Plugins not yet aligned (ADR-005). |
+| | @capacitor/camera · filesystem · app · keyboard · status-bar · splash-screen | 8.2.7 · 8.1.6 · 8.1.2 · 8.0.6 · 8.0.4 · 8.0.2 | |
+| | @aparajita/capacitor-secure-storage | **8.0.1** | Keystore-backed |
+| | three / @types/three | **0.187.0** | |
+| | @ngrx/signals | **22.0.1** | |
+| | rxjs | 7.8.2 | |
+| | @lucide/angular | 1.84.0 | ISC. The legacy `lucide-angular` caps at Angular 21. |
+| | @fontsource-variable/fraunces, /inter | 5.3.0 | OFL |
+| | vitest / jsdom | **5.1.2** / 31.0.1 | |
+| | @playwright/test | **1.65.1** | |
+| | eslint / angular-eslint / typescript-eslint / prettier | 10.16.0 / 22.8.0 / 8.74.0 / 3.10.1 | |
+| | openapi-typescript | 7.13.0 | |
+| | @gltf-transform/cli | 4.5.1 | asset pipeline (dev only) |
+| Backend | Microsoft.AspNetCore.* / EF Core (SqlServer, Design) / Identity.EFCore / JwtBearer / OpenApi / Mvc.Testing / ApiDescription.Server / HealthChecks.EFCore | **10.0.15** | aligned to LTS runtime |
+| | Scalar.AspNetCore | 3.4.0 | dev only |
+| | Serilog.AspNetCore / Serilog.Settings.Configuration / Serilog.Sinks.File | 11.0.0 / 11.0.0 / 7.0.0 | 11.x targets net10.0 |
+| | FluentValidation (+ DI extensions) | 12.2.0 | |
+| | Magick.NET-Q8-AnyCPU | **15.1.1** | Apache-2.0, HEIC capable (ADR-010) |
+| | Azure.Storage.Blobs / Azure.Identity | 12.30.2 / 1.21.0 | |
+| | Azure.Extensions.AspNetCore.DataProtection.Blobs / .Keys | 1.5.5 / 1.6.5 | |
+| | MailKit / Azure.Communication.Email | 5.0.0 / 1.1.0 | |
+| Tests | xunit.v3 / xunit.runner.visualstudio / Microsoft.NET.Test.Sdk | 4.0.3 / 4.0.1 / 18.12.0 | |
+| | AwesomeAssertions | **9.6.0** | Apache-2.0 fork of FluentAssertions 7 (ADR-009) |
+| | Testcontainers.MsSql / Testcontainers.XunitV3 | 4.17.0 | |
+| | NSubstitute / Respawn / coverlet.collector | 6.2.0 / 7.0.0 / 10.1.1 | |
+| Containers | SQL Server | `mcr.microsoft.com/mssql/server:2025-CU9-GDR1-ubuntu-24.04` | Developer edition locally |
+| | Azurite | `mcr.microsoft.com/azure-storage/azurite:3.38.0` | optional profile |
+| | Mailpit | `axllent/mailpit:v1.34.1` | dev SMTP + UI |
+| CI tools | gitleaks | 8.30.1 | |
+| Assets | KTX-Software (`toktx`) | 4.4.2 | only for `process-assets.ps1` |
+
+Versions are re-checked at the start of each phase. Patch bumps arrive through Dependabot, and minor or major bumps get an ADR entry.
+
+---
+
+## 12. Phase checklist
+
+Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and a stop for approval.
+
+- [x] **Phase 0: Plan.** This document, DECISIONS.md, pinned versions.
+- [ ] **Phase 1: Foundations.**
+  - [ ] Prerequisites verified (§13). `docker-compose.yml` with SQL Server, Mailpit and Azurite (profile).
+  - [ ] .NET solution (4 projects + 3 test projects), CPM, lock files, analyzers, `global.json`, Serilog, ProblemDetails, security headers, health checks.
+  - [ ] EF Core `AppDbContext` with Identity schema and the first migration. Integration test harness (Testcontainers + Respawn).
+  - [ ] Nx workspace, `apps/web`, `apps/mobile` (Capacitor Android platform added), the libs skeleton with tags and boundaries.
+  - [ ] `libs/shared/ui`: tokens, fonts, base styles, Ionic theme map, base layout (header/footer/shell), button/field/card primitives.
+  - [ ] Health wired end to end: the web footer status dot and the mobile about screen call `/health/ready` through the proxy or CORS.
+  - [ ] Dev proxy, CSP nonce injection, SPA hosting from the API (prod config).
+  - [ ] CI pipeline (all jobs green), Dependabot, `scripts/dev-up.ps1` and `dev-down.ps1`, README, SECURITY.md skeleton, ASSETS.md.
+- [ ] **Phase 2: Auth & accounts.** Identity configuration, JWT and refresh rotation with reuse detection, every auth endpoint, password policy and HIBP, lockout escalation, rate limits, antiforgery, security-stamp revocation, admin seeding, web and mobile token stores, interceptors and guards, auth screens on both apps, account screens and delete-account erasure, email templates (Mailpit). Full auth test suite (unit + integration + E2E login).
+- [ ] **Phase 3: Admin console.** Users table (search, sort, paginate), activate and deactivate with invariants, reset email, temporary password with forced change, audit log writer and viewer, catalogue and template CRUD with secure GLB and image uploads, storage abstraction (local + Azure) with signed URLs. Vertical-escalation tests. Admin E2E.
+- [ ] **Phase 4: Projects, rooms & photos.** CRUD with ownership filters, soft delete, the full photo upload pipeline (Magick.NET hardening, magic bytes, limits, strip, re-encode, thumbnails), consent flow, web drag-and-drop upload, mobile camera and gallery, gallery with wall tagging, storage-deletion outbox and jobs. IDOR test matrix.
+- [ ] **Phase 5: Room modelling.** RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.
+- [ ] **Phase 6: Planner.** Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
+- [ ] **Phase 7: Designs & export.** Multiple designs, duplicate, rename, delete, compare (side-by-side and toggle), PNG export (web download, mobile share), design thumbnails, house overview by floor.
+- [ ] **Phase 8: Hardening & release.** OWASP Top 10 / ASVS L2 review against SECURITY.md with fixes, dependency and header re-audit, performance pass on a real mid-range Android device, WCAG 2.2 AA pass (axe + manual keyboard), signed release build guide, PRODUCTION.md (App Service, Azure SQL, Blob, Key Vault, managed identity, Defender for Storage, region), admin TOTP 2FA (stretch).
+
+---
+
+## 13. Prerequisites, risks and open questions
+
+### Prerequisites on this machine (found during Phase 0)
+
+| Item | Found | Needed |
+|---|---|---|
+| .NET SDK | 10.0.402, 10.0.403 | **10.0.404** (pinned in `global.json`) |
+| Node.js | 24.22.1 | **26.13.1 LTS** (24 is in maintenance; Angular 22 supports both) |
+| Docker Desktop | **not installed / not on PATH** | Needed for SQL Server, Mailpit and Testcontainers (Phase 1) |
+| Android SDK | `ANDROID_HOME` not set | Android Studio + SDK for the Capacitor 8 targets (Phase 1) |
+| JDK | Temurin 21.0.12 ✓ | 21 |
+| Git identity | `user.name` / `user.email` not configured | Needed before the first commit |
+
+### Risks
+
+| Risk | Mitigation |
+|---|---|
+| **Realistic CC0 furniture is scarce.** Kenney and Quaternius models are stylised and can clash with the premium aesthetic. | Prefer Poly Haven models for hero items, use a consistent neutral re-material pass in the asset pipeline, and give placeholder boxes a refined look (soft-edged, labelled) rather than an obviously unfinished one. |
+| WebGL performance on low-end Android WebViews | Render on demand, adaptive DPR, KTX2, a texture size cap on mobile, and a test on a real device in Phase 6 (not only Phase 8) |
+| Ionic 9 + Angular 22 zoneless compatibility | Verify in Phase 1. Fallback is zone-based change detection in the mobile app only. |
+| Capacitor 9 just shipped | Stay on 8.3.x. Reassess in Phase 8 once secure storage and camera support 9. |
+| HEIC decoding relies on libheif/libde265 inside Magick.NET native binaries (HEVC patent and LGPL questions) | Server-side SaaS use only, never distributed. Noted for legal review. HEIC can be disabled by configuration without code changes. |
+| Strict refresh rotation (no grace) may log users out after a dropped network response | Accepted as a security trade-off. The client retries with backoff before giving up, and the UI explains "session ended". Revisit with real telemetry. |
+| ImageMagick's history of CVEs | Explicit coder, policy allow-list, resource limits, Dependabot on Magick.NET, and re-encoding before storage. Raw input is never served. |
+
+### Decisions taken that you may want to override at review
+
+Each is recorded as an ADR with its rationale. Changing any of them now is cheap.
+
+1. **Minimal APIs** (feature endpoint groups) instead of MVC controllers (ADR-007).
+2. **Sage `#7A8F7B`** as the single accent, plus `#4F6250` for text-level contrast (ADR-025).
+3. **API serves the SPA** in production for same-origin cookies and CSP (ADR-011).
+4. **Capacitor 8.3.7**, not 9.0.0 (ADR-005).
+5. **AwesomeAssertions** instead of FluentAssertions, which is commercially licensed since v8 (ADR-009). CLAUDE.md has been updated.
+6. **Magick.NET** instead of ImageSharp, for HEIC support and licensing (ADR-010). CLAUDE.md has been updated.
+7. **Admin console is web-only**. The mobile app has no admin screens (ADR-024).
+
+---
+
+## 14. Future (document only)
+
+Depth-estimation reconstruction (`DepthEstimationProvider`, server-side Depth Anything), ARCore measurement (`ArCoreMeasurementProvider` via a Capacitor plugin), automatic furniture detection in photos, iOS build (Capacitor platform code is already isolated, and `capacitor://localhost` is reserved in CORS), multi-room house-plan stitching, view-only share links for clients, Google sign-in (Identity external logins), role-management UI (the roles table already supports it), furniture shopping links, dark mode (the tokens are ready), static prerendering of the landing page.

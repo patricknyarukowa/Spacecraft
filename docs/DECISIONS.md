@@ -1,0 +1,255 @@
+# Architecture Decision Log
+
+Short ADR-style entries. Each records **Context → Decision → Consequences**. Newest decisions are appended at the end. Superseded entries stay in place, marked *Superseded by ADR-nnn*.
+
+Status values: **Accepted** (in force) · **Proposed** (awaiting owner review) · **Superseded**.
+
+All Phase 0 entries are **Proposed** until the plan is approved. After that they become Accepted.
+
+---
+
+### ADR-001: Keep an ADR log
+- **Context:** CLAUDE.md asks for best-practice defaults to be chosen autonomously and recorded.
+- **Decision:** Record every non-trivial choice here, one short entry each. When a decision changes something CLAUDE.md describes, update CLAUDE.md in the same commit.
+- **Consequences:** The reviewer can audit why something is the way it is without reading code.
+
+### ADR-002: .NET 10 LTS, not .NET 11
+- **Context:** .NET 11.0.0 (STS, 18-month support) shipped in November 2026. .NET 10 is the current LTS (patch 10.0.15, SDK 10.0.404). The brief says to prefer LTS.
+- **Decision:** Target `net10.0`. Pin the SDK with `global.json` (`10.0.404`, `rollForward: latestPatch`). Pin Microsoft.* packages to 10.0.x even when 11.0.0 exists.
+- **Consequences:** Support runs to November 2028. Third-party packages must still support `net10.0`, which all chosen ones do.
+
+### ADR-003: Node.js 26 LTS, npm, exact pins
+- **Context:** Node 26 entered Active LTS in October 2026 (26.13.1). Node 24 is in maintenance. Angular 22 supports `^24.15 || >=26`.
+- **Decision:** Pin Node 26.13.1 in `.nvmrc` and `engines`. Use npm (bundled, no extra tooling on Windows) with `save-exact=true` and a committed `package-lock.json`. CI runs `npm ci`.
+- **Consequences:** The dev machine needs Node 26 installed (it currently has 24.22.1).
+
+### ADR-004: TypeScript 6.0.x, not 7.0
+- **Context:** TypeScript 7.0.2 (the native port) is the npm `latest`, but `@angular/compiler-cli@22.3.0` requires `typescript >=6.0 <6.1`.
+- **Decision:** Pin TypeScript 6.0.3.
+- **Consequences:** Move to TS 7 when Angular supports it (expected with Angular 23).
+
+### ADR-005: Capacitor 8.3.x rather than 9.0.0
+- **Context:** Capacitor 9.0.0 was published on 2026-11-30, the day of planning, with no patch releases yet. The Keystore secure-storage plugin we depend on (`@aparajita/capacitor-secure-storage@8.0.1`) is built and tested against Capacitor 8. A major Capacitor bump usually needs plugin, Gradle and AGP alignment.
+- **Decision:** Use Capacitor 8.3.7 (latest 8.x) with matching 8.x official plugins. Reassess in Phase 8, or earlier if plugin support for 9 lands.
+- **Consequences:** We are one major version behind for a while. Upgrading later is a contained change (`npx cap migrate`).
+
+### ADR-006: Nx for the frontend; .NET solution under `/server`, wrapped by Nx targets
+- **Context:** Web and mobile must share libraries. The backend has its own mature tooling.
+- **Decision:**
+  - The Nx 24 workspace sits at the repo root and holds `apps/*` and `libs/*`.
+  - The .NET solution lives at `server/Spacecraft.slnx` (the new XML solution format, default in .NET 10).
+  - `server/project.json` exposes `build`, `test`, `lint` and `serve` as `nx:run-commands`, so `nx affected` and `nx run-many` cover the whole repo.
+  - We don't use an Nx .NET plugin.
+- **Consequences:** Developers can use plain `dotnet` commands or Nx. There is no coupling to a third-party plugin's release cadence.
+
+### ADR-007: Minimal APIs with feature endpoint groups; deny-by-default fallback policy
+- **Context:** The brief allows "controllers/endpoints". Minimal APIs are the current ASP.NET Core default, with first-class OpenAPI, endpoint filters, typed results and lower overhead.
+- **Decision:**
+  - Each feature has a static `MapXxxEndpoints(this IEndpointRouteBuilder)` in its own folder, under `/api/v1/<feature>` route groups.
+  - `AuthorizationOptions.FallbackPolicy` requires an authenticated **full-session** user, so every endpoint is protected unless it explicitly calls `.AllowAnonymous()`.
+  - The admin group calls `.RequireAuthorization("Admin")`.
+  - FluentValidation runs through a generic endpoint filter.
+  - An integration test enumerates all endpoints and asserts each one is either anonymous by an explicit allow-list or protected.
+- **Consequences:** It is hard to accidentally ship an unprotected endpoint. Developers coming from controllers will need a short orientation, so the README covers it.
+
+### ADR-008: Pragmatic clean architecture without MediatR or AutoMapper
+- **Context:** MediatR (v13+) and AutoMapper (v15+) moved to commercial licences in 2025. They also add indirection that makes a security review harder.
+- **Decision:**
+  - Use four projects (Domain, Application, Infrastructure, Api).
+  - Write one handler class per use case and inject it directly into its endpoint. Handlers are registered by an assembly scan in a DI extension method.
+  - Map explicitly in code. Handlers return a small in-house `Result<T>`.
+  - `IAppDbContext` (exposing `DbSet<T>`) lives in Application, a deliberate pragmatic shortcut instead of repositories.
+- **Consequences:** No licence exposure. Control flow can be read top to bottom. Pipeline behaviours such as validation and logging live in endpoint filters instead.
+
+### ADR-009: AwesomeAssertions instead of FluentAssertions
+- **Context:** The brief names FluentAssertions. FluentAssertions v8+ requires a paid Xceed licence for commercial use. AwesomeAssertions is the Apache-2.0 community fork with an API-compatible surface.
+- **Decision:** Use AwesomeAssertions 9.6.0. CLAUDE.md's testing row is updated accordingly.
+- **Consequences:** Same developer experience, no licence risk. Switching back is a namespace change.
+
+### ADR-010: Magick.NET for image processing, hardened
+- **Context:** The brief requires decoding JPEG/PNG/WebP/HEIC, stripping metadata and re-encoding. ImageSharp (named as an example) cannot decode HEIC, and v3+ uses the Six Labors Split Licence (commercial above a revenue threshold). SkiaSharp lacks portable HEIC decoding. Magick.NET (Apache-2.0) bundles libheif and supports every required format, plus the perspective distort needed for wall textures.
+- **Decision:** Use Magick.NET-Q8-AnyCPU 15.1.1, hardened as follows:
+  - The format is set explicitly from our own magic-byte sniff, never auto-detected.
+  - A custom `policy.xml` allows only the JPEG/PNG/WEBP/HEIC coders.
+  - `ResourceLimits` cap memory, area, width, height and time, and set disk to 0.
+  - We ping before decoding to check dimensions.
+  - All profiles are stripped, then the image is re-encoded to WebP.
+- **Consequences:** ImageMagick has a large CVE history, which we mitigate with the measures above plus Dependabot. Native binaries add about 30 MB to the deployment. HEIC can be turned off through configuration.
+
+### ADR-011: Same-origin web hosting; CORS only for the Android app
+- **Context:** The refresh cookie must be `HttpOnly; Secure; SameSite=Strict`, CSRF-protected, with a nonce-based CSP. These are simplest and strongest when the SPA and API share an origin.
+- **Decision:**
+  - **Production:** ASP.NET Core serves the Angular build from `wwwroot`, using `MapStaticAssets` and an SPA fallback. A middleware injects a per-request CSP nonce into `index.html` through Angular's `ngCspNonce` placeholder.
+  - **Development:** the Angular dev server proxies `/api`, `/media` and `/health` to Kestrel.
+  - **CORS:** allows only `https://localhost` (Capacitor Android) and `capacitor://localhost` (future iOS), with `AllowCredentials` **off**.
+- **Consequences:** One App Service hosts both. A CDN in front (Front Door) can be added later without changing the origin model.
+
+### ADR-012: Our own JWT issuance on ASP.NET Core Identity, not `MapIdentityApi`
+- **Context:** `MapIdentityApi` issues opaque, Data-Protection-based bearer tokens and gives no control over refresh rotation chains, reuse detection, device metadata or the forced-password-change flow.
+- **Decision:** Use `AddIdentityCore<AppUser>` with roles, `SignInManager` for password checks and lockout, and Identity token providers for email confirmation and reset. Issue our own **JWT access tokens** (HS256, ≥256-bit key from secrets, `kid` for rotation, 10-minute lifetime) and opaque **refresh tokens**.
+- **Consequences:** More code to own and test. That code is covered by the auth test suite and documented in SECURITY.md.
+
+### ADR-013: Refresh tokens: hashed, rotated, family reuse detection, no grace window
+- **Context:** The brief requires rotation with reuse detection.
+- **Decision:**
+  - Tokens are 32 random bytes, and only their SHA-256 is stored. A plain hash suffices because the entropy is high.
+  - Each use rotates the token: the old one is marked revoked and points to its successor.
+  - Presenting a revoked or rotated token revokes the **whole family**, writes an audit entry and logs `RefreshReuseDetected`.
+  - Expiry is sliding at 14 days, with a 30-day absolute cap per family.
+  - There is **no reuse grace window**. Instead, the web client serialises refreshes across tabs with the Web Locks API.
+- **Consequences:** Maximum detection strength. A dropped response after a successful rotation logs that one device out, which is an accepted trade-off.
+
+### ADR-014: CSRF protection on cookie-authenticated endpoints via ASP.NET Core Antiforgery + Angular XSRF
+- **Context:** Only `/auth/refresh` and `/auth/logout` accept an ambient credential (the cookie). Bearer-authenticated endpoints are not CSRF-prone.
+- **Decision:** `GET /auth/csrf` issues the antiforgery cookie and a JS-readable `XSRF-TOKEN` cookie. Angular's built-in `withXsrfConfiguration` sends `X-XSRF-TOKEN`, and the server validates it whenever the refresh token came from a cookie. Defence in depth: `SameSite=Strict`, cookie `Path=/api/v1/auth`, and an Origin header check against the app origin.
+- **Consequences:** Uses framework-maintained primitives rather than a hand-rolled scheme. Mobile, which sends the token in the body, is unaffected.
+
+### ADR-015: Near-immediate access-token revocation through a security-stamp claim
+- **Context:** Deactivating a user or changing a password must take effect "immediately", but JWTs are stateless for their 10-minute life.
+- **Decision:** Access tokens carry `sstamp`, a hash of Identity's SecurityStamp. `JwtBearerEvents.OnTokenValidated` compares it with the user's current stamp and status through `IMemoryCache` with a 30-second TTL, evicted locally on change. Deactivation, password change and reset all rotate the stamp and revoke refresh families.
+- **Consequences:** Worst-case revocation is about 30 s across instances and instant on the same instance. Cost is one cached lookup per request.
+
+### ADR-016: Guid v7 primary keys
+- **Context:** The brief requires GUIDs as public IDs. Random v4 GUIDs fragment clustered indexes.
+- **Decision:** Every entity key is `Guid.CreateVersion7()`, generated in the application, so one key serves as both the internal and public identifier.
+- **Consequences:** IDs are unguessable (74 random bits) and insert in near order. They reveal creation time to the millisecond, which is acceptable for this domain.
+
+### ADR-017: Ownership via denormalised `OwnerId`, EF Core named query filters, and 404 on foreign resources
+- **Context:** IDOR is the primary horizontal risk.
+- **Decision:**
+  - Every user-owned entity stores `OwnerId`, copied from its parent on create and never bound from input.
+  - EF Core 10 named filters, `Owner` and `SoftDelete`, apply automatically, so admin and job code must opt out explicitly, and visibly, with `IgnoreQueryFilters(["Owner"])`.
+  - Requests for resources the caller doesn't own return 404.
+  - An IDOR test matrix covers every owned endpoint.
+- **Consequences:** Defence in depth: a handler that forgets a check still can't read foreign rows. Filters also make the indexes simple, since every owned table has an `OwnerId` index.
+
+### ADR-018: Geometry and scenes as versioned JSON in integer millimetres
+- **Context:** Room geometry and scenes are documents edited as a whole, read by the client and versioned for migration.
+- **Decision:**
+  - `Room.GeometryJson` holds `RoomGeometry` v1 and `Design.SceneJson` holds `SceneDocument` v1. Both carry `schemaVersion`, are size-capped and are validated server-side.
+  - All lengths are integer millimetres, and the floor polygon describes the **interior face** of the walls, matching what users measure.
+  - Three.js uses metres internally and converts at the boundary.
+  - Ceiling height lives in the geometry JSON as the single source of truth.
+  - A shared JSON fixture set is tested by both the C# and TS implementations.
+- **Consequences:** No floating-point drift in saved data. Migration means "load → migrate vN→vN+1 → validate". SQL can't query inside scenes, which no MVP feature needs.
+
+### ADR-019: File access via short-lived signed URLs; catalogue assets are public and immutable
+- **Context:** `<img>` tags and Three.js loaders can't attach a bearer token held in memory. Photos are personal information.
+- **Decision:**
+  - The metadata endpoint, after its ownership check, returns 5-minute read URLs. Locally these are HMAC-SHA256-signed `/media/{key}?v=&exp=&sig=` URLs, checked with a constant-time compare. On Azure they are user-delegation SAS URLs with read-only access and pinned `Content-Type` and `Content-Disposition`.
+  - Catalogue models and thumbnails, which are open-licensed and contain no personal data, are stored under content-hashed keys and served publicly with `Cache-Control: immutable`.
+- **Consequences:** Same code path for dev and prod. A leaked photo URL is useful for 5 minutes at most.
+
+### ADR-020: Synchronous upload processing, one file per request, WebP output
+- **Context:** Upload volumes in the MVP are modest, and asynchronous pipelines add queues and status polling.
+- **Decision:**
+  - Process each photo inside its request, within Magick resource limits and a concurrency limiter (`SemaphoreSlim`, size equal to the CPU count).
+  - The client sends one file per request, three in parallel.
+  - Output a main image (WebP, 4096 px long edge) and a thumbnail (WebP, 480 px).
+- **Consequences:** Simple and immediately consistent. Moving to a quarantine container with an async worker later (for Defender scanning) is isolated behind `IMalwareScanner` and the upload handler.
+
+### ADR-021: Background jobs with `BackgroundService` and SQL app locks; a storage-deletion outbox
+- **Context:** POPIA erasure must still complete if blob storage is briefly unavailable, and jobs must not run twice when the app is scaled out.
+- **Decision:** Use hosted `BackgroundService` workers with `PeriodicTimer`. Each run takes `sp_getapplock` (raw SQL, parameterised and commented). Blob deletions are written to a `StorageDeletion` outbox table in the same transaction as the DB delete, then drained with retry. We don't use Hangfire or Quartz.
+- **Consequences:** Few dependencies. No job dashboard, so job outcomes are logged and the health check reports outbox backlog.
+
+### ADR-022: URL-prefix API versioning (`/api/v1`)
+- **Context:** Installed Android apps lag behind server deploys.
+- **Decision:** Use a route-group prefix `/api/v1`, without the Asp.Versioning package. Breaking changes go to `/api/v2`, which runs alongside v1 during a deprecation window.
+- **Consequences:** Cheap now, with an upgrade path later.
+
+### ADR-023: Generated TypeScript API types from OpenAPI
+- **Context:** DTOs must stay in sync between C# and TS.
+- **Decision:** Generate the OpenAPI document at build time with `Microsoft.Extensions.ApiDescription.Server`. `openapi-typescript` turns it into `libs/shared/models/src/api.generated.ts`, types only with no runtime. The output is committed, and CI regenerates it and fails on diff. Angular services stay hand-written thin wrappers.
+- **Consequences:** Type drift fails the build, and the generator adds no runtime dependency.
+
+### ADR-024: Shared headless state, per-app views; admin console is web-only
+- **Context:** Ionic components look native on Android, while the web app needs an editorial custom look. Sharing visual components across both compromises each.
+- **Decision:**
+  - Share `models`, `data-access`, headless `*/state` SignalStores, the planner engine and the planner and floor-plan features, which are built with plain Angular and shared/ui and work inside an Ionic page.
+  - Auth, dashboard and room screens get separate thin views per app.
+  - The admin console is web-only.
+- **Consequences:** Some view duplication (auth, project lists). Each app feels right on its platform, and the expensive parts (planner, state) are written once.
+
+### ADR-025: Styling: CSS-custom-property tokens, SCSS, Angular CDK; sage accent; Fraunces + Inter; Lucide
+- **Context:** The brief asks for a premium editorial look, one accent token, and self-hosted OFL fonts.
+- **Decision:**
+  - Tokens are semantic CSS custom properties in `libs/shared/ui`, also mapped onto Ionic variables.
+  - Component styles are SCSS. The Angular CDK provides accessible primitives. No Angular Material, no Tailwind.
+  - The accent is **sage `#7A8F7B`**, chosen over terracotta because it competes less with warm paint colours. At about 3.3:1 on the background it is used for non-text only, with **`#4F6250`** for buttons, links and focus (≥ 6:1).
+  - Fonts are Fraunces Variable and Inter Variable through `@fontsource-variable`, bundled with no CDN.
+  - Icons are Lucide (ISC) via `@lucide/angular` (the legacy `lucide-angular` caps at Angular 21).
+- **Consequences:** The design system stays small and fully owned. Dark mode becomes a token override.
+
+### ADR-026: Signals and `@ngrx/signals`; zoneless; a command-pattern planner document
+- **Context:** Angular 22 defaults to zoneless and signals. The planner needs undo and redo, plus synchronised 2D and 3D views.
+- **Decision:**
+  - Feature state uses `@ngrx/signals` SignalStores.
+  - The planner keeps an immutable `SceneDocument` changed only through `Command`s on a `CommandStack` with merge support. The 3D and SVG views reconcile from the document by id.
+  - Both apps run zoneless. If Ionic 9 has problems, the mobile app alone falls back to zone-based change detection.
+- **Consequences:** Undo and redo cover everything, and the engine logic is testable without a browser.
+
+### ADR-027: SVG for all 2D, Three.js render-on-demand for 3D, and walls built without CSG
+- **Context:** 2D editing needs crisp dimension labels and simple hit-testing. Mobile needs to conserve battery.
+- **Decision:**
+  - The floor-plan editor and the planner's plan view are SVG.
+  - Three.js renders only when something changes, except in walkthrough.
+  - Each wall is a 2D shape with its openings as holes, extruded by the wall thickness, so no CSG library is needed.
+  - Compare mode uses one renderer with two scissor viewports.
+- **Consequences:** Fewer dependencies. Curved walls are out of scope for v1.
+
+### ADR-028: Email via MailKit + Mailpit in dev, Azure Communication Services in prod
+- **Decision:** `IEmailSender` has two implementations: `SmtpEmailSender` (MailKit, pointing at the Mailpit container in dev, whose API is also used by E2E tests) and `AcsEmailSender` (Azure Communication Services Email). Templates are plain HTML plus text, with no secrets in them, only links to time-limited, single-use tokens.
+- **Consequences:** Stays Azure-native. Real email can be exercised locally through the Mailpit UI.
+
+### ADR-029: Migrations: auto-apply in dev only; EF migration bundles in prod
+- **Decision:** In Development, `dev-up.ps1` and the API apply pending migrations at startup. In Production, CI builds an `efbundle` artefact and the deploy pipeline runs it with a dedicated migration identity. The app never migrates itself in prod.
+- **Consequences:** The production app's database identity needs only data permissions, not DDL.
+
+### ADR-030: Data Protection keys in Blob, wrapped by Key Vault (prod)
+- **Context:** Antiforgery and Identity tokens use Data Protection, and keys must be shared across instances and survive restarts.
+- **Decision:** In prod, call `PersistKeysToAzureBlobStorage` + `ProtectKeysWithAzureKeyVault` through managed identity. In dev, use the default local key ring.
+- **Consequences:** Scale-out works, and keys stay encrypted at rest.
+
+### ADR-031: Breached-password check through the HIBP range API, with a bundled fallback
+- **Context:** The brief requires checking against a breached-password list.
+- **Decision:**
+  - A custom `IPasswordValidator` SHA-1-hashes the candidate and sends only the 5-character prefix to `api.pwnedpasswords.com/range/{prefix}` with `Add-Padding: true`, a 2-second timeout and a typed `HttpClient` fixed to that host.
+  - If the call fails, it falls back to a bundled top-100k breached list. It fails open only after that check.
+  - This is a fixed, allow-listed outbound host, so it stays within the A10 SSRF rule.
+- **Consequences:** The password never leaves the server, and only an anonymised prefix does.
+
+### ADR-032: Test stack: xUnit v3, Testcontainers, Respawn, Vitest, Playwright
+- **Decision:**
+  - The API integration tests share one SQL Server 2025 container per test assembly (Testcontainers xUnit v3 fixture) and reset with Respawn between tests.
+  - Frontend unit and component tests use Vitest through Angular's `@angular/build:unit-test`.
+  - E2E uses Playwright via `@nx/playwright`.
+  - Coverage comes from coverlet, gated at ≥ 80 % for Domain + Application.
+- **Consequences:** Real SQL Server behaviour (filters, rowversion, cascades) is tested, not an in-memory fake. Docker is required to run the integration tests.
+
+### ADR-033: Central Package Management, lock files and NuGetAudit
+- **Decision:** `Directory.Packages.props` holds exact versions, and `RestorePackagesWithLockFile=true`. CI restores with `--locked-mode`. `NuGetAudit` is on with `NuGetAuditMode=all`, and warnings at moderate or above fail the build. CI also runs `dotnet list package --vulnerable --include-transitive`.
+- **Consequences:** Builds are reproducible, and vulnerable dependencies block the build.
+
+### ADR-034: Photo wall textures through 4-corner perspective rectification on the server
+- **Context:** A plain rectangular crop of a photo taken at an angle looks skewed when applied to a wall.
+- **Decision:** The user marks the wall's 4 corners on a stored photo. The server applies Magick.NET `Distort(Perspective)` to produce a rectified texture (2048 px long-edge cap) saved as a `WallTexture`. The input is the already re-encoded stored image, never new user bytes.
+- **Consequences:** A noticeably more convincing "current state" model. A rectangle crop is just the degenerate case.
+
+### ADR-035: Paint palettes and floor materials ship as static frontend assets
+- **Decision:** Curated palettes (JSON) and floor PBR material sets (KTX2 textures from ambientCG and Poly Haven, CC0) are bundled with the planner chunk and referenced by allow-listed ids in `SceneDocument`. They are not stored in the database or admin-managed in the MVP.
+- **Consequences:** Less admin scope. Adding a material requires a release. Admin-managed materials are a possible future item.
+
+### ADR-036: The admin temporary password is never echoed
+- **Decision:** The admin enters a temporary password or generates one in the browser (`crypto.getRandomValues`). The server validates it against the full policy, including the breach check, stores only the hash, sets `MustChangePassword`, rotates the security stamp and revokes all sessions. The password never appears in any response, log or audit detail.
+- **Consequences:** The admin must pass the password to the user out of band. The UI says so, and recommends Option A (the reset email) as the default.
+
+### ADR-037: Photo consent recorded per user per notice version
+- **Context:** POPIA treats room photos as personal information, so consent must be clear and provable.
+- **Decision:** `User.PhotoConsentVersion` and `PhotoConsentAt` are set by `POST /account/photo-consent`. The upload endpoint rejects users whose consent version is older than the current privacy-notice version. The UI shows the notice before the first upload and again after any version bump.
+- **Consequences:** No per-photo consent noise. Consent is auditable and can be re-requested when the notice changes.
+
+### ADR-038: Escalating account lockout
+- **Context:** The brief asks for lockout "with backoff". Identity's lockout is a fixed duration.
+- **Decision:** Identity locks after 5 failures. `User.ConsecutiveLockouts` doubles the next lockout duration (15 min → 30 → 60…, capped at 24 h) and resets on successful login. Combined with per-IP and per-email rate limits.
+- **Consequences:** Online guessing becomes impractical. The rate limits and the 24-hour cap keep the lockout-DoS risk bounded.
