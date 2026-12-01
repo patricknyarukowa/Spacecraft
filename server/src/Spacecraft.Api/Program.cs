@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Reflection;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -12,6 +14,16 @@ using Spacecraft.Infrastructure;
 using Spacecraft.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
+{
+    // Build-time OpenAPI generation (scripts/gen-api-types.ps1) starts the host without secrets.
+    // An ephemeral random key satisfies startup validation; it is never persisted or used to sign anything.
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+    });
+}
 
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
 

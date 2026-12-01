@@ -25,6 +25,7 @@ public static class HealthEndpoints
             .WithSummary("Liveness: the process is up.");
 
         group.MapGet("/ready", GetReadiness)
+            .Produces<HealthResponse>(StatusCodes.Status503ServiceUnavailable)
             .WithName("GetReadiness")
             .WithSummary("Readiness: the API can serve requests (database reachable).");
 
