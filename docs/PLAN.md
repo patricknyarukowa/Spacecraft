@@ -236,12 +236,15 @@ One file per request. The client uploads up to 3 in parallel with progress. Proc
 public interface IFileStorage
 {
     Task PutAsync(string key, Stream content, string contentType, CancellationToken ct);
-    Task<Stream> OpenReadAsync(string key, CancellationToken ct);
-    Task DeleteAsync(string key, CancellationToken ct);
-    Task DeletePrefixAsync(string prefix, CancellationToken ct);
-    Uri GetReadUrl(string key, TimeSpan ttl, string contentType, string? downloadName = null);
+    Task<StoredFile?> OpenReadAsync(string key, CancellationToken ct);      // null when missing
+    Task DeleteAsync(string key, CancellationToken ct);                     // idempotent
+    Task<int> DeletePrefixAsync(string prefix, CancellationToken ct);
+    Task<string> GetReadUrlAsync(string key, TimeSpan lifetime, CancellationToken ct); // private: signed / SAS
+    string GetPublicUrl(string key);                                         // public: /media/{key} (ADR-063)
 }
 ```
+
+As built in Phase 3. Read URLs are async because user-delegation SAS needs a delegation key (ADR-062).
 
 - **Local:** a root folder outside the web root (`.data/storage`, git-ignored). Keys are validated against `^[a-z0-9/_\-.]+$` with no `..`, and the resolved path must stay under the root.
 - **Azure:** separate private containers (`user-content`, `catalogue`). Uses managed identity and user-delegation SAS.
@@ -911,7 +914,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Health wired end to end: the web footer status badge and the mobile home screen call `/health/ready` through the proxy or CORS.
   - [x] Dev proxy, CSP nonce injection, SPA hosting from the API (prod config).
   - [x] CI pipeline (written; runs on first push to GitHub), Dependabot, `scripts/dev-up.ps1` and `dev-down.ps1`, README, SECURITY.md skeleton, ASSETS.md.
-- [x] **Phase 2: Auth & accounts.** (awaiting approval)
+- [x] **Phase 2: Auth & accounts.** (approved 2026-12-02)
   - [x] Identity on `AddIdentityCore` (PBKDF2 210k iterations, unique email, confirmation required); escalating lockout; HIBP range check with bundled fallback; generic errors with dummy hashing.
   - [x] JWT access tokens (10 min) bound to the security stamp; refresh-token families with rotation, channel binding, atomic reuse detection (ADR-013, ADR-052); forced-password-change scoped token.
   - [x] Every auth and account endpoint, rate limits, Origin + antiforgery on cookie endpoints, background email outbox with templates (Mailpit in dev), audit entries for sensitive actions, admin seeding from secrets (`scripts/seed-admin.ps1`), delete-account erasure with storage-deletion outbox.
@@ -919,8 +922,15 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Web auth and account screens; mobile auth and account screens (Ionic) with Keystore storage.
   - [x] Tests: 169 server (Domain 100%, Application 98.6% coverage), 52 data-access, 13 UI, 24 web, 19 mobile, 30 Playwright E2E against real SQL Server, Mailpit and HIBP.
   - [ ] Gap: no emulator or device on the dev machine, so the Keystore adapter and the zoneless Ionic app are verified in unit tests, a browser preview against the real API, and a successful `assembleDebug`, but not on Android itself.
-- [ ] **Phase 3: Admin console.** Users table (search, sort, paginate), activate and deactivate with invariants, reset email, temporary password with forced change, audit log writer and viewer, catalogue and template CRUD with secure GLB and image uploads, storage abstraction (local + Azure) with signed URLs. Vertical-escalation tests. Admin E2E.
-- [ ] **Phase 4: Projects, rooms & photos.** CRUD with ownership filters, soft delete, the full photo upload pipeline (Magick.NET hardening, magic bytes, limits, strip, re-encode, thumbnails), consent flow, web drag-and-drop upload, mobile camera and gallery, gallery with wall tagging, storage-deletion outbox and jobs. IDOR test matrix.
+- [x] **Phase 3: Admin console.** (awaiting approval)
+  - [x] Domain: `RoomGeometry` v1 with validation and normalisation, parametric `RoomShapes`, catalogue items and room templates (four built-ins seeded read-only), storage keys and the deletion outbox entity.
+  - [x] Admin API: users (search, filter, sort, page; deactivate and activate with self-protection and a serializable last-admin check; reset email; temporary password with forced change), audit log with filters, catalogue and template CRUD with `If-Match` concurrency, retire and restore, uploads. Rate limits for uploads and admin password actions.
+  - [x] Files: hardened Magick.NET image pipeline (ADR-010), `GlbInspector`, `IMalwareScanner` hook, `IFileStorage` (local + Azure Blob with user-delegation SAS), `/media` endpoint with HMAC-signed private URLs, deletion outbox worker (ADR-062, ADR-063, ADR-064).
+  - [x] Web admin console: users, audit log, catalogue list and editor (GLB and thumbnail uploads), template list and parametric editor with a live plan preview. `libs/admin/state` (SignalStores), shared dialog, pagination and table styles.
+  - [x] Fixes found by the Phase 3 E2E run: lost-update race in sign-in bookkeeping and lockout counting (overlapping sign-ins returned 500; parallel wrong guesses escaped lockout; ADR-066), fonts hidden by `/media` (ADR-067), a reset-email crash in the users table, phone overflow on table pages.
+  - [x] Tests: 356 server (Domain 94.3%, Application 95.9% coverage; including Azurite storage tests and a route-discovered vertical-escalation matrix), 52 data-access, 32 util, 20 UI, 25 admin-state, 43 web, 19 mobile, 45 Playwright E2E (two consecutive green runs).
+  - [ ] Gap: the admin console is web-only, as planned (ADR-024). The 3D template preview waits for the Phase 6 engine (ADR-061).
+- [ ] **Phase 4: Projects, rooms & photos.** CRUD with ownership filters, soft delete, room photos through the Phase 3 upload pipeline (consent, private keys, signed URLs, thumbnails), web drag-and-drop upload, mobile camera and gallery, gallery with wall tagging, orphan sweeper and the remaining jobs. IDOR test matrix.
 - [ ] **Phase 5: Room modelling.** RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.
 - [ ] **Phase 6: Planner.** Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
 - [ ] **Phase 7: Designs & export.** Multiple designs, duplicate, rename, delete, compare (side-by-side and toggle), PNG export (web download, mobile share), design thumbnails, house overview by floor.

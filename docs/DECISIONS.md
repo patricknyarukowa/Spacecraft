@@ -366,3 +366,54 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** The debug Android build reaches the host at `http://10.0.2.2:5180` (cleartext allowed for that host in debug builds only). `UseHttpsRedirection` redirected every request, and browsers refuse redirected CORS preflights, so the debug app could never reach the API. The Phase 2 mobile smoke test found this.
 - **Decision:** `UseHttpsRedirection` and HSTS apply outside Development only. Development CORS also allows `http://localhost:8100` (`nx serve mobile`).
 - **Consequences:** Production behaviour is unchanged. App Service also enforces HTTPS-only (Phase 8 guide).
+
+### ADR-061: Parametric room-template editor; 3D preview in Phase 6
+- **Context:** Admins need to author room templates in Phase 3, but the full floor-plan editor and the Three.js engine arrive in Phases 5 and 6.
+- **Decision:** The admin template editor builds geometry from parameters: a shape (rectangle, L-shape), overall width and depth, an L cut-out, ceiling height, and doors and windows by wall, offset and size. A live 2D SVG plan preview is included. The same shape rules live in `Spacecraft.Domain.Geometry.RoomShapes` (server, authoritative) and `@spacecraft/admin/state` `room-shapes.ts` (client, for instant feedback). A template whose stored geometry is not an exact rebuild of a known shape opens as "custom" and only its metadata can be edited. The four built-in templates are seeded with EF `HasData` and are read-only (duplicate to change them).
+- **Consequences:** No 3D preview until Phase 6. The client helpers move to the planner libraries in Phase 5, when the free-form editor replaces the parameter form for custom shapes.
+
+### ADR-062: Storage-deletion outbox in Phase 3; signing-key checks
+- **Decision:**
+  - Replacing a catalogue model or thumbnail, or a template thumbnail, writes the old key to a `StorageDeletion` outbox row in the same transaction as the database change. A hosted `StorageDeletionWorker` (default interval 30 s, `Storage:DeletionWorkerIntervalSeconds`, 0 disables it) deletes the blobs with retries. This was planned for Phase 4 with account deletion, but Phase 3 already replaces files.
+  - Read URLs are produced asynchronously (`IFileStorage.GetReadUrlAsync`), because user-delegation SAS needs a delegation key from Azure.
+  - `Storage:MediaSigningKey` must be base64, at least 256 bits and not obviously non-random (the same check as the JWT key). Startup fails otherwise. Build-time OpenAPI generation injects an ephemeral key and disables the worker.
+- **Consequences:** A file is never deleted before the database stops pointing at it. A crash between commit and delete leaves an outbox row to retry, never an orphan.
+
+### ADR-063: Public catalogue assets under content-hashed keys, always through `/media`
+- **Decision:** Catalogue models and thumbnails and template thumbnails are stored as `catalogue/{id}/model-{sha256 prefix}.glb` and similar. They are always served by `GET /media/{**key}`, on Azure too (no public blob container), with `Cache-Control: public, max-age=31536000, immutable`, an exact content type, `nosniff`, `Content-Disposition: inline` and `Cross-Origin-Resource-Policy: cross-origin` (the Android WebView origin loads them). Private keys (room photos, Phase 4) need an HMAC-signed, expiring URL (locally) or a short-lived read-only SAS (Azure).
+- **Consequences:** A new upload gets a new URL, so immutable caching is safe and no CDN purge is needed. One serving path means one place for headers and access rules.
+
+### ADR-064: Antiforgery disabled on bearer-only upload endpoints
+- **Context:** ASP.NET Core minimal APIs enforce antiforgery on form-bound endpoints (`IFormFile`) by default.
+- **Decision:** Upload endpoints call `DisableAntiforgery()`. They authenticate with the bearer token only. Browsers never attach an `Authorization` header by themselves, so a cross-site form post carries no credential. Antiforgery stays on the cookie-credential endpoints (refresh, logout; ADR-014).
+- **Consequences:** If cookie authentication ever reaches these endpoints, antiforgery must come back.
+
+### ADR-065: Enum query filters bound as strings
+- **Context:** Minimal API enum binding is case-sensitive and accepts numbers, so `?status=deactivated` failed with 400 and `?status=7` passed binding.
+- **Decision:** List filters (`status`, `role`, `category`, and so on) bind as strings and are parsed by `QueryFilters`: ASCII letters only, at most 40 characters, matched to a defined enum name ignoring case. Validators reject anything else with a field error.
+- **Consequences:** Filters are forgiving about case and strict about everything else. The OpenAPI document shows them as strings, and the TypeScript client narrows them to the enum's values.
+
+### ADR-066: Atomic sign-in bookkeeping and failure counting
+- **Context:** Login updated `LastLoginAt` and reset the failure counters through `UserManager.UpdateAsync`, and counted failures with `AccessFailedAsync`. Both are read-modify-write under Identity's concurrency stamp. The Phase 3 E2E run signed in as one admin from parallel workers and got 500s. The losing update left the user entity dirty in the shared `DbContext`, so the refresh-token insert threw. The same race let five parallel wrong passwords produce no lockout at all.
+- **Decision:** Successful sign-in bookkeeping is one `ExecuteUpdate`. A failed password is counted with an atomic SQL increment, and the lockout is applied by a conditional update (`AccessFailedCount >= 5 AND ConsecutiveLockouts = n`), so exactly one racing request locks the account and escalates once. Failure-path writes rotate the concurrency stamp, so a stale `UserManager` update fails instead of undoing a lockout. Regression tests run 8 parallel sign-ins and 5 parallel wrong guesses. Both failed before the fix.
+- **Consequences:** Lockout can't be bypassed by parallelism. The limits still come from `LockoutPolicy`.
+
+### ADR-067: SPA build media in `static/`; startup guard against shadowed folders
+- **Context:** Angular writes fonts and other referenced media to `media/` by default. Static files are served only when no endpoint matches, and `/media/{**key}` matched first, so every font request returned 403. The Phase 3 E2E console-error check caught it.
+- **Decision:** `outputPath.media` is `static`. At startup, `SpaHosting` refuses an SPA root containing a top-level folder named like a reserved server prefix (`api`, `health`, `media`, `openapi`, `scalar`).
+- **Consequences:** A future route or build change can't silently hide assets again.
+
+### ADR-068: Admin frontend state and library hygiene
+- **Decision:**
+  - Admin pages use `@ngrx/signals` 22.0.1 SignalStores in a new `admin-state` library (`type:state`, `scope:admin`). A generic `withPagedList` feature provides query, paging and latest-request-wins loading. Stores are provided per route, so state resets when the admin leaves.
+  - Every library has a private `package.json` with `sideEffects` (`false`, or only its stylesheets for `shared-ui`). Without it, esbuild kept unused barrel exports (the new dialog and pagination components) in the initial bundle: 399.28 kB, now 389.05 kB.
+  - Confirmations use the native `<dialog>` element through a `ConfirmDialog` component (`ask(): Promise<boolean>`). jsdom lacks `<dialog>`, so unit tests install a small shim from `@spacecraft/shared/util/testing`.
+  - Temporary passwords are generated in the browser (`generateTemporaryPassword`, CSPRNG with rejection sampling, about 116 bits), so the server never has to return a password.
+- **Consequences:** Phase 4+ feature state follows the same pattern. New libraries need the `package.json` file.
+
+### ADR-069: E2E setup project; request-log levels
+- **Decision:**
+  - A Playwright `setup` project runs the seeded admin's forced first password change once per run, to a random per-run `E2E_ADMIN_NEW_PASSWORD`. The `desktop` and `mobile` projects depend on it, so parallel workers can all sign in as the admin. Shared account helpers live in `support/accounts.ts`, and test files (a minimal GLB, a real PNG) are built in code.
+  - E2E waits on explicit signals (`aria-busy`, headings, success messages) rather than `networkidle`, which the Playwright lint rules ban.
+  - Serilog request logging uses `RequestLogLevel`. Error is reserved for exceptions and 5xx responses. Requests the client aborted log at Information.
+- **Consequences:** E2E runs need no ordering between spec files. Error-level log alerts mean a server fault.

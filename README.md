@@ -12,7 +12,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 | Security controls and tests | [docs/SECURITY.md](docs/SECURITY.md) |
 | Asset licences | [ASSETS.md](ASSETS.md) |
 
-**Status:** Phase 1 (Foundations). Health checks are wired end to end. Accounts arrive in Phase 2.
+**Status:** Phase 3 (Admin console) complete: accounts and sessions (Phase 2) plus the admin console for users, the audit log, the furniture catalogue and room templates. Projects, rooms and photos arrive in Phase 4.
 
 ---
 
@@ -67,6 +67,13 @@ npm ci
   ./scripts/seed-admin.ps1 -Email admin@example.test -Password (Read-Host -AsSecureString 'Password')
   ```
 
+- **Admin console:** sign in as the admin and choose **Admin** in the header (http://localhost:4200/admin). It covers:
+  - users: search, filter, sort, deactivate and activate, reset email, temporary password;
+  - the audit log;
+  - catalogue items: details, GLB model and thumbnail uploads, retire and restore;
+  - room templates: the four built-ins are read-only (duplicate them to change them).
+- **Uploaded files** go to `.data/storage` (git-ignored) in development. `dev-up.ps1` creates the media signing key in user-secrets. Set `Storage:Provider` to `Azure` to use Blob Storage (see `docs/SECURITY.md` §2.14).
+
 ## Everyday commands
 
 ```powershell
@@ -76,7 +83,7 @@ npx nx serve web
 npx nx test web
 npx nx lint shared-ui
 
-# Backend (Docker must be running for the database integration tests)
+# Backend (Docker must be running: database tests use a SQL Server container, storage tests an Azurite container)
 dotnet build server/Spacecraft.slnx
 dotnet test --solution server/Spacecraft.slnx
 dotnet format server/Spacecraft.slnx
@@ -91,7 +98,9 @@ dotnet test --solution server/Spacecraft.slnx -- --coverage --coverage-output-fo
 # with its own database (SpacecraftE2E, dropped and recreated each run) and a throwaway admin.
 # Needs SQL Server and Mailpit (the tests read confirmation/reset emails) plus internet access (HIBP):
 # ./scripts/dev-up.ps1 -ServicesOnly
+# A setup project changes the seeded admin's password once per run; the other projects depend on it.
 npx nx e2e web-e2e
+npx playwright test -c apps/web-e2e/playwright.config.mts --project=desktop admin   # one file, after a web build
 
 # Regenerate TypeScript API types after changing endpoints (commit the result)
 ./scripts/gen-api-types.ps1
@@ -117,13 +126,14 @@ The emulator reaches the host API at `http://10.0.2.2:5180`. Plain HTTP is allow
 ## Repository layout
 
 ```
-apps/web              Angular web app (landing, later: dashboard, planner, admin)
+apps/web              Angular web app (landing, auth, account, admin console; later: projects, planner)
 apps/web-e2e          Playwright E2E (production-like, API-hosted build)
 apps/mobile           Ionic + Capacitor Android app (android/ is the native project)
-libs/shared/ui        Design tokens, base styles, Ionic theme map, UI primitives
+libs/shared/ui        Design tokens, base styles, Ionic theme map, UI primitives (dialog, pagination, tables)
 libs/shared/models    Generated API types (do not edit by hand)
-libs/shared/util      Pure helpers (unit conversion)
-libs/shared/data-access  API config, HTTP services
+libs/shared/util      Pure helpers (unit conversion); testing/ holds test-only helpers (dialog shim)
+libs/shared/data-access  API config, HTTP services, auth
+libs/admin/state      Admin API client and SignalStores, temporary passwords, room-shape helpers
 server/               .NET 10 solution: Api, Application, Domain, Infrastructure + tests
 server/openapi        Generated OpenAPI document (committed)
 tools/openapi         Isolated, locked openapi-typescript toolchain
@@ -131,11 +141,14 @@ scripts/              PowerShell dev scripts and CI checks
 docs/                 Plan, decisions, security
 ```
 
-Later phases add `libs/projects/state`, `libs/admin/state` and `libs/planner/{engine,feature,floorplan}` (PLAN.md §3). Nx module-boundary rules for them are already enforced.
+Later phases add `libs/projects/state` and `libs/planner/{engine,feature,floorplan}` (PLAN.md §3). Nx module-boundary rules for them are already enforced.
+
+Every library has a private `package.json` declaring `sideEffects`, so unused barrel exports stay out of the initial bundle (ADR-068). Copy one when adding a library.
 
 ## Troubleshooting
 
 - **"Docker is installed but not running".** Start Docker Desktop. On first install, Windows needs a reboot to enable WSL 2.
 - **Browser warns about the API certificate.** Run `dotnet dev-certs https --trust`.
 - **Port 14333, 7180, 7190 (E2E), 4200 or 8100 is in use.** Stop the other process, or change the port in `docker-compose.yml` or `server/src/Spacecraft.Api/Properties/launchSettings.json`.
-- **`Connection string 'Default' is not configured`.** Run `./scripts/dev-up.ps1`; it writes user-secrets.
+- **`Connection string 'Default' is not configured`** or **`Storage:MediaSigningKey`** errors. Run `./scripts/dev-up.ps1`; it writes user-secrets.
+- **"The SPA build contains folders that server routes would hide".** A build wrote a top-level folder named like a server route (`media`, `api`, ...). Keep `outputPath.media` set to `static` in `apps/web/project.json` (ADR-067).

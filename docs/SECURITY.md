@@ -10,21 +10,21 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 | OWASP 2025 | Area | Status |
 |---|---|---|
-| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy, scoped password-change token, safe return URLs | **Implemented (P1–P2)**; ownership filters and IDOR tests **Planned (P3/P4)** |
+| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs | **Implemented (P1–P3)**; owner filters and IDOR tests **Planned (P4)** |
 | A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs | **Implemented (P1)** |
 | A03 Software Supply Chain Failures | Exact pins, lock files, locked restores, NuGetAudit, npm audit, Dependabot, SHA-pinned actions, gitleaks | **Implemented (P1)** |
 | A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens | **Implemented (P1–P2)** |
 | A05 Injection | EF Core parameterised queries; Angular sanitisation guarded by lint; FluentValidation on every request DTO | **Implemented (P1–P2)**, extended per endpoint in later phases |
-| A06 Insecure Design | Threat-driven plan (PLAN.md §4), ADR log, upload pipeline design | **Implemented (P0)** design; pipeline **Planned (P4)** |
-| A07 Authentication Failures | Identity, email confirmation, escalating lockout, rate limits, generic errors with timing equalisation, breached-password check, refresh rotation with reuse detection | **Implemented (P2)** (§2.12); admin TOTP **Planned (P8, stretch)** |
+| A06 Insecure Design | Threat-driven plan (PLAN.md §4), ADR log, hardened upload pipeline (§2.14) | **Implemented (P0–P3)**; user photo uploads use the same pipeline in **P4** |
+| A07 Authentication Failures | Identity, email confirmation, escalating lockout counted atomically (race-proof), rate limits, generic errors with timing equalisation, breached-password check, refresh rotation with reuse detection | **Implemented (P2)** (§2.12); admin TOTP **Planned (P8, stretch)** |
 | A08 Software or Data Integrity Failures | Lock files, no CDN scripts, self-hosted fonts and decoders | **Implemented (P1)** |
-| A09 Security Logging and Alerting Failures | Serilog structured logs with redaction; AuditLog table | **Implemented (P1–P2)** logging, redaction and audit writer; audit viewer **Planned (P3)** |
+| A09 Security Logging and Alerting Failures | Serilog structured logs with redaction; request-log levels that reserve Error for server faults; AuditLog table with admin viewer | **Implemented (P1–P3)** |
 | A10 Mishandling of Exceptional Conditions | Global exception handler → ProblemDetails, no stack traces outside Development, fail-closed options validation | **Implemented (P1)** |
 | SSRF (ASVS V12/V13) | The server never fetches user-supplied URLs; the only outbound host is the fixed HIBP range API | **Implemented (P2)** |
 
 ---
 
-## 2. Implemented controls (Phases 1–2)
+## 2. Implemented controls (Phases 1–3)
 
 ### 2.1 Access control: deny by default
 - **Fallback authorization policy** requires an authenticated user on every endpoint that does not call `.AllowAnonymous()` (`server/src/Spacecraft.Api/Security/AuthenticationSetup.cs`).
@@ -105,6 +105,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 ### 2.10 Logging
 - Serilog writes compact JSON (prod) or readable text (dev) to the console, plus rolling files in dev. Request logging records the method, path, status and duration, but **not** query strings or bodies.
 - Never log passwords, tokens, cookies, authorization headers or full email addresses. The `SensitiveDataEnricher` enforces this as a backstop (§2.12).
+- The request log uses **Error** only for server faults (an exception or a 5xx). A request the client abandoned (navigated away, closed the tab) logs at Information, so Error-level alerting is not drowned in client aborts (`RequestLogLevel`).
 
 ### 2.11 Mobile (Android)
 - `android:allowBackup="false"` and `fullBackupContent="false"`. `data_extraction_rules.xml` excludes all domains from cloud backup and device transfer.
@@ -123,12 +124,15 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
   - Register, resend, forgot and reset answer 202 with the same text whether or not the account exists. Registering an existing address emails its owner instead.
   - Emails go through a background queue, so SMTP time never shows in responses (ADR-051).
 - **Lockout:** 5 failures lock the account for 15 minutes, doubling per consecutive lockout up to 24 hours (`LockoutPolicy`, ADR-038). A successful sign-in resets it. Password resets clear it.
+  - Failures are counted with an atomic SQL increment, and the lockout is applied by a one-shot conditional update (ADR-066). Identity's read-modify-write under the concurrency stamp lost updates: five parallel wrong guesses produced **no** lockout (found by the Phase 3 E2E run, pinned by `Parallel_wrong_passwords_are_all_counted_and_lock_once`). Successful sign-in bookkeeping is one atomic update for the same reason (overlapping sign-ins returned 500).
 - **Rate limits** (ASP.NET Core rate limiter, after authentication; ADR-057):
   - login: 10/min per IP and 5/min per email;
   - register: 5/h per IP;
   - email actions: 10/h per IP and 3/h per email;
   - other anonymous auth calls: 60/min per IP;
   - account deletion: 3/h per user;
+  - uploads: 60/min per user;
+  - admin password actions (reset email, temporary password): 30/h per admin;
   - authenticated traffic: 300/min per user.
   All values are in `RateLimits:*`.
 - **Access tokens:** HS256 JWT, 10 minutes, carrying only `sub`, `jti`, a session id, roles and a hash of the security stamp. Every request re-checks the stamp and account status through a 30-second cache that is invalidated on change (ADR-015). So password change, reset, sign-out-everywhere and deactivation end existing access tokens within one request. A forced password change issues a 5-minute token scoped to the change-password endpoint only.
@@ -153,21 +157,45 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Audit log:** password change and reset, sign-out everywhere, account deletion, refresh-token reuse and admin seeding are written with actor, target, outcome and IP. Secrets are never stored.
 - **Log redaction:** the `SensitiveDataEnricher` replaces properties named like password, token, secret, authorization, cookie, signing key or connection string with `[redacted]` and masks emails (`p***@e***.com`). A real-dependency run was checked for leaks.
 
+### 2.13 Admin console (Phase 3)
+- **Vertical access control:** every `/api/v1/admin/*` route requires the `Admin` policy. `AdminAuthorizationMatrixTests` discovers the admin routes from the endpoint data source (so a new route can't be forgotten) and proves each one refuses anonymous callers (401), ordinary users (403) and the scoped password-change token. Admin responses are `no-store`.
+- **Self-protection:** an admin can't deactivate, reactivate or reset the password of their own account. The refusal is audited as `Denied`.
+- **Last active admin:** deactivation runs in a serializable transaction, so two admins deactivating each other at the same moment can't leave none.
+- **Deactivation** revokes every refresh family, rotates the security stamp and invalidates the session cache, so existing access tokens stop working on the next request.
+- **Password resets:** either a single-use, time-limited reset email to the user, or a temporary password with a forced change at next sign-in. Temporary passwords pass the same policy and breach check, are generated client-side from a CSPRNG (an unambiguous 56-symbol alphabet with rejection sampling, about 116 bits), go only in the request body, and are never echoed, logged or stored. The dialog clears the value when it closes. Admins never see existing passwords.
+- **Audit log:** every admin action (activate, deactivate, reset email, temporary password, catalogue and template create, update, upload, retire and restore) and every refusal is written with actor, target, outcome and IP. The viewer filters by action, target, actor and date. Details render as text, never as HTML.
+- **Search and sort input:** `LIKE` wildcards in search terms are escaped, sort fields are an allow-listed enum, and enum filters accept names only (digits are refused), so query input never shapes SQL.
+- **Optimistic concurrency:** catalogue edits need `If-Match` with the row version (412 when stale), so two admins can't silently overwrite each other.
+
+### 2.14 File uploads and media (Phase 3: admin catalogue and template files)
+- **Images** (thumbnails) go through the hardened Magick.NET pipeline (ADR-010):
+  - The type comes from magic bytes only (JPEG, PNG, WebP, HEIC). SVG, MVG and other text formats are refused.
+  - The header is pinged before decoding: at most 12,000 px a side and 50 MP. A deny-by-default `policy.xml` coder allow-list and in-code `ResourceLimits` back this up (no disk cache, 30 s time limit).
+  - The decoder is chosen explicitly from our own sniff.
+  - Every image is re-encoded to WebP, which strips EXIF and GPS metadata.
+  - Inputs are limited to 15 MB.
+- **Models (GLB):** `GlbInspector` checks the magic, version 2, header and chunk lengths against the real file size, a JSON chunk of at most 4 MB with depth at most 64, and count caps on meshes, nodes and accessors. It refuses external and `data:` URIs and extensions outside the allow-list. The limit is 25 MB.
+- **Malware hook:** every upload passes `IMalwareScanner` before parsing (a no-op in development; §4).
+- **Storage keys** are generated by the server: the item's server-assigned id plus a content hash. The user's filename never reaches a path, and keys are validated so they can't leave the storage root.
+- **Serving:** public catalogue and template assets are served only through `GET /media/{key}`, under immutable content-hashed keys (ADR-063), with `X-Content-Type-Options: nosniff`, an exact `Content-Type`, `Content-Disposition` and CORP. Private keys need an HMAC-signed, expiring URL locally, or a short-lived read-only user-delegation SAS on Azure (ADR-019).
+- **CSRF:** bearer-only upload endpoints opt out of antiforgery. No browser attaches the `Authorization` header by itself, so there is no ambient credential to abuse (ADR-064).
+- **Replaced files** are queued in a storage-deletion outbox and removed by a background worker (ADR-062).
+- **SPA static files** can't shadow server routes. Startup fails if the web build contains a top-level folder named like a reserved route. Angular's default `media/` font folder was silently hidden by `/media/{**key}`, so fonts now build to `static/` (ADR-067).
+
 ---
 
 ## 3. Planned controls (by phase)
 
 | Phase | Control |
 |---|---|
-| P3 | Admin policy endpoints with self-protection and last-admin invariants; AuditLog writer and viewer; vertical-escalation test matrix; GLB validation (magic, version, length, no external or `data:` URIs, extension allow-list); `IFileStorage` with signed URLs (HMAC locally, user-delegation SAS on Azure) |
-| P4 | Owner query filters and IDOR test matrix; the image pipeline (magic-byte sniff, ping-before-decode dimension limits, Magick.NET explicit coder, `policy.xml` coder allow-list, resource limits, EXIF/GPS strip, WebP re-encode); malware-scanning hook `IMalwareScanner` (§4); consent recording; storage-deletion outbox and orphan sweeper; POPIA privacy notice |
+| P4 | Owner query filters and IDOR test matrix; room photo uploads through the §2.14 pipeline (camera, gallery, drag and drop); consent recording; orphaned-blob sweeper; POPIA privacy notice |
 | P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review; signed release build; optional admin TOTP 2FA |
 
 ---
 
 ## 4. Malware scanning hook (production)
 
-Uploads pass through `IMalwareScanner.ScanAsync(stream)` before decoding (Phase 4). Development uses a no-op scanner. Two production options will be documented in PRODUCTION.md:
+Uploads pass through `IMalwareScanner.ScanAsync(stream)` before decoding (admin uploads since Phase 3; room photos from Phase 4). Development uses a no-op scanner. Two production options will be documented in PRODUCTION.md:
 
 1. **Defender for Storage on-upload scanning.** Raw uploads are staged to a private quarantine container. A scan-result event triggers processing, and only clean files are decoded.
 2. **Synchronous scanning** through an ICAP or AV service behind the same interface.
@@ -182,18 +210,25 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 |---|---|
 | `AuthorizationTests` | Endpoint allow-list, fallback policy, 7 JWT rejection cases, valid-token acceptance |
 | `SecurityHeadersTests` | Baseline headers on API responses, no `Server` header, ProblemDetails without stack traces |
-| `SpaHostingTests` | Nonce in CSP matches the HTML, fresh nonce per request, `index.html` never served raw, immutable caching of hashed bundles only, reserved paths never fall back to the SPA (401) |
+| `SpaHostingTests` | Nonce in CSP matches the HTML, fresh nonce per request, `index.html` never served raw, immutable caching of hashed bundles only, reserved paths never fall back to the SPA (401; `/media` answers 403 itself), build media served from `static/`, startup refuses SPA folders that server routes would hide |
 | `CorsTests` | Capacitor origins allowed without credentials; others denied |
 | `SettingsValidationTests` | Weak, missing or malformed JWT keys and wildcard CORS origins fail startup |
 | `HealthTests` | No detail leakage on 503 |
-| `RegistrationAndLoginTests` | Confirmation required, identical responses for known and unknown accounts (owner notified), weak passwords rejected alike for new and existing emails, generic login errors, lockout escalation, deactivated accounts refused, no personal data in tokens, auth responses never cached |
+| `RegistrationAndLoginTests` | Confirmation required, identical responses for known and unknown accounts (owner notified), weak passwords rejected alike for new and existing emails, generic login errors, lockout escalation, parallel wrong guesses all counted (one lockout), overlapping sign-ins all succeed, deactivated accounts refused, no personal data in tokens, auth responses never cached |
 | `SessionTests` | Refresh cookie flags, antiforgery and Origin checks on cookie refresh, channel binding, rotation, family revocation on reuse (and death of existing access tokens), hashed storage, expiry, logout |
 | `TokenValidationTests` | Tokens for unknown users, with a forged security stamp or with a foreign scope are refused |
 | `PasswordTests` | Resend and forgot answer the same for unknown addresses; tampered confirmation tokens refused; reset works once and ends every session; change needs the current password and signs out other sessions; forced change issues only a scoped token |
 | `AccountTests` | Profile, photo-consent version, sign-out everywhere, deletion with password erases everything, last-admin protection, deactivation revokes outstanding access tokens, authentication required |
 | `AdminSeedingAndRateLimitTests` | Admin seeded from configuration with forced change, idempotent, never promotes an existing account; login rate-limited per IP and per email across IPs |
+| `AdminAuthorizationMatrixTests` | Every discovered admin route refuses anonymous callers, ordinary users and the scoped password-change token; admin responses never cached |
+| `AdminUserTests` | Search, filters, sort and paging (wildcards literal, sort input never reaches SQL); detail never exposes secrets; deactivation blocks sign-in and kills sessions at once; self-actions refused and audited; last active admin protected; reset email single-use and sent only to the user; temporary password forces a change, ends sessions and is never echoed or stored, and must pass the policy; audit log filters |
+| `CatalogueAndMediaTests` | Catalogue and template CRUD with `If-Match` (412 when stale); uploads re-encoded and served with immutable caching, `nosniff` and CORP, EXIF stripped; hostile thumbnails (SVG, MVG, decompression bomb, truncated, GLB as image) and hostile models refused and audited; built-in templates read-only; private media needs a valid signature; path traversal refused |
+| `StorageComponentTests`, `AzureBlobStorageTests` | Image pipeline (WebP re-encode, metadata strip, bomb and magic-byte refusals); local storage keys can't leave the root; Azure (Azurite) round trip, prefix delete and SAS reads |
+| `GlbInspectorTests`, `AdminAndCatalogueValidatorTests` | GLB structural checks, URI and extension refusals; admin and catalogue request validation, enum filters by name only |
+| `RequestLogLevelTests` | Error level only for server faults; client aborts are Information |
 | Domain/Application auth unit tests | Lockout escalation, refresh-token lifetimes and rotation chain, validators, token codec, email masking |
 | `libs/shared/data-access` specs | In-memory access token, single-flight and cross-tab refresh, 401 retry once, guards, `safeReturnUrl` open-redirect cases |
 | E2E `auth.spec.ts` | Register → confirm (real email via Mailpit) → sign in → reload restores session → sign out; refresh cookie flags in a real browser; no web storage used; generic errors; reset flow; deletion; seeded admin forced change; WCAG 2.2 AA on auth pages |
+| E2E `admin.spec.ts` | Ordinary users never see or reach the console; deactivate blocks sign-in and activate restores it, both in the audit trail; temporary password forces a change; reset email via Mailpit; catalogue GLB and PNG uploads (a fake GLB refused), thumbnail served, retire; built-in templates read-only, parametric template created; WCAG 2.2 AA on admin pages; no sideways page scroll on a phone |
 | E2E `foundations.spec.ts` | No CSP violations or console errors in a real browser; nonce match; WCAG 2.2 AA (axe) |
 | ESLint probes | `bypassSecurityTrust*`, `localStorage` and boundary violations fail lint |
