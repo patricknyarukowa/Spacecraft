@@ -1,6 +1,41 @@
 import { Route } from '@angular/router';
+import { authGuard, guestGuard, passwordChangeGuard } from '@spacecraft/shared/data-access';
 
+/**
+ * Email-link pages (confirm email, reset password) live on the web app: links open in the browser, then the user
+ * signs in here.
+ */
 export const appRoutes: Route[] = [
-  { path: '', loadComponent: () => import('./home/home.page').then((m) => m.HomePage) },
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [authGuard],
+    loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
+  },
+  {
+    path: 'account',
+    canActivate: [authGuard],
+    loadComponent: () => import('./auth/account.page').then((m) => m.AccountPage),
+  },
+  {
+    path: 'change-password',
+    canActivate: [passwordChangeGuard],
+    loadComponent: () => import('./auth/change-password.page').then((m) => m.ChangePasswordPage),
+  },
+  {
+    path: 'login',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./auth/login.page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'register',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./auth/register.page').then((m) => m.RegisterPage),
+  },
+  {
+    path: 'forgot',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./auth/forgot.page').then((m) => m.ForgotPage),
+  },
   { path: '**', redirectTo: '' },
 ];

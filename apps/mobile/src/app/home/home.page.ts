@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
+  IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -10,7 +13,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
-import { HealthService, type ApiHealth } from '@spacecraft/shared/data-access';
+import { AuthService, HealthService, type ApiHealth } from '@spacecraft/shared/data-access';
 import { StatusBadge, type StatusTone } from '@spacecraft/shared/ui';
 
 const LABEL: Record<ApiHealth, string> = {
@@ -27,10 +30,13 @@ const TONE: Record<ApiHealth, StatusTone> = {
   offline: 'danger',
 };
 
-/** Phase 1 home: brand, value proposition and live API status (health wired end to end on mobile). */
+/** Signed-in home: greeting, value proposition and live API status. Projects arrive in Phase 4. */
 @Component({
   selector: 'sc-home',
   imports: [
+    RouterLink,
+    IonButtons,
+    IonButton,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -48,12 +54,15 @@ const TONE: Record<ApiHealth, StatusTone> = {
     <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-title>Spacecraft</ion-title>
+        <ion-buttons slot="end">
+          <ion-button routerLink="/account">Account</ion-button>
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
     <ion-content class="ion-padding">
       <section class="intro">
-        <p class="eyebrow">Room &amp; house planner</p>
+        <p class="eyebrow">Hello, {{ firstName() }}</p>
         <h1>See a space before you change it.</h1>
         <p class="lede">Photograph a room, model it to the millimetre, then redesign it in 3D.</p>
       </section>
@@ -74,8 +83,13 @@ const TONE: Record<ApiHealth, StatusTone> = {
 })
 export class HomePage implements OnInit, OnDestroy {
   protected readonly health = inject(HealthService);
+  private readonly auth = inject(AuthService);
   protected readonly label = LABEL;
   protected readonly tone = TONE;
+
+  protected firstName(): string {
+    return this.auth.user()?.displayName.split(' ')[0] ?? 'there';
+  }
 
   ngOnInit(): void {
     this.health.start(60_000);

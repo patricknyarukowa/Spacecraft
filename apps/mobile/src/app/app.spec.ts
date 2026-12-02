@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
-import { provideApiConfig } from '@spacecraft/shared/data-access';
+import { AuthService, provideApiConfig } from '@spacecraft/shared/data-access';
 import { HomePage } from './home/home.page';
 
 describe('HomePage (mobile)', () => {
@@ -13,9 +15,11 @@ describe('HomePage (mobile)', () => {
       imports: [HomePage],
       providers: [
         provideIonicAngular({ mode: 'md' }),
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideApiConfig({ baseUrl: 'http://10.0.2.2:5180' }),
+        { provide: AuthService, useValue: { user: signal({ displayName: 'Ada Lovelace' }) } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -33,6 +37,7 @@ describe('HomePage (mobile)', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('See a space before you change it');
+    expect(el.querySelector('.eyebrow')?.textContent).toContain('Hello, Ada');
     expect(el.querySelector('sc-status-badge')?.textContent).toContain('All systems normal');
   });
 

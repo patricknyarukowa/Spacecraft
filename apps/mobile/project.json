@@ -117,8 +117,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["cap-sync"],
       "options": {
-        "command": "gradlew assembleDebug",
-        "cwd": "apps/mobile/android"
+        "command": "node apps/mobile/scripts/gradlew.mjs assembleDebug"
       }
     },
     "cap-open": {
