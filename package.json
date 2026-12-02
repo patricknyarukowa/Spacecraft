@@ -17,7 +17,7 @@
     "@angular/compiler-cli": "22.3.0",
     "@angular/language-service": "22.3.0",
     "@axe-core/playwright": "4.14.1",
-    "@capacitor/cli": "8.3.7",
+    "@capacitor/cli": "8.6.3",
     "@eslint/js": "10.0.1",
     "@nx/angular": "24.1.0",
     "@nx/devkit": "24.1.0",
@@ -56,9 +56,10 @@
     "@angular/forms": "22.3.0",
     "@angular/platform-browser": "22.3.0",
     "@angular/router": "22.3.0",
-    "@capacitor/android": "8.3.7",
+    "@aparajita/capacitor-secure-storage": "8.0.1",
+    "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",
-    "@capacitor/core": "8.3.7",
+    "@capacitor/core": "8.6.3",
     "@capacitor/keyboard": "8.0.6",
     "@capacitor/splash-screen": "8.0.2",
     "@capacitor/status-bar": "8.0.4",
@@ -69,5 +70,10 @@
     "ionicons": "8.1.1",
     "rxjs": "7.8.2",
     "tslib": "2.9.1"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.0.5"
+    }
   }
 }
