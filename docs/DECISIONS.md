@@ -215,7 +215,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** The brief requires checking against a breached-password list.
 - **Decision:**
   - A custom `IPasswordValidator` SHA-1-hashes the candidate and sends only the 5-character prefix to `api.pwnedpasswords.com/range/{prefix}` with `Add-Padding: true`, a 2-second timeout and a typed `HttpClient` fixed to that host.
-  - If the call fails, it falls back to a bundled top-100k breached list. It fails open only after that check.
+  - If the call fails, it falls back to a bundled breached list (SecLists, 12+ character entries; see ADR-056). It fails open only after that check.
   - This is a fixed, allow-listed outbound host, so it stays within the A10 SSRF rule.
 - **Consequences:** The password never leaves the server, and only an anonymised prefix does.
 
@@ -306,3 +306,63 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 
 ### ADR-048: Updated pins at the start of Phase 1
 - Node.js **26.14.0** LTS (released after Phase 0; supersedes 26.13.1 in ADR-003). `@lucide/angular` 1.85.0. Vitest 4.1.12 (ADR-039). Every other Phase 0 pin was unchanged on 2026-12-01.
+
+### ADR-049: Email-link tokens travel in the URL fragment
+- **Context:** Confirmation and reset links carry single-use tokens. Query strings end up in server, proxy and analytics logs, browser history sync and `Referer` headers.
+- **Decision:** Links are `/auth/confirm#uid=…&token=…` and `/auth/reset#email=…&token=…`. Browsers never send the fragment to any server. The page reads it once (`takeLinkFragment`) and removes it from the address bar and history with `history.replaceState` after the router commits the navigation, then POSTs the token to the API.
+- **Consequences:** Tokens never reach our logs, and a screenshot of the address bar after load holds no secret. The pages need JavaScript, which the SPA needs anyway.
+
+### ADR-050: Identity use cases live in Infrastructure, on UserManager without SignInManager
+- **Context:** The auth use cases are mostly orchestration over ASP.NET Core Identity. SignInManager is built around cookie sign-in, which we don't use.
+- **Decision:** `AuthService` and `AccountService` in Infrastructure implement Application interfaces (`IAuthService`, `IAccountService`) using `UserManager` directly: password checks, lockout and tokens. Domain holds the pure rules (lockout escalation, refresh-token lifetimes), and Application holds DTOs, validators and `Result`/`AppError`.
+- **Consequences:** No leaky Identity abstraction in Application. The pure rules have 100% unit coverage, and the orchestration is covered by integration tests against real SQL Server.
+
+### ADR-051: Emails are sent by a background dispatcher
+- **Context:** Sending SMTP inside "forgot password" or "register" makes a real account measurably slower to answer than an unknown address, which leaks who has an account.
+- **Decision:** `IEmailSender` writes to a bounded in-memory channel (`EmailOutbox`, 1,000 messages). A hosted service sends with retry and backoff. Endpoints for known and unknown addresses do the same work before answering 202 with the same message.
+- **Consequences:** Messages still queued at shutdown are lost, and users can request a new link. A durable outbox is a Phase 8 option if delivery guarantees matter.
+
+### ADR-052: Refresh tokens are bound to their channel and rotated with a conditional update
+- **Context:** Web refresh tokens live in an HttpOnly cookie, and mobile ones are sent in the body. A token stolen from one channel shouldn't work through the other. Two concurrent refreshes with the same token must not both succeed.
+- **Decision:** Each token records the client type it was issued to. Web tokens are accepted only from the CSRF-checked cookie, and mobile tokens only from the body. Rotation marks the presented token with `ExecuteUpdate … WHERE RevokedAt IS NULL`, so exactly one of two racing requests wins. The loser is treated as reuse, and the family is revoked (ADR-013, no grace window).
+- **Consequences:** Two browser tabs refreshing at once would trip reuse detection, so the web client serialises refreshes across tabs with the Web Locks API (`navigator.locks`).
+
+### ADR-053: A readable session-hint cookie instead of web storage
+- **Context:** The web client must know at start-up whether a refresh is worth attempting, because an anonymous visitor shouldn't trigger a 401 on every page load. The refresh cookie is HttpOnly, and `localStorage` is banned by lint (CLAUDE.md §7).
+- **Decision:** The API sets `__Secure-sc_session=1` (Secure, SameSite=Strict, Path=/, same expiry as the refresh cookie, no secret) alongside `__Secure-sc_rt` and clears both together.
+- **Consequences:** Nothing auth-related is in web storage (the E2E test asserts this). The hint can be wrong, for example when the server revokes the session, and the only cost is one failed refresh.
+
+### ADR-054: Refresh and logout read an optional body by hand
+- **Context:** Mobile sends `{ refreshToken }`, and web sends no body. Declaring `[FromBody]` or `.Accepts()`, even as optional, adds a content-type route constraint, so a body-less web POST missed the endpoint and fell through to the fallback (401/404).
+- **Decision:** These two endpoints read the JSON body themselves (`ReadOptionalBodyAsync`, size-limited) and document it in OpenAPI through an operation transformer (`WithOptionalJsonBody<T>()`).
+- **Consequences:** The generated TypeScript client still has the request type. The pattern is limited to these two endpoints.
+
+### ADR-055: Strict JSON number handling
+- **Decision:** `JsonNumberHandling.Strict` in the API's JSON options. Numbers are never read from or written as strings.
+- **Consequences:** The OpenAPI schemas and generated TypeScript types say `number` rather than `number | string`, and `"12"` for a numeric field is a validation error.
+
+### ADR-056: Bundled breached-password list from SecLists
+- **Context:** ADR-031 needs an offline fallback when the HIBP range API is unreachable.
+- **Decision:** A gzip resource built from SecLists' top-1M common passwords (MIT), filtered to entries of 12+ characters (the minimum length makes shorter entries irrelevant): 31,094 lines, about 29,900 after case-insensitive de-duplication. It is checked case-insensitively. This replaces the "top-100k" wording in ADR-031. Recorded in ASSETS.md.
+
+### ADR-057: Rate limiter after authentication; isolated E2E environment
+- **Decision:**
+  - `UseRateLimiter()` runs after `UseAuthentication()`, so per-user partitions (account deletion, authenticated traffic) see the user. Anonymous partitions key on the IP address and, for login and email actions, also on the normalised email.
+  - Web E2E runs the API on its own port (7190) and database (`SpacecraftE2E`, dropped and re-created on every local run), with a seeded throwaway admin and raised rate limits passed through the environment. It reads confirmation and reset emails from Mailpit's API and calls the real HIBP API. CI runs Mailpit as a container.
+- **Consequences:** E2E never touches dev data, and the dev API and E2E API can run side by side.
+
+### ADR-058: Capacitor 8.6.3 and a tar override
+- **Context:** `npm audit` reported GHSA-rvm3-566m-v7fv (critical, Capacitor Android 8.3.5 to 8.4.2: remote content loadable at the app origin through the internal proxy path) and a set of `tar` ≤ 8.0.1 extraction advisories (high) through `@capacitor/cli`.
+- **Decision:** Pin `@capacitor/core`, `cli` and `android` to 8.6.3. Add an npm `overrides` entry pinning the CLI's `tar` to 8.0.5. The CLI only calls `tar.extract`, which 8.x still exports for CommonJS (checked before applying). Supersedes the Capacitor pin in ADR-003/048.
+- **Consequences:** `npm audit` reports 0 vulnerabilities. Remove the override once the CLI depends on a fixed tar.
+
+### ADR-059: Mobile auth scope and bundle hygiene
+- **Decision:**
+  - The Android app has sign-in, registration (with in-place "check your email" and resend), forgot password, change password (forced and normal) and account screens. Email links (confirm, reset) open the web app, because links can't be routed into the app until App Links and the final application id exist (ADR-045, Phase 8).
+  - The refresh token is stored with `@aparajita/capacitor-secure-storage` 8.0.1 (Android Keystore). Off-device, for example in `nx serve mobile`, the adapter keeps tokens in memory, because the plugin's web fallback uses `localStorage`.
+  - Eagerly loaded mobile code imports Ionic through per-component entry points (`@ionic/angular/ion-app`, `/provide`, and so on). The `@ionic/angular` barrel pulled every lazy page's components into `main` (initial bundle 766 kB, now 547 kB).
+
+### ADR-060: No HTTPS redirection in Development
+- **Context:** The debug Android build reaches the host at `http://10.0.2.2:5180` (cleartext allowed for that host in debug builds only). `UseHttpsRedirection` redirected every request, and browsers refuse redirected CORS preflights, so the debug app could never reach the API. The Phase 2 mobile smoke test found this.
+- **Decision:** `UseHttpsRedirection` and HSTS apply outside Development only. Development CORS also allows `http://localhost:8100` (`nx serve mobile`).
+- **Consequences:** Production behaviour is unchanged. App Service also enforces HTTPS-only (Phase 8 guide).

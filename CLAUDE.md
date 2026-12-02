@@ -211,7 +211,7 @@ Build to the **OWASP Top 10 (latest edition)** and **OWASP ASVS Level 2** as the
 - JWT: short-lived access tokens (≈10–15 min), validate issuer/audience/lifetime/signing key, signing key from secrets (≥256-bit), no sensitive claims.
 
 **Token handling**
-- Web: keep the access token **in memory only**. The refresh token goes in an **HttpOnly, Secure, SameSite=Strict cookie** scoped to the refresh endpoint, with CSRF protection on that endpoint.
+- Web: keep the access token **in memory only**. The refresh token goes in an **HttpOnly, Secure, SameSite=Strict cookie** scoped to the auth endpoints that use it (`/api/v1/auth`: refresh and logout), with Origin + antiforgery CSRF protection on those endpoints (ADR-014).
 - Mobile: store the refresh token in Android secure storage (Keystore-backed, via a Capacitor secure-storage plugin), never in localStorage or Preferences.
 - Refresh token **rotation with reuse detection**: if an old token is reused, revoke the whole chain.
 

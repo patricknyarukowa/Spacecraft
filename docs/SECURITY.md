@@ -10,21 +10,21 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 | OWASP 2025 | Area | Status |
 |---|---|---|
-| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy | **Implemented (P1)** framework; ownership filters and IDOR tests **Planned (P3/P4)** |
+| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy, scoped password-change token, safe return URLs | **Implemented (P1–P2)**; ownership filters and IDOR tests **Planned (P3/P4)** |
 | A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs | **Implemented (P1)** |
 | A03 Software Supply Chain Failures | Exact pins, lock files, locked restores, NuGetAudit, npm audit, Dependabot, SHA-pinned actions, gitleaks | **Implemented (P1)** |
-| A04 Cryptographic Failures | HTTPS + HSTS, JWT validation (HS256, ≥256-bit key from secrets, pinned algorithm) | **Implemented (P1)** validation; token issuance and hashed refresh tokens **Planned (P2)** |
-| A05 Injection | EF Core parameterised queries; Angular sanitisation guarded by lint | **Implemented (P1)** guardrails; FluentValidation per endpoint **Planned (P2+)** |
+| A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens | **Implemented (P1–P2)** |
+| A05 Injection | EF Core parameterised queries; Angular sanitisation guarded by lint; FluentValidation on every request DTO | **Implemented (P1–P2)**, extended per endpoint in later phases |
 | A06 Insecure Design | Threat-driven plan (PLAN.md §4), ADR log, upload pipeline design | **Implemented (P0)** design; pipeline **Planned (P4)** |
-| A07 Authentication Failures | Identity, lockout with escalation, rate limits, generic errors, breached-password check | **Planned (P2)** |
+| A07 Authentication Failures | Identity, email confirmation, escalating lockout, rate limits, generic errors with timing equalisation, breached-password check, refresh rotation with reuse detection | **Implemented (P2)** (§2.12); admin TOTP **Planned (P8, stretch)** |
 | A08 Software or Data Integrity Failures | Lock files, no CDN scripts, self-hosted fonts and decoders | **Implemented (P1)** |
-| A09 Security Logging and Alerting Failures | Serilog structured logs, no secrets; AuditLog table | **Implemented (P1)** logging; audit log **Planned (P3)** |
+| A09 Security Logging and Alerting Failures | Serilog structured logs with redaction; AuditLog table | **Implemented (P1–P2)** logging, redaction and audit writer; audit viewer **Planned (P3)** |
 | A10 Mishandling of Exceptional Conditions | Global exception handler → ProblemDetails, no stack traces outside Development, fail-closed options validation | **Implemented (P1)** |
-| SSRF (ASVS V12/V13) | The server never fetches user-supplied URLs; the only outbound host is the fixed HIBP range API | **Policy (P1)**; HIBP client **Planned (P2)** |
+| SSRF (ASVS V12/V13) | The server never fetches user-supplied URLs; the only outbound host is the fixed HIBP range API | **Implemented (P2)** |
 
 ---
 
-## 2. Implemented controls (Phase 1)
+## 2. Implemented controls (Phases 1–2)
 
 ### 2.1 Access control: deny by default
 - **Fallback authorization policy** requires an authenticated user on every endpoint that does not call `.AllowAnonymous()` (`server/src/Spacecraft.Api/Security/AuthenticationSetup.cs`).
@@ -104,7 +104,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 
 ### 2.10 Logging
 - Serilog writes compact JSON (prod) or readable text (dev) to the console, plus rolling files in dev. Request logging records the method, path, status and duration, but **not** query strings or bodies.
-- Rules for later phases: never log passwords, tokens, cookies, authorization headers or full email addresses. A Serilog destructuring and masking policy arrives with the first PII-bearing endpoints in Phase 2.
+- Never log passwords, tokens, cookies, authorization headers or full email addresses. The `SensitiveDataEnricher` enforces this as a backstop (§2.12).
 
 ### 2.11 Mobile (Android)
 - `android:allowBackup="false"` and `fullBackupContent="false"`. `data_extraction_rules.xml` excludes all domains from cloud backup and device transfer.
@@ -112,7 +112,46 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Debug-only override** (`src/debug/res/xml/network_security_config.xml`) allows HTTP solely to `10.0.2.2` and `localhost` for the local dev API.
 - Release builds have `minifyEnabled`, `shrinkResources` and `debuggable false` (verified end to end in Phase 8).
 - The WebView CSP comes from a meta tag. Scripts are `'self'` only. `style-src 'unsafe-inline'` is required by Ionic's web components. `connect-src` is restricted to the API origin per build configuration.
-- The mobile app never uses cookies and calls the API cross-origin with bearer tokens only.
+- The mobile app never uses cookies and calls the API cross-origin with bearer tokens only. The refresh token is kept in the Android Keystore (§2.12).
+- Capacitor is pinned at 8.6.3 or later for GHSA-rvm3-566m-v7fv (ADR-058).
+
+### 2.12 Authentication and sessions (Phase 2)
+- **Identity** on `AddIdentityCore<AppUser>` (`server/src/Spacecraft.Infrastructure`), used through `UserManager` only (ADR-050). PBKDF2-HMAC-SHA512 with 210,000 iterations (`Auth:PasswordHashIterations`). Unique email. Email confirmation is required before sign-in.
+- **Password policy:** 12 to 128 characters, no composition rules. Checked against HIBP with k-anonymity (only a 5-character SHA-1 prefix leaves the server, with `Add-Padding`, a fixed host and a 2 s timeout) and a bundled common-password list (ADR-031, ADR-056).
+- **Enumeration resistance:**
+  - Login returns one message for an unknown email, a wrong password and a locked account. Unknown emails still run a password hash (dummy hash), so timing matches.
+  - Register, resend, forgot and reset answer 202 with the same text whether or not the account exists. Registering an existing address emails its owner instead.
+  - Emails go through a background queue, so SMTP time never shows in responses (ADR-051).
+- **Lockout:** 5 failures lock the account for 15 minutes, doubling per consecutive lockout up to 24 hours (`LockoutPolicy`, ADR-038). A successful sign-in resets it. Password resets clear it.
+- **Rate limits** (ASP.NET Core rate limiter, after authentication; ADR-057):
+  - login: 10/min per IP and 5/min per email;
+  - register: 5/h per IP;
+  - email actions: 10/h per IP and 3/h per email;
+  - other anonymous auth calls: 60/min per IP;
+  - account deletion: 3/h per user;
+  - authenticated traffic: 300/min per user.
+  All values are in `RateLimits:*`.
+- **Access tokens:** HS256 JWT, 10 minutes, carrying only `sub`, `jti`, a session id, roles and a hash of the security stamp. Every request re-checks the stamp and account status through a 30-second cache that is invalidated on change (ADR-015). So password change, reset, sign-out-everywhere and deactivation end existing access tokens within one request. A forced password change issues a 5-minute token scoped to the change-password endpoint only.
+- **Refresh tokens:**
+  - 256-bit random values stored as SHA-256 hashes, in families with rotation on every use. Sliding lifetime is 14 days and the absolute lifetime is 30 days.
+  - Reuse of a rotated token revokes the whole family and is audited (`Security.RefreshToken.Reuse`).
+  - Rotation is an atomic conditional update, and tokens are bound to the channel they were issued for (ADR-013, ADR-052).
+- **Web token handling:**
+  - The access token is kept in memory only.
+  - The refresh token is in `__Secure-sc_rt`: HttpOnly, Secure, SameSite=Strict, `Path=/api/v1/auth`.
+  - Cookie-credential endpoints (refresh, logout) require a matching `Origin` and the antiforgery pair (`__Host-sc_af` cookie plus `X-XSRF-TOKEN` header echoing `XSRF-TOKEN`; ADR-014).
+  - A non-secret `__Secure-sc_session` hint replaces any web storage (ADR-053), and a lint rule bans `localStorage`.
+  - Refreshes are single-flight and serialised across tabs with Web Locks.
+- **Mobile token handling:** the access token is kept in memory. The refresh token is sent in the request body and stored in the Android Keystore (`@aparajita/capacitor-secure-storage`). Outside a device it is kept in memory, never in web storage (ADR-059). No cookies are used.
+- **Email links** carry their tokens in the URL fragment, which is removed from history after reading (ADR-049). Confirmation links are valid for 24 hours. Reset links are single-use and valid for 60 minutes.
+- **Client-side guards and redirects:** guards are cosmetic (the server enforces everything). `returnUrl` accepts same-app absolute paths only (`safeReturnUrl`), which blocks open redirects.
+- **Admin seeding:** the first admin is created from `Seed:Admin:*` (user-secrets in dev, `scripts/seed-admin.ps1`; Key Vault in prod) with `MustChangePassword`. Nothing is hard-coded, and the seeding is audited.
+- **Account deletion (POPIA):**
+  - It requires the current password.
+  - It is refused for the last active admin, checked in a serializable transaction.
+  - It deletes the user and their sessions, queues storage deletion of everything under the user's prefix, and writes an audit entry.
+- **Audit log:** password change and reset, sign-out everywhere, account deletion, refresh-token reuse and admin seeding are written with actor, target, outcome and IP. Secrets are never stored.
+- **Log redaction:** the `SensitiveDataEnricher` replaces properties named like password, token, secret, authorization, cookie, signing key or connection string with `[redacted]` and masks emails (`p***@e***.com`). A real-dependency run was checked for leaks.
 
 ---
 
@@ -120,7 +159,6 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 
 | Phase | Control |
 |---|---|
-| P2 | Identity configuration (PBKDF2 defaults, unique email, confirmation required); JWT issuance; refresh tokens hashed with rotation, family reuse detection and no grace window (ADR-013); antiforgery on cookie endpoints (ADR-014); security-stamp revocation (ADR-015); escalating lockout (ADR-038); HIBP k-anonymity check with bundled fallback (ADR-031); rate limiting on login, register, forgot, resend and delete; generic auth errors with timing equalisation; admin seeding from secrets with forced password change; Keystore secure storage on mobile; log masking policy |
 | P3 | Admin policy endpoints with self-protection and last-admin invariants; AuditLog writer and viewer; vertical-escalation test matrix; GLB validation (magic, version, length, no external or `data:` URIs, extension allow-list); `IFileStorage` with signed URLs (HMAC locally, user-delegation SAS on Azure) |
 | P4 | Owner query filters and IDOR test matrix; the image pipeline (magic-byte sniff, ping-before-decode dimension limits, Magick.NET explicit coder, `policy.xml` coder allow-list, resource limits, EXIF/GPS strip, WebP re-encode); malware-scanning hook `IMalwareScanner` (§4); consent recording; storage-deletion outbox and orphan sweeper; POPIA privacy notice |
 | P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review; signed release build; optional admin TOTP 2FA |
@@ -148,5 +186,14 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `CorsTests` | Capacitor origins allowed without credentials; others denied |
 | `SettingsValidationTests` | Weak, missing or malformed JWT keys and wildcard CORS origins fail startup |
 | `HealthTests` | No detail leakage on 503 |
+| `RegistrationAndLoginTests` | Confirmation required, identical responses for known and unknown accounts (owner notified), weak passwords rejected alike for new and existing emails, generic login errors, lockout escalation, deactivated accounts refused, no personal data in tokens, auth responses never cached |
+| `SessionTests` | Refresh cookie flags, antiforgery and Origin checks on cookie refresh, channel binding, rotation, family revocation on reuse (and death of existing access tokens), hashed storage, expiry, logout |
+| `TokenValidationTests` | Tokens for unknown users, with a forged security stamp or with a foreign scope are refused |
+| `PasswordTests` | Resend and forgot answer the same for unknown addresses; tampered confirmation tokens refused; reset works once and ends every session; change needs the current password and signs out other sessions; forced change issues only a scoped token |
+| `AccountTests` | Profile, photo-consent version, sign-out everywhere, deletion with password erases everything, last-admin protection, deactivation revokes outstanding access tokens, authentication required |
+| `AdminSeedingAndRateLimitTests` | Admin seeded from configuration with forced change, idempotent, never promotes an existing account; login rate-limited per IP and per email across IPs |
+| Domain/Application auth unit tests | Lockout escalation, refresh-token lifetimes and rotation chain, validators, token codec, email masking |
+| `libs/shared/data-access` specs | In-memory access token, single-flight and cross-tab refresh, 401 retry once, guards, `safeReturnUrl` open-redirect cases |
+| E2E `auth.spec.ts` | Register → confirm (real email via Mailpit) → sign in → reload restores session → sign out; refresh cookie flags in a real browser; no web storage used; generic errors; reset flow; deletion; seeded admin forced change; WCAG 2.2 AA on auth pages |
 | E2E `foundations.spec.ts` | No CSP violations or console errors in a real browser; nonce match; WCAG 2.2 AA (axe) |
 | ESLint probes | `bypassSecurityTrust*`, `localStorage` and boundary violations fail lint |

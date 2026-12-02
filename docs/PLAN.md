@@ -135,13 +135,13 @@ There is no MediatR and no AutoMapper, because both are now commercially license
 
 1. `UseForwardedHeaders` (known proxies only, prod)
 2. Exception handler → RFC 9457 ProblemDetails (no stack traces outside Development)
-3. HSTS (prod) + HTTPS redirection
+3. HSTS + HTTPS redirection (outside Development only; ADR-060)
 4. Security headers + CSP nonce generation (§4.8)
 5. Serilog request logging (path template, status and elapsed time only; no query strings for `/media`)
 6. Static assets (SPA, prod) with `MapStaticAssets`
 7. CORS (Capacitor origins, no credentials)
-8. Rate limiter
-9. Authentication (JWT bearer) → `OnTokenValidated` checks the user's status and security stamp (ADR-015)
+8. Authentication (JWT bearer) → `OnTokenValidated` checks the user's status and security stamp (ADR-015)
+9. Rate limiter (after authentication, so per-user partitions see the user; ADR-057)
 10. Authorization: **fallback policy = authenticated full-session user** (deny by default). Public endpoints opt out with `.AllowAnonymous()`. `/api/v1/admin/*` requires the `Admin` policy.
 11. Antiforgery (validated only where the refresh cookie is the credential)
 12. Endpoints → `MapFallbackToFile("index.html")` for SPA routes (prod)
@@ -188,7 +188,7 @@ sequenceDiagram
 
 **Lockout.** Identity locks the account after 5 failures. A custom escalation doubles the lockout duration for each consecutive lockout (15 min → 30 → 60…, capped at 24 h) and resets after a successful login. Every auth failure returns the same generic message with similar timing. Unknown emails still run a dummy hash so timing doesn't leak whether an account exists.
 
-**Password policy.** Minimum 12 characters, maximum 128, no composition rules. A custom `IPasswordValidator` checks breaches with the HIBP k-anonymity range API (with `Add-Padding: true`) and falls back to a bundled top-100k list if HIBP is unreachable (ADR-031).
+**Password policy.** Minimum 12 characters, maximum 128, no composition rules. A custom `IPasswordValidator` checks breaches with the HIBP k-anonymity range API (with `Add-Padding: true`) and falls back to a bundled common-password list (SecLists, 12+ character entries) if HIBP is unreachable (ADR-031, ADR-056).
 
 **Admin seeding.** On startup, if `Seed:Admin:Email` and `Seed:Admin:Password` are configured and no active admin exists, the seeder creates the admin with a confirmed email and `MustChangePassword = true`. The step is idempotent. `scripts/seed-admin.ps1` writes the values to user-secrets.
 
@@ -902,7 +902,7 @@ Versions are re-checked at the start of each phase. Patch bumps arrive through D
 Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and a stop for approval.
 
 - [x] **Phase 0: Plan.** This document, DECISIONS.md, pinned versions.
-- [x] **Phase 1: Foundations.** (awaiting approval; see the phase summary for the items verified once Docker is running)
+- [x] **Phase 1: Foundations.** (approved 2026-12-02)
   - [x] Prerequisites verified (§13). `docker-compose.yml` with SQL Server, Mailpit and Azurite (profile).
   - [x] .NET solution (4 projects + 3 test projects), CPM, lock files, analyzers, `global.json`, Serilog, ProblemDetails, security headers, health checks.
   - [x] EF Core `AppDbContext` with Identity schema and the first migration. Integration test harness (Testcontainers + Respawn).
@@ -911,7 +911,14 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Health wired end to end: the web footer status badge and the mobile home screen call `/health/ready` through the proxy or CORS.
   - [x] Dev proxy, CSP nonce injection, SPA hosting from the API (prod config).
   - [x] CI pipeline (written; runs on first push to GitHub), Dependabot, `scripts/dev-up.ps1` and `dev-down.ps1`, README, SECURITY.md skeleton, ASSETS.md.
-- [ ] **Phase 2: Auth & accounts.** Identity configuration, JWT and refresh rotation with reuse detection, every auth endpoint, password policy and HIBP, lockout escalation, rate limits, antiforgery, security-stamp revocation, admin seeding, web and mobile token stores, interceptors and guards, auth screens on both apps, account screens and delete-account erasure, email templates (Mailpit). Full auth test suite (unit + integration + E2E login).
+- [x] **Phase 2: Auth & accounts.** (awaiting approval)
+  - [x] Identity on `AddIdentityCore` (PBKDF2 210k iterations, unique email, confirmation required); escalating lockout; HIBP range check with bundled fallback; generic errors with dummy hashing.
+  - [x] JWT access tokens (10 min) bound to the security stamp; refresh-token families with rotation, channel binding, atomic reuse detection (ADR-013, ADR-052); forced-password-change scoped token.
+  - [x] Every auth and account endpoint, rate limits, Origin + antiforgery on cookie endpoints, background email outbox with templates (Mailpit in dev), audit entries for sensitive actions, admin seeding from secrets (`scripts/seed-admin.ps1`), delete-account erasure with storage-deletion outbox.
+  - [x] `libs/shared/data-access`: token stores (web cookie + Web Locks, mobile Keystore), single-flight refresh, interceptors, guards, safe return URLs. `libs/shared/ui`: accessible form primitives.
+  - [x] Web auth and account screens; mobile auth and account screens (Ionic) with Keystore storage.
+  - [x] Tests: 169 server (Domain 100%, Application 98.6% coverage), 52 data-access, 13 UI, 24 web, 19 mobile, 30 Playwright E2E against real SQL Server, Mailpit and HIBP.
+  - [ ] Gap: no emulator or device on the dev machine, so the Keystore adapter and the zoneless Ionic app are verified in unit tests, a browser preview against the real API, and a successful `assembleDebug`, but not on Android itself.
 - [ ] **Phase 3: Admin console.** Users table (search, sort, paginate), activate and deactivate with invariants, reset email, temporary password with forced change, audit log writer and viewer, catalogue and template CRUD with secure GLB and image uploads, storage abstraction (local + Azure) with signed URLs. Vertical-escalation tests. Admin E2E.
 - [ ] **Phase 4: Projects, rooms & photos.** CRUD with ownership filters, soft delete, the full photo upload pipeline (Magick.NET hardening, magic bytes, limits, strip, re-encode, thumbnails), consent flow, web drag-and-drop upload, mobile camera and gallery, gallery with wall tagging, storage-deletion outbox and jobs. IDOR test matrix.
 - [ ] **Phase 5: Room modelling.** RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.

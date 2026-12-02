@@ -24,6 +24,12 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | Favicon / house mark (`apps/*/public/favicon.svg`, header mark) | Original work for this project | Project licence | |
 | Android launcher icons and splash (`apps/mobile/android/app/src/main/res/mipmap-*`, `drawable*`) | Capacitor Android template defaults | MIT (Capacitor) | **Placeholder.** Replace with generated brand icons (`@capacitor/assets`) before release (Phase 8). |
 
+## Data files
+
+| Asset | Source | Licence | Notes |
+|---|---|---|---|
+| Common-password list (`server/src/Spacecraft.Infrastructure/Auth/Resources/common-passwords-12plus.txt.gz`) | [SecLists](https://github.com/danielmiessler/SecLists) `Passwords/Common-Credentials/Pwdb_top-1000000.txt` | MIT | Filtered to entries of 12+ characters (31,094 lines), gzip. SHA-256 `3bbbafc03fac784e76cf91d3cd1013ccb16f865625fbfcb201cff23f245b44fa`. Offline fallback for the breached-password check (ADR-031, ADR-056). |
+
 ## 3D models, PBR textures, HDRIs
 
 None yet. The seeded furniture catalogue (Phase 6) will list every model here with its source URL, author, licence and any modifications (rescaling, Draco/KTX2 compression, re-materialing). Preferred sources: Poly Haven (CC0), Kenney (CC0), Quaternius (CC0), ambientCG (CC0).

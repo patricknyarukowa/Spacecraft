@@ -57,6 +57,16 @@ npm ci
 
 `./scripts/dev-up.ps1 -ServicesOnly` starts only Docker and migrations. `./scripts/dev-down.ps1` stops the services (`-RemoveData` also deletes the volumes). `./scripts/reset-db.ps1` recreates the database.
 
+## Accounts in development
+
+- **Create a user:** register at http://localhost:4200/auth/register, then open the confirmation email in Mailpit (http://localhost:8025). Passwords need 12+ characters and are checked against breached-password lists, so well-known phrases are refused.
+- **Create the first admin** (stored in user-secrets, never in the repo). Start the API afterwards; it seeds the admin once, and the first sign-in forces a new password:
+
+  ```powershell
+  ./scripts/seed-admin.ps1 -Email admin@example.test -DisplayName 'Site Admin'   # generates a password and shows it once
+  ./scripts/seed-admin.ps1 -Email admin@example.test -Password (Read-Host -AsSecureString 'Password')
+  ```
+
 ## Everyday commands
 
 ```powershell
@@ -77,8 +87,10 @@ npx nx test server
 dotnet test --solution server/Spacecraft.slnx -- --coverage --coverage-output-format cobertura
 ./scripts/check-coverage.ps1
 
-# E2E: builds the web app; the API serves it production-style over HTTPS.
-# Needs the database: ./scripts/dev-up.ps1 -ServicesOnly
+# E2E: builds the web app; the API serves it production-style over HTTPS on port 7190
+# with its own database (SpacecraftE2E, dropped and recreated each run) and a throwaway admin.
+# Needs SQL Server and Mailpit (the tests read confirmation/reset emails) plus internet access (HIBP):
+# ./scripts/dev-up.ps1 -ServicesOnly
 npx nx e2e web-e2e
 
 # Regenerate TypeScript API types after changing endpoints (commit the result)
@@ -98,7 +110,9 @@ npx nx run mobile:android-debug                     # assemble app-debug.apk
 npx nx run mobile:cap-open                          # open in Android Studio
 ```
 
-The emulator reaches the host API at `http://10.0.2.2:5180`. Plain HTTP is allowed only for that host and only in debug builds. Release builds are HTTPS-only.
+The emulator reaches the host API at `http://10.0.2.2:5180`. Plain HTTP is allowed only for that host and only in debug builds, and the API skips its HTTPS redirect in Development for this reason. Release builds are HTTPS-only.
+
+`npx nx serve mobile` previews the app in a browser at http://localhost:8100 against the dev API. Off-device the refresh token is kept in memory (never in web storage), so a reload signs you out. On a device it lives in the Android Keystore. Confirmation and reset links in emails open the web app.
 
 ## Repository layout
 
@@ -123,5 +137,5 @@ Later phases add `libs/projects/state`, `libs/admin/state` and `libs/planner/{en
 
 - **"Docker is installed but not running".** Start Docker Desktop. On first install, Windows needs a reboot to enable WSL 2.
 - **Browser warns about the API certificate.** Run `dotnet dev-certs https --trust`.
-- **Port 14333, 7180 or 4200 is in use.** Stop the other process, or change the port in `docker-compose.yml` or `server/src/Spacecraft.Api/Properties/launchSettings.json`.
+- **Port 14333, 7180, 7190 (E2E), 4200 or 8100 is in use.** Stop the other process, or change the port in `docker-compose.yml` or `server/src/Spacecraft.Api/Properties/launchSettings.json`.
 - **`Connection string 'Default' is not configured`.** Run `./scripts/dev-up.ps1`; it writes user-secrets.
