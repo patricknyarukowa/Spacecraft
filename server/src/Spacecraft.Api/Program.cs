@@ -126,7 +126,7 @@ if (!app.Environment.IsDevelopment())
 // Development keeps plain HTTP on :5180 unredirected: the Android emulator reaches the host at http://10.0.2.2:5180
 // (cleartext allowed for that host in debug builds only), and a redirect would break every CORS preflight.
 app.UseMiddleware<SecurityHeadersMiddleware>();
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options => options.GetLevel = (context, _, exception) => RequestLogLevel.For(context, exception));
 app.UseSpaStaticFiles();
 app.UseCors();
 app.UseAuthentication();
