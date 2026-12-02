@@ -85,7 +85,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 ### 2.8 Supply chain
 - **npm:** exact versions (`save-exact`), committed `package-lock.json`, `npm ci` in CI, `npm audit --audit-level=high` for the workspace and `tools/openapi`. npm 11's install-script allow-list blocks dependency lifecycle scripts by default.
 - **NuGet:** Central Package Management with exact versions, `packages.lock.json` per project, `--locked-mode` restore in CI, `NuGetAudit` (direct and transitive, moderate and above fail the build), and `scripts/check-vulnerable-packages.ps1` (fails on High or Critical).
-- **GitHub Actions:** third-party actions pinned by commit SHA. gitleaks 8.30.1 scans the full history (binary checksum verified). `permissions: contents: read`.
+- **GitHub Actions:** third-party actions pinned by commit SHA. gitleaks 8.30.1 scans the full history (binary checksum verified). Reviewed false positives are allow-listed one by one, by fingerprint and with a reason, in `.gitleaksignore`; there is no blanket path or rule exclusion. `permissions: contents: read`.
 - **Dependabot** covers npm (×2), NuGet, GitHub Actions, Gradle and docker-compose.
 - **No CDN scripts.** Fonts are self-hosted (`@fontsource-variable/*`), and the Three.js decoders will be copied from `node_modules` at build time.
 
