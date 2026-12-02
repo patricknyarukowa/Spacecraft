@@ -1,0 +1,5 @@
+{
+  "name": "@spacecraft/admin-state",
+  "private": true,
+  "sideEffects": false
+}

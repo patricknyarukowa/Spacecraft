@@ -1,0 +1,10 @@
+{
+  "name": "admin-state",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/admin/state/src",
+  "prefix": "sc",
+  "projectType": "library",
+  "tags": ["type:state", "scope:admin"],
+  "// targets": "to see all targets run: nx show project admin-state --web",
+  "targets": {}
+}
