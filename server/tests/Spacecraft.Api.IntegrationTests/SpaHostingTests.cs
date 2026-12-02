@@ -79,6 +79,37 @@ public sealed partial class SpaHostingTests(ApiFactory factory) : IClassFixture<
         response.Content.Headers.ContentType?.MediaType.Should().NotBe("text/html");
     }
 
+    [Fact]
+    public async Task Fonts_and_other_build_media_are_served_from_static()
+    {
+        var response = await factory.CreateClient().GetAsync("/static/inter-latin-ABCD1234.woff2", _ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("font/woff2");
+        response.Headers.CacheControl!.ToString().Should().Contain("immutable");
+    }
+
+    [Theory]
+    [InlineData("media")]
+    [InlineData("api")]
+    public void A_spa_folder_that_a_server_route_would_hide_stops_startup(string folder)
+    {
+        var root = TestSpa.Create();
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, folder));
+
+            var act = () => Spacecraft.Api.Spa.SpaHosting.EnsureNoShadowedFolders(root);
+
+            act.Should().Throw<InvalidOperationException>().WithMessage($"*/{folder}*");
+            Spacecraft.Api.Spa.SpaHosting.EnsureNoShadowedFolders(TestSpa.Create());
+        }
+        finally
+        {
+            TestSpa.Delete(root);
+        }
+    }
+
     [Theory]
     [InlineData("/media/anything")]
     [InlineData("/media/users/x/photo.webp")]

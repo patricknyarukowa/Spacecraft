@@ -117,6 +117,8 @@ internal static class TestSpa
         File.WriteAllText(Path.Combine(root, "index.html"), IndexHtml);
         File.WriteAllText(Path.Combine(root, "main-ABCD1234.js"), "console.log('app');");
         File.WriteAllText(Path.Combine(root, "favicon.svg"), "ico");
+        Directory.CreateDirectory(Path.Combine(root, "static"));
+        File.WriteAllText(Path.Combine(root, "static", "inter-latin-ABCD1234.woff2"), "font");
         return root;
     }
 

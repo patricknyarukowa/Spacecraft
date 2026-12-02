@@ -27,7 +27,9 @@ public static partial class SpaHosting
             return app;
         }
 
-        var fileProvider = new PhysicalFileProvider(ResolveRoot(app.Environment, settings));
+        var root = ResolveRoot(app.Environment, settings);
+        EnsureNoShadowedFolders(root);
+        var fileProvider = new PhysicalFileProvider(root);
 
         app.UseWhen(
             ctx => !ctx.Request.Path.Equals("/index.html", StringComparison.OrdinalIgnoreCase),
@@ -97,7 +99,25 @@ public static partial class SpaHosting
             ? settings.RootPath
             : Path.Combine(environment.ContentRootPath, settings.RootPath));
 
-    /// <summary>Angular output hashing: <c>main-ABCD1234.js</c>, <c>styles-ABCD1234.css</c>, <c>media/x-ABCD1234.woff2</c>.</summary>
+    /// <summary>
+    /// Static files are only served when no endpoint matched, so a top-level SPA folder named like a server route
+    /// (for example Angular's default <c>media/</c> for fonts, which <c>/media/{**key}</c> owns) would be silently
+    /// unreachable. Fail at startup instead. The web build writes such assets to <c>static/</c>.
+    /// </summary>
+    internal static void EnsureNoShadowedFolders(string root)
+    {
+        var shadowed = ReservedPrefixes
+            .Where(prefix => Directory.Exists(Path.Combine(root, prefix.TrimStart('/'))))
+            .ToList();
+        if (shadowed.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"The SPA build contains folders that server routes would hide: {string.Join(", ", shadowed)}. " +
+                "Set outputPath.media (apps/web/project.json) to a non-reserved folder.");
+        }
+    }
+
+    /// <summary>Angular output hashing: <c>main-ABCD1234.js</c>, <c>styles-ABCD1234.css</c>, <c>static/x-ABCD1234.woff2</c>.</summary>
     [GeneratedRegex(@"-[A-Z0-9]{8}\.[a-z0-9]+$", RegexOptions.CultureInvariant)]
     private static partial Regex HashedAsset();
 }
