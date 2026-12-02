@@ -32,6 +32,8 @@ if (Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
     builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
     {
         ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+        ["Storage:MediaSigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+        ["Storage:DeletionWorkerIntervalSeconds"] = "0", // no background database work while generating the document
         ["App:PublicBaseUrl"] = "https://localhost",
         ["Email:Host"] = "localhost",
         ["Email:FromAddress"] = "openapi@localhost.test",
