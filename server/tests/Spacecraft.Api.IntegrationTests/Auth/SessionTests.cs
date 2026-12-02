@@ -29,6 +29,8 @@ public sealed class SessionTests(SqlServerFixture db)
         (await response.ReadAsync<LoginResponse>()).Session!.RefreshToken.Should().BeNull();
         var cookie = web.SetCookieFor(RefreshCookie.Name)!.ToLowerInvariant();
         cookie.Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=strict").And.Contain("path=/api/v1/auth");
+        var hint = web.SetCookieFor(RefreshCookie.HintName)!.ToLowerInvariant();
+        hint.Should().StartWith(RefreshCookie.HintName.ToLowerInvariant() + "=1;").And.NotContain("httponly").And.Contain("secure");
     }
 
     [Fact]
@@ -195,7 +197,7 @@ public sealed class SessionTests(SqlServerFixture db)
         using var logout = await web.SendAsync(HttpMethod.Post, "/api/v1/auth/logout", withXsrf: true);
 
         logout.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        web.Cookies.Should().NotContainKey(RefreshCookie.Name);
+        web.Cookies.Should().NotContainKey(RefreshCookie.Name).And.NotContainKey(RefreshCookie.HintName);
         await using var scope = Factory.Services.CreateAsyncScope();
         RefreshTokenCodec.TryHash(token, out var hash).Should().BeTrue();
         (await scope.ServiceProvider.GetRequiredService<AppDbContext>().RefreshTokens.SingleAsync(t => t.TokenHash == hash, _ct))

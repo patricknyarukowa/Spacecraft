@@ -15,11 +15,12 @@ public static class AccountEndpoints
         ArgumentNullException.ThrowIfNull(api);
         var account = api.MapGroup("/account").WithTags("Account").AddEndpointFilter(AuthEndpoints.NoStore);
 
-        account.MapGet("/", Get);
-        account.MapPut("/", Update).Validate<UpdateProfileRequest>();
-        account.MapPost("/photo-consent", PhotoConsent).Validate<PhotoConsentRequest>();
-        account.MapPost("/logout-everywhere", LogoutEverywhere);
-        account.MapDelete("/", Delete).RequireRateLimiting(RateLimitPolicies.AccountDelete).Validate<DeleteAccountRequest>();
+        account.MapGet("/", Get).Produces<AccountResponse>();
+        account.MapPut("/", Update).Validate<UpdateProfileRequest>().Produces<AccountResponse>();
+        account.MapPost("/photo-consent", PhotoConsent).Validate<PhotoConsentRequest>().Produces<AccountResponse>();
+        account.MapPost("/logout-everywhere", LogoutEverywhere).Produces(StatusCodes.Status204NoContent);
+        account.MapDelete("/", Delete).RequireRateLimiting(RateLimitPolicies.AccountDelete).Validate<DeleteAccountRequest>()
+            .Produces<AcceptedResponse>(StatusCodes.Status202Accepted).ProducesProblem(StatusCodes.Status409Conflict);
 
         return account;
     }

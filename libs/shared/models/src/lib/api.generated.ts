@@ -93,6 +93,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description Accepted */
+        202: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AcceptedResponse'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -132,6 +141,13 @@ export interface paths {
         };
       };
       responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -171,6 +187,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description Accepted */
+        202: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AcceptedResponse'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -210,6 +235,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['LoginResponse'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -217,6 +251,24 @@ export interface paths {
           };
           content: {
             'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
           };
         };
       };
@@ -325,6 +377,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description Accepted */
+        202: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AcceptedResponse'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -364,6 +425,13 @@ export interface paths {
         };
       };
       responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -403,6 +471,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AuthSession'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -441,7 +518,9 @@ export interface paths {
           headers: {
             [name: string]: unknown;
           };
-          content?: never;
+          content: {
+            'application/json': components['schemas']['AccountResponse'];
+          };
         };
       };
     };
@@ -458,6 +537,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AccountResponse'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -483,6 +571,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description Accepted */
+        202: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AcceptedResponse'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -490,6 +587,15 @@ export interface paths {
           };
           content: {
             'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
           };
         };
       };
@@ -521,6 +627,15 @@ export interface paths {
         };
       };
       responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AccountResponse'];
+          };
+        };
         /** @description Bad Request */
         400: {
           headers: {
@@ -556,8 +671,8 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description OK */
-        200: {
+        /** @description No Content */
+        204: {
           headers: {
             [name: string]: unknown;
           };
@@ -575,6 +690,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description Generic acknowledgement used where the outcome must not reveal whether an account exists. */
+    AcceptedResponse: {
+      message: string;
+    };
     AccountResponse: {
       /** Format: uuid */
       id: string;
@@ -582,13 +701,13 @@ export interface components {
       displayName: string;
       roles: string[];
       /** Format: int32 */
-      photoConsentVersion: null | number | string;
+      photoConsentVersion: null | number;
     };
     /** @description A signed-in session. string? AuthSession.RefreshToken is only present for mobile clients. */
     AuthSession: {
       accessToken: string;
       /** Format: int32 */
-      expiresIn: number | string;
+      expiresIn: number;
       user: components['schemas']['AccountResponse'];
       refreshToken?: null | string;
     };
@@ -623,7 +742,7 @@ export interface components {
       type?: null | string;
       title?: null | string;
       /** Format: int32 */
-      status?: null | number | string;
+      status?: null | number;
       detail?: null | string;
       instance?: null | string;
       errors?: {
@@ -635,9 +754,28 @@ export interface components {
       password: string;
       client: components['schemas']['ClientType'];
     };
+    /** @description Exactly one of AuthSession? LoginResponse.Session and PasswordChangeChallenge? LoginResponse.PasswordChange is set. */
+    LoginResponse: {
+      session: null | components['schemas']['AuthSession'];
+      passwordChange: null | components['schemas']['PasswordChangeChallenge'];
+    };
+    /** @description Returned instead of a session when the user must set a new password first. */
+    PasswordChangeChallenge: {
+      changeToken: string;
+      /** Format: int32 */
+      expiresIn: number;
+    };
     PhotoConsentRequest: {
       /** Format: int32 */
-      version: number | string;
+      version: number;
+    };
+    ProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
     };
     /** @description Mobile sends its refresh token in the body; web sends nothing (the cookie is the credential). */
     RefreshRequest: {
@@ -663,6 +801,7 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+export type AcceptedResponse = components['schemas']['AcceptedResponse'];
 export type AccountResponse = components['schemas']['AccountResponse'];
 export type AuthSession = components['schemas']['AuthSession'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
@@ -673,7 +812,10 @@ export type EmailRequest = components['schemas']['EmailRequest'];
 export type HealthResponse = components['schemas']['HealthResponse'];
 export type HttpValidationProblemDetails = components['schemas']['HttpValidationProblemDetails'];
 export type LoginRequest = components['schemas']['LoginRequest'];
+export type LoginResponse = components['schemas']['LoginResponse'];
+export type PasswordChangeChallenge = components['schemas']['PasswordChangeChallenge'];
 export type PhotoConsentRequest = components['schemas']['PhotoConsentRequest'];
+export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type RefreshRequest = components['schemas']['RefreshRequest'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];

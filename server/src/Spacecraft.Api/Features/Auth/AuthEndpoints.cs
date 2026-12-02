@@ -21,6 +21,12 @@ public static class RefreshCookie
     public const string Name = "__Secure-sc_rt";
     public const string Path = "/api/v1/auth";
 
+    /// <summary>
+    /// A readable companion cookie with no secret in it ("1"), sharing the refresh cookie's lifetime. It only tells
+    /// the SPA that a silent refresh is worth trying, so anonymous visitors make no doomed refresh calls.
+    /// </summary>
+    public const string HintName = "__Secure-sc_session";
+
     public static string? Read(HttpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -32,13 +38,25 @@ public static class RefreshCookie
         ArgumentNullException.ThrowIfNull(response);
         ArgumentNullException.ThrowIfNull(token);
         response.Cookies.Append(Name, token.Token, Options(token.ExpiresAt));
+        response.Cookies.Append(HintName, "1", HintOptions(token.ExpiresAt));
     }
 
     public static void Clear(HttpResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
         response.Cookies.Delete(Name, Options(expires: null));
+        response.Cookies.Delete(HintName, HintOptions(expires: null));
     }
+
+    private static CookieOptions HintOptions(DateTimeOffset? expires) => new()
+    {
+        HttpOnly = false,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        Expires = expires,
+        IsEssential = true,
+    };
 
     private static CookieOptions Options(DateTimeOffset? expires) => new()
     {
@@ -101,14 +119,15 @@ public static class AuthEndpoints
         auth.MapGet("/csrf", Csrf).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.AnonymousAuth);
 
         auth.MapPost("/register", Register).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Register)
-            .Validate<RegisterRequest>();
+            .Validate<RegisterRequest>().Produces<AcceptedResponse>(StatusCodes.Status202Accepted);
         auth.MapPost("/confirm-email", ConfirmEmail).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.AnonymousAuth)
-            .Validate<ConfirmEmailRequest>();
+            .Validate<ConfirmEmailRequest>().Produces(StatusCodes.Status204NoContent);
         auth.MapPost("/resend-confirmation", ResendConfirmation).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.EmailActions)
-            .Validate<EmailRequest>();
+            .Validate<EmailRequest>().Produces<AcceptedResponse>(StatusCodes.Status202Accepted);
 
         auth.MapPost("/login", Login).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Login)
-            .Validate<LoginRequest>();
+            .Validate<LoginRequest>().Produces<LoginResponse>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
         // The body is optional (web sends none) and read by hand: [FromBody] or Accepts() metadata adds a content-type
         // route constraint, and a body-less POST would then miss the endpoint and fall through to the SPA fallback.
         // WithOptionalJsonBody documents the body in OpenAPI without adding routing metadata.
@@ -118,11 +137,11 @@ public static class AuthEndpoints
             .WithOptionalJsonBody<RouteHandlerBuilder, RefreshRequest>().Produces(StatusCodes.Status204NoContent);
 
         auth.MapPost("/forgot-password", ForgotPassword).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.EmailActions)
-            .Validate<EmailRequest>();
+            .Validate<EmailRequest>().Produces<AcceptedResponse>(StatusCodes.Status202Accepted);
         auth.MapPost("/reset-password", ResetPassword).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.AnonymousAuth)
-            .Validate<ResetPasswordRequest>();
+            .Validate<ResetPasswordRequest>().Produces(StatusCodes.Status204NoContent);
         auth.MapPost("/change-password", ChangePassword).RequireAuthorization(AuthorizationPolicies.PasswordChange)
-            .Validate<ChangePasswordRequest>();
+            .Validate<ChangePasswordRequest>().Produces<AuthSession>();
 
         return auth;
     }

@@ -56,7 +56,12 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 
 // ---- JSON: enums as camelCase strings ("web", "mobile") in requests, responses and the OpenAPI document.
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase));
+
+    // Numbers must be JSON numbers (the web default also accepts "42"); keeps OpenAPI types exact and input strict.
+    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
+});
 
 // ---- Security.
 builder.Services.AddSpacecraftAuth();

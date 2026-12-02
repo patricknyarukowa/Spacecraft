@@ -91,7 +91,7 @@ public static class AuthenticationSetup
         var state = await services.GetRequiredService<UserSessionCache>()
             .GetAsync(userId, services.GetRequiredService<AppDbContext>(), context.HttpContext.RequestAborted);
 
-        var isPasswordChangeToken = principal!.HasClaim(SpacecraftClaims.Scope, SpacecraftClaims.PasswordChangeScope);
+        var isPasswordChangeToken = principal.HasClaim(SpacecraftClaims.Scope, SpacecraftClaims.PasswordChangeScope);
         var valid = state is not null
             && state.Status == UserStatus.Active
             && SecurityStampHash.Matches(principal.FindFirst(SpacecraftClaims.SecurityStamp)?.Value, state.SecurityStamp)
