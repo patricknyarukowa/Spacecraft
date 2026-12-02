@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { authGuard } from '@spacecraft/shared/data-access';
+import { adminGuard, authGuard } from '@spacecraft/shared/data-access';
 import { Landing } from './landing/landing';
 
 export const appRoutes: Route[] = [
@@ -14,6 +14,12 @@ export const appRoutes: Route[] = [
     path: 'app',
     canActivate: [authGuard],
     loadChildren: () => import('./workspace/workspace.routes').then((m) => m.workspaceRoutes),
+  },
+  {
+    // Web only (ADR-024). The guard is cosmetic; the API enforces the Admin policy.
+    path: 'admin',
+    canActivate: [adminGuard],
+    loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes),
   },
   {
     path: '**',

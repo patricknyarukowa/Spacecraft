@@ -20,7 +20,9 @@
       @if (auth.isAuthenticated()) {
       <a routerLink="/app/projects" routerLinkActive="is-active" ariaCurrentWhenActive="page">Projects</a>
       <a routerLink="/app/account" routerLinkActive="is-active" ariaCurrentWhenActive="page">Account</a>
-      } @else {
+      @if (auth.isAdmin()) {
+      <a routerLink="/admin" routerLinkActive="is-active" ariaCurrentWhenActive="page">Admin</a>
+      } } @else {
       <a routerLink="/" fragment="how-it-works">How it works</a>
       <a routerLink="/" fragment="who-its-for">Who it's for</a>
       }

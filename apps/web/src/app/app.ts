@@ -41,7 +41,7 @@ export class App implements OnInit {
     // A session that ends while the user is inside the app (expiry, revocation, sign-out in another tab after a
     // failed refresh) sends them to sign-in with an explanation. Explicit sign-outs navigate themselves.
     this.auth.sessionEnded.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((reason) => {
-      if (reason === 'expired' && this.router.url.startsWith('/app')) {
+      if (reason === 'expired' && /^\/(app|admin)(\/|$|\?)/.test(this.router.url)) {
         void this.router.navigate(['/auth/login'], {
           queryParams: { reason: 'expired', returnUrl: this.router.url },
         });
