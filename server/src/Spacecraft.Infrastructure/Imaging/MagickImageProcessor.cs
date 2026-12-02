@@ -1,0 +1,211 @@
+using System.Security.Cryptography;
+using ImageMagick;
+using ImageMagick.Configuration;
+using Microsoft.Extensions.Logging;
+using Spacecraft.Application.Common;
+using Spacecraft.Infrastructure.Storage;
+using ImageProfile = Spacecraft.Application.Common.ImageProfile;
+
+namespace Spacecraft.Infrastructure.Imaging;
+
+/// <summary>Formats the pipeline accepts, identified by magic bytes only (PLAN section 4.5).</summary>
+public enum SniffedImageType
+{
+    Unknown = 0,
+    Jpeg = 1,
+    Png = 2,
+    WebP = 3,
+    Heic = 4,
+}
+
+public static class ImageSniffer
+{
+    private static readonly string[] HeicBrands = ["heic", "heix", "heim", "heis", "mif1", "msf1"];
+
+    /// <summary>Looks only at the first bytes; extension and Content-Type are never trusted.</summary>
+    public static SniffedImageType Sniff(ReadOnlySpan<byte> data)
+    {
+        if (data.Length >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF)
+        {
+            return SniffedImageType.Jpeg;
+        }
+
+        if (data.Length >= 8 && data[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }))
+        {
+            return SniffedImageType.Png;
+        }
+
+        if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) && data.Slice(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return SniffedImageType.WebP;
+        }
+
+        if (data.Length >= 12 && data.Slice(4, 4).SequenceEqual("ftyp"u8))
+        {
+            var brand = System.Text.Encoding.ASCII.GetString(data.Slice(8, 4));
+            if (HeicBrands.Contains(brand, StringComparer.Ordinal))
+            {
+                return SniffedImageType.Heic;
+            }
+        }
+
+        return SniffedImageType.Unknown;
+    }
+}
+
+/// <summary>
+/// The hardened Magick.NET pipeline (ADR-010): explicit coder from our own sniff, a deny-by-default policy file,
+/// ping-before-decode dimension limits, resource limits with no disk cache, metadata stripped, WebP output.
+/// Concurrency is capped at the CPU count (ADR-020).
+/// </summary>
+public sealed partial class MagickImageProcessor : IImageProcessor, IDisposable
+{
+    public const int MaxInputBytes = 15 * 1024 * 1024;
+    public const int MaxSide = 12_000;
+    public const long MaxPixels = 50_000_000;
+    public const int ThumbnailLongEdge = 512;
+    public const int PhotoLongEdge = 4096;
+    public const int PhotoThumbnailLongEdge = 480;
+
+    private static readonly string DimensionsMessage = $"Images can be at most {MaxSide} pixels on a side and {MaxPixels / 1_000_000} megapixels.";
+
+    private static readonly Lazy<string> Initialised = new(InitialiseMagick, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private readonly SemaphoreSlim _concurrency = new(Environment.ProcessorCount, Environment.ProcessorCount);
+    private readonly ILogger<MagickImageProcessor> _logger;
+
+    public MagickImageProcessor(ILogger<MagickImageProcessor> logger)
+    {
+        _logger = logger;
+        _ = Initialised.Value;
+    }
+
+    public async Task<Result<ProcessedImage>> ProcessAsync(Stream content, ImageProfile profile, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var bytes = await BoundedReader.ReadAsync(content, MaxInputBytes, cancellationToken);
+        if (bytes is null)
+        {
+            return Reject(UploadErrors.TooLarge, $"Images are limited to {MaxInputBytes / (1024 * 1024)} MB.");
+        }
+
+        if (bytes.Length == 0)
+        {
+            return Reject(UploadErrors.Empty, "The file is empty.");
+        }
+
+        var type = ImageSniffer.Sniff(bytes);
+        if (type == SniffedImageType.Unknown)
+        {
+            return Reject(UploadErrors.UnsupportedType, "Upload a JPEG, PNG, WebP or HEIC image.");
+        }
+
+        var settings = new MagickReadSettings { Format = ToMagickFormat(type) };
+
+        // Ping reads only the header, so a decompression bomb is rejected before any pixels are allocated.
+        uint width;
+        uint height;
+        try
+        {
+            var info = new MagickImageInfo(bytes, settings);
+            width = info.Width;
+            height = info.Height;
+        }
+        catch (MagickResourceLimitErrorException)
+        {
+            // ImageMagick's own width/height/area limits (policy.xml) fired while reading the header.
+            return Reject(UploadErrors.DimensionsTooLarge, DimensionsMessage);
+        }
+        catch (MagickException ex)
+        {
+            LogDecodeFailed(_logger, type, ex.GetType().Name);
+            return Reject(UploadErrors.Corrupt, "The image could not be read.");
+        }
+
+        if (width == 0 || height == 0 || width > MaxSide || height > MaxSide || (long)width * height > MaxPixels)
+        {
+            return Reject(UploadErrors.DimensionsTooLarge, DimensionsMessage);
+        }
+
+        await _concurrency.WaitAsync(cancellationToken);
+        try
+        {
+            using var image = new MagickImage(bytes, settings);
+            image.AutoOrient();
+            image.ColorSpace = ColorSpace.sRGB;
+            image.Strip();
+
+            var mainEdge = profile == ImageProfile.Photo ? PhotoLongEdge : ThumbnailLongEdge;
+            var main = Encode(image, mainEdge, profile == ImageProfile.Photo ? 82u : 80u);
+            byte[]? thumbnail = profile == ImageProfile.Photo ? Encode(image, PhotoThumbnailLongEdge, 75u).Bytes : null;
+
+            return Result.Success(new ProcessedImage(
+                main.Bytes,
+                Convert.ToHexStringLower(SHA256.HashData(main.Bytes)),
+                (int)main.Width,
+                (int)main.Height,
+                type.ToString().ToLowerInvariant(),
+                thumbnail));
+        }
+        catch (MagickException ex)
+        {
+            LogDecodeFailed(_logger, type, ex.GetType().Name);
+            return Reject(UploadErrors.Corrupt, "The image could not be read.");
+        }
+        finally
+        {
+            _concurrency.Release();
+        }
+    }
+
+    public void Dispose() => _concurrency.Dispose();
+
+    private static (byte[] Bytes, uint Width, uint Height) Encode(MagickImage source, int longEdge, uint quality)
+    {
+        using var copy = (MagickImage)source.Clone();
+        if (copy.Width > longEdge || copy.Height > longEdge)
+        {
+            copy.Resize(new MagickGeometry((uint)longEdge, (uint)longEdge) { Greater = true });
+        }
+
+        copy.Quality = quality;
+        copy.Strip();
+        var bytes = copy.ToByteArray(MagickFormat.WebP);
+        return (bytes, copy.Width, copy.Height);
+    }
+
+    private static MagickFormat ToMagickFormat(SniffedImageType type) => type switch
+    {
+        SniffedImageType.Jpeg => MagickFormat.Jpeg,
+        SniffedImageType.Png => MagickFormat.Png,
+        SniffedImageType.WebP => MagickFormat.WebP,
+        SniffedImageType.Heic => MagickFormat.Heic,
+        _ => throw new ArgumentOutOfRangeException(nameof(type)),
+    };
+
+    private static string InitialiseMagick()
+    {
+        using var stream = typeof(MagickImageProcessor).Assembly.GetManifestResourceStream("Spacecraft.MagickPolicy")
+            ?? throw new InvalidOperationException("The ImageMagick security policy resource is missing.");
+        using var reader = new StreamReader(stream);
+        var files = ConfigurationFiles.Default;
+        files.Policy.Data = reader.ReadToEnd();
+        var path = MagickNET.Initialize(files);
+
+        // Belt and braces: the same limits in code, in case a policy entry is ignored by a future ImageMagick.
+        ResourceLimits.Width = MaxSide;
+        ResourceLimits.Height = MaxSide;
+        ResourceLimits.Disk = 0;
+        ResourceLimits.Time = 30;
+        ResourceLimits.Memory = 256UL * 1024 * 1024;
+        ResourceLimits.ListLength = 4;
+        return path;
+    }
+
+    private static AppError Reject(string code, string message) =>
+        new(ErrorKind.Validation, code, message) { FieldErrors = new Dictionary<string, string[]> { ["file"] = [message] } };
+
+    [LoggerMessage(EventId = 3001, EventName = "ImageDecodeFailed", Level = LogLevel.Warning,
+        Message = "Image decode failed (sniffed {Type}): {ExceptionType}.")]
+    private static partial void LogDecodeFailed(ILogger logger, SniffedImageType type, string exceptionType);
+}

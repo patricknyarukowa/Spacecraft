@@ -133,11 +133,14 @@ jobs:
           set -euo pipefail
           sql="Ci-$(openssl rand -hex 16)-Aa1!"
           jwt="$(openssl rand -base64 32)"
+          media="$(openssl rand -base64 32)"
           echo "::add-mask::$sql"
           echo "::add-mask::$jwt"
+          echo "::add-mask::$media"
           {
             echo "MSSQL_SA_PASSWORD=$sql"
             echo "Jwt__SigningKey=$jwt"
+            echo "Storage__MediaSigningKey=$media"
             echo "ConnectionStrings__Default=Server=localhost,1433;Database=Spacecraft;User Id=sa;Password=$sql;TrustServerCertificate=true;Encrypt=true"
           } >> "$GITHUB_ENV"
       - name: Start SQL Server

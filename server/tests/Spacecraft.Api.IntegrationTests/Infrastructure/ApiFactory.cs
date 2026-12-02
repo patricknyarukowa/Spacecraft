@@ -27,12 +27,18 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         _connectionString = connectionString;
         SpaRoot = TestSpa.Create();
+        StorageRoot = Path.Combine(Path.GetTempPath(), "spacecraft-storage-" + Guid.NewGuid().ToString("N"));
     }
 
     /// <summary>Random per-factory signing key; tests mint tokens with it via <see cref="TestTokens"/>.</summary>
     public byte[] SigningKey { get; } = RandomNumberGenerator.GetBytes(32);
 
     public string SpaRoot { get; }
+
+    /// <summary>Per-factory local storage folder, deleted on dispose.</summary>
+    public string StorageRoot { get; }
+
+    public byte[] MediaSigningKey { get; } = RandomNumberGenerator.GetBytes(32);
 
     public FakeEmailSender Emails { get; } = new();
 
@@ -58,6 +64,13 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["RateLimits:AnonymousAuthPerMinutePerIp"] = "100000",
             ["RateLimits:AccountDeletePerHourPerUser"] = "100000",
             ["RateLimits:AuthenticatedPerMinutePerUser"] = "100000",
+            ["RateLimits:UploadsPerMinutePerUser"] = "100000",
+            ["RateLimits:AdminPasswordActionsPerHourPerAdmin"] = "100000",
+            ["RateLimits:MediaPerMinutePerIp"] = "100000",
+            ["Storage:Provider"] = "Local",
+            ["Storage:LocalRoot"] = StorageRoot,
+            ["Storage:MediaSigningKey"] = Convert.ToBase64String(MediaSigningKey),
+            ["Storage:DeletionWorkerIntervalSeconds"] = "0", // tests drive StorageDeletionProcessor directly
             ["Spa:Enabled"] = "true",
             ["Spa:RootPath"] = SpaRoot,
             ["Database:MigrateOnStartup"] = "false",
@@ -82,6 +95,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         if (disposing)
         {
             TestSpa.Delete(SpaRoot);
+            TestSpa.Delete(StorageRoot);
         }
     }
 }

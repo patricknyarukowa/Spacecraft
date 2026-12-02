@@ -26,6 +26,40 @@ public sealed class SettingsValidationTests
             .Succeeded.Should().BeTrue();
     }
 
+    [Fact]
+    public void Jwt_signing_key_that_is_not_random_is_rejected()
+    {
+        var zeros = Convert.ToBase64String(new byte[32]);
+
+        new JwtSettingsValidator().Validate(null, new JwtSettings { Issuer = "i", Audience = "a", SigningKey = zeros })
+            .Failed.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not base64 !!")]
+    [InlineData("c2hvcnQ=")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")] // 32 zero bytes
+    public void Media_signing_key_must_be_present_long_and_random_for_local_storage(string key) =>
+        new StorageSettingsValidator().Validate(null, new StorageSettings { Provider = StorageProvider.Local, MediaSigningKey = key })
+            .Failed.Should().BeTrue();
+
+    [Fact]
+    public void Media_signing_key_of_256_random_bits_is_accepted() =>
+        new StorageSettingsValidator()
+            .Validate(null, new StorageSettings { Provider = StorageProvider.Local, MediaSigningKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) })
+            .Succeeded.Should().BeTrue();
+
+    [Fact]
+    public void Azure_storage_needs_an_endpoint_but_no_signing_key()
+    {
+        var validator = new StorageSettingsValidator();
+
+        validator.Validate(null, new StorageSettings { Provider = StorageProvider.Azure }).Failed.Should().BeTrue();
+        validator.Validate(null, new StorageSettings { Provider = StorageProvider.Azure, AzureServiceUri = "https://acct.blob.core.windows.net" })
+            .Succeeded.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("*")]
     [InlineData("https://*.example.com")]

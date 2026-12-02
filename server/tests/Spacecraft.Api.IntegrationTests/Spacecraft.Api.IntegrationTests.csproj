@@ -14,6 +14,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Respawn" />
     <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.Azurite" />
     <ProjectReference Include="..\..\src\Spacecraft.Api\Spacecraft.Api.csproj" />
   </ItemGroup>
 

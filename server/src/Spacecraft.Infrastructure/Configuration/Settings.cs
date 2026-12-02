@@ -42,9 +42,14 @@ internal sealed class JwtSettingsValidator : IValidateOptions<JwtSettings>
             return ValidateOptionsResult.Fail("Jwt:SigningKey must be base64.");
         }
 
-        return key.Length < MinimumKeyBytes
-            ? ValidateOptionsResult.Fail($"Jwt:SigningKey must be at least {MinimumKeyBytes * 8} bits.")
-            : ValidateOptionsResult.Success;
+        if (key.Length < MinimumKeyBytes)
+        {
+            return ValidateOptionsResult.Fail($"Jwt:SigningKey must be at least {MinimumKeyBytes * 8} bits.");
+        }
+
+        return KeyMaterial.LooksRandom(key)
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail("Jwt:SigningKey is not random (too few distinct bytes). Generate it with scripts/dev-up.ps1.");
     }
 }
 
@@ -177,4 +182,109 @@ public sealed class RateLimitSettings
 
     [Range(1, 100_000)]
     public int AuthenticatedPerMinutePerUser { get; init; } = 300;
+
+    /// <summary>File uploads (catalogue now, photos in Phase 4), per user.</summary>
+    [Range(1, 100_000)]
+    public int UploadsPerMinutePerUser { get; init; } = 60;
+
+    /// <summary>Admin actions that email users or set passwords, per admin.</summary>
+    [Range(1, 100_000)]
+    public int AdminPasswordActionsPerHourPerAdmin { get; init; } = 30;
+
+    /// <summary>Anonymous /media reads, per IP (a planner session loads many thumbnails and models).</summary>
+    [Range(1, 100_000)]
+    public int MediaPerMinutePerIp { get; init; } = 1200;
+}
+
+public enum StorageProvider
+{
+    Local = 1,
+    Azure = 2,
+}
+
+/// <summary>Blob storage (PLAN section 4.6). The media signing key comes from user-secrets (dev) or Key Vault (prod).</summary>
+public sealed class StorageSettings
+{
+    public const string Section = "Storage";
+
+    public StorageProvider Provider { get; init; } = StorageProvider.Local;
+
+    /// <summary>Local provider: a folder outside the web root, relative to the API's content root unless absolute.</summary>
+    public string LocalRoot { get; init; } = "../../../.data/storage";
+
+    /// <summary>Local provider: base64 HMAC key (256 bits or more) for signed /media URLs.</summary>
+    public string? MediaSigningKey { get; init; }
+
+    /// <summary>Lifetime of private read URLs (ADR-019).</summary>
+    [Range(1, 60)]
+    public int ReadUrlMinutes { get; init; } = 5;
+
+    /// <summary>Azure provider: the account endpoint, used with managed identity (prod).</summary>
+    public string? AzureServiceUri { get; init; }
+
+    /// <summary>Azure provider: a connection string, for Azurite in development and tests only.</summary>
+    public string? AzureConnectionString { get; init; }
+
+    public string UserContentContainer { get; init; } = "user-content";
+
+    public string CatalogueContainer { get; init; } = "catalogue";
+
+    /// <summary>How often the deletion outbox is drained; 0 disables the worker (tests drive it directly).</summary>
+    [Range(0, 3600)]
+    public int DeletionWorkerIntervalSeconds { get; init; } = 30;
+
+    public TimeSpan ReadUrlLifetime => TimeSpan.FromMinutes(ReadUrlMinutes);
+
+    public byte[] MediaSigningKeyBytes() => Convert.FromBase64String(MediaSigningKey ?? string.Empty);
+}
+
+internal sealed class StorageSettingsValidator : IValidateOptions<StorageSettings>
+{
+    public const int MinimumKeyBytes = 32;
+
+    public ValidateOptionsResult Validate(string? name, StorageSettings options)
+    {
+        if (options.Provider == StorageProvider.Azure)
+        {
+            return string.IsNullOrWhiteSpace(options.AzureServiceUri) && string.IsNullOrWhiteSpace(options.AzureConnectionString)
+                ? ValidateOptionsResult.Fail("Storage:AzureServiceUri (or a connection string for Azurite) is required for the Azure provider.")
+                : ValidateOptionsResult.Success;
+        }
+
+        if (options.Provider != StorageProvider.Local)
+        {
+            return ValidateOptionsResult.Fail("Storage:Provider must be Local or Azure.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.MediaSigningKey))
+        {
+            return ValidateOptionsResult.Fail("Storage:MediaSigningKey is missing. Run scripts/dev-up.ps1 (dev) or configure Key Vault (prod).");
+        }
+
+        try
+        {
+            var key = options.MediaSigningKeyBytes();
+            if (key.Length < MinimumKeyBytes)
+            {
+                return ValidateOptionsResult.Fail($"Storage:MediaSigningKey must be at least {MinimumKeyBytes * 8} bits.");
+            }
+
+            return KeyMaterial.LooksRandom(key)
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail("Storage:MediaSigningKey is not random (too few distinct bytes). Generate it with scripts/dev-up.ps1.");
+        }
+        catch (FormatException)
+        {
+            return ValidateOptionsResult.Fail("Storage:MediaSigningKey must be base64.");
+        }
+    }
+}
+
+internal static class KeyMaterial
+{
+    /// <summary>
+    /// Catches obviously broken keys (all zeros, a repeated byte, a short pattern), which pass a length check.
+    /// 32 random bytes have about 30 distinct values; a bad generator or a typo gives a handful.
+    /// </summary>
+    public static bool LooksRandom(byte[] key) => key.Distinct().Count() >= Math.Min(16, key.Length / 2);
 }

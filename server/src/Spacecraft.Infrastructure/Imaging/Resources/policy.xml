@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Spacecraft ImageMagick security policy (ADR-010). Loaded at startup through MagickNET.Initialize.
+  Deny everything, then allow only the raster coders the upload pipeline needs. Formats that can execute
+  delegates, read other files or fetch URLs (SVG, MVG, MSL, PS, PDF, XPS, TEXT, LABEL, URL, EPHEMERAL ...) stay denied.
+-->
+<policymap>
+  <policy domain="delegate" rights="none" pattern="*" />
+  <policy domain="coder" rights="none" pattern="*" />
+  <policy domain="coder" rights="read|write" pattern="{JPEG,PNG,WEBP,HEIC}" />
+  <policy domain="module" rights="none" pattern="{MSL,MVG,PS,PDF,SVG,URL,XPS,TEXT,LABEL,EPHEMERAL,MSVG,RSVG}" />
+  <policy domain="path" rights="none" pattern="@*" />
+  <policy domain="resource" name="memory" value="256MiB" />
+  <policy domain="resource" name="map" value="512MiB" />
+  <policy domain="resource" name="width" value="12KP" />
+  <policy domain="resource" name="height" value="12KP" />
+  <policy domain="resource" name="area" value="128MP" />
+  <policy domain="resource" name="disk" value="0" />
+  <policy domain="resource" name="time" value="30" />
+  <policy domain="resource" name="list-length" value="4" />
+  <policy domain="resource" name="thread" value="2" />
+</policymap>

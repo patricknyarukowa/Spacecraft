@@ -3,7 +3,7 @@
     Starts the local development environment.
 
 .DESCRIPTION
-    1. Generates .env (random SA password) and API user-secrets (connection string, JWT key) on first run.
+    1. Generates .env (random SA password) and API user-secrets (connection string, JWT and media signing keys) on first run.
     2. Starts SQL Server and Mailpit in Docker and waits until SQL Server is healthy.
     3. Applies EF Core migrations.
     4. Unless -ServicesOnly, starts the API (https://localhost:7180) and the web app (http://localhost:4200)
@@ -48,6 +48,10 @@ if ((Get-UserSecret 'ConnectionStrings:Default') -ne $connection) {
 if (-not (Get-UserSecret 'Jwt:SigningKey')) {
     Set-UserSecret 'Jwt:SigningKey' (New-Base64Key 32)
     Write-Ok 'Generated a 256-bit JWT signing key in user-secrets'
+}
+if (-not (Get-UserSecret 'Storage:MediaSigningKey')) {
+    Set-UserSecret 'Storage:MediaSigningKey' (New-Base64Key 32)
+    Write-Ok 'Generated a 256-bit media URL signing key in user-secrets'
 }
 
 Write-Step 'Starting Docker services (SQL Server, Mailpit)'

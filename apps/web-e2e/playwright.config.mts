@@ -14,7 +14,7 @@ const isCI = !!process.env['CI'];
  * a running dev API and the developer's data are never touched.
  *
  * Prerequisites: Docker services running (./scripts/dev-up.ps1 -ServicesOnly: SQL Server and Mailpit) or, in CI,
- * SQL Server and Mailpit containers plus ConnectionStrings__Default / Jwt__SigningKey environment variables.
+ * SQL Server and Mailpit containers plus ConnectionStrings__Default / Jwt__SigningKey / Storage__MediaSigningKey environment variables.
  */
 const baseURL = process.env['BASE_URL'] ?? 'https://localhost:7190';
 
@@ -49,6 +49,8 @@ export default defineConfig({
       Seed__Admin__Email: process.env['E2E_ADMIN_EMAIL'],
       Seed__Admin__Password: process.env['E2E_ADMIN_PASSWORD'],
       Seed__Admin__DisplayName: 'E2E Admin',
+      // Separate from the developer's uploads; relative to server/src/Spacecraft.Api.
+      Storage__LocalRoot: '../../../.data/storage-e2e',
       // Many registrations and sign-ins from one IP; rate limiting itself is covered by integration tests.
       RateLimits__RegisterPerHourPerIp: '10000',
       RateLimits__LoginPerMinutePerIp: '10000',
