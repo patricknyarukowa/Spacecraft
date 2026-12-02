@@ -1,0 +1,360 @@
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import type { AccountResponse, AuthSession } from '@spacecraft/shared/models';
+import { firstValueFrom } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { provideApiConfig } from '../api-config';
+import { ApiError } from '../api-error';
+import { AccountService } from './account.service';
+import { AuthService } from './auth.service';
+import { authInterceptors } from './interceptors';
+import { provideMobileAuth } from './provide-auth';
+import { TokenStore, type SecureStorage } from './token-store';
+
+const user: AccountResponse = {
+  id: '0193a4f0-0000-7000-8000-000000000001',
+  email: 'ada@example.com',
+  displayName: 'Ada',
+  roles: ['User'],
+  photoConsentVersion: null,
+};
+
+function session(
+  accessToken: string,
+  refreshToken: string | null = 'rt-next',
+  roles = ['User'],
+): AuthSession {
+  return { accessToken, expiresIn: 600, user: { ...user, roles }, refreshToken };
+}
+
+class MemoryStorage implements SecureStorage {
+  readonly values = new Map<string, string>();
+  get(key: string) {
+    return Promise.resolve(this.values.get(key) ?? null);
+  }
+  set(key: string, value: string) {
+    this.values.set(key, value);
+    return Promise.resolve();
+  }
+  remove(key: string) {
+    this.values.delete(key);
+    return Promise.resolve();
+  }
+}
+
+/** Lets pending promise chains (secure storage, single-flight) settle before asserting on HTTP. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('AuthService (mobile token store)', () => {
+  let http: HttpTestingController;
+  let auth: AuthService;
+  let storage: MemoryStorage;
+
+  function setup(initialRefreshToken?: string) {
+    storage = new MemoryStorage();
+    if (initialRefreshToken) {
+      storage.values.set('refresh-token', initialRefreshToken);
+    }
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors(authInterceptors)),
+        provideHttpClientTesting(),
+        provideApiConfig({ baseUrl: 'https://api.example.com' }),
+        provideMobileAuth(() => storage),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+  }
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  it('is anonymous after restore when nothing is stored, without calling the API', async () => {
+    setup();
+    await auth.restore();
+    expect(auth.status()).toBe('anonymous');
+  });
+
+  it('restores a stored session by refreshing with the token in the body', async () => {
+    setup('rt-stored');
+    const restoring = auth.restore();
+    await settle();
+
+    const request = http.expectOne('https://api.example.com/api/v1/auth/refresh');
+    expect(request.request.body).toEqual({ refreshToken: 'rt-stored' });
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush(session('at-1', 'rt-rotated'));
+    await restoring;
+
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(auth.user()?.email).toBe('ada@example.com');
+    expect(storage.values.get('refresh-token')).toBe('rt-rotated');
+  });
+
+  it('signs in as a mobile client and keeps the access token in memory only', async () => {
+    setup();
+    const result = auth.login('ada@example.com', 'correct horse battery staple');
+    const request = http.expectOne('https://api.example.com/api/v1/auth/login');
+    expect(request.request.body.client).toBe('mobile');
+    request.flush({ session: session('at-1', 'rt-1'), passwordChange: null });
+
+    expect(await result).toBe('signed-in');
+    expect(auth.accessToken()).toBe('at-1');
+    expect([...storage.values.values()]).toEqual(['rt-1']);
+  });
+
+  it('turns API failures into ApiError with the problem code', async () => {
+    setup();
+    const result = auth.login('ada@example.com', 'wrong');
+    http
+      .expectOne('https://api.example.com/api/v1/auth/login')
+      .flush(
+        { title: 'Unauthorized', detail: 'Email or password is incorrect.', code: 'invalid_credentials' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+    const error = await result.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe('invalid_credentials');
+    expect(auth.status()).not.toBe('authenticated');
+  });
+
+  it('handles a forced password change with the scoped token, then holds a full session', async () => {
+    setup();
+    const result = auth.login('admin@example.com', 'temporary password');
+    http
+      .expectOne('https://api.example.com/api/v1/auth/login')
+      .flush({ session: null, passwordChange: { changeToken: 'pwd-token', expiresIn: 300 } });
+    expect(await result).toBe('password-change');
+    expect(auth.passwordChangePending()).toBe(true);
+    expect(auth.isAuthenticated()).toBe(false);
+
+    const change = auth.changePassword('ignored', 'a brand new passphrase');
+    const request = http.expectOne('https://api.example.com/api/v1/auth/change-password');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer pwd-token');
+    expect(request.request.body.currentPassword).toBeNull();
+    request.flush(session('at-full', 'rt-full', ['User', 'Admin']));
+    await change;
+
+    expect(auth.passwordChangePending()).toBe(false);
+    expect(auth.isAdmin()).toBe(true);
+  });
+
+  it('refuses an expired change challenge locally', async () => {
+    setup();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const result = auth.login('admin@example.com', 'temporary password');
+    http
+      .expectOne('https://api.example.com/api/v1/auth/login')
+      .flush({ session: null, passwordChange: { changeToken: 'pwd-token', expiresIn: 300 } });
+    await result;
+    vi.setSystemTime(Date.now() + 301_000);
+
+    await expect(auth.changePassword(null, 'a brand new passphrase')).rejects.toMatchObject({
+      code: 'change_expired',
+    });
+    expect(auth.passwordChangePending()).toBe(false);
+  });
+
+  it('refreshes once for concurrent callers', async () => {
+    setup('rt-stored');
+    const first = auth.refresh();
+    const second = auth.refresh();
+    await settle();
+
+    http.expectOne('https://api.example.com/api/v1/auth/refresh').flush(session('at-2'));
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+  });
+
+  it('ends the session and clears storage when refresh is refused', async () => {
+    setup('rt-stored');
+    const restoring = auth.restore();
+    await settle();
+    http.expectOne('https://api.example.com/api/v1/auth/refresh').flush(session('at-1', 'rt-2'));
+    await restoring;
+    const ended = vi.fn();
+    auth.sessionEnded.subscribe(ended);
+
+    const refreshing = auth.refresh();
+    await settle();
+    http
+      .expectOne('https://api.example.com/api/v1/auth/refresh')
+      .flush({ title: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(await refreshing).toBe(false);
+    expect(auth.status()).toBe('anonymous');
+    expect(storage.values.size).toBe(0);
+    expect(ended).toHaveBeenCalledWith('expired');
+  });
+
+  it('keeps the stored token when the API is unreachable at start-up', async () => {
+    setup('rt-stored');
+    const restoring = auth.restore();
+    await settle();
+    http
+      .expectOne('https://api.example.com/api/v1/auth/refresh')
+      .error(new ProgressEvent('error'), { status: 0 });
+    await restoring;
+
+    expect(auth.status()).toBe('anonymous');
+    expect(storage.values.get('refresh-token')).toBe('rt-stored');
+  });
+
+  it('refreshes shortly before the access token expires', async () => {
+    vi.useFakeTimers();
+    setup();
+    const login = auth.login('ada@example.com', 'pw');
+    http
+      .expectOne('https://api.example.com/api/v1/auth/login')
+      .flush({ session: session('at-1', 'rt-1'), passwordChange: null });
+    await login;
+
+    await vi.advanceTimersByTimeAsync(540_000);
+    http.expectOne('https://api.example.com/api/v1/auth/refresh').flush(session('at-2', 'rt-2'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(auth.accessToken()).toBe('at-2');
+  });
+
+  it('signs out locally even when the server cannot be reached', async () => {
+    setup();
+    const login = auth.login('ada@example.com', 'pw');
+    http
+      .expectOne('https://api.example.com/api/v1/auth/login')
+      .flush({ session: session('at-1', 'rt-1'), passwordChange: null });
+    await login;
+
+    const logout = auth.logout();
+    await settle();
+    const request = http.expectOne('https://api.example.com/api/v1/auth/logout');
+    expect(request.request.body).toEqual({ refreshToken: 'rt-1' });
+    request.error(new ProgressEvent('error'), { status: 0 });
+    await logout;
+
+    expect(auth.status()).toBe('anonymous');
+    expect(storage.values.size).toBe(0);
+  });
+
+  describe('interceptors', () => {
+    async function signIn() {
+      const login = auth.login('ada@example.com', 'pw');
+      http
+        .expectOne('https://api.example.com/api/v1/auth/login')
+        .flush({ session: session('at-1', 'rt-1'), passwordChange: null });
+      await login;
+    }
+
+    it('attaches the bearer token to API calls but never to other origins', async () => {
+      setup();
+      await signIn();
+      const client = TestBed.inject(HttpClient);
+
+      void firstValueFrom(client.get('https://api.example.com/api/v1/projects'));
+      void firstValueFrom(client.get('https://cdn.example.com/api/v1/thing'));
+
+      expect(
+        http.expectOne('https://api.example.com/api/v1/projects').request.headers.get('Authorization'),
+      ).toBe('Bearer at-1');
+      expect(
+        http.expectOne('https://cdn.example.com/api/v1/thing').request.headers.has('Authorization'),
+      ).toBe(false);
+    });
+
+    it('refreshes and retries once on 401', async () => {
+      setup();
+      await signIn();
+      const result = firstValueFrom(
+        TestBed.inject(HttpClient).get<{ ok: boolean }>('https://api.example.com/api/v1/projects'),
+      );
+
+      http
+        .expectOne('https://api.example.com/api/v1/projects')
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+      http.expectOne('https://api.example.com/api/v1/auth/refresh').flush(session('at-2', 'rt-2'));
+      await settle();
+      const retry = http.expectOne('https://api.example.com/api/v1/projects');
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer at-2');
+      retry.flush({ ok: true });
+
+      expect(await result).toEqual({ ok: true });
+    });
+
+    it('gives up after a failed refresh and surfaces the original 401', async () => {
+      setup();
+      await signIn();
+      const result = firstValueFrom(
+        TestBed.inject(HttpClient).get('https://api.example.com/api/v1/projects'),
+      ).catch((e: { status: number }) => e.status);
+
+      http
+        .expectOne('https://api.example.com/api/v1/projects')
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+      http
+        .expectOne('https://api.example.com/api/v1/auth/refresh')
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+      expect(await result).toBe(401);
+      expect(auth.status()).toBe('anonymous');
+    });
+
+    it('does not refresh for anonymous callers', async () => {
+      setup();
+      await auth.restore();
+      const result = firstValueFrom(
+        TestBed.inject(HttpClient).get('https://api.example.com/api/v1/projects'),
+      ).catch((e: { status: number }) => e.status);
+      http
+        .expectOne('https://api.example.com/api/v1/projects')
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+      expect(await result).toBe(401);
+    });
+  });
+
+  describe('AccountService', () => {
+    it('deleting the account ends the local session', async () => {
+      setup();
+      const login = auth.login('ada@example.com', 'pw');
+      http
+        .expectOne('https://api.example.com/api/v1/auth/login')
+        .flush({ session: session('at-1', 'rt-1'), passwordChange: null });
+      await login;
+
+      const deletion = TestBed.inject(AccountService).deleteAccount('pw');
+      const request = http.expectOne('https://api.example.com/api/v1/account');
+      expect(request.request.method).toBe('DELETE');
+      expect(request.request.body).toEqual({ password: 'pw' });
+      request.flush({ message: 'Deleted' }, { status: 202, statusText: 'Accepted' });
+      await deletion;
+
+      expect(auth.status()).toBe('anonymous');
+      expect(storage.values.size).toBe(0);
+    });
+
+    it('profile updates refresh the signed-in user', async () => {
+      setup();
+      const login = auth.login('ada@example.com', 'pw');
+      http
+        .expectOne('https://api.example.com/api/v1/auth/login')
+        .flush({ session: session('at-1', 'rt-1'), passwordChange: null });
+      await login;
+
+      const update = TestBed.inject(AccountService).updateProfile('Ada L.');
+      http.expectOne('https://api.example.com/api/v1/account').flush({ ...user, displayName: 'Ada L.' });
+      await update;
+
+      expect(auth.user()?.displayName).toBe('Ada L.');
+    });
+  });
+
+  it('uses the mobile token store', () => {
+    setup();
+    expect(TestBed.inject(TokenStore).client).toBe('mobile');
+  });
+});
