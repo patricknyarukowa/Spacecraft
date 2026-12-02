@@ -12,3 +12,32 @@
 .page p {
   color: var(--sc-color-text-muted);
 }
+
+.page h2 {
+  margin: var(--sc-space-4) 0 0;
+  font-size: var(--sc-text-h3);
+  line-height: var(--sc-leading-h3);
+}
+
+.page ul {
+  margin: 0;
+  padding-inline-start: var(--sc-space-5);
+  color: var(--sc-color-text-muted);
+  display: grid;
+  gap: var(--sc-space-2);
+}
+
+.cookies {
+  margin: 0;
+  display: grid;
+  gap: var(--sc-space-2);
+
+  dt {
+    font-weight: var(--sc-weight-medium);
+  }
+
+  dd {
+    margin: 0 0 var(--sc-space-3);
+    color: var(--sc-color-text-muted);
+  }
+}

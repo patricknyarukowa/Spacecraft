@@ -41,6 +41,23 @@ test.describe('Phase 1 foundations', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy notice');
   });
 
+  test('the privacy notice lists every cookie and has no detectable WCAG 2.2 AA violations', async ({
+    page,
+  }) => {
+    await open(page, '/privacy');
+    for (const name of ['__Secure-sc_rt', '__Secure-sc_session', '__Host-sc_af', 'XSRF-TOKEN']) {
+      await expect(page.locator('dt code', { hasText: name })).toBeVisible();
+    }
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    const failures = results.violations.flatMap((v) =>
+      v.nodes.map((n) => `${v.id} @ ${n.target.join(' ')}: ${n.failureSummary?.replace(/\s+/g, ' ') ?? ''}`),
+    );
+    expect(failures).toEqual([]);
+  });
+
   test('unknown pages show the not-found view', async ({ page }) => {
     await open(page, '/no/such/page');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("This room doesn't exist.");
