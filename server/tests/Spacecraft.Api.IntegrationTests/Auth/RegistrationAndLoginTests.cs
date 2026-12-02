@@ -153,6 +153,45 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task Overlapping_sign_ins_to_one_account_all_succeed()
+    {
+        var account = await TestAccounts.CreateAsync(Factory);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            TestAccounts.LoginAsync(Factory.CreateClient(), account.Email, account.Password, ClientType.Mobile)));
+
+        try
+        {
+            responses.Select(r => r.StatusCode).Should().AllBeEquivalentTo(HttpStatusCode.OK);
+        }
+        finally
+        {
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Parallel_wrong_passwords_are_all_counted_and_lock_once()
+    {
+        var account = await TestAccounts.CreateAsync(Factory);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, LockoutPolicy.MaxFailedAttempts).Select(_ =>
+            TestAccounts.LoginAsync(Factory.CreateClient(), account.Email, "definitely wrong password", ClientType.Mobile)));
+        foreach (var response in responses)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            response.Dispose();
+        }
+
+        var (end, count) = await LockoutStateAsync(account.Id);
+        count.Should().Be(1, "racing guesses must neither escape the lockout nor escalate it twice");
+        end.Should().BeCloseTo(DateTimeOffset.UtcNow.AddMinutes(15), TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
     public async Task Deactivated_accounts_cannot_sign_in()
     {
         var account = await TestAccounts.CreateAsync(Factory, status: UserStatus.Deactivated);

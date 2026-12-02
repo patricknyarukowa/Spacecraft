@@ -76,7 +76,7 @@ public sealed partial class AuthService(
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await RecordFailedAttemptAsync(user);
+            await RecordFailedAttemptAsync(user, cancellationToken);
             LogLoginFailed(logger, EmailMasker.Mask(request.Email), "wrong_password");
             return InvalidCredentials;
         }
@@ -92,10 +92,15 @@ public sealed partial class AuthService(
             return AppError.Forbidden("account_deactivated", "This account has been deactivated.");
         }
 
-        user.LastLoginAt = time.GetUtcNow();
-        user.ConsecutiveLockouts = 0;
-        user.AccessFailedCount = 0;
-        await users.UpdateAsync(user);
+        // One atomic statement rather than UserManager.UpdateAsync: overlapping sign-ins to the same account
+        // otherwise race on Identity's concurrency stamp, and the losing request's still-dirty user entity
+        // failed the refresh-token insert below with a 500.
+        await db.Users
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.LastLoginAt, time.GetUtcNow())
+                .SetProperty(u => u.ConsecutiveLockouts, 0)
+                .SetProperty(u => u.AccessFailedCount, 0), cancellationToken);
         LogLoginSucceeded(logger, user.Id, request.Client);
 
         if (user.MustChangePassword)
@@ -331,7 +336,7 @@ public sealed partial class AuthService(
             result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
             if (result.Errors.Any(e => e.Code == "PasswordMismatch"))
             {
-                await RecordFailedAttemptAsync(user);
+                await RecordFailedAttemptAsync(user, cancellationToken);
                 return AppError.Validation("currentPassword", "The current password is incorrect.");
             }
         }
@@ -383,18 +388,39 @@ public sealed partial class AuthService(
     }
 
     /// <summary>Counts a failed password and applies the escalating lockout (ADR-038) when Identity locks the account.</summary>
-    private async Task RecordFailedAttemptAsync(AppUser user)
+    private async Task RecordFailedAttemptAsync(AppUser user, CancellationToken cancellationToken)
     {
-        await users.AccessFailedAsync(user);
-        if (!await users.IsLockedOutAsync(user))
+        // Counted in SQL, not through UserManager.AccessFailedAsync: that read-modify-write loses updates under
+        // the concurrency stamp, so parallel wrong guesses could under-count and never reach the lockout.
+        // Each write rotates the concurrency stamp, as Identity's own writes do, so a stale UserManager update
+        // fails instead of silently undoing a lockout.
+        var account = db.Users.Where(u => u.Id == user.Id);
+        await account.ExecuteUpdateAsync(set => set
+            .SetProperty(u => u.AccessFailedCount, u => u.AccessFailedCount + 1)
+            .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken);
+
+        var state = await account.AsNoTracking()
+            .Select(u => new { u.AccessFailedCount, u.ConsecutiveLockouts, u.LockoutEnabled })
+            .SingleAsync(cancellationToken);
+        if (!state.LockoutEnabled || state.AccessFailedCount < LockoutPolicy.MaxFailedAttempts)
         {
             return;
         }
 
-        var duration = LockoutPolicy.DurationFor(user.ConsecutiveLockouts);
-        user.ConsecutiveLockouts++;
-        await users.SetLockoutEndDateAsync(user, time.GetUtcNow() + duration);
-        LogLockedOut(logger, user.Id, duration, user.ConsecutiveLockouts);
+        // Only one of several racing requests crosses the threshold: the predicate makes the lockout one-shot,
+        // so the escalation step (ADR-038) is applied once per lockout.
+        var duration = LockoutPolicy.DurationFor(state.ConsecutiveLockouts);
+        var lockedOut = await account
+            .Where(u => u.AccessFailedCount >= LockoutPolicy.MaxFailedAttempts && u.ConsecutiveLockouts == state.ConsecutiveLockouts)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.AccessFailedCount, 0)
+                .SetProperty(u => u.ConsecutiveLockouts, state.ConsecutiveLockouts + 1)
+                .SetProperty(u => u.LockoutEnd, time.GetUtcNow() + duration)
+                .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken);
+        if (lockedOut == 1)
+        {
+            LogLockedOut(logger, user.Id, duration, state.ConsecutiveLockouts + 1);
+        }
     }
 
     private async Task<bool> IsEligibleForSessionAsync(Guid userId, CancellationToken cancellationToken) =>
