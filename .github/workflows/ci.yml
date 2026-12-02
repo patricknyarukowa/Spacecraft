@@ -151,6 +151,8 @@ jobs:
           done
           docker logs sqlserver
           exit 1
+      - name: Start Mailpit (the E2E reads confirmation and reset emails from its API)
+        run: docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.1
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: dotnet dev-certs https

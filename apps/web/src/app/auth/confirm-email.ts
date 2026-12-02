@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { Alert, Button } from '@spacecraft/shared/ui';
 import { takeLinkFragment } from './link-fragment';
@@ -53,14 +53,14 @@ type State = 'working' | 'done' | 'failed';
 })
 export class ConfirmEmail implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly link = takeLinkFragment(inject(Router));
 
   protected readonly state = signal<State>('working');
   protected readonly error = signal<string | null>(null);
 
   async ngOnInit(): Promise<void> {
-    const params = takeLinkFragment();
-    const userId = params.get('uid');
-    const token = params.get('token');
+    const userId = this.link.get('uid');
+    const token = this.link.get('token');
     if (!userId || !token) {
       this.fail('This link is incomplete. Open the link from the email again, or request a new one.');
       return;

@@ -10,10 +10,18 @@ const isCI = !!process.env['CI'];
  * security headers and the SPA fallback are exercised exactly as in production. HTTPS is required because the
  * CSP includes upgrade-insecure-requests; the local dev certificate is self-signed, hence ignoreHTTPSErrors.
  *
- * Prerequisites: Docker services running (./scripts/dev-up.ps1 -ServicesOnly) or, in CI, a SQL Server service
- * container plus ConnectionStrings__Default / Jwt__SigningKey environment variables.
+ * The API runs on its own port (7190) and database (SpacecraftE2E, reset on every local run by start-api.mjs), so
+ * a running dev API and the developer's data are never touched.
+ *
+ * Prerequisites: Docker services running (./scripts/dev-up.ps1 -ServicesOnly: SQL Server and Mailpit) or, in CI,
+ * SQL Server and Mailpit containers plus ConnectionStrings__Default / Jwt__SigningKey environment variables.
  */
-const baseURL = process.env['BASE_URL'] ?? 'https://localhost:7180';
+const baseURL = process.env['BASE_URL'] ?? 'https://localhost:7190';
+
+// Throwaway credentials for the admin seeded into the empty E2E database (reset every run; the first sign-in must
+// change the password). Exposed to specs through the environment, which Playwright workers share with this config.
+process.env['E2E_ADMIN_EMAIL'] ??= 'e2e-admin@spacecraft.test';
+process.env['E2E_ADMIN_PASSWORD'] ??= 'e2e temporary admin passphrase';
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
@@ -25,17 +33,29 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command:
-      'dotnet run --project server/src/Spacecraft.Api --launch-profile https --no-launch-profile-arguments',
+    command: 'node apps/web-e2e/scripts/start-api.mjs',
     url: `${baseURL}/health/live`,
     ignoreHTTPSErrors: true,
-    reuseExistingServer: !isCI,
+    // Never reuse: each run needs the freshly reset database.
+    reuseExistingServer: false,
     timeout: 180_000,
     cwd: workspaceRoot,
     env: {
       ASPNETCORE_ENVIRONMENT: 'Development',
+      ASPNETCORE_URLS: baseURL,
+      App__PublicBaseUrl: baseURL,
       Spa__Enabled: 'true',
       Spa__RootPath: join(workspaceRoot, 'dist/apps/web/browser'),
+      Seed__Admin__Email: process.env['E2E_ADMIN_EMAIL'],
+      Seed__Admin__Password: process.env['E2E_ADMIN_PASSWORD'],
+      Seed__Admin__DisplayName: 'E2E Admin',
+      // Many registrations and sign-ins from one IP; rate limiting itself is covered by integration tests.
+      RateLimits__RegisterPerHourPerIp: '10000',
+      RateLimits__LoginPerMinutePerIp: '10000',
+      RateLimits__LoginPerMinutePerEmail: '10000',
+      RateLimits__EmailActionsPerHourPerIp: '10000',
+      RateLimits__EmailActionsPerHourPerEmail: '10000',
+      RateLimits__AnonymousAuthPerMinutePerIp: '10000',
     },
   },
   projects: [

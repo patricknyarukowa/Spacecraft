@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { Alert, Button, FormField, Input, RevealPassword, controlError } from '@spacecraft/shared/ui';
@@ -38,9 +38,9 @@ import { readNotice } from './projects';
           <dt>Email</dt>
           <dd>{{ auth.user()?.email }}</dd>
         </dl>
-        <form class="sc-form" (ngSubmit)="saveProfile()" novalidate>
+        <form class="sc-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
           <sc-form-field label="Your name" [error]="nameError()">
-            <input scInput type="text" [formControl]="displayName" autocomplete="name" maxlength="100" />
+            <input scInput type="text" formControlName="displayName" autocomplete="name" maxlength="100" />
           </sc-form-field>
           <div class="section__actions">
             <button scButton="secondary" type="submit" [disabled]="busy() === 'profile'">
@@ -80,14 +80,14 @@ import { readNotice } from './projects';
     </div>
 
     <dialog #deleteDialog aria-labelledby="delete-dialog-title" (close)="resetDelete()">
-      <form class="dialog__body sc-form" (ngSubmit)="confirmDelete()" novalidate>
+      <form class="dialog__body sc-form" [formGroup]="deleteForm" (ngSubmit)="confirmDelete()" novalidate>
         <h2 id="delete-dialog-title">Delete your account?</h2>
         <p>Everything you have created in Spacecraft will be erased. Enter your password to confirm.</p>
         @if (deleteError()) {
           <sc-alert tone="danger">{{ deleteError() }}</sc-alert>
         }
         <sc-form-field label="Password" [error]="passwordError()">
-          <input scInput #pw type="password" [formControl]="password" autocomplete="current-password" />
+          <input scInput #pw type="password" formControlName="password" autocomplete="current-password" />
           <sc-reveal-password [for]="pw" />
         </sc-form-field>
         <div class="section__actions">
@@ -109,11 +109,18 @@ export class Account implements OnInit {
   protected readonly notice = signal<string | null>(readNotice(this.router));
   protected readonly problem = signal<string | null>(null);
   protected readonly busy = signal<'profile' | 'sessions' | 'delete' | null>(null);
-  protected readonly displayName = new FormControl(this.auth.user()?.displayName ?? '', {
-    nonNullable: true,
-    validators: [Validators.required, Validators.maxLength(100)],
+  // Each form has a FormGroup: ngSubmit only fires on forms with a [formGroup] (or NgForm) directive.
+  protected readonly profileForm = new FormGroup({
+    displayName: new FormControl(this.auth.user()?.displayName ?? '', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)],
+    }),
   });
-  protected readonly password = new FormControl('', { nonNullable: true, validators: [Validators.required] });
+  protected readonly deleteForm = new FormGroup({
+    password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+  });
+  protected readonly displayName = this.profileForm.controls.displayName;
+  protected readonly password = this.deleteForm.controls.password;
   protected readonly profileSubmitted = signal(false);
   protected readonly deleteSubmitted = signal(false);
   protected readonly deleteError = signal<string | null>(null);

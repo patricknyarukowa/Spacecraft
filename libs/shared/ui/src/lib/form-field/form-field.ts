@@ -91,7 +91,8 @@ export class Input {
 @Component({
   selector: 'sc-reveal-password',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { style: 'display: contents' },
+  // Not a host style attribute: inline style attributes are blocked by the CSP (no 'unsafe-inline').
+  styles: ':host { display: contents; }',
   template: `
     <button
       type="button"

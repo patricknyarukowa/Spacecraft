@@ -15,7 +15,7 @@ export const test = base.extend<{ diagnostics: Diagnostics }>({
       const diagnostics: Diagnostics = { consoleErrors: [], cspViolations: [] };
 
       page.on('console', (msg) => {
-        if (msg.type() === 'error') {
+        if (msg.type() === 'error' && !isExpectedApiFailure(msg.text(), msg.location().url)) {
           diagnostics.consoleErrors.push(msg.text());
         }
       });
@@ -39,6 +39,16 @@ export const test = base.extend<{ diagnostics: Diagnostics }>({
 });
 
 export { expect };
+
+/**
+ * Browsers log every non-2xx fetch as a console error. 4xx answers from the API are part of normal flows (wrong
+ * password, silent refresh without a session) and are asserted by the tests themselves; 5xx still fails.
+ */
+function isExpectedApiFailure(text: string, url: string): boolean {
+  return (
+    /Failed to load resource: the server responded with a status of 4\d\d/.test(text) && url.includes('/api/')
+  );
+}
 
 /** Navigates and waits until the Angular app has rendered its shell. */
 export async function open(page: Page, path: string): Promise<void> {

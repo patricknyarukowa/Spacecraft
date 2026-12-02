@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { ChangePassword } from './change-password';
 import { ConfirmEmail } from './confirm-email';
+import { ForgotPassword } from './forgot-password';
 import { takeLinkFragment } from './link-fragment';
 import { Login } from './login';
 import { Register } from './register';
@@ -119,13 +120,11 @@ describe('Login', () => {
 describe('Register', () => {
   it('puts server field errors on the matching field', async () => {
     setup({
-      register: vi
-        .fn()
-        .mockRejectedValue(
-          new ApiError(400, null, 'Invalid', null, {
-            password: ['This password has appeared in a data breach.'],
-          }),
-        ),
+      register: vi.fn().mockRejectedValue(
+        new ApiError(400, null, 'Invalid', null, {
+          password: ['This password has appeared in a data breach.'],
+        }),
+      ),
     });
     const fixture = TestBed.createComponent(Register);
     await fixture.whenStable();
@@ -193,6 +192,26 @@ describe('ChangePassword', () => {
   });
 });
 
+describe('ForgotPassword', () => {
+  it('submits and shows the same answer for any address', async () => {
+    const forgotPassword = vi
+      .fn()
+      .mockResolvedValue({ message: 'If the address belongs to an account, we sent a link.' });
+    setup({ forgotPassword });
+    const fixture = TestBed.createComponent(ForgotPassword);
+    await fixture.whenStable();
+
+    await submit(fixture);
+    expect(forgotPassword).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('This field is required.');
+
+    type(fixture.nativeElement, 'input[type=email]', 'ada@example.com');
+    await submit(fixture);
+    expect(forgotPassword).toHaveBeenCalledWith('ada@example.com');
+    expect(fixture.nativeElement.textContent).toContain('we sent a link');
+  });
+});
+
 describe('ConfirmEmail', () => {
   afterEach(() => history.replaceState(null, '', '/'));
 
@@ -225,7 +244,8 @@ describe('ConfirmEmail', () => {
 describe('takeLinkFragment', () => {
   it('ignores malformed pairs', () => {
     history.replaceState(null, '', '/auth/reset#email=a%40b.co&token=%E0%A4%A&=x&novalue');
-    const params = takeLinkFragment();
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const params = takeLinkFragment(TestBed.inject(Router));
     expect(params.get('email')).toBe('a@b.co');
     expect(params.has('token')).toBe(false);
     expect(location.hash).toBe('');

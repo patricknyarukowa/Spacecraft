@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal, inject } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { Alert, Button, FormField, Input, controlError } from '@spacecraft/shared/ui';
@@ -17,14 +17,14 @@ import { Alert, Button, FormField, Input, controlError } from '@spacecraft/share
         <p>Enter the email address you signed up with and we'll send you a link to choose a new password.</p>
       </header>
 
-      <form class="auth__card sc-form" (ngSubmit)="submit()" novalidate>
+      <form class="auth__card sc-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         @if (sent()) {
           <sc-alert tone="success">{{ sent() }} The link works for 60 minutes.</sc-alert>
         } @else if (error()) {
           <sc-alert tone="danger">{{ error() }}</sc-alert>
         }
         <sc-form-field label="Email" [error]="emailError()">
-          <input scInput type="email" [formControl]="email" autocomplete="email" inputmode="email" />
+          <input scInput type="email" formControlName="email" autocomplete="email" inputmode="email" />
         </sc-form-field>
         <button scButton type="submit" [block]="true" [disabled]="busy()">
           {{ busy() ? 'Sending…' : 'Send reset link' }}
@@ -38,10 +38,11 @@ import { Alert, Button, FormField, Input, controlError } from '@spacecraft/share
 export class ForgotPassword {
   private readonly auth = inject(AuthService);
 
-  protected readonly email = new FormControl('', {
-    nonNullable: true,
-    validators: [Validators.required, Validators.email],
+  // ngSubmit only fires on forms with a [formGroup] (or NgForm) directive, so even one field gets a group.
+  protected readonly form = new FormGroup({
+    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
   });
+  protected readonly email = this.form.controls.email;
   protected readonly submitted = signal(false);
   protected readonly busy = signal(false);
   protected readonly sent = signal<string | null>(null);

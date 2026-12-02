@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { Alert, Button, FormField, Input, controlError } from '@spacecraft/shared/ui';
@@ -25,14 +25,14 @@ import { Alert, Button, FormField, Input, controlError } from '@spacecraft/share
         </p>
       </header>
 
-      <form class="auth__card sc-form" (ngSubmit)="resend()" novalidate>
+      <form class="auth__card sc-form" [formGroup]="form" (ngSubmit)="resend()" novalidate>
         @if (message()) {
           <sc-alert [tone]="failed() ? 'danger' : 'success'">{{ message() }}</sc-alert>
         }
         <p class="sc-muted">No email? Check your spam folder, or send a new link.</p>
         @if (!knownEmail) {
           <sc-form-field label="Email" [error]="emailError()">
-            <input scInput type="email" [formControl]="email" autocomplete="email" inputmode="email" />
+            <input scInput type="email" formControlName="email" autocomplete="email" inputmode="email" />
           </sc-form-field>
         }
         <button scButton="secondary" type="submit" [block]="true" [disabled]="busy()">
@@ -48,10 +48,13 @@ export class CheckEmail {
   private readonly auth = inject(AuthService);
 
   protected readonly knownEmail: string | null = readStateEmail(inject(Router));
-  protected readonly email = new FormControl(this.knownEmail ?? '', {
-    nonNullable: true,
-    validators: [Validators.required, Validators.email],
+  protected readonly form = new FormGroup({
+    email: new FormControl(this.knownEmail ?? '', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email],
+    }),
   });
+  protected readonly email = this.form.controls.email;
   protected readonly submitted = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal<string | null>(null);

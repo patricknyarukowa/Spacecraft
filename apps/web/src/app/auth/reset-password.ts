@@ -69,7 +69,7 @@ export class ResetPassword {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly link = takeLinkFragment();
+  private readonly link = takeLinkFragment(this.router);
 
   protected readonly email = this.link.get('email') ?? null;
   protected readonly token = this.link.get('token') ?? null;
