@@ -1,0 +1,8 @@
+{
+  "name": "@spacecraft/shared-ui",
+  "private": true,
+  "sideEffects": [
+    "*.scss",
+    "*.css"
+  ]
+}

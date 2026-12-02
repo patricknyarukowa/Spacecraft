@@ -1,0 +1,119 @@
+// Quiet, data-dense tables for the admin console (CLAUDE.md section 10).
+// Wrap in .sc-table-wrap so wide tables scroll inside their own box on small screens instead of the page.
+
+.sc-table-wrap {
+  // The containing block for absolutely positioned descendants (visually hidden header labels), so the
+  // overflow clip applies to them too; otherwise they widen the page on phones.
+  position: relative;
+  overflow-x: auto;
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-color-surface);
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--sc-focus-ring);
+  }
+}
+
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sc-text-sm);
+  line-height: var(--sc-leading-sm);
+
+  caption {
+    padding: var(--sc-space-3) var(--sc-space-4);
+    text-align: start;
+    color: var(--sc-color-text-muted);
+  }
+
+  th,
+  td {
+    padding: var(--sc-space-3) var(--sc-space-4);
+    border-bottom: var(--sc-border-width) solid var(--sc-color-border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: var(--sc-color-surface-sunken);
+    color: var(--sc-color-text-muted);
+    font-size: var(--sc-text-xs);
+    font-weight: var(--sc-weight-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover {
+    background: color-mix(in srgb, var(--sc-color-surface-sunken) 50%, transparent);
+  }
+
+  .sc-table__num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sc-table__nowrap {
+    white-space: nowrap;
+  }
+
+  .sc-table__actions {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .sc-table__empty {
+    padding: var(--sc-space-10) var(--sc-space-4);
+    text-align: center;
+    color: var(--sc-color-text-muted);
+  }
+}
+
+// A sortable column header: a real button inside the <th>, with aria-sort on the <th>.
+.sc-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    border-radius: 2px;
+    box-shadow: var(--sc-focus-ring);
+  }
+
+  svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+// Filter row above a table.
+.sc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sc-space-4);
+
+  > .sc-field {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  > .sc-toolbar__grow {
+    flex: 3 1 16rem;
+  }
+}

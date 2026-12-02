@@ -1,0 +1,5 @@
+{
+  "name": "@spacecraft/shared-util",
+  "private": true,
+  "sideEffects": false
+}

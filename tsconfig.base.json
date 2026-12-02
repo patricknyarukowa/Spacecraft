@@ -23,7 +23,9 @@
       "@spacecraft/shared/ui": ["./libs/shared/ui/src/index.ts"],
       "@spacecraft/shared/models": ["./libs/shared/models/src/index.ts"],
       "@spacecraft/shared/util": ["./libs/shared/util/src/index.ts"],
-      "@spacecraft/shared/data-access": ["./libs/shared/data-access/src/index.ts"]
+      "@spacecraft/shared/util/testing": ["./libs/shared/util/src/testing/index.ts"],
+      "@spacecraft/shared/data-access": ["./libs/shared/data-access/src/index.ts"],
+      "@spacecraft/admin/state": ["./libs/admin/state/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

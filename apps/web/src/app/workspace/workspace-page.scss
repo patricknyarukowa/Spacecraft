@@ -80,31 +80,4 @@
   }
 }
 
-dialog {
-  width: min(100% - 2 * var(--sc-gutter), 30rem);
-  padding: 0;
-  border: var(--sc-border-width) solid var(--sc-color-border);
-  border-radius: var(--sc-radius-lg);
-  background: var(--sc-color-surface);
-  color: var(--sc-color-text);
-  box-shadow: var(--sc-shadow-md);
-
-  &::backdrop {
-    background: rgb(30 30 30 / 0.45);
-  }
-}
-
-.dialog__body {
-  display: grid;
-  gap: var(--sc-space-5);
-  padding: var(--sc-space-8) var(--sc-space-6);
-
-  h2 {
-    margin: 0;
-    font-size: var(--sc-text-h3);
-  }
-
-  p {
-    margin: 0;
-  }
-}
+// Dialog styles are global: libs/shared/ui/src/styles/_dialog.scss

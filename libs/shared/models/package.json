@@ -1,0 +1,5 @@
+{
+  "name": "@spacecraft/shared-models",
+  "private": true,
+  "sideEffects": false
+}

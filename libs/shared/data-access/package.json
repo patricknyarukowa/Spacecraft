@@ -1,0 +1,5 @@
+{
+  "name": "@spacecraft/shared-data-access",
+  "private": true,
+  "sideEffects": false
+}
