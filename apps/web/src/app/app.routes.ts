@@ -1,4 +1,5 @@
 import { Route } from '@angular/router';
+import { authGuard } from '@spacecraft/shared/data-access';
 import { Landing } from './landing/landing';
 
 export const appRoutes: Route[] = [
@@ -8,11 +9,11 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./pages/privacy').then((m) => m.Privacy),
     title: 'Privacy · Spacecraft',
   },
+  { path: 'auth', loadChildren: () => import('./auth/auth.routes').then((m) => m.authRoutes) },
   {
-    // Placeholder until Phase 2 delivers authentication.
-    path: 'auth/:mode',
-    loadComponent: () => import('./pages/coming-soon').then((m) => m.ComingSoon),
-    title: 'Coming soon · Spacecraft',
+    path: 'app',
+    canActivate: [authGuard],
+    loadChildren: () => import('./workspace/workspace.routes').then((m) => m.workspaceRoutes),
   },
   {
     path: '**',

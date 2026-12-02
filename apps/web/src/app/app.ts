@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { HealthService, type ApiHealth } from '@spacecraft/shared/data-access';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService, HealthService, type ApiHealth } from '@spacecraft/shared/data-access';
 import { Button, StatusBadge, type StatusTone } from '@spacecraft/shared/ui';
 
 const HEALTH_LABEL: Record<ApiHealth, string> = {
@@ -26,11 +27,30 @@ const HEALTH_TONE: Record<ApiHealth, StatusTone> = {
 })
 export class App implements OnInit {
   protected readonly health = inject(HealthService);
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly year = new Date().getFullYear();
   protected readonly healthLabel = HEALTH_LABEL;
   protected readonly healthTone = HEALTH_TONE;
 
   ngOnInit(): void {
     this.health.start(60_000);
+    void this.auth.restore();
+
+    // A session that ends while the user is inside the app (expiry, revocation, sign-out in another tab after a
+    // failed refresh) sends them to sign-in with an explanation. Explicit sign-outs navigate themselves.
+    this.auth.sessionEnded.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((reason) => {
+      if (reason === 'expired' && this.router.url.startsWith('/app')) {
+        void this.router.navigate(['/auth/login'], {
+          queryParams: { reason: 'expired', returnUrl: this.router.url },
+        });
+      }
+    });
+  }
+
+  protected async signOut(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigate(['/auth/login'], { queryParams: { reason: 'signed-out' } });
   }
 }

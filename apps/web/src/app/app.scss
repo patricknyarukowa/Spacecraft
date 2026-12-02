@@ -60,7 +60,8 @@ main {
     font-size: var(--sc-text-sm);
     text-decoration: none;
 
-    &:hover {
+    &:hover,
+    &.is-active {
       color: var(--sc-color-text);
     }
   }
@@ -74,6 +75,13 @@ main {
   display: flex;
   gap: var(--sc-space-2);
   margin-inline-start: auto;
+}
+
+// On small screens the primary nav is hidden, so the header keeps a direct Account link.
+.site-header__compact {
+  @include bp.up('md') {
+    display: none;
+  }
 }
 
 .site-footer {

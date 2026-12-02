@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideApiConfig } from '@spacecraft/shared/data-access';
+import { provideApiConfig, provideWebAuth } from '@spacecraft/shared/data-access';
 import { App } from './app';
 import { appRoutes } from './app.routes';
 
@@ -17,6 +17,7 @@ describe('App shell', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideApiConfig({ baseUrl: '' }),
+        provideWebAuth(),
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);

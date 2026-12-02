@@ -17,13 +17,23 @@
     </a>
 
     <nav class="site-nav" aria-label="Primary">
+      @if (auth.isAuthenticated()) {
+      <a routerLink="/app/projects" routerLinkActive="is-active" ariaCurrentWhenActive="page">Projects</a>
+      <a routerLink="/app/account" routerLinkActive="is-active" ariaCurrentWhenActive="page">Account</a>
+      } @else {
       <a routerLink="/" fragment="how-it-works">How it works</a>
       <a routerLink="/" fragment="who-its-for">Who it's for</a>
+      }
     </nav>
 
     <div class="site-header__actions">
+      @switch (auth.status()) { @case ('authenticated') {
+      <a scButton="ghost" size="sm" class="site-header__compact" routerLink="/app/account">Account</a>
+      <button scButton="secondary" size="sm" type="button" (click)="signOut()">Sign out</button>
+      } @case ('anonymous') {
       <a scButton="ghost" size="sm" routerLink="/auth/login" routerLinkActive="is-active">Sign in</a>
       <a scButton size="sm" routerLink="/auth/register">Get started</a>
+      } }
     </div>
   </div>
 </header>
