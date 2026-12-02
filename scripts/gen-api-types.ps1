@@ -18,32 +18,26 @@ param(
     [switch] $Check
 )
 
-$ErrorActionPreference = 'Stop'
-Set-StrictMode -Version Latest
-
-$root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot '_common.ps1')
+$root = $RepoRoot
 $openApiJson = Join-Path $root 'server/openapi/spacecraft-api.json'
 $output = Join-Path $root 'libs/shared/models/src/lib/api.generated.ts'
 $tools = Join-Path $root 'tools/openapi'
 
 Write-Host '==> Generating OpenAPI document' -ForegroundColor Cyan
-dotnet build (Join-Path $root 'server/src/Spacecraft.Api') -c Release -p:OpenApiGenerateDocuments=true --nologo -v quiet
-if ($LASTEXITCODE -ne 0) { throw 'dotnet build failed.' }
+Invoke-Native dotnet @('build', (Join-Path $root 'server/src/Spacecraft.Api'), '-c', 'Release', '-p:OpenApiGenerateDocuments=true', '--nologo', '-v', 'quiet')
 
 if (-not (Test-Path (Join-Path $tools 'node_modules'))) {
     Write-Host '==> Installing openapi tools (locked)' -ForegroundColor Cyan
-    npm ci --prefix $tools --no-audit --no-fund
-    if ($LASTEXITCODE -ne 0) { throw 'npm ci (tools/openapi) failed.' }
+    Invoke-Native npm @('ci', '--prefix', $tools, '--no-audit', '--no-fund')
 }
 
 Write-Host '==> Generating TypeScript types' -ForegroundColor Cyan
-node (Join-Path $tools 'node_modules/openapi-typescript/bin/cli.js') $openApiJson --output $output --root-types --root-types-no-schema-prefix
-if ($LASTEXITCODE -ne 0) { throw 'openapi-typescript failed.' }
+Invoke-Native node @((Join-Path $tools 'node_modules/openapi-typescript/bin/cli.js'), $openApiJson, '--output', $output, '--root-types', '--root-types-no-schema-prefix')
 
 Push-Location $root
 try {
-    npx prettier --write $output $openApiJson --log-level warn
-    if ($LASTEXITCODE -ne 0) { throw 'prettier failed.' }
+    Invoke-Native npx @('prettier', '--write', $output, $openApiJson, '--log-level', 'warn')
 
     if ($Check) {
         git diff --exit-code -- $output $openApiJson

@@ -23,13 +23,12 @@ param(
 )
 
 . (Join-Path $PSScriptRoot '_common.ps1')
-Set-Location $RepoRoot
 
 Write-Step 'Checking prerequisites'
 Assert-DockerRunning
 $sdk = (dotnet --version)
 $node = (node --version)
-Write-Ok "Docker running · .NET SDK $sdk · Node $node"
+Write-Ok "Docker running, .NET SDK $sdk, Node $node"
 
 Write-Step 'Preparing local secrets'
 if (-not (Test-Path $EnvFile)) {
@@ -41,7 +40,7 @@ $saPassword = Get-EnvValue 'MSSQL_SA_PASSWORD'
 if (-not $saPassword) { throw '.env exists but has no MSSQL_SA_PASSWORD. Delete .env and rerun.' }
 
 dotnet user-secrets init --project $ApiProject *> $null
-$connection = "Server=localhost,14333;Database=Spacecraft;User Id=sa;Password=$saPassword;TrustServerCertificate=true;Encrypt=true"
+$connection = Get-DevConnectionString $saPassword
 if ((Get-UserSecret 'ConnectionStrings:Default') -ne $connection) {
     Set-UserSecret 'ConnectionStrings:Default' $connection
     Write-Ok 'Stored connection string in user-secrets'
@@ -52,16 +51,15 @@ if (-not (Get-UserSecret 'Jwt:SigningKey')) {
 }
 
 Write-Step 'Starting Docker services (SQL Server, Mailpit)'
-Invoke-Docker compose up -d --wait sqlserver mailpit
+Invoke-Compose up -d --wait sqlserver mailpit
 Write-Ok 'Services healthy. Mailpit UI: http://localhost:8025'
 
 Write-Step 'Applying database migrations'
 Push-Location (Join-Path $RepoRoot 'server')
 try {
-    dotnet tool restore | Out-Null
+    Invoke-Native dotnet @('tool', 'restore')
     $env:ConnectionStrings__Default = $connection
-    dotnet ef database update --project src/Spacecraft.Infrastructure --startup-project src/Spacecraft.Infrastructure
-    if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
+    Invoke-Native dotnet @('ef', 'database', 'update', '--project', 'src/Spacecraft.Infrastructure', '--startup-project', 'src/Spacecraft.Infrastructure')
 }
 finally {
     Remove-Item Env:\ConnectionStrings__Default -ErrorAction SilentlyContinue

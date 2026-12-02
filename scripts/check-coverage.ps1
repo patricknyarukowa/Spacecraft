@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Fails if line coverage of the Domain and Application assemblies is below the threshold (CLAUDE.md §8: 80%).
+    Fails if line coverage of the Domain and Application assemblies is below the threshold (CLAUDE.md section 8: 80%).
 
 .DESCRIPTION
     Reads every Cobertura report under -Path (one per test project), merges line hits per source line across

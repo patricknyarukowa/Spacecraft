@@ -53,7 +53,7 @@ npm ci
 | API | https://localhost:7180 |
 | API reference (Scalar, Development only) | https://localhost:7180/scalar |
 | Mailpit (dev email inbox) | http://localhost:8025 |
-| SQL Server | `localhost,14333` (user `sa`, password in `.env`) |
+| SQL Server | `127.0.0.1,14333` (user `sa`, password in `.env`; use the IP, not `localhost`) |
 
 `./scripts/dev-up.ps1 -ServicesOnly` starts only Docker and migrations. `./scripts/dev-down.ps1` stops the services (`-RemoveData` also deletes the volumes). `./scripts/reset-db.ps1` recreates the database.
 

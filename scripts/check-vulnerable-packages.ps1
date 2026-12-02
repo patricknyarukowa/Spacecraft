@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Fails if any direct or transitive NuGet package has a High or Critical advisory (CLAUDE.md §7 A06).
+    Fails if any direct or transitive NuGet package has a High or Critical advisory (CLAUDE.md section 7 A06).
 .EXAMPLE
     ./scripts/check-vulnerable-packages.ps1
 #>

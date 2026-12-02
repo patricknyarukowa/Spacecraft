@@ -17,10 +17,27 @@ function Get-DockerExe {
     throw 'Docker was not found. Install Docker Desktop and make sure it is running.'
 }
 
-function Invoke-Docker {
-    $docker = Get-DockerExe
-    & $docker @args
-    if ($LASTEXITCODE -ne 0) { throw "docker $($args -join ' ') failed (exit $LASTEXITCODE)." }
+# Runs a native command and fails on a non-zero exit code. Tools such as docker and dotnet write progress to
+# stderr; under Windows PowerShell 5.1 with ErrorActionPreference=Stop, redirected stderr lines become
+# terminating NativeCommandErrors. The exit code is the only reliable failure signal, so the preference is
+# relaxed for the duration of the call.
+function Invoke-Native([string] $FilePath, [string[]] $Arguments) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $FilePath @Arguments 2>&1 | ForEach-Object { Write-Host "    $_" }
+        $code = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($code -ne 0) { throw "$(Split-Path -Leaf $FilePath) $($Arguments -join ' ') failed (exit $code)." }
+}
+
+# docker compose against the repo's compose file, independent of the caller's current directory. The project
+# directory (and so .env and the project name) defaults to the compose file's folder.
+function Invoke-Compose {
+    Invoke-Native (Get-DockerExe) (@('compose', '-f', (Join-Path $script:RepoRoot 'docker-compose.yml')) + $args)
 }
 
 function Assert-DockerRunning {
@@ -52,6 +69,13 @@ function Get-EnvValue([string] $Name) {
         if ($line -match "^\s*$([regex]::Escape($Name))=(.*)$") { return $Matches[1] }
     }
     return $null
+}
+
+# Connection string for the local Docker SQL Server. Uses 127.0.0.1, not 'localhost': localhost resolves to ::1
+# first, the port is published on IPv4 only, and Docker Desktop's proxy accepts the IPv6 connection without ever
+# answering, so SqlClient hangs until its timeout.
+function Get-DevConnectionString([string] $SaPassword) {
+    return "Server=127.0.0.1,14333;Database=Spacecraft;User Id=sa;Password=$SaPassword;TrustServerCertificate=true;Encrypt=true"
 }
 
 function Get-UserSecret([string] $Key) {

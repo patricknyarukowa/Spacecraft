@@ -52,6 +52,13 @@ jobs:
       - run: npm ci
       - name: Formatting (Prettier)
         run: npx prettier --check .
+      - name: PowerShell scripts are ASCII-only
+        # Windows PowerShell 5.1 reads BOM-less .ps1 files as ANSI, so any non-ASCII character is mangled.
+        run: |
+          if grep -rnP '[^\x00-\x7F]' --include='*.ps1' --include='*.psm1' scripts; then
+            echo "::error::Non-ASCII characters found in PowerShell scripts (see above)."
+            exit 1
+          fi
       - name: Lint, test and build
         run: npx nx run-many -t lint test build --exclude=server,web-e2e --output-style=static
       - name: Three.js stays out of the initial bundle

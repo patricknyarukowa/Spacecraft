@@ -12,14 +12,13 @@ param(
 )
 
 . (Join-Path $PSScriptRoot '_common.ps1')
-Set-Location $RepoRoot
 
 if ($RemoveData) {
     Write-Step 'Stopping services and deleting volumes'
-    Invoke-Docker compose --profile azure down --volumes
+    Invoke-Compose --profile azure down --volumes
 }
 else {
     Write-Step 'Stopping services'
-    Invoke-Docker compose --profile azure down
+    Invoke-Compose --profile azure down
 }
 Write-Ok 'Done'
