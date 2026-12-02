@@ -1,0 +1,194 @@
+using System.Text.Json;
+using Spacecraft.Domain.Common;
+
+namespace Spacecraft.Domain.Catalogue;
+
+public enum CatalogueCategory
+{
+    Bedroom = 1,
+    Living = 2,
+    Kitchen = 3,
+    Bathroom = 4,
+    Office = 5,
+    Decor = 6,
+}
+
+/// <summary>A colour/material variant offered for an item (for example "Oak" #B08A5B).</summary>
+public sealed record CatalogueVariant(string Name, string ColourHex);
+
+/// <summary>Everything an admin edits about an item. Validated in Application; guarded again here.</summary>
+public sealed record CatalogueItemSpec(
+    string Name,
+    CatalogueCategory Category,
+    int WidthMm,
+    int DepthMm,
+    int HeightMm,
+    decimal MinScale,
+    decimal MaxScale,
+    IReadOnlyList<CatalogueVariant> Variants,
+    string Licence,
+    string? Attribution,
+    string? SourceUrl);
+
+public static class CatalogueRules
+{
+    public const int NameMaxLength = 100;
+    public const int AttributionMaxLength = 300;
+    public const int SourceUrlMaxLength = 500;
+    public const int MinDimensionMm = 10;
+    public const int MaxDimensionMm = 10_000;
+    public const decimal MinScaleFloor = 0.25m;
+    public const decimal MaxScaleCeiling = 4m;
+    public const int MaxVariants = 12;
+    public const int VariantNameMaxLength = 40;
+
+    /// <summary>Open licences only (CLAUDE.md section 0.8). CC-BY needs an attribution.</summary>
+    public static readonly IReadOnlySet<string> Licences = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CC0-1.0", "CC-BY-3.0", "CC-BY-4.0", "MIT", "Apache-2.0", "Original",
+    };
+
+    public static bool RequiresAttribution(string licence) => licence.StartsWith("CC-BY", StringComparison.Ordinal);
+}
+
+/// <summary>
+/// A furniture item in the shared catalogue. Retired items keep their row so saved scenes that reference them
+/// still render (PLAN section 5.1); there is no hard delete.
+/// </summary>
+public sealed class CatalogueItem
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private CatalogueItem() { }
+
+    public Guid Id { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public CatalogueCategory Category { get; private set; }
+
+    public int WidthMm { get; private set; }
+
+    public int DepthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    public decimal MinScale { get; private set; }
+
+    public decimal MaxScale { get; private set; }
+
+    /// <summary>Storage key of the GLB; null until uploaded (the planner then shows a sized placeholder box).</summary>
+    public string? ModelKey { get; private set; }
+
+    public long? ModelBytes { get; private set; }
+
+    public string? ThumbnailKey { get; private set; }
+
+    public string VariantsJson { get; private set; } = "[]";
+
+    public string Licence { get; private set; } = string.Empty;
+
+    public string? Attribution { get; private set; }
+
+    public string? SourceUrl { get; private set; }
+
+    public bool IsActive { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = [];
+
+    public IReadOnlyList<CatalogueVariant> Variants =>
+        JsonSerializer.Deserialize<List<CatalogueVariant>>(VariantsJson, Json) ?? [];
+
+    public static CatalogueItem Create(CatalogueItemSpec spec, DateTimeOffset now)
+    {
+        var item = new CatalogueItem { Id = Ids.New(now), IsActive = true, CreatedAt = now };
+        item.Apply(spec, now);
+        return item;
+    }
+
+    public void Update(CatalogueItemSpec spec, DateTimeOffset now) => Apply(spec, now);
+
+    /// <summary>Points the item at a new model and returns the key it replaced (to queue for deletion).</summary>
+    public string? ReplaceModel(string key, long bytes, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+        var previous = ModelKey;
+        ModelKey = key;
+        ModelBytes = bytes;
+        UpdatedAt = now;
+        return previous == key ? null : previous;
+    }
+
+    /// <summary>Points the item at a new thumbnail and returns the key it replaced.</summary>
+    public string? ReplaceThumbnail(string key, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        var previous = ThumbnailKey;
+        ThumbnailKey = key;
+        UpdatedAt = now;
+        return previous == key ? null : previous;
+    }
+
+    public void Retire(DateTimeOffset now)
+    {
+        IsActive = false;
+        UpdatedAt = now;
+    }
+
+    public void Restore(DateTimeOffset now)
+    {
+        IsActive = true;
+        UpdatedAt = now;
+    }
+
+    private void Apply(CatalogueItemSpec spec, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentException.ThrowIfNullOrWhiteSpace(spec.Name);
+        if (spec.Name.Length > CatalogueRules.NameMaxLength || !Enum.IsDefined(spec.Category))
+        {
+            throw new ArgumentException("The item name or category is invalid.", nameof(spec));
+        }
+
+        foreach (var size in new[] { spec.WidthMm, spec.DepthMm, spec.HeightMm })
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(size, CatalogueRules.MinDimensionMm, nameof(spec));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(size, CatalogueRules.MaxDimensionMm, nameof(spec));
+        }
+
+        if (spec.MinScale < CatalogueRules.MinScaleFloor || spec.MaxScale > CatalogueRules.MaxScaleCeiling
+            || spec.MinScale > 1m || spec.MaxScale < 1m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(spec), "The scale range must include 1 and stay within 0.25 to 4.");
+        }
+
+        if (!CatalogueRules.Licences.Contains(spec.Licence)
+            || (CatalogueRules.RequiresAttribution(spec.Licence) && string.IsNullOrWhiteSpace(spec.Attribution)))
+        {
+            throw new ArgumentException("The licence is not allowed, or needs an attribution.", nameof(spec));
+        }
+
+        if (spec.Variants.Count > CatalogueRules.MaxVariants)
+        {
+            throw new ArgumentException($"An item can have at most {CatalogueRules.MaxVariants} variants.", nameof(spec));
+        }
+
+        Name = spec.Name;
+        Category = spec.Category;
+        WidthMm = spec.WidthMm;
+        DepthMm = spec.DepthMm;
+        HeightMm = spec.HeightMm;
+        MinScale = spec.MinScale;
+        MaxScale = spec.MaxScale;
+        VariantsJson = JsonSerializer.Serialize(spec.Variants, Json);
+        Licence = spec.Licence;
+        Attribution = string.IsNullOrWhiteSpace(spec.Attribution) ? null : spec.Attribution;
+        SourceUrl = string.IsNullOrWhiteSpace(spec.SourceUrl) ? null : spec.SourceUrl;
+        UpdatedAt = now;
+    }
+}

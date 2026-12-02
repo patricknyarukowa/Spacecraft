@@ -20,6 +20,7 @@ public enum RefreshTokenRevocationReason
     Deactivated = 6,
     AccountDeleted = 7,
     Expired = 8,
+    AdminPasswordReset = 9,
 }
 
 /// <summary>

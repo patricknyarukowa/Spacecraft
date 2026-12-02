@@ -9,7 +9,7 @@ public enum AuditOutcome
     Failed = 3,
 }
 
-/// <summary>Stable audit action names. Admin actions are added in Phase 3.</summary>
+/// <summary>Stable audit action names (<c>Area.Target.Verb</c>). Never rename one: the log is queried by them.</summary>
 public static class AuditActions
 {
     public const string PasswordChanged = "User.Password.Change";
@@ -18,6 +18,34 @@ public static class AuditActions
     public const string AccountDeleted = "User.Account.Delete";
     public const string RefreshTokenReuse = "Security.RefreshToken.Reuse";
     public const string AdminSeeded = "System.Admin.Seed";
+
+    public const string AdminUserDeactivated = "Admin.User.Deactivate";
+    public const string AdminUserActivated = "Admin.User.Activate";
+    public const string AdminPasswordResetEmail = "Admin.User.PasswordResetEmail";
+    public const string AdminTemporaryPassword = "Admin.User.TemporaryPassword";
+
+    public const string AdminCatalogueCreated = "Admin.Catalogue.Create";
+    public const string AdminCatalogueUpdated = "Admin.Catalogue.Update";
+    public const string AdminCatalogueModelUploaded = "Admin.Catalogue.UploadModel";
+    public const string AdminCatalogueThumbnailUploaded = "Admin.Catalogue.UploadThumbnail";
+    public const string AdminCatalogueRetired = "Admin.Catalogue.Retire";
+    public const string AdminCatalogueRestored = "Admin.Catalogue.Restore";
+
+    public const string AdminTemplateCreated = "Admin.Template.Create";
+    public const string AdminTemplateUpdated = "Admin.Template.Update";
+    public const string AdminTemplateThumbnailUploaded = "Admin.Template.UploadThumbnail";
+    public const string AdminTemplateRetired = "Admin.Template.Retire";
+    public const string AdminTemplateRestored = "Admin.Template.Restore";
+
+    /// <summary>Every action name, for the audit viewer's filter.</summary>
+    public static readonly IReadOnlyList<string> All =
+    [
+        PasswordChanged, PasswordReset, LogoutEverywhere, AccountDeleted, RefreshTokenReuse, AdminSeeded,
+        AdminUserDeactivated, AdminUserActivated, AdminPasswordResetEmail, AdminTemporaryPassword,
+        AdminCatalogueCreated, AdminCatalogueUpdated, AdminCatalogueModelUploaded, AdminCatalogueThumbnailUploaded,
+        AdminCatalogueRetired, AdminCatalogueRestored,
+        AdminTemplateCreated, AdminTemplateUpdated, AdminTemplateThumbnailUploaded, AdminTemplateRetired, AdminTemplateRestored,
+    ];
 }
 
 /// <summary>
