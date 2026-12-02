@@ -1,0 +1,142 @@
+// Form primitives (global so they apply to native controls, like .sc-button). Used by sc-form-field / scInput.
+
+.sc-form {
+  display: grid;
+  gap: var(--sc-space-5);
+}
+
+.sc-field {
+  display: grid;
+  gap: var(--sc-space-2);
+}
+
+.sc-field__label {
+  font-size: var(--sc-text-sm);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-sm);
+  color: var(--sc-color-text);
+}
+
+.sc-field__optional {
+  font-weight: var(--sc-weight-regular);
+  color: var(--sc-color-text-muted);
+}
+
+.sc-field__hint {
+  margin: 0;
+  font-size: var(--sc-text-xs);
+  line-height: var(--sc-leading-xs);
+  color: var(--sc-color-text-muted);
+}
+
+.sc-field__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sc-field__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-2);
+  margin: 0;
+  font-size: var(--sc-text-xs);
+  line-height: var(--sc-leading-xs);
+  color: var(--sc-color-danger);
+
+  svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.sc-input {
+  width: 100%;
+  min-height: 2.75rem; // 44px touch target
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: var(--sc-border-width) solid var(--sc-color-border-strong);
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-text);
+  font: inherit;
+  font-size: var(--sc-text-md); // >= 16px so mobile browsers don't zoom on focus
+  line-height: var(--sc-leading-md);
+  transition:
+    border-color var(--sc-duration-fast) var(--sc-ease-out),
+    box-shadow var(--sc-duration-fast) var(--sc-ease-out);
+
+  &::placeholder {
+    color: var(--sc-color-text-muted);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--sc-color-text-muted);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--sc-color-accent-strong);
+    box-shadow: var(--sc-focus-ring);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--sc-color-danger);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    background: var(--sc-color-surface-sunken);
+  }
+}
+
+// Leaves room for the reveal button inside the field.
+.sc-field__control:has(.sc-reveal) .sc-input {
+  padding-inline-end: 3rem;
+}
+
+.sc-reveal {
+  position: absolute;
+  inset-inline-end: 0.125rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sc-radius-sm);
+  background: transparent;
+  color: var(--sc-color-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--sc-color-text);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--sc-focus-ring);
+  }
+
+  svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+.sc-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-3);
+  font-size: var(--sc-text-sm);
+  line-height: var(--sc-leading-sm);
+
+  input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0.125rem 0 0;
+    accent-color: var(--sc-color-accent-strong);
+  }
+}
