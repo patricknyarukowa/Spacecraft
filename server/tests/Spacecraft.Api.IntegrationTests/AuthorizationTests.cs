@@ -22,6 +22,15 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         "/health/live",
         "/health/ready",
         "{*path:nonfile}", // SPA fallback (reserved prefixes are re-checked inside the handler)
+        "/api/v1/auth/csrf",
+        "/api/v1/auth/register",
+        "/api/v1/auth/confirm-email",
+        "/api/v1/auth/resend-confirmation",
+        "/api/v1/auth/login",
+        "/api/v1/auth/refresh", // cookie + antiforgery (web) or refresh token in the body (mobile)
+        "/api/v1/auth/logout",
+        "/api/v1/auth/forgot-password",
+        "/api/v1/auth/reset-password",
     ];
 
     [Fact]
@@ -44,17 +53,10 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
 
         options.FallbackPolicy.Should().NotBeNull();
         options.FallbackPolicy!.Requirements.Should()
-            .ContainSingle(r => r is Microsoft.AspNetCore.Authorization.Infrastructure.DenyAnonymousAuthorizationRequirement);
+            .Contain(r => r is Microsoft.AspNetCore.Authorization.Infrastructure.DenyAnonymousAuthorizationRequirement);
+        options.FallbackPolicy.Requirements.Should()
+            .Contain(r => r is Microsoft.AspNetCore.Authorization.Infrastructure.AssertionRequirement, "scoped tokens are refused by default");
         options.GetPolicy("Admin").Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task A_valid_token_is_accepted()
-    {
-        var response = await SendWithToken(TestTokens.Create(factory.SigningKey));
-
-        // Authenticated callers reach routing; the route does not exist yet, so 404 (not 401).
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

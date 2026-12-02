@@ -15,8 +15,14 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup Label="IdentityModel: token minting (Infrastructure) and validation (JwtBearer) on one version">
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Third-party runtime">
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
+    <PackageVersion Include="MailKit" Version="5.0.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />

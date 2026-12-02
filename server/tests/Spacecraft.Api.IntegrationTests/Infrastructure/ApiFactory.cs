@@ -2,17 +2,22 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Spacecraft.Application.Common;
 
 namespace Spacecraft.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Hosts the API in-process with test configuration. Without a connection string override it points at a
-/// closed local port, so tests that do not touch the database run without Docker.
+/// closed local port, so tests that do not touch the database run without Docker. Email and the breach check
+/// are replaced with in-memory fakes, so no test reaches the network.
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>
 {
     public const string Issuer = "https://spacecraft.test";
     public const string Audience = "spacecraft-api-test";
+    public const string PublicBaseUrl = "https://localhost";
 
     private readonly string? _connectionString;
 
@@ -29,6 +34,8 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     public string SpaRoot { get; }
 
+    public FakeEmailSender Emails { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -39,13 +46,34 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["Jwt:Issuer"] = Issuer,
             ["Jwt:Audience"] = Audience,
             ["Jwt:SigningKey"] = Convert.ToBase64String(SigningKey),
+            ["App:PublicBaseUrl"] = PublicBaseUrl,
+            ["Email:Host"] = "localhost",
+            ["Email:FromAddress"] = "no-reply@spacecraft.test",
+            ["Auth:PasswordHashIterations"] = "1000", // fast tests; production uses 210,000
+            ["RateLimits:LoginPerMinutePerIp"] = "100000",
+            ["RateLimits:LoginPerMinutePerEmail"] = "100000",
+            ["RateLimits:RegisterPerHourPerIp"] = "100000",
+            ["RateLimits:EmailActionsPerHourPerIp"] = "100000",
+            ["RateLimits:EmailActionsPerHourPerEmail"] = "100000",
+            ["RateLimits:AnonymousAuthPerMinutePerIp"] = "100000",
+            ["RateLimits:AccountDeletePerHourPerUser"] = "100000",
+            ["RateLimits:AuthenticatedPerMinutePerUser"] = "100000",
             ["Spa:Enabled"] = "true",
             ["Spa:RootPath"] = SpaRoot,
             ["Database:MigrateOnStartup"] = "false",
             ["Serilog:MinimumLevel:Default"] = "Warning",
             ["Serilog:MinimumLevel:Override:Microsoft.AspNetCore.HttpsPolicy"] = "Error",
             ["Serilog:MinimumLevel:Override:Microsoft.Extensions.Diagnostics.HealthChecks"] = "Fatal",
+            ["Serilog:MinimumLevel:Override:Spacecraft"] = "Error",
         }));
+
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
+            services.RemoveAll<IBreachedPasswordChecker>();
+            services.AddSingleton<IBreachedPasswordChecker, FakeBreachedPasswordChecker>();
+        });
     }
 
     protected override void Dispose(bool disposing)

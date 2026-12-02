@@ -1,27 +1,37 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text.Json.Serialization;
+using FluentValidation;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Serilog;
 using Spacecraft.Api.Configuration;
+using Spacecraft.Api.Features.Account;
+using Spacecraft.Api.Features.Auth;
 using Spacecraft.Api.Features.Health;
+using Spacecraft.Api.Logging;
 using Spacecraft.Api.Security;
 using Spacecraft.Api.Spa;
+using Spacecraft.Application.Auth;
 using Spacecraft.Infrastructure;
+using Spacecraft.Infrastructure.Identity;
 using Spacecraft.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 if (Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
 {
-    // Build-time OpenAPI generation (scripts/gen-api-types.ps1) starts the host without secrets.
-    // An ephemeral random key satisfies startup validation; it is never persisted or used to sign anything.
+    // Build-time OpenAPI generation (scripts/gen-api-types.ps1) starts the host without secrets or real config.
+    // Placeholder values satisfy startup validation; nothing is persisted, signed or sent.
     builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
     {
         ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+        ["App:PublicBaseUrl"] = "https://localhost",
+        ["Email:Host"] = "localhost",
+        ["Email:FromAddress"] = "openapi@localhost.test",
     });
 }
 
@@ -31,7 +41,8 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
 builder.Services.AddSerilog((services, logger) => logger
     .ReadFrom.Configuration(builder.Configuration)
     .ReadFrom.Services(services)
-    .Enrich.FromLogContext());
+    .Enrich.FromLogContext()
+    .Enrich.With<SensitiveDataEnricher>());
 
 // ---- Configuration (validated at startup).
 builder.Services.AddOptions<CorsSettings>().Bind(builder.Configuration.GetSection(CorsSettings.Section)).ValidateOnStart();
@@ -43,8 +54,22 @@ builder.Services.AddOptions<CspSettings>().Bind(builder.Configuration.GetSection
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>
     ctx.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier);
 
+// ---- JSON: enums as camelCase strings ("web", "mobile") in requests, responses and the OpenAPI document.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
+
 // ---- Security.
-builder.Services.AddSpacecraftAuth(builder.Configuration);
+builder.Services.AddSpacecraftAuth();
+builder.Services.AddSpacecraftRateLimiting();
+builder.Services.AddAntiforgery(options =>
+{
+    // Validated manually on the cookie-authenticated endpoints (refresh, logout); see ADR-014.
+    options.HeaderName = "X-XSRF-TOKEN";
+    options.Cookie.Name = "__Host-sc_af";
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.HttpOnly = true;
+});
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
     // Origins are bound at startup from validated settings; AllowCredentials is never enabled (ADR-011).
@@ -74,6 +99,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 // ---- Application layers.
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -92,13 +118,15 @@ app.UseSerilogRequestLogging();
 app.UseSpaStaticFiles();
 app.UseCors();
 app.UseAuthentication();
+app.UseRateLimiter(); // after authentication, so per-user limits can see the user
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
 
 // All feature endpoints live under /api/v1 (ADR-022) and inherit the deny-by-default fallback policy.
 var api = app.MapGroup("/api/v1");
-_ = api; // Feature groups are added from Phase 2 onwards.
+api.MapAuthEndpoints();
+api.MapAccountEndpoints();
 
 if (app.Environment.IsDevelopment())
 {
@@ -114,6 +142,9 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
+
+// First admin from configuration (user-secrets / Key Vault); a no-op unless Seed:Admin is set.
+await AdminSeeder.SeedAsync(app.Services);
 
 await app.RunAsync();
 

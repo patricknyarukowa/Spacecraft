@@ -1,5 +1,7 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Respawn;
 using Spacecraft.Infrastructure.Persistence;
 using Testcontainers.MsSql;
 
@@ -12,26 +14,43 @@ public static class TestImages
 }
 
 /// <summary>
-/// One real SQL Server container shared by every test in the "database" collection (ADR-032).
-/// Requires Docker. Migrations are applied once; Respawn resets data between tests from Phase 2 on.
+/// One real SQL Server container shared by every test in the "database" collection (ADR-032). Requires Docker.
+/// Migrations are applied once. Tests use unique emails, so most need no reset; tests that depend on global
+/// state (for example "no admin exists") call <see cref="ResetAsync"/>, which clears data with Respawn.
 /// </summary>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
     private readonly MsSqlContainer _container = new MsSqlBuilder(TestImages.SqlServer).Build();
+    private Respawner? _respawner;
 
     public DatabaseApiFactory Factory { get; private set; } = null!;
+
+    public string ConnectionString { get; private set; } = string.Empty;
 
     public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();
-        var connectionString = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(_container.GetConnectionString())
+        ConnectionString = new SqlConnectionStringBuilder(_container.GetConnectionString())
         {
             InitialCatalog = "Spacecraft",
         }.ConnectionString;
 
-        Factory = new DatabaseApiFactory(connectionString);
+        Factory = new DatabaseApiFactory(ConnectionString);
         await using var scope = Factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    }
+
+    /// <summary>Deletes all rows except seeded reference data (roles) and the migrations history.</summary>
+    public async Task ResetAsync()
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        _respawner ??= await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.SqlServer,
+            TablesToIgnore = ["__EFMigrationsHistory", "Roles"],
+        });
+        await _respawner.ResetAsync(connection);
     }
 
     public async ValueTask DisposeAsync()

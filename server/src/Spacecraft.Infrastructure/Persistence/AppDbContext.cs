@@ -1,18 +1,27 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Spacecraft.Domain.Audit;
+using Spacecraft.Domain.Auth;
+using Spacecraft.Domain.Storage;
 using Spacecraft.Infrastructure.Identity;
 
 namespace Spacecraft.Infrastructure.Persistence;
 
 /// <summary>
-/// The single EF Core context: Identity schema plus (from Phase 3+) application entities.
+/// The single EF Core context: Identity schema, sessions, audit log, the storage-deletion outbox and (from Phase 3) product entities.
 /// All queries are parameterised by EF Core; raw SQL must use parameters and be justified in a comment.
 /// </summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser, AppRole, Guid, IdentityUserClaim<Guid>, IdentityUserRole<Guid>,
         IdentityUserLogin<Guid>, IdentityRoleClaim<Guid>, IdentityUserToken<Guid>>(options)
 {
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    public DbSet<StorageDeletion> StorageDeletions => Set<StorageDeletion>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

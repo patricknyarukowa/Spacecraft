@@ -1,0 +1,150 @@
+using System.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Spacecraft.Application.Auth;
+using Spacecraft.Application.Common;
+using Spacecraft.Domain.Audit;
+using Spacecraft.Domain.Auth;
+using Spacecraft.Domain.Storage;
+using Spacecraft.Domain.Users;
+using Spacecraft.Infrastructure.Audit;
+using Spacecraft.Infrastructure.Identity;
+using Spacecraft.Infrastructure.Persistence;
+
+namespace Spacecraft.Infrastructure.Auth;
+
+/// <summary>Account self-service: profile, photo consent, sign out everywhere and full erasure (POPIA).</summary>
+public sealed partial class AccountService(
+    UserManager<AppUser> users,
+    AppDbContext db,
+    RefreshTokenService refreshTokens,
+    UserSessionCache sessions,
+    AuditWriter audit,
+    TimeProvider time,
+    ILogger<AccountService> logger)
+{
+    private static AppError SessionEnded => AppError.Unauthorized("session_ended", AuthMessages.SessionEnded);
+
+    public async Task<Result<AccountResponse>> GetAsync(Guid userId)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        return user is null ? SessionEnded : AuthService.ToAccount(user, await users.GetRolesAsync(user));
+    }
+
+    public async Task<Result<AccountResponse>> UpdateProfileAsync(Guid userId, UpdateProfileRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return SessionEnded;
+        }
+
+        user.DisplayName = DisplayNames.Normalise(request.DisplayName);
+        await users.UpdateAsync(user);
+        return AuthService.ToAccount(user, await users.GetRolesAsync(user));
+    }
+
+    public async Task<Result<AccountResponse>> RecordPhotoConsentAsync(Guid userId, PhotoConsentRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return SessionEnded;
+        }
+
+        user.PhotoConsentVersion = request.Version;
+        user.PhotoConsentAt = time.GetUtcNow();
+        await users.UpdateAsync(user);
+        return AuthService.ToAccount(user, await users.GetRolesAsync(user));
+    }
+
+    public async Task<Result> LogoutEverywhereAsync(Guid userId, RequestContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return SessionEnded;
+        }
+
+        await refreshTokens.RevokeAllForUserAsync(user.Id, RefreshTokenRevocationReason.LogoutEverywhere, cancellationToken);
+        await users.UpdateSecurityStampAsync(user);
+        sessions.Invalidate(user.Id);
+        audit.Add(user.Id, AuditActions.LogoutEverywhere, "User", user.Id.ToString("D"), AuditOutcome.Success, context.IpAddress);
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Deletes the account and, through cascades, everything it owns; blobs go to the storage-deletion outbox
+    /// in the same transaction. The last active administrator cannot delete their account.
+    /// </summary>
+    public async Task<Result> DeleteAsync(Guid userId, DeleteAccountRequest request, RequestContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(context);
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return SessionEnded;
+        }
+
+        if (await users.IsLockedOutAsync(user))
+        {
+            return AppError.TooManyRequests();
+        }
+
+        if (!await users.CheckPasswordAsync(user, request.Password))
+        {
+            await users.AccessFailedAsync(user);
+            return AppError.Validation("password", "The password is incorrect.");
+        }
+
+        var isAdmin = await users.IsInRoleAsync(user, RoleNames.Admin);
+        var strategy = db.Database.CreateExecutionStrategy();
+        var outcome = await strategy.ExecuteAsync(async ct =>
+        {
+            // Serializable so two admins cannot delete themselves concurrently and leave none (PLAN section 4.3).
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            if (isAdmin && !await OtherActiveAdminExistsAsync(user.Id, ct))
+            {
+                return AppError.Conflict("last_admin", "You are the only active administrator, so this account cannot be deleted.");
+            }
+
+            var now = time.GetUtcNow();
+            db.StorageDeletions.Add(StorageDeletion.ForPrefix(StorageDeletion.UserPrefix(user.Id), "AccountDeleted", now));
+            audit.Add(user.Id, AuditActions.AccountDeleted, "User", user.Id.ToString("D"), AuditOutcome.Success, context.IpAddress);
+            await db.SaveChangesAsync(ct);
+
+            var deleted = await users.DeleteAsync(user);
+            if (!deleted.Succeeded)
+            {
+                throw new InvalidOperationException("Account deletion failed: " + string.Join(", ", deleted.Errors.Select(e => e.Code)));
+            }
+
+            await transaction.CommitAsync(ct);
+            return (AppError?)null;
+        }, cancellationToken);
+
+        if (outcome is not null)
+        {
+            return outcome;
+        }
+
+        sessions.Invalidate(user.Id);
+        LogAccountDeleted(logger, user.Id);
+        return Result.Success();
+    }
+
+    private Task<bool> OtherActiveAdminExistsAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.UserRoles
+            .Where(ur => ur.RoleId == RoleNames.AdminRoleId && ur.UserId != userId)
+            .Join(db.Users, ur => ur.UserId, u => u.Id, (_, u) => u)
+            .AnyAsync(u => u.Status == UserStatus.Active, cancellationToken);
+
+    [LoggerMessage(EventId = 1010, EventName = "AccountDeleted", Level = LogLevel.Information, Message = "User {UserId} deleted their account.")]
+    private static partial void LogAccountDeleted(ILogger logger, Guid userId);
+}

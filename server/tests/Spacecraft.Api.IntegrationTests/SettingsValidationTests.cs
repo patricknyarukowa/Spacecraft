@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Spacecraft.Api.Configuration;
+using Spacecraft.Infrastructure.Configuration;
 
 namespace Spacecraft.Api.IntegrationTests;
 
@@ -39,4 +40,21 @@ public sealed class SettingsValidationTests
         new CorsSettingsValidator()
             .Validate(null, new CorsSettings { AllowedOrigins = ["https://localhost", "capacitor://localhost"] })
             .Succeeded.Should().BeTrue();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("localhost:4200")]
+    [InlineData("https://app.example/")]
+    [InlineData("ftp://app.example")]
+    public void Public_base_url_must_be_an_absolute_http_url_without_trailing_slash(string url) =>
+        new AppSettingsValidator().Validate(null, new AppSettings { PublicBaseUrl = url }).Failed.Should().BeTrue();
+
+    [Fact]
+    public void Public_origin_strips_the_path()
+    {
+        var settings = new AppSettings { PublicBaseUrl = "https://app.example:8443/base" };
+
+        new AppSettingsValidator().Validate(null, settings).Succeeded.Should().BeTrue();
+        settings.PublicOrigin.Should().Be("https://app.example:8443");
+    }
 }

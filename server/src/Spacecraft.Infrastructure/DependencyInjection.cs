@@ -1,6 +1,16 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Spacecraft.Application.Common;
+using Spacecraft.Domain.Auth;
+using Spacecraft.Infrastructure.Audit;
+using Spacecraft.Infrastructure.Auth;
+using Spacecraft.Infrastructure.Configuration;
+using Spacecraft.Infrastructure.Email;
+using Spacecraft.Infrastructure.Identity;
 using Spacecraft.Infrastructure.Persistence;
 
 namespace Spacecraft.Infrastructure;
@@ -31,11 +41,95 @@ public static class DependencyInjection
         });
 
         services.AddSingleton(TimeProvider.System);
-
+        services.AddMemoryCache();
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>(name: "database", tags: [HealthTags.Ready]);
 
+        AddSettings(services, configuration);
+        AddIdentity(services);
+        AddAuthServices(services);
+        AddEmail(services);
         return services;
+    }
+
+    private static void AddSettings(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtSettings>().Bind(configuration.GetSection(JwtSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtSettings>, JwtSettingsValidator>();
+        services.AddOptions<AuthSettings>().Bind(configuration.GetSection(AuthSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<AppSettings>().Bind(configuration.GetSection(AppSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AppSettings>, AppSettingsValidator>();
+        services.AddOptions<EmailSettings>().Bind(configuration.GetSection(EmailSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SeedAdminSettings>().Bind(configuration.GetSection(SeedAdminSettings.Section));
+        services.AddOptions<RateLimitSettings>().Bind(configuration.GetSection(RateLimitSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+    }
+
+    private static void AddIdentity(IServiceCollection services)
+    {
+        services.AddDataProtection().SetApplicationName("Spacecraft");
+
+        services.AddIdentityCore<AppUser>(options =>
+            {
+                // Length plus the breach check only; no composition rules (CLAUDE.md section 3, NIST 800-63B).
+                options.Password.RequiredLength = PasswordRules.MinLength;
+                options.Password.RequiredUniqueChars = 1;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+
+                options.User.RequireUniqueEmail = true;
+                options.User.AllowedUserNameCharacters = string.Empty; // the user name is the email; validated as an email
+                options.SignIn.RequireConfirmedEmail = true;
+
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = LockoutPolicy.MaxFailedAttempts;
+                options.Lockout.DefaultLockoutTimeSpan = LockoutPolicy.BaseDuration;
+
+                options.Stores.MaxLengthForKeys = 128;
+                options.Tokens.EmailConfirmationTokenProvider = EmailConfirmationTokenProvider.ProviderName;
+            })
+            .AddRoles<AppRole>()
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<EmailConfirmationTokenProvider>(EmailConfirmationTokenProvider.ProviderName)
+            .AddPasswordValidator<PolicyPasswordValidator>();
+
+        services.AddOptions<PasswordHasherOptions>()
+            .Configure<IOptions<AuthSettings>>((hasher, auth) => hasher.IterationCount = auth.Value.PasswordHashIterations);
+        services.AddOptions<DataProtectionTokenProviderOptions>()
+            .Configure<IOptions<AuthSettings>>((tokens, auth) => tokens.TokenLifespan = TimeSpan.FromMinutes(auth.Value.PasswordResetMinutes));
+        services.AddOptions<EmailConfirmationTokenProviderOptions>()
+            .Configure<IOptions<AuthSettings>>((tokens, auth) => tokens.TokenLifespan = TimeSpan.FromHours(auth.Value.EmailConfirmationHours));
+    }
+
+    private static void AddAuthServices(IServiceCollection services)
+    {
+        services.AddSingleton<JwtTokenService>();
+        services.AddSingleton<UserSessionCache>();
+        services.AddSingleton<EmailRateLimiter>();
+        services.AddSingleton<CommonPasswordList>();
+        services.AddScoped<AuditWriter>();
+        services.AddScoped<RefreshTokenService>();
+        services.AddScoped<AuthService>();
+        services.AddScoped<AccountService>();
+
+        // Fixed outbound host (A10 SSRF rule); short timeout because registration waits on it.
+        services.AddHttpClient<IBreachedPasswordChecker, HibpBreachedPasswordChecker>(client =>
+        {
+            client.BaseAddress = HibpBreachedPasswordChecker.BaseAddress;
+            client.Timeout = TimeSpan.FromSeconds(2);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Spacecraft-PasswordCheck/1.0");
+        });
+    }
+
+    private static void AddEmail(IServiceCollection services)
+    {
+        services.AddSingleton<EmailTemplates>();
+        services.AddSingleton<EmailOutbox>();
+        services.AddSingleton<SmtpEmailSender>();
+        services.AddSingleton<IEmailSender, QueuedEmailSender>();
+        services.AddHostedService<EmailDispatcher>();
     }
 }
 

@@ -18,6 +18,8 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.SecurityStamp).HasMaxLength(64);
         builder.Property(u => u.ConcurrencyStamp).HasMaxLength(64);
         builder.Property(u => u.PhoneNumber).HasMaxLength(32);
+        // Identity's EmailIndex is not unique; RequireUniqueEmail alone is check-then-insert and races.
+        builder.HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique().HasFilter("[NormalizedEmail] IS NOT NULL");
         builder.HasIndex(u => u.Status);
         builder.HasIndex(u => u.CreatedAt);
     }
