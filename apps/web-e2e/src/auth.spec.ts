@@ -1,52 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { E2E_ADMIN } from './support/e2e-admin';
+import { PASSWORD, confirm, newAccount, passphrase, register, signIn, uniqueEmail } from './support/accounts';
 import { expect, open, test } from './support/fixtures';
 import { emailLink, pathOf } from './support/mailpit';
-
-/** Random per run: well-known phrases are rejected by the real breached-password check. */
-function passphrase(): string {
-  return `quiet maple ${Math.random().toString(36).slice(2, 10)} lantern`;
-}
-
-const PASSWORD = passphrase();
-
-function uniqueEmail(): string {
-  return `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
-}
-
-async function register(page: Page, email: string, password = PASSWORD): Promise<void> {
-  await open(page, '/auth/register');
-  await page.getByLabel('Your name').fill('Ada Lovelace');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByLabel('I have read the privacy notice').check();
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-}
-
-async function confirm(page: Page, email: string): Promise<void> {
-  const link = await emailLink(email, 'Confirm');
-  expect(link).toContain('/auth/confirm#');
-  await open(page, pathOf(link));
-  await expect(page.getByText('Your email address is confirmed.')).toBeVisible();
-  // The token left the address bar as soon as the page read it.
-  await expect.poll(() => new URL(page.url()).hash, { message: 'token removed from the URL' }).toBe('');
-}
-
-async function signIn(page: Page, email: string, password = PASSWORD): Promise<void> {
-  await open(page, '/auth/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-}
-
-async function newAccount(page: Page): Promise<string> {
-  const email = uniqueEmail();
-  await register(page, email);
-  await confirm(page, email);
-  return email;
-}
 
 test.describe('Phase 2 auth', () => {
   test('register, confirm, sign in, survive a reload, sign out', async ({ page, context }) => {
@@ -148,23 +103,7 @@ test.describe('Phase 2 auth', () => {
     await expect(page.getByRole('alert')).toHaveText(/The email or password is incorrect/);
   });
 
-  test('the seeded admin must choose a new password at first sign-in @desktop-only', async ({ page }) => {
-    await signIn(page, E2E_ADMIN.email, E2E_ADMIN.password);
-    await expect(page.getByRole('heading', { name: 'Choose your own password' })).toBeVisible();
-    await expect(page.getByLabel('Current password')).toHaveCount(0);
-
-    // The scoped token is good for nothing else.
-    await open(page, '/app/projects');
-    await expect(page).toHaveURL(/\/auth\/login/);
-
-    await signIn(page, E2E_ADMIN.email, E2E_ADMIN.password);
-    const fresh = passphrase();
-    await page.getByLabel('New password', { exact: true }).fill(fresh);
-    await page.getByLabel('Confirm new password').fill(fresh);
-    await page.getByRole('button', { name: 'Save new password' }).click();
-    await expect(page).toHaveURL(/\/app\/projects$/);
-    await expect(page.getByText('Your password has been changed.')).toBeVisible();
-  });
+  // The seeded admin's forced first password change runs once per run in admin.setup.ts.
 
   for (const path of ['/auth/login', '/auth/register', '/auth/forgot']) {
     test(`${path} has no detectable WCAG 2.2 AA violations`, async ({ page }) => {

@@ -1,0 +1,66 @@
+import { crc32, deflateSync } from 'node:zlib';
+
+/** A minimal, valid, self-contained glTF 2.0 binary: one triangle, JSON chunk plus a BIN chunk. */
+export function glb(): Buffer {
+  const json = JSON.stringify({
+    asset: { version: '2.0' },
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+    bufferViews: [{ buffer: 0, byteLength: 36 }],
+    buffers: [{ byteLength: 36 }],
+  });
+  const jsonBytes = pad(Buffer.from(json, 'utf8'), 0x20);
+  const bin = pad(Buffer.alloc(36), 0);
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0); // 'glTF'
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(12 + 8 + jsonBytes.length + 8 + bin.length, 8);
+  return Buffer.concat([
+    header,
+    chunkHeader(jsonBytes.length, 0x4e4f534a),
+    jsonBytes,
+    chunkHeader(bin.length, 0x004e4942),
+    bin,
+  ]);
+}
+
+/** A real PNG (solid warm grey) built by hand, so the server's decoder and re-encoder actually run. */
+export function png(width = 64, height = 48): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // truecolour RGB
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x++) {
+    row.set([200, 191, 176], 1 + x * 3);
+  }
+  const raw = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const typed = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(typed) >>> 0, 0);
+  return Buffer.concat([length, typed, crc]);
+}
+
+function chunkHeader(length: number, type: number): Buffer {
+  const header = Buffer.alloc(8);
+  header.writeUInt32LE(length, 0);
+  header.writeUInt32LE(type, 4);
+  return header;
+}
+
+function pad(bytes: Buffer, fill: number): Buffer {
+  const remainder = bytes.length % 4;
+  return remainder === 0 ? bytes : Buffer.concat([bytes, Buffer.alloc(4 - remainder, fill)]);
+}

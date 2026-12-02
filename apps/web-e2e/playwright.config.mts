@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
 const isCI = !!process.env['CI'];
@@ -22,6 +23,8 @@ const baseURL = process.env['BASE_URL'] ?? 'https://localhost:7190';
 // change the password). Exposed to specs through the environment, which Playwright workers share with this config.
 process.env['E2E_ADMIN_EMAIL'] ??= 'e2e-admin@spacecraft.test';
 process.env['E2E_ADMIN_PASSWORD'] ??= 'e2e temporary admin passphrase';
+// What admin.setup.ts changes it to; random per run so the real breached-password check never rejects it.
+process.env['E2E_ADMIN_NEW_PASSWORD'] ??= `e2e admin ${randomUUID()} passphrase`;
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
@@ -58,10 +61,14 @@ export default defineConfig({
       RateLimits__EmailActionsPerHourPerIp: '10000',
       RateLimits__EmailActionsPerHourPerEmail: '10000',
       RateLimits__AnonymousAuthPerMinutePerIp: '10000',
+      RateLimits__AdminPasswordActionsPerHourPerAdmin: '10000',
+      RateLimits__UploadsPerMinutePerUser: '10000',
     },
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, grepInvert: /@desktop-only/ },
+    // The seeded admin's one-time password change, before anything that signs in as the admin.
+    { name: 'setup', testMatch: /.*\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, dependencies: ['setup'] },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, grepInvert: /@desktop-only/, dependencies: ['setup'] },
   ],
 });
