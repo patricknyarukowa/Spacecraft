@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Spacecraft.Domain.Audit;
 using Spacecraft.Domain.Auth;
+using Spacecraft.Domain.Catalogue;
 using Spacecraft.Domain.Storage;
+using Spacecraft.Domain.Templates;
 using Spacecraft.Infrastructure.Identity;
 
 namespace Spacecraft.Infrastructure.Persistence;
@@ -21,6 +23,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     public DbSet<StorageDeletion> StorageDeletions => Set<StorageDeletion>();
+
+    public DbSet<CatalogueItem> CatalogueItems => Set<CatalogueItem>();
+
+    public DbSet<RoomTemplate> RoomTemplates => Set<RoomTemplate>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

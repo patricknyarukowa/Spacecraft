@@ -238,6 +238,91 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.ToTable("RefreshTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Spacecraft.Domain.Catalogue.CatalogueItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Attribution")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("DepthMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HeightMm")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Licence")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("MaxScale")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<decimal>("MinScale")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<long?>("ModelBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ModelKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ThumbnailKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("VariantsJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("WidthMm")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name");
+
+                    b.HasIndex("Category", "IsActive");
+
+                    b.ToTable("CatalogueItems", (string)null);
+                });
+
             modelBuilder.Entity("Spacecraft.Domain.Storage.StorageDeletion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -274,6 +359,94 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasIndex("NextAttemptAt");
 
                     b.ToTable("StorageDeletions", (string)null);
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Templates.RoomTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("GeometryJson")
+                        .IsRequired()
+                        .HasMaxLength(65536)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsBuiltIn")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ThumbnailKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.ToTable("RoomTemplates", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0193a4f0-0000-7000-8000-000000000101"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "A plain 4 × 3 m room. Adjust the walls to match yours.",
+                            GeometryJson = "{\"schemaVersion\":1,\"source\":{\"provider\":\"manual\",\"providerVersion\":1},\"ceilingHeightMm\":2500,\"corners\":[{\"id\":\"c1\",\"x\":0,\"y\":0},{\"id\":\"c2\",\"x\":4000,\"y\":0},{\"id\":\"c3\",\"x\":4000,\"y\":3000},{\"id\":\"c4\",\"x\":0,\"y\":3000}],\"walls\":[{\"id\":\"w1\",\"from\":\"c1\",\"to\":\"c2\",\"thicknessMm\":100},{\"id\":\"w2\",\"from\":\"c2\",\"to\":\"c3\",\"thicknessMm\":100},{\"id\":\"w3\",\"from\":\"c3\",\"to\":\"c4\",\"thicknessMm\":100},{\"id\":\"w4\",\"from\":\"c4\",\"to\":\"c1\",\"thicknessMm\":100}],\"openings\":[]}",
+                            IsActive = true,
+                            IsBuiltIn = true,
+                            Name = "Rectangle",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a4f0-0000-7000-8000-000000000102"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "A 5 × 4 m room with a 2 × 1.5 m notch.",
+                            GeometryJson = "{\"schemaVersion\":1,\"source\":{\"provider\":\"manual\",\"providerVersion\":1},\"ceilingHeightMm\":2500,\"corners\":[{\"id\":\"c1\",\"x\":0,\"y\":0},{\"id\":\"c2\",\"x\":5000,\"y\":0},{\"id\":\"c3\",\"x\":5000,\"y\":2500},{\"id\":\"c4\",\"x\":3000,\"y\":2500},{\"id\":\"c5\",\"x\":3000,\"y\":4000},{\"id\":\"c6\",\"x\":0,\"y\":4000}],\"walls\":[{\"id\":\"w1\",\"from\":\"c1\",\"to\":\"c2\",\"thicknessMm\":100},{\"id\":\"w2\",\"from\":\"c2\",\"to\":\"c3\",\"thicknessMm\":100},{\"id\":\"w3\",\"from\":\"c3\",\"to\":\"c4\",\"thicknessMm\":100},{\"id\":\"w4\",\"from\":\"c4\",\"to\":\"c5\",\"thicknessMm\":100},{\"id\":\"w5\",\"from\":\"c5\",\"to\":\"c6\",\"thicknessMm\":100},{\"id\":\"w6\",\"from\":\"c6\",\"to\":\"c1\",\"thicknessMm\":100}],\"openings\":[]}",
+                            IsActive = true,
+                            IsBuiltIn = true,
+                            Name = "L-shape",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a4f0-0000-7000-8000-000000000103"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "3.6 × 3.2 m with a door and a window.",
+                            GeometryJson = "{\"schemaVersion\":1,\"source\":{\"provider\":\"manual\",\"providerVersion\":1},\"ceilingHeightMm\":2500,\"corners\":[{\"id\":\"c1\",\"x\":0,\"y\":0},{\"id\":\"c2\",\"x\":3600,\"y\":0},{\"id\":\"c3\",\"x\":3600,\"y\":3200},{\"id\":\"c4\",\"x\":0,\"y\":3200}],\"walls\":[{\"id\":\"w1\",\"from\":\"c1\",\"to\":\"c2\",\"thicknessMm\":100},{\"id\":\"w2\",\"from\":\"c2\",\"to\":\"c3\",\"thicknessMm\":100},{\"id\":\"w3\",\"from\":\"c3\",\"to\":\"c4\",\"thicknessMm\":100},{\"id\":\"w4\",\"from\":\"c4\",\"to\":\"c1\",\"thicknessMm\":100}],\"openings\":[{\"id\":\"d1\",\"wallId\":\"w1\",\"type\":\"door\",\"offsetMm\":300,\"widthMm\":820,\"heightMm\":2040,\"sillMm\":0,\"door\":{\"hinge\":\"left\",\"swing\":\"in\"}},{\"id\":\"n1\",\"wallId\":\"w3\",\"type\":\"window\",\"offsetMm\":1200,\"widthMm\":1200,\"heightMm\":1200,\"sillMm\":900}]}",
+                            IsActive = true,
+                            IsBuiltIn = true,
+                            Name = "Standard bedroom",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a4f0-0000-7000-8000-000000000104"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "2.4 × 4.2 m with a door at one end and a window at the other.",
+                            GeometryJson = "{\"schemaVersion\":1,\"source\":{\"provider\":\"manual\",\"providerVersion\":1},\"ceilingHeightMm\":2500,\"corners\":[{\"id\":\"c1\",\"x\":0,\"y\":0},{\"id\":\"c2\",\"x\":2400,\"y\":0},{\"id\":\"c3\",\"x\":2400,\"y\":4200},{\"id\":\"c4\",\"x\":0,\"y\":4200}],\"walls\":[{\"id\":\"w1\",\"from\":\"c1\",\"to\":\"c2\",\"thicknessMm\":100},{\"id\":\"w2\",\"from\":\"c2\",\"to\":\"c3\",\"thicknessMm\":100},{\"id\":\"w3\",\"from\":\"c3\",\"to\":\"c4\",\"thicknessMm\":100},{\"id\":\"w4\",\"from\":\"c4\",\"to\":\"c1\",\"thicknessMm\":100}],\"openings\":[{\"id\":\"d1\",\"wallId\":\"w1\",\"type\":\"door\",\"offsetMm\":790,\"widthMm\":820,\"heightMm\":2040,\"sillMm\":0,\"door\":{\"hinge\":\"left\",\"swing\":\"in\"}},{\"id\":\"n1\",\"wallId\":\"w3\",\"type\":\"window\",\"offsetMm\":600,\"widthMm\":1200,\"heightMm\":1000,\"sillMm\":1050}]}",
+                            IsActive = true,
+                            IsBuiltIn = true,
+                            Name = "Galley kitchen",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
                 });
 
             modelBuilder.Entity("Spacecraft.Infrastructure.Identity.AppRole", b =>

@@ -4,14 +4,19 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
 using Spacecraft.Domain.Auth;
+using Spacecraft.Infrastructure.Admin;
 using Spacecraft.Infrastructure.Audit;
 using Spacecraft.Infrastructure.Auth;
+using Spacecraft.Infrastructure.Catalogue;
 using Spacecraft.Infrastructure.Configuration;
 using Spacecraft.Infrastructure.Email;
 using Spacecraft.Infrastructure.Identity;
+using Spacecraft.Infrastructure.Imaging;
 using Spacecraft.Infrastructure.Persistence;
+using Spacecraft.Infrastructure.Storage;
 
 namespace Spacecraft.Infrastructure;
 
@@ -49,6 +54,8 @@ public static class DependencyInjection
         AddIdentity(services);
         AddAuthServices(services);
         AddEmail(services);
+        AddStorage(services, configuration);
+        AddAdmin(services);
         return services;
     }
 
@@ -61,6 +68,8 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<AppSettings>, AppSettingsValidator>();
         services.AddOptions<EmailSettings>().Bind(configuration.GetSection(EmailSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SeedAdminSettings>().Bind(configuration.GetSection(SeedAdminSettings.Section));
+        services.AddOptions<StorageSettings>().Bind(configuration.GetSection(StorageSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<StorageSettings>, StorageSettingsValidator>();
         services.AddOptions<RateLimitSettings>().Bind(configuration.GetSection(RateLimitSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
     }
 
@@ -121,6 +130,35 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(2);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Spacecraft-PasswordCheck/1.0");
         });
+    }
+
+    private static void AddStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<MediaUrlSigner>();
+        var provider = configuration.GetSection(StorageSettings.Section).GetValue<StorageProvider?>(nameof(StorageSettings.Provider)) ?? StorageProvider.Local;
+        if (provider == StorageProvider.Azure)
+        {
+            services.AddSingleton<IFileStorage, AzureBlobFileStorage>();
+        }
+        else
+        {
+            services.AddSingleton<IFileStorage, LocalFileStorage>();
+        }
+
+        // Production replaces this with a real scanner (SECURITY.md section 4); there is no silent default there.
+        services.AddSingleton<IMalwareScanner, NoOpMalwareScanner>();
+        services.AddSingleton<IImageProcessor, MagickImageProcessor>();
+        services.AddSingleton<IGlbInspector, GlbInspector>();
+        services.AddScoped<StorageDeletionProcessor>();
+        services.AddHostedService<StorageDeletionWorker>();
+    }
+
+    private static void AddAdmin(IServiceCollection services)
+    {
+        services.AddScoped<AdminUserService>();
+        services.AddScoped<AuditLogQueryService>();
+        services.AddScoped<CatalogueService>();
+        services.AddScoped<RoomTemplateService>();
     }
 
     private static void AddEmail(IServiceCollection services)

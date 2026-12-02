@@ -10,8 +10,11 @@ using Scalar.AspNetCore;
 using Serilog;
 using Spacecraft.Api.Configuration;
 using Spacecraft.Api.Features.Account;
+using Spacecraft.Api.Features.Admin;
 using Spacecraft.Api.Features.Auth;
+using Spacecraft.Api.Features.Catalogue;
 using Spacecraft.Api.Features.Health;
+using Spacecraft.Api.Features.Media;
 using Spacecraft.Api.Logging;
 using Spacecraft.Api.Security;
 using Spacecraft.Api.Spa;
@@ -134,6 +137,9 @@ app.MapHealthEndpoints();
 var api = app.MapGroup("/api/v1");
 api.MapAuthEndpoints();
 api.MapAccountEndpoints();
+api.MapCatalogueEndpoints();
+api.MapAdminEndpoints();
+app.MapMediaEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

@@ -70,13 +70,24 @@ public sealed partial class SpaHostingTests(ApiFactory factory) : IClassFixture<
     [Theory]
     [InlineData("/api/v1/unknown")]
     [InlineData("/api/v1/projects/0193a4f0-0000-7000-8000-000000000001")]
-    [InlineData("/media/anything")]
     public async Task Reserved_server_paths_never_fall_back_to_the_spa(string path)
     {
         var response = await factory.CreateClient().GetAsync(path, _ct);
 
         // Anonymous callers get 401 for unknown server routes, exactly like real protected ones (no enumeration).
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Content.Headers.ContentType?.MediaType.Should().NotBe("text/html");
+    }
+
+    [Theory]
+    [InlineData("/media/anything")]
+    [InlineData("/media/users/x/photo.webp")]
+    public async Task Media_paths_are_handled_by_the_media_endpoint_not_the_spa(string path)
+    {
+        var response = await factory.CreateClient().GetAsync(path, _ct);
+
+        // Unsigned private keys are refused by the media endpoint itself.
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         response.Content.Headers.ContentType?.MediaType.Should().NotBe("text/html");
     }
 

@@ -60,6 +60,18 @@ public sealed class EmailTemplates(IOptions<AppSettings> app)
             "If you did not do this, reset your password straight away using \"Forgot password\" on the sign-in page.");
     }
 
+    /// <summary>Tells the user an administrator set a temporary password. The password itself is never emailed.</summary>
+    public EmailMessage TemporaryPasswordSet(string to, string displayName)
+    {
+        return Build(
+            to,
+            "An administrator reset your Spacecraft password",
+            displayName,
+            "An administrator has set a temporary password on your account and signed you out everywhere. They will give you the temporary password separately. When you next sign in you will be asked to choose a new password.",
+            ("Sign in", $"{_baseUrl}/auth/login"),
+            "If you did not ask for this, contact your administrator, or reset your password yourself using \"Forgot password\" on the sign-in page.");
+    }
+
     private static EmailMessage Build(string to, string subject, string displayName, string body, (string Label, string Url) action, string footer)
     {
         var name = string.IsNullOrWhiteSpace(displayName) ? "there" : displayName;

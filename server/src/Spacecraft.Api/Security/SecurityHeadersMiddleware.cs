@@ -31,7 +31,11 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnviron
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            if (!headers.ContainsKey("Cross-Origin-Resource-Policy"))
+            {
+                // /media opts in to cross-origin so the mobile WebView can embed images and models.
+                headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            }
 
             if (!headers.ContainsKey("Content-Security-Policy"))
             {

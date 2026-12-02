@@ -13,6 +13,9 @@ public static class RateLimitPolicies
     public const string EmailActions = "email-actions";
     public const string AnonymousAuth = "anonymous-auth";
     public const string AccountDelete = "account-delete";
+    public const string Uploads = "uploads";
+    public const string AdminPasswordActions = "admin-password-actions";
+    public const string Media = "media";
 }
 
 /// <summary>
@@ -36,6 +39,12 @@ public static class RateLimiting
             options.AddPolicy(RateLimitPolicies.AnonymousAuth, http => PerIp(http, s => s.AnonymousAuthPerMinutePerIp, TimeSpan.FromMinutes(1)));
             options.AddPolicy(RateLimitPolicies.AccountDelete, http =>
                 RateLimitPartition.GetFixedWindowLimiter("user:" + UserKey(http), _ => Window(Settings(http).AccountDeletePerHourPerUser, TimeSpan.FromHours(1))));
+
+            options.AddPolicy(RateLimitPolicies.Uploads, http =>
+                RateLimitPartition.GetFixedWindowLimiter("upload:" + UserKey(http), _ => Window(Settings(http).UploadsPerMinutePerUser, TimeSpan.FromMinutes(1))));
+            options.AddPolicy(RateLimitPolicies.AdminPasswordActions, http =>
+                RateLimitPartition.GetFixedWindowLimiter("admin-pw:" + UserKey(http), _ => Window(Settings(http).AdminPasswordActionsPerHourPerAdmin, TimeSpan.FromHours(1))));
+            options.AddPolicy(RateLimitPolicies.Media, http => PerIp(http, s => s.MediaPerMinutePerIp, TimeSpan.FromMinutes(1)));
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
                 http.User.Identity?.IsAuthenticated == true

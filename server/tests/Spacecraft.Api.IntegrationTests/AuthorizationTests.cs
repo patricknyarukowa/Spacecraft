@@ -31,6 +31,7 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         "/api/v1/auth/logout",
         "/api/v1/auth/forgot-password",
         "/api/v1/auth/reset-password",
+        "/media/{**key}", // public catalogue assets; private keys need an HMAC signature (ADR-019, ADR-063)
     ];
 
     [Fact]

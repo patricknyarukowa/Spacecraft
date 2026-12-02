@@ -40,7 +40,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
     }
 
-    /// <summary>Deletes all rows except seeded reference data (roles) and the migrations history.</summary>
+    /// <summary>Deletes all rows except seeded reference data (roles, room templates) and the migrations history.</summary>
     public async Task ResetAsync()
     {
         await using var connection = new SqlConnection(ConnectionString);
@@ -48,7 +48,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         _respawner ??= await Respawner.CreateAsync(connection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.SqlServer,
-            TablesToIgnore = ["__EFMigrationsHistory", "Roles"],
+            TablesToIgnore = ["__EFMigrationsHistory", "Roles", "RoomTemplates"], // reference data seeded by migrations
         });
         await _respawner.ResetAsync(connection);
     }
