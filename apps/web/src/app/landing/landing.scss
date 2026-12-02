@@ -101,7 +101,8 @@
   right: 0;
   font-family: var(--sc-font-display);
   font-size: var(--sc-text-h3);
-  color: var(--sc-color-border-strong);
+  // Large text (24px), so the accent (~3.3:1) meets WCAG 1.4.3; border tones are too faint for visible text.
+  color: var(--sc-color-accent);
 }
 
 .personas {

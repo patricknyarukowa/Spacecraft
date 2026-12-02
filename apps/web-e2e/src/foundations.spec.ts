@@ -65,6 +65,10 @@ test.describe('Phase 1 foundations', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
 
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
+    // One line per failing node (rule, selector, axe's summary) so a failure is actionable from the CI log alone.
+    const failures = results.violations.flatMap((v) =>
+      v.nodes.map((n) => `${v.id} @ ${n.target.join(' ')}: ${n.failureSummary?.replace(/\s+/g, ' ') ?? ''}`),
+    );
+    expect(failures).toEqual([]);
   });
 });
