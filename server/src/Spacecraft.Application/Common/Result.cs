@@ -11,6 +11,7 @@ public enum ErrorKind
     Forbidden,
     PreconditionFailed,
     Unauthorized,
+    TooManyRequests,
 }
 
 /// <summary>
@@ -38,6 +39,15 @@ public sealed record AppError(ErrorKind Kind, string Code, string Message)
         IReadOnlyDictionary<string, string[]> fieldErrors,
         string message = "One or more fields are invalid.") =>
         new(ErrorKind.Validation, "validation_failed", message) { FieldErrors = fieldErrors };
+
+    /// <summary>A single-field validation failure.</summary>
+    public static AppError Validation(string field, string message) =>
+        Validation(new Dictionary<string, string[]> { [field] = [message] });
+
+    public static AppError Unauthorized(string code, string message) => new(ErrorKind.Unauthorized, code, message);
+
+    public static AppError TooManyRequests(string message = "Too many attempts. Please wait a few minutes and try again.") =>
+        new(ErrorKind.TooManyRequests, "too_many_requests", message);
 }
 
 /// <summary>Outcome of a use case with no payload. Factories live here (not on the generic type) per CA1000.</summary>
