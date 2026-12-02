@@ -265,7 +265,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 
 ### ADR-040: Microsoft Testing Platform runner for .NET tests
 - **Context:** xUnit v3 (4.x) runs on Microsoft.Testing.Platform (MTP). On the .NET 10 SDK, `dotnet test` refuses the VSTest bridge unless the repo opts in.
-- **Decision:** Opt in through `server/global.json` (`"test": { "runner": "Microsoft.Testing.Platform" }`). Drop `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` and coverlet. Use `Microsoft.Testing.Extensions.CodeCoverage` (Cobertura output) and `TrxReport`. `scripts/check-coverage.ps1` merges the per-project reports and enforces ≥ 80 % on Domain + Application.
+- **Decision:** Opt in through the repo-root `global.json` (`"test": { "runner": "Microsoft.Testing.Platform" }`). Drop `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` and coverlet. Use `Microsoft.Testing.Extensions.CodeCoverage` (Cobertura output) and `TrxReport`. `scripts/check-coverage.ps1` merges the per-project reports and enforces ≥ 80 % on Domain + Application.
 - **Consequences:** The command line changes to `dotnet test --solution server/Spacecraft.slnx -- <MTP options>` (for example `--filter-not-class`, `--coverage`). Visual Studio and VS Code support MTP natively.
 
 ### ADR-041: `TimeProvider` instead of a custom clock abstraction

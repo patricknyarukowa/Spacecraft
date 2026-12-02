@@ -80,7 +80,7 @@ flowchart LR
     /floorplan            Angular 2D floor-plan editor (SVG), photo reference panel
 /server
   Spacecraft.slnx
-  Directory.Build.props, Directory.Packages.props, global.json, .editorconfig
+  Directory.Build.props, Directory.Packages.props   (global.json and .editorconfig live at the repo root)
   /src
     Spacecraft.Api              endpoints (feature folders), middleware, DI composition, static SPA hosting
     Spacecraft.Application      use-case handlers, validators, DTOs, ports (IFileStorage, IImageProcessor…)
