@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 1 (Foundations), awaiting approval.** Written 2026-11-30, updated 2026-12-01. Plan approved 2026-12-01.
+> Status: **Phase 1 (Foundations), awaiting approval.** Written 2026-11-30, updated 2026-12-02. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -929,7 +929,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
 |---|---|---|
 | .NET SDK | 10.0.402, 10.0.403 → **10.0.404 installed** | **10.0.404** (pinned in `global.json`) |
 | Node.js | 24.22.1 → **26.14.0 installed** | **26.14.0 LTS** |
-| Docker Desktop | **installed (29.10.1)**; WSL 2 enabled, reboot pending | Needed for SQL Server, Mailpit and Testcontainers |
+| Docker Desktop | **installed (29.10.1)**, WSL 2 backend | Needed for SQL Server, Mailpit and Testcontainers |
 | Android SDK | present (platform 36); **`ANDROID_HOME` set** | Debug APK builds locally |
 | JDK | Temurin 21.0.12 ✓ | 21 |
 | Git identity | **set for this repo** | |
