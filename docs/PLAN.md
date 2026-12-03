@@ -588,12 +588,14 @@ Conventions:
 | Method & route | Auth | Notes |
 |---|---|---|
 | `GET /health/live`, `GET /health/ready` | Anon | Outside `/api`. `ready` checks SQL. Body is `{status}` only. |
+| `GET /legal/privacy-contacts` | Anon | The responsible party and Information Officer from configuration, and whether they are filled in (ADR-104). |
 | **Auth** `/auth` | | |
 | `GET /auth/csrf` | Anon | Issues antiforgery cookie and readable `XSRF-TOKEN` (web). |
 | `POST /auth/register` | Anon, RL | Always 202 with a generic message. Sends the confirmation email, or a "you already have an account" email if the address exists, so the response doesn't enumerate accounts. |
 | `POST /auth/confirm-email` | Anon | `{userId, token}` |
 | `POST /auth/resend-confirmation` | Anon, RL | Always 202. |
-| `POST /auth/login` | Anon, RL | `{email, password, client}` → session, or `{passwordChangeRequired, changeToken}`. |
+| `POST /auth/login` | Anon, RL | `{email, password, client}` → `{session}`, `{passwordChange}` (forced change), or `{twoFactor: {challengeToken}}` when two-step verification is on (ADR-105). |
+| `POST /auth/login/two-factor` | `2fa` scope only, RL | `{code, client}`: an authenticator code or a recovery code → `{session}` or `{passwordChange}`, both marked `amr=mfa`. Wrong codes count towards the lockout. |
 | `POST /auth/refresh` | Anon (cookie+XSRF / body) | Rotation with reuse detection. |
 | `POST /auth/logout` | Anon (cookie+XSRF / body) | Revokes the current family. Idempotent. |
 | `POST /auth/forgot-password` | Anon, RL | Always 202. |
@@ -601,7 +603,11 @@ Conventions:
 | `POST /auth/change-password` | User or `pwd-change` scope | Revokes the user's other sessions and audits the change. |
 | **Account** `/account` | | |
 | `GET /account` / `PUT /account` | User | Profile (display name). |
-| `POST /account/photo-consent` | User | `{version}` |
+| `POST /account/photo-consent` · `DELETE …` | User | `{version}` records consent; DELETE withdraws it (stored photos kept, ADR-104). |
+| `POST /account/privacy-notice` | User | `{version}`: acknowledges the current privacy notice (ADR-104). |
+| `GET /account/two-factor` | Admin (no 2FA needed) | `{enabled, recoveryCodesLeft, required, sessionVerified}` (ADR-105). |
+| `POST /account/two-factor/setup` · `…/enable` | Admin (no 2FA needed) | Setup returns the key and otpauth URI; enable `{code, client}` returns 10 recovery codes and a fresh verified session, ending all others. |
+| `POST /account/two-factor/disable` · `…/recovery-codes` | Admin (no 2FA needed) | Disable `{password, code}`; recovery-codes `{code}` replaces the set. |
 | `POST /account/logout-everywhere` | User | Revokes all families. |
 | `DELETE /account` | User, RL | `{password}` → 202. Full erasure (§4.7). |
 | **Projects** | | |
@@ -632,11 +638,12 @@ Conventions:
 | `GET /catalogue/items` | User | `category`, `search`, `maxWidthMm`, `maxDepthMm`, paging |
 | `GET /catalogue/items/{id}` | User | |
 | `GET /room-templates` | User | |
-| **Admin** `/admin` | Admin | Every mutation is audited. |
+| **Admin** `/admin` | Admin | Every mutation is audited. With `TwoFactor:RequiredForAdmins` the session must also carry `amr=mfa` (ADR-105). |
 | `GET /admin/users` | Admin | `search` (name/email), `status`, `role`, `sort` (name, email, createdAt, lastLoginAt), paging |
 | `GET /admin/users/{id}` | Admin | |
 | `POST /admin/users/{id}/deactivate` · `…/activate` | Admin | Self-protection and last-admin checks. |
 | `POST /admin/users/{id}/password-reset-email` | Admin, RL | Option A. |
+| `POST /admin/users/{id}/two-factor/disable` | Admin, RL | For someone who lost their phone and recovery codes: turns 2FA off, ends their sessions, emails them (ADR-105). Not on yourself. |
 | `POST /admin/users/{id}/temporary-password` | Admin, RL | Option B: `{temporaryPassword}` policy-checked, sets `MustChangePassword`, revokes sessions. The password never appears in a response or log. |
 | `GET /admin/audit-logs` | Admin | `actor`, `action`, `targetType`, `from`, `to`, paging |
 | `GET / POST /admin/catalogue/items` · `PUT /admin/catalogue/items/{id}` | Admin | |
