@@ -26,7 +26,9 @@ export async function register(
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('I have read the privacy notice').check();
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  // Registration checks the password against Have I Been Pwned over the network, which can take a few seconds
+  // when many workers register at once.
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible({ timeout: 20_000 });
 }
 
 export async function confirm(page: Page, email: string): Promise<void> {
