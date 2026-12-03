@@ -62,6 +62,27 @@ public sealed record RoomResponse(
     DateTimeOffset UpdatedAt,
     string Version);
 
+/// <summary>
+/// Marks a wall on a photo to use as its texture (ADR-034). <c>corners</c> are fractions of the photo's width and
+/// height (0..1), in the order top-left, top-right, bottom-right, bottom-left as the wall is seen.
+/// </summary>
+public sealed record CreateWallTextureRequest(string WallId, IReadOnlyList<TexturePoint> Corners);
+
+public sealed record TexturePoint(double X, double Y);
+
+/// <summary>The URL is signed and short-lived (<c>urlExpiresAt</c>), like photo URLs.</summary>
+public sealed record WallTextureResponse(
+    Guid Id,
+    Guid RoomId,
+    Guid PhotoId,
+    string WallId,
+    IReadOnlyList<TexturePoint> Corners,
+    int Width,
+    int Height,
+    DateTimeOffset CreatedAt,
+    string Url,
+    DateTimeOffset UrlExpiresAt);
+
 /// <summary>Sets or clears (<c>null</c>) the wall a photo shows. The wall must exist in the room's geometry.</summary>
 public sealed record UpdatePhotoRequest(string? WallTag);
 
@@ -146,6 +167,19 @@ public sealed class UpdatePhotoRequestValidator : AbstractValidator<UpdatePhotoR
         RuleFor(r => r.WallTag)
             .Must(t => t is null || (t.Length is > 0 and <= PhotoRules.WallTagMaxLength && t.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c))))
             .WithMessage("Choose a wall of this room.");
+}
+
+public sealed class CreateWallTextureRequestValidator : AbstractValidator<CreateWallTextureRequest>
+{
+    public CreateWallTextureRequestValidator()
+    {
+        RuleFor(r => r.WallId)
+            .Must(t => t is { Length: > 0 and <= PhotoRules.WallTagMaxLength } && t.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)))
+            .WithMessage("Choose a wall of this room.");
+        RuleFor(r => r.Corners)
+            .Must(c => WallTextureCorners.Create(c?.Select(p => new PhotoPoint(p?.X ?? double.NaN, p?.Y ?? double.NaN)).ToList()).Error is null)
+            .WithMessage((_, c) => WallTextureCorners.Create(c?.Select(p => new PhotoPoint(p?.X ?? double.NaN, p?.Y ?? double.NaN)).ToList()).Error);
+    }
 }
 
 internal static class ProjectFieldRules

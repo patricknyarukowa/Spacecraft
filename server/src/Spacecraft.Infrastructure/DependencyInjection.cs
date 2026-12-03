@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
+using Spacecraft.Application.Geometry;
 using Spacecraft.Domain.Auth;
 using Spacecraft.Infrastructure.Admin;
 using Spacecraft.Infrastructure.Audit;
@@ -63,6 +64,11 @@ public static class DependencyInjection
         AddAdmin(services);
         services.AddScoped<ProjectService>();
         services.AddScoped<PhotoService>();
+        services.AddScoped<WallTextureService>();
+
+        // Reconstruction providers (CLAUDE.md section 4): manual now; depth estimation and ARCore register here later.
+        services.AddSingleton<IRoomReconstructionProvider, ManualReconstructionProvider>();
+        services.AddSingleton<RoomReconstruction>();
         AddMaintenance(services);
         return services;
     }

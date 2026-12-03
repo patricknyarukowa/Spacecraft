@@ -196,6 +196,44 @@ describe('projects state', () => {
     await updating;
   });
 
+  it('saves geometry with If-Match and manages wall textures', async () => {
+    const api = TestBed.inject(ProjectsApi);
+    const geometry = {
+      schemaVersion: 1,
+      source: { provider: 'manual', providerVersion: 1 },
+      ceilingHeightMm: 2500,
+      corners: [],
+      walls: [],
+      openings: [],
+    };
+    const saving = api.updateGeometry('r1', geometry, 'BBBB');
+    const put = http.expectOne({ method: 'PUT', url: '/api/v1/rooms/r1/geometry' });
+    expect(put.request.headers.get('If-Match')).toBe('"BBBB"');
+    expect(put.request.body).toBe(geometry);
+    put.flush({ id: 'r1' });
+    await saving;
+
+    const listing = api.listWallTextures('r1');
+    http.expectOne({ method: 'GET', url: '/api/v1/rooms/r1/wall-textures' }).flush([]);
+    expect(await listing).toEqual([]);
+
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ];
+    const creating = api.createWallTexture('p1', { wallId: 'w1', corners });
+    const post = http.expectOne({ method: 'POST', url: '/api/v1/photos/p1/wall-textures' });
+    expect(post.request.body).toEqual({ wallId: 'w1', corners });
+    post.flush({ id: 't1' });
+    await creating;
+
+    const deleting = api.deleteWallTexture('t1');
+    http.expectOne({ method: 'DELETE', url: '/api/v1/wall-textures/t1' }).flush(null);
+    await deleting;
+  });
+
   it('turns failures into ApiErrors', async () => {
     const api = TestBed.inject(ProjectsApi);
     const getting = api.getProject('p9');

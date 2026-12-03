@@ -95,6 +95,26 @@ public sealed class Room : IOwned
         }
     }
 
+    /// <summary>
+    /// Replaces the geometry with a validated, canonical document from a reconstruction provider (PLAN section 5.2).
+    /// Returns the ids of walls that no longer exist, whose photo tags and wall textures the caller must clear.
+    /// </summary>
+    public IReadOnlyList<string> ReplaceGeometry(RoomGeometryResult geometry, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(geometry);
+        if (!geometry.IsValid)
+        {
+            throw new ArgumentException("Only validated geometry can be stored.", nameof(geometry));
+        }
+
+        var before = Geometry().Walls.Select(w => w.Id).ToList();
+        var after = geometry.Geometry!.Walls.Select(w => w.Id).ToHashSet(StringComparer.Ordinal);
+        GeometryJson = geometry.CanonicalJson!;
+        GeometrySchemaVersion = geometry.Geometry.SchemaVersion;
+        UpdatedAt = now;
+        return before.Where(id => !after.Contains(id)).ToList();
+    }
+
     /// <summary>The stored geometry. It was validated on the way in, so a parse failure here means corrupt data.</summary>
     public RoomGeometry Geometry() =>
         RoomGeometryJson.Parse(GeometryJson).Geometry ?? throw new InvalidOperationException($"Room {Id} has invalid stored geometry.");

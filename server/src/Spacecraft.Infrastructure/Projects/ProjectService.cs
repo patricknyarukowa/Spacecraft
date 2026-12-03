@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Spacecraft.Application.Common;
+using Spacecraft.Application.Geometry;
 using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
@@ -20,6 +21,7 @@ public sealed partial class ProjectService(
     AppDbContext db,
     ICurrentUser currentUser,
     IFileStorage storage,
+    RoomReconstruction reconstruction,
     IOptions<StorageSettings> storageSettings,
     TimeProvider time,
     ILogger<ProjectService> logger)
@@ -305,6 +307,74 @@ public sealed partial class ProjectService(
         return await GetRoomAsync(id, cancellationToken);
     }
 
+    /// <summary>
+    /// Replaces the room's geometry through the reconstruction provider (PLAN section 5.2). <c>If-Match</c> is required:
+    /// geometry is edited for minutes at a time, so a blind write could silently undo work saved from another device.
+    /// Photo tags on walls that no longer exist are cleared, and those walls' textures deleted, in the same transaction.
+    /// </summary>
+    public async Task<Result<RoomResponse>> UpdateGeometryAsync(Guid id, RoomGeometry geometry, string? ifMatch, CancellationToken cancellationToken)
+    {
+        var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+        if (room is null)
+        {
+            return RoomNotFound;
+        }
+
+        if (ifMatch is null)
+        {
+            return AppError.PreconditionRequired();
+        }
+
+        if (!ApplyIfMatch(room, room.RowVersion, ifMatch))
+        {
+            return Stale;
+        }
+
+        var reconstructed = await reconstruction.ReconstructAsync(new ManualReconstructionInput(geometry), cancellationToken);
+        if (!reconstructed.IsSuccess)
+        {
+            return reconstructed.Error!;
+        }
+
+        var now = time.GetUtcNow();
+        var removedWalls = room.ReplaceGeometry(reconstructed.Value, now);
+        var strategy = db.Database.CreateExecutionStrategy();
+        var saved = await strategy.ExecuteAsync(async ct =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            if (!await TrySaveAsync(ct))
+            {
+                return false;
+            }
+
+            if (removedWalls.Count > 0)
+            {
+                await db.Photos.Where(p => p.RoomId == id && p.WallTag != null && removedWalls.Contains(p.WallTag))
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.WallTag, (string?)null), ct);
+                var textures = await db.WallTextures.Where(t => t.RoomId == id && removedWalls.Contains(t.WallId)).ToListAsync(ct);
+                foreach (var texture in textures)
+                {
+                    db.StorageDeletions.Add(StorageDeletion.ForKey(texture.StorageKey, "WallRemoved", now));
+                    db.WallTextures.Remove(texture);
+                }
+
+                await db.SaveChangesAsync(ct);
+            }
+
+            await TouchProjectAsync(room.ProjectId, now, ct);
+            await transaction.CommitAsync(ct);
+            return true;
+        }, cancellationToken);
+
+        if (!saved)
+        {
+            return Stale;
+        }
+
+        LogGeometrySaved(logger, room.OwnerId, id, reconstructed.Value.Geometry!.Corners.Count, removedWalls.Count);
+        return await GetRoomAsync(id, cancellationToken);
+    }
+
     /// <summary>Deletes the room and its photos; the files go to the deletion outbox in the same transaction.</summary>
     public async Task<Result> DeleteRoomAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -504,4 +574,8 @@ public sealed partial class ProjectService(
 
     [LoggerMessage(EventId = 4003, EventName = "RoomDeleted", Level = LogLevel.Information, Message = "User {UserId} deleted room {RoomId}.")]
     private static partial void LogRoomDeleted(ILogger logger, Guid userId, Guid roomId);
+
+    [LoggerMessage(EventId = 4013, EventName = "RoomGeometrySaved", Level = LogLevel.Information,
+        Message = "User {UserId} saved the floor plan of room {RoomId} ({Corners} corners, {RemovedWalls} walls removed).")]
+    private static partial void LogGeometrySaved(ILogger logger, Guid userId, Guid roomId, int corners, int removedWalls);
 }

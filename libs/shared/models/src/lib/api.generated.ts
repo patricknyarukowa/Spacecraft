@@ -1542,6 +1542,158 @@ export interface paths {
     };
     trace?: never;
   };
+  '/api/v1/rooms/{id}/geometry': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: {
+          'If-Match'?: string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['RoomGeometry'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['RoomResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Required */
+        428: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/rooms/{roomId}/wall-textures': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          roomId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['WallTextureResponse'][];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/rooms/{roomId}/photos': {
     parameters: {
       query?: never;
@@ -1829,6 +1981,145 @@ export interface paths {
         };
       };
     };
+    trace?: never;
+  };
+  '/api/v1/photos/{id}/wall-textures': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateWallTextureRequest'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['WallTextureResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/wall-textures/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/v1/admin/users': {
@@ -3587,6 +3878,14 @@ export interface components {
       /** Format: uuid */
       templateId: null | string;
     };
+    /**
+     * @description Marks a wall on a photo to use as its texture (ADR-034). `corners` are fractions of the photo's width and
+     *     height (0..1), in the order top-left, top-right, bottom-right, bottom-left as the wall is seen.
+     */
+    CreateWallTextureRequest: {
+      wallId: string;
+      corners: components['schemas']['TexturePoint'][];
+    };
     DeleteAccountRequest: {
       password: string;
     };
@@ -3838,6 +4137,12 @@ export interface components {
     TemporaryPasswordRequest: {
       temporaryPassword: string;
     };
+    TexturePoint: {
+      /** Format: double */
+      x: number;
+      /** Format: double */
+      y: number;
+    };
     /** @description Sets or clears (`null`) the wall a photo shows. The wall must exist in the room's geometry. */
     UpdatePhotoRequest: {
       wallTag: null | string;
@@ -3861,6 +4166,26 @@ export interface components {
      * @enum {unknown}
      */
     UserStatus: 'active' | 'deactivated';
+    /** @description The URL is signed and short-lived (`urlExpiresAt`), like photo URLs. */
+    WallTextureResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      roomId: string;
+      /** Format: uuid */
+      photoId: string;
+      wallId: string;
+      corners: components['schemas']['TexturePoint'][];
+      /** Format: int32 */
+      width: number;
+      /** Format: int32 */
+      height: number;
+      /** Format: date-time */
+      createdAt: string;
+      url: string;
+      /** Format: date-time */
+      urlExpiresAt: string;
+    };
   };
   responses: never;
   parameters: never;
@@ -3885,6 +4210,7 @@ export type ClientType = components['schemas']['ClientType'];
 export type ConfirmEmailRequest = components['schemas']['ConfirmEmailRequest'];
 export type CreateProjectRequest = components['schemas']['CreateProjectRequest'];
 export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
+export type CreateWallTextureRequest = components['schemas']['CreateWallTextureRequest'];
 export type DeleteAccountRequest = components['schemas']['DeleteAccountRequest'];
 export type DoorProperties = components['schemas']['DoorProperties'];
 export type EmailRequest = components['schemas']['EmailRequest'];
@@ -3917,11 +4243,13 @@ export type RoomResponse = components['schemas']['RoomResponse'];
 export type RoomTemplateRequest = components['schemas']['RoomTemplateRequest'];
 export type RoomTemplateResponse = components['schemas']['RoomTemplateResponse'];
 export type TemporaryPasswordRequest = components['schemas']['TemporaryPasswordRequest'];
+export type TexturePoint = components['schemas']['TexturePoint'];
 export type UpdatePhotoRequest = components['schemas']['UpdatePhotoRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];
 export type UpdateRoomRequest = components['schemas']['UpdateRoomRequest'];
 export type UserStatus = components['schemas']['UserStatus'];
+export type WallTextureResponse = components['schemas']['WallTextureResponse'];
 export type $defs = Record<string, never>;
 export interface operations {
   GetLiveness: {

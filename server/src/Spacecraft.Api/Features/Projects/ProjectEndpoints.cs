@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Spacecraft.Api.Common;
 using Spacecraft.Api.Features.Auth;
+using Spacecraft.Api.Security;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Projects;
+using Spacecraft.Domain.Geometry;
 using Spacecraft.Infrastructure.Imaging;
 using Spacecraft.Infrastructure.Projects;
 
@@ -45,6 +47,14 @@ public static class ProjectEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed);
         rooms.MapDelete("/{id:guid}", DeleteRoom).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
+        // The geometry document is capped at 64 KB (PLAN section 5.2); refuse bigger bodies before binding them.
+        rooms.MapPut("/{id:guid}/geometry", UpdateGeometry).WithMetadata(new RequestSizeLimitAttribute(RoomGeometryLimits.MaxJsonBytes + 4096))
+            .Produces<RoomResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+        rooms.MapGet("/{roomId:guid}/wall-textures", ListWallTextures).WithTags("Wall textures").Produces<IReadOnlyList<WallTextureResponse>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         rooms.MapGet("/{roomId:guid}/photos", ListPhotos).WithTags("Photos").Produces<IReadOnlyList<PhotoResponse>>()
             .ProducesProblem(StatusCodes.Status404NotFound);
         rooms.MapPost("/{roomId:guid}/photos", UploadPhoto).WithTags("Photos").AsUpload(MagickImageProcessor.MaxInputBytes)
@@ -55,6 +65,14 @@ public static class ProjectEndpoints
         photos.MapGet("/{id:guid}", GetPhoto).Produces<PhotoResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         photos.MapPatch("/{id:guid}", UpdatePhoto).Validate<UpdatePhotoRequest>().Produces<PhotoResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         photos.MapDelete("/{id:guid}", DeletePhoto).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Rectification decodes a full photo, so it shares the upload rate limit (ADR-034).
+        photos.MapPost("/{id:guid}/wall-textures", CreateWallTexture).WithTags("Wall textures").Validate<CreateWallTextureRequest>()
+            .RequireRateLimiting(RateLimitPolicies.Uploads).Produces<WallTextureResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        var textures = Owned("/wall-textures", "Wall textures");
+        textures.MapDelete("/{id:guid}", DeleteWallTexture).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         return projects;
     }
 
@@ -115,6 +133,15 @@ public static class ProjectEndpoints
         CancellationToken ct) =>
         (await service.UpdateRoomAsync(id, request, ifMatch, ct)).ToHttp(r => WithETag(http, r.Version, r));
 
+    private static async Task<IResult> UpdateGeometry(
+        Guid id,
+        RoomGeometry geometry,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        ProjectService service,
+        CancellationToken ct) =>
+        (await service.UpdateGeometryAsync(id, geometry, ifMatch, ct)).ToHttp(r => WithETag(http, r.Version, r));
+
     private static async Task<IResult> DeleteRoom(Guid id, ProjectService service, CancellationToken ct) =>
         (await service.DeleteRoomAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
 
@@ -136,6 +163,17 @@ public static class ProjectEndpoints
         (await service.UpdateAsync(id, request, ct)).ToHttp(p => TypedResults.Ok(p));
 
     private static async Task<IResult> DeletePhoto(Guid id, PhotoService service, CancellationToken ct) =>
+        (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
+
+    // ---- Wall textures ----
+
+    private static async Task<IResult> ListWallTextures(Guid roomId, WallTextureService service, CancellationToken ct) =>
+        (await service.ListAsync(roomId, ct)).ToHttp(t => TypedResults.Ok(t));
+
+    private static async Task<IResult> CreateWallTexture(Guid id, CreateWallTextureRequest request, WallTextureService service, CancellationToken ct) =>
+        (await service.CreateAsync(id, request, ct)).ToHttp(t => TypedResults.Created($"/api/v1/wall-textures/{t.Id:D}", t));
+
+    private static async Task<IResult> DeleteWallTexture(Guid id, WallTextureService service, CancellationToken ct) =>
         (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
 
     private static string ETag(string version) => $"\"{version}\"";

@@ -51,6 +51,16 @@ public static class ProjectTestHelpers
         return await response.ReadAsync<PhotoResponse>();
     }
 
+    /// <summary>Corners covering the whole photo, in the required order (top-left, top-right, bottom-right, bottom-left).</summary>
+    public static readonly IReadOnlyList<TexturePoint> WholePhoto = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
+
+    public static async Task<WallTextureResponse> AddWallTextureAsync(this SignedIn who, Guid photoId, string wallId, IReadOnlyList<TexturePoint>? corners = null)
+    {
+        using var response = await who.Send(HttpMethod.Post, $"/api/v1/photos/{photoId}/wall-textures", new CreateWallTextureRequest(wallId, corners ?? WholePhoto));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<WallTextureResponse>();
+    }
+
     public static async Task<HttpResponseMessage> SendWithIfMatch(this SignedIn who, HttpMethod method, string path, object body, string version)
     {
         using var request = new HttpRequestMessage(method, path) { Content = System.Net.Http.Json.JsonContent.Create(body, options: TestAccounts.Json) };

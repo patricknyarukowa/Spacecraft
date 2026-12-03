@@ -93,6 +93,7 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         using var roomsResponse = await user.Get($"/api/v1/projects/{project.Id}/rooms");
         var room = (await roomsResponse.ReadAsync<IReadOnlyList<Application.Projects.RoomResponse>>()).Single();
         var photo = await user.AddPhotoAsync(room.Id);
+        var texture = await user.AddWallTextureAsync(photo.Id, room.Geometry.Walls[0].Id);
 
         var storage = Factory.Services.GetRequiredService<IFileStorage>();
         var oldOrphan = StorageKeys.PhotoMain(user.Account.Id, project.Id, room.Id, Guid.NewGuid());
@@ -103,6 +104,11 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         Age(oldOrphan, TimeSpan.FromDays(2));
         Age(referenced, TimeSpan.FromDays(2));
         Age(StorageKeys.PhotoThumbnail(user.Account.Id, project.Id, room.Id, photo.Id), TimeSpan.FromDays(2));
+        var textureKey = StorageKeys.WallTexture(user.Account.Id, project.Id, room.Id, photo.Id, texture.Id);
+        var orphanTexture = StorageKeys.WallTexture(user.Account.Id, project.Id, room.Id, photo.Id, Guid.NewGuid());
+        await storage.PutAsync(orphanTexture, new MemoryStream([1, 2, 3]), "image/webp", _ct);
+        Age(textureKey, TimeSpan.FromDays(2));
+        Age(orphanTexture, TimeSpan.FromDays(2));
 
         var swept = await RunAsync<OrphanBlobSweepJob>();
 
@@ -110,6 +116,8 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         File.Exists(PathOf(oldOrphan)).Should().BeFalse();
         File.Exists(PathOf(youngOrphan)).Should().BeTrue("files younger than 24 hours may belong to an upload in progress");
         File.Exists(PathOf(referenced)).Should().BeTrue();
+        File.Exists(PathOf(textureKey)).Should().BeTrue("wall textures are referenced by WallTexture.StorageKey");
+        File.Exists(PathOf(orphanTexture)).Should().BeFalse();
         using var stillServed = await Factory.CreateClient().GetAsync(photo.Url, _ct);
         stillServed.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
     }

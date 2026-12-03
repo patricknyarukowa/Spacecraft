@@ -15,6 +15,9 @@ public static class AppLocks
 
     public static string Photos(Guid roomId) => $"spacecraft:photos:{roomId:N}";
 
+    /// <summary>Serialises replacing a wall's texture (one per wall, enforced by a unique index as well).</summary>
+    public static string WallTextures(Guid roomId) => $"spacecraft:wall-textures:{roomId:N}";
+
     /// <summary>Takes an exclusive lock on <paramref name="resource"/>. Requires an open transaction.</summary>
     public static async Task AcquireAsync(AppDbContext db, string resource, CancellationToken cancellationToken)
     {

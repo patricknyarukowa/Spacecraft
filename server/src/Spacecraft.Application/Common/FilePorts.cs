@@ -96,6 +96,12 @@ public static class UploadErrors
 public interface IImageProcessor
 {
     Task<Result<ProcessedImage>> ProcessAsync(Stream content, ImageProfile profile, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Rectifies the marked wall in a <b>stored</b> photo (already re-encoded WebP, never new user bytes) into a flat
+    /// texture with the wall's proportions (ADR-034). <paramref name="wallAspect"/> is wall length / ceiling height.
+    /// </summary>
+    Task<Result<ProcessedImage>> RectifyAsync(Stream storedWebp, Domain.Projects.WallTextureCorners corners, double wallAspect, CancellationToken cancellationToken);
 }
 
 public sealed record GlbSummary(int GltfVersion, long DeclaredLength, int MeshCount, int MaterialCount, IReadOnlyList<string> ExtensionsUsed);

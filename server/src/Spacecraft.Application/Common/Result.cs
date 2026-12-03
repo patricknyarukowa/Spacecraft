@@ -10,6 +10,9 @@ public enum ErrorKind
     Conflict,
     Forbidden,
     PreconditionFailed,
+
+    /// <summary>A conditional request was required (no <c>If-Match</c>): 428.</summary>
+    PreconditionRequired,
     Unauthorized,
     TooManyRequests,
 }
@@ -34,6 +37,9 @@ public sealed record AppError(ErrorKind Kind, string Code, string Message)
         string code = "precondition_failed",
         string message = "The resource has changed since it was loaded.") =>
         new(ErrorKind.PreconditionFailed, code, message);
+
+    public static AppError PreconditionRequired(string message = "Send the version you loaded (If-Match) so changes made elsewhere aren't overwritten.") =>
+        new(ErrorKind.PreconditionRequired, "precondition_required", message);
 
     public static AppError Validation(
         IReadOnlyDictionary<string, string[]> fieldErrors,

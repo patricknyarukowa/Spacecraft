@@ -54,6 +54,13 @@ public static partial class StorageKeys
 
     public static string PhotoThumbnail(Guid ownerId, Guid projectId, Guid roomId, Guid photoId) => PhotoPrefix(ownerId, projectId, roomId, photoId) + "thumb.webp";
 
+    /// <summary>
+    /// A wall texture rectified from a photo (ADR-034). It sits under the photo's prefix, so deleting the photo, room,
+    /// project or account removes it with the photo.
+    /// </summary>
+    public static string WallTexture(Guid ownerId, Guid projectId, Guid roomId, Guid photoId, Guid textureId) =>
+        $"{PhotoPrefix(ownerId, projectId, roomId, photoId)}walls/{textureId:D}.webp";
+
     private static string Short(string sha256Hex)
     {
         if (sha256Hex is not { Length: 64 } || !sha256Hex.All(Uri.IsHexDigit))

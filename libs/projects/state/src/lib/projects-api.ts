@@ -4,14 +4,17 @@ import { API_CONFIG, ApiError, apiUrl, toParams } from '@spacecraft/shared/data-
 import type {
   CreateProjectRequest,
   CreateRoomRequest,
+  CreateWallTextureRequest,
   PagedResponseOfProjectResponse,
   PhotoResponse,
   ProjectResponse,
   ProjectType,
+  RoomGeometry,
   RoomResponse,
   RoomTemplateResponse,
   UpdateProjectRequest,
   UpdateRoomRequest,
+  WallTextureResponse,
 } from '@spacecraft/shared/models';
 import { Observable, filter, firstValueFrom, map } from 'rxjs';
 
@@ -93,6 +96,18 @@ export class ProjectsApi {
     return this.call(this.http.patch<RoomResponse>(this.url(`/rooms/${enc(id)}`), request));
   }
 
+  /**
+   * Saves the floor plan. `version` is required: a stale one fails with 412 (someone saved in between). The
+   * server validates, normalises and stamps the geometry; removed walls lose their photo tags and textures.
+   */
+  updateGeometry(id: string, geometry: RoomGeometry, version: string): Promise<RoomResponse> {
+    return this.call(
+      this.http.put<RoomResponse>(this.url(`/rooms/${enc(id)}/geometry`), geometry, {
+        headers: ifMatch(version),
+      }),
+    );
+  }
+
   /** Permanent: the room's photos are queued for deletion. */
   deleteRoom(id: string): Promise<void> {
     return this.call(this.http.delete<void>(this.url(`/rooms/${enc(id)}`)));
@@ -125,6 +140,22 @@ export class ProjectsApi {
 
   deletePhoto(id: string): Promise<void> {
     return this.call(this.http.delete<void>(this.url(`/photos/${enc(id)}`)));
+  }
+
+  // ---- Wall textures
+  listWallTextures(roomId: string): Promise<WallTextureResponse[]> {
+    return this.call(this.http.get<WallTextureResponse[]>(this.url(`/rooms/${enc(roomId)}/wall-textures`)));
+  }
+
+  /** Rectifies the marked wall from a stored photo; it replaces the wall's previous texture. */
+  createWallTexture(photoId: string, request: CreateWallTextureRequest): Promise<WallTextureResponse> {
+    return this.call(
+      this.http.post<WallTextureResponse>(this.url(`/photos/${enc(photoId)}/wall-textures`), request),
+    );
+  }
+
+  deleteWallTexture(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/wall-textures/${enc(id)}`)));
   }
 
   /**

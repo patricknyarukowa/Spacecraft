@@ -74,3 +74,26 @@ internal sealed class PhotoConfiguration : IEntityTypeConfiguration<Photo>
         builder.HasIndex(p => p.StorageKey);
     }
 }
+
+internal sealed class WallTextureConfiguration : IEntityTypeConfiguration<WallTexture>
+{
+    public void Configure(EntityTypeBuilder<WallTexture> builder)
+    {
+        builder.ToTable("WallTextures");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.WallId).HasMaxLength(PhotoRules.WallTagMaxLength).IsUnicode(false).IsRequired();
+        builder.Property(t => t.StorageKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
+        builder.Property(t => t.CornersJson).HasMaxLength(400).IsUnicode(false).IsRequired();
+
+        // Photos cascade from rooms, and textures from photos. SQL Server refuses a second cascade path from rooms,
+        // so the room reference takes no action: every texture goes with its photo first.
+        builder.HasOne<Photo>().WithMany().HasForeignKey(t => t.PhotoId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Room>().WithMany().HasForeignKey(t => t.RoomId).OnDelete(DeleteBehavior.NoAction);
+
+        // One texture per wall: a new one replaces the old (ADR-034).
+        builder.HasIndex(t => new { t.RoomId, t.WallId }).IsUnique();
+        builder.HasIndex(t => t.OwnerId);
+        builder.HasIndex(t => t.StorageKey);
+    }
+}

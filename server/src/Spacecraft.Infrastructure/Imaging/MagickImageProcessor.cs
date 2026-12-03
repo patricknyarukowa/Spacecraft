@@ -3,6 +3,7 @@ using ImageMagick;
 using ImageMagick.Configuration;
 using Microsoft.Extensions.Logging;
 using Spacecraft.Application.Common;
+using Spacecraft.Domain.Projects;
 using Spacecraft.Infrastructure.Storage;
 using ImageProfile = Spacecraft.Application.Common.ImageProfile;
 
@@ -173,6 +174,55 @@ public sealed partial class MagickImageProcessor : IImageProcessor, IDisposable
         {
             LogDecodeFailed(_logger, type, ex.GetType().Name);
             return Reject(UploadErrors.Corrupt, "The image could not be read.");
+        }
+        finally
+        {
+            _concurrency.Release();
+        }
+    }
+
+    public async Task<Result<ProcessedImage>> RectifyAsync(Stream storedWebp, WallTextureCorners corners, double wallAspect, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(storedWebp);
+        ArgumentNullException.ThrowIfNull(corners);
+        var bytes = await BoundedReader.ReadAsync(storedWebp, MaxInputBytes, cancellationToken);
+
+        // Only our own stored output comes here, so anything else means storage was tampered with or corrupted.
+        if (bytes is not { Length: > 0 } || ImageSniffer.Sniff(bytes) != SniffedImageType.WebP)
+        {
+            return Reject(UploadErrors.Corrupt, "The photo could not be read.");
+        }
+
+        await _concurrency.WaitAsync(cancellationToken);
+        try
+        {
+            using var image = new MagickImage(bytes, new MagickReadSettings { Format = MagickFormat.WebP });
+            var (width, height) = corners.OutputSize((int)image.Width, (int)image.Height, wallAspect);
+            var source = corners.ToPixels((int)image.Width, (int)image.Height);
+            (double X, double Y)[] target = [(0, 0), (width, 0), (width, height), (0, height)];
+
+            // Perspective control points are pairs of source (u, v) and destination (x, y) coordinates.
+            var arguments = new double[16];
+            for (var i = 0; i < 4; i++)
+            {
+                arguments[i * 4] = source[i].X;
+                arguments[(i * 4) + 1] = source[i].Y;
+                arguments[(i * 4) + 2] = target[i].X;
+                arguments[(i * 4) + 3] = target[i].Y;
+            }
+
+            image.VirtualPixelMethod = VirtualPixelMethod.Edge;
+            image.Distort(new DistortSettings(DistortMethod.Perspective) { Viewport = new MagickGeometry(0, 0, (uint)width, (uint)height) }, arguments);
+            image.ResetPage();
+            image.Strip();
+            image.Quality = 82;
+            var main = image.ToByteArray(MagickFormat.WebP);
+            return Result.Success(new ProcessedImage(main, Convert.ToHexStringLower(SHA256.HashData(main)), (int)image.Width, (int)image.Height, "webp", null));
+        }
+        catch (MagickException ex)
+        {
+            LogDecodeFailed(_logger, SniffedImageType.WebP, ex.GetType().Name);
+            return Reject(UploadErrors.Corrupt, "The photo could not be read.");
         }
         finally
         {
