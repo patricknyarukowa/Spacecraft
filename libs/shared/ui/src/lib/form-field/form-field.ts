@@ -71,7 +71,8 @@ export class FormField {
   selector: 'input[scInput], select[scInput], textarea[scInput]',
   host: {
     class: 'sc-input',
-    '[id]': 'field?.controlId ?? null',
+    // An attribute binding, so a control outside a form field gets no id rather than id="null".
+    '[attr.id]': 'field?.controlId ?? null',
     '[attr.aria-describedby]': 'field?.describedBy() ?? null',
     '[attr.aria-invalid]': 'field?.error() ? "true" : null',
   },
