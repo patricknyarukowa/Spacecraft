@@ -21,6 +21,7 @@ using Spacecraft.Api.Security;
 using Spacecraft.Api.Spa;
 using Spacecraft.Application.Auth;
 using Spacecraft.Infrastructure;
+using Spacecraft.Infrastructure.Catalogue;
 using Spacecraft.Infrastructure.Identity;
 using Spacecraft.Infrastructure.Persistence;
 
@@ -36,6 +37,7 @@ if (Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
         ["Storage:MediaSigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
         ["Storage:DeletionWorkerIntervalSeconds"] = "0", // no background database work while generating the document
         ["Maintenance:IntervalMinutes"] = "0",
+        ["Seed:Catalogue:Enabled"] = "false",
         ["App:PublicBaseUrl"] = "https://localhost",
         ["Email:Host"] = "localhost",
         ["Email:FromAddress"] = "openapi@localhost.test",
@@ -165,6 +167,9 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 
 // First admin from configuration (user-secrets / Key Vault); a no-op unless Seed:Admin is set.
 await AdminSeeder.SeedAsync(app.Services);
+
+// The furniture catalogue shipped with the product (ADR-087); idempotent, disabled with Seed:Catalogue:Enabled=false.
+await CatalogueSeeder.SeedAsync(app.Services);
 
 await app.RunAsync();
 

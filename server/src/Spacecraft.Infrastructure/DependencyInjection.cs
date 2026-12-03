@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<AppSettings>, AppSettingsValidator>();
         services.AddOptions<EmailSettings>().Bind(configuration.GetSection(EmailSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SeedAdminSettings>().Bind(configuration.GetSection(SeedAdminSettings.Section));
+        services.AddOptions<SeedCatalogueSettings>().Bind(configuration.GetSection(SeedCatalogueSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageSettings>().Bind(configuration.GetSection(StorageSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<StorageSettings>, StorageSettingsValidator>();
         services.AddOptions<MaintenanceSettings>().Bind(configuration.GetSection(MaintenanceSettings.Section)).ValidateDataAnnotations().ValidateOnStart();

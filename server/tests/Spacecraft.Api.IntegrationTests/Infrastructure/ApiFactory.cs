@@ -73,6 +73,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["Storage:DeletionWorkerIntervalSeconds"] = "0", // tests drive StorageDeletionProcessor directly
             ["Maintenance:IntervalMinutes"] = "0", // tests run maintenance jobs directly
             ["Spa:Enabled"] = "true",
+            ["Seed:Catalogue:Enabled"] = "false", // CatalogueSeedTests seeds explicitly
             ["Spa:RootPath"] = SpaRoot,
             ["Database:MigrateOnStartup"] = "false",
             ["Serilog:MinimumLevel:Default"] = "Warning",

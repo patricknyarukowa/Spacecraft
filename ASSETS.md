@@ -30,6 +30,111 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 |---|---|---|---|
 | Common-password list (`server/src/Spacecraft.Infrastructure/Auth/Resources/common-passwords-12plus.txt.gz`) | [SecLists](https://github.com/danielmiessler/SecLists) `Passwords/Common-Credentials/Pwdb_top-1000000.txt` | MIT | Filtered to entries of 12+ characters (31,094 lines), gzip. SHA-256 `3bbbafc03fac784e76cf91d3cd1013ccb16f865625fbfcb201cff23f245b44fa`. Offline fallback for the breached-password check (ADR-031, ADR-056). |
 
-## 3D models, PBR textures, HDRIs
+## 3D models
 
-None yet. The seeded furniture catalogue (Phase 6) will list every model here with its source URL, author, licence and any modifications (rescaling, Draco/KTX2 compression, re-materialing). Preferred sources: Poly Haven (CC0), Kenney (CC0), Quaternius (CC0), ambientCG (CC0).
+### Seeded furniture catalogue (`assets/catalogue/`)
+
+| | |
+|---|---|
+| Source | [Kenney Furniture Kit 2.0](https://kenney.nl/assets/furniture-kit) by Kenney (www.kenney.nl) |
+| Licence | CC0 1.0 (public domain). Attribution is not required; it is given anyway in each item's `attribution` field and in the GLB `asset.copyright`. |
+| Archive | `kenney_furniture-kit.zip`, SHA-256 `e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0` (checked by the build script) |
+| Built by | `node scripts/catalogue/build-catalogue.mjs <zip>` (ADR-087) |
+| Modifications | Unlit materials converted to matte PBR (metallic 0, set roughness); upholstery materials renamed `fabric`/`fabricDark` and recoloured to a neutral linen so the planner can tint them with variants; wood and plant colours toned down. Geometry unchanged. Real-world sizes are catalogue metadata: the planner scales each model to them. Thumbnails are original renders of these models (same licence). |
+
+71 models (Kenney file name, catalogue name, category, size in mm W × D × H):
+
+| Model | Name | Category | Size |
+|---|---|---|---|
+| `bedDouble` | Double bed | Bedroom | 1600 × 1880 × 630 |
+| `bedSingle` | Single bed | Bedroom | 1020 × 2000 × 670 |
+| `bedBunk` | Bunk bed | Bedroom | 1040 × 2000 × 1550 |
+| `cabinetBed` | Bedside table | Bedroom | 500 × 400 × 550 |
+| `cabinetBedDrawer` | Bedside chest | Bedroom | 500 × 400 × 600 |
+| `bookcaseClosedDoors` | Wardrobe | Bedroom | 940 × 590 × 2000 |
+| `coatRackStanding` | Coat stand | Bedroom | 620 × 620 × 1750 |
+| `loungeSofa` | Sofa | Living | 1900 × 900 × 850 |
+| `loungeSofaLong` | Chaise sofa | Living | 2200 × 1840 × 1030 |
+| `loungeSofaCorner` | Corner sofa | Living | 2400 × 2400 × 1130 |
+| `loungeSofaOttoman` | Ottoman | Living | 900 × 920 × 470 |
+| `loungeChair` | Armchair | Living | 850 × 710 × 800 |
+| `loungeChairRelax` | Recliner | Living | 850 × 1170 × 1090 |
+| `loungeDesignSofa` | Modern sofa | Living | 2000 × 900 × 780 |
+| `loungeDesignChair` | Modern armchair | Living | 800 × 800 × 750 |
+| `tableCoffee` | Coffee table | Living | 1100 × 670 × 380 |
+| `tableCoffeeGlass` | Glass coffee table | Living | 1100 × 670 × 380 |
+| `cabinetTelevision` | TV unit | Living | 1600 × 500 × 620 |
+| `televisionModern` | Television | Living | 1230 × 230 × 820 |
+| `bookcaseOpen` | Bookcase | Living | 820 × 510 × 1800 |
+| `sideTable` | Hall table | Living | 1080 × 450 × 780 |
+| `sideTableDrawers` | Console table | Living | 1080 × 450 × 780 |
+| `speaker` | Floor speaker | Living | 230 × 230 × 1000 |
+| `kitchenFridgeLarge` | Double-door fridge | Kitchen | 900 × 750 × 1800 |
+| `kitchenFridge` | Fridge freezer | Kitchen | 600 × 650 × 1800 |
+| `kitchenStove` | Gas stove with oven | Kitchen | 600 × 600 × 900 |
+| `kitchenStoveElectric` | Electric stove with oven | Kitchen | 600 × 600 × 900 |
+| `kitchenCabinet` | Base cabinet | Kitchen | 600 × 600 × 900 |
+| `kitchenCabinetDrawer` | Drawer cabinet | Kitchen | 600 × 600 × 900 |
+| `kitchenSink` | Sink cabinet | Kitchen | 800 × 600 × 900 |
+| `kitchenCabinetUpper` | Wall cabinet | Kitchen | 600 × 310 × 540 |
+| `kitchenCabinetUpperDouble` | Double wall cabinet | Kitchen | 800 × 410 × 730 |
+| `hoodModern` | Cooker hood | Kitchen | 600 × 400 × 560 |
+| `kitchenMicrowave` | Microwave | Kitchen | 500 × 400 × 310 |
+| `table` | Dining table | Kitchen | 1600 × 900 × 750 |
+| `tableRound` | Round table | Kitchen | 1000 × 1000 × 750 |
+| `chair` | Dining chair | Kitchen | 450 × 500 × 900 |
+| `chairCushion` | Cushioned dining chair | Kitchen | 450 × 500 × 900 |
+| `stoolBar` | Bar stool | Kitchen | 460 × 400 × 750 |
+| `washer` | Washing machine | Kitchen | 600 × 600 × 850 |
+| `dryer` | Tumble dryer | Kitchen | 600 × 600 × 850 |
+| `washerDryerStacked` | Washer and dryer stack | Kitchen | 600 × 600 × 1700 |
+| `trashcan` | Bin | Kitchen | 320 × 360 × 650 |
+| `bathtub` | Bath | Bathroom | 1700 × 800 × 600 |
+| `shower` | Shower cubicle | Bathroom | 900 × 930 × 1750 |
+| `showerRound` | Corner shower | Bathroom | 900 × 900 × 1750 |
+| `toilet` | Toilet | Bathroom | 460 × 700 × 660 |
+| `toiletSquare` | Square toilet | Bathroom | 510 × 650 × 760 |
+| `bathroomSink` | Pedestal basin | Bathroom | 520 × 440 × 850 |
+| `bathroomSinkSquare` | Square basin | Bathroom | 630 × 440 × 850 |
+| `bathroomCabinetDrawer` | Vanity unit | Bathroom | 800 × 600 × 880 |
+| `bathroomCabinet` | Mirror cabinet | Bathroom | 410 × 230 × 700 |
+| `bathroomMirror` | Mirror with shelf | Bathroom | 550 × 270 × 800 |
+| `desk` | Desk | Office | 1400 × 750 × 730 |
+| `deskCorner` | Corner desk | Office | 1600 × 1600 × 750 |
+| `chairDesk` | Office chair | Office | 550 × 520 × 1000 |
+| `computerScreen` | Monitor | Office | 550 × 150 × 410 |
+| `laptop` | Laptop | Office | 350 × 320 × 210 |
+| `bookcaseClosedWide` | Low shelving | Office | 1200 × 370 × 1180 |
+| `bookcaseClosed` | Shelving unit | Office | 850 × 530 × 1800 |
+| `rugRectangle` | Rectangular rug | Decor | 2000 × 1170 × 10 |
+| `rugRound` | Oval rug | Decor | 2000 × 2000 × 20 |
+| `rugRounded` | Rounded rug | Decor | 1800 × 1050 × 10 |
+| `rugSquare` | Square rug | Decor | 1600 × 1630 × 20 |
+| `rugDoormat` | Doormat | Decor | 800 × 440 × 20 |
+| `lampRoundFloor` | Floor lamp | Decor | 280 × 330 × 1600 |
+| `lampSquareFloor` | Column floor lamp | Decor | 200 × 200 × 1400 |
+| `lampRoundTable` | Table lamp | Decor | 240 × 280 × 500 |
+| `pottedPlant` | Tall plant | Decor | 390 × 440 × 1200 |
+| `plantSmall1` | Small plant | Decor | 300 × 300 × 450 |
+| `plantSmall2` | Cactus | Decor | 300 × 300 × 450 |
+
+## PBR textures
+
+### Floor materials (`libs/planner/three/src/assets/floors/`)
+
+From [ambientCG](https://ambientcg.com), CC0 1.0. Built by `node scripts/catalogue/build-floors.mjs <folder>` from each set's 1K-JPG download (SHA-256 of every zip is checked by the script). Colour maps kept at 1024 px, normal (OpenGL) and roughness maps halved; all re-encoded to WebP. Other maps (AO, displacement) are not shipped.
+
+| Material id | ambientCG set | Licence |
+|---|---|---|
+| `oak` | [WoodFloor051](https://ambientcg.com/a/WoodFloor051) | CC0 1.0 |
+| `walnut` | [WoodFloor041](https://ambientcg.com/a/WoodFloor041) | CC0 1.0 |
+| `pine` | [WoodFloor043](https://ambientcg.com/a/WoodFloor043) | CC0 1.0 |
+| `stone-tile` | [Tiles038](https://ambientcg.com/a/Tiles038) | CC0 1.0 |
+| `marble` | [Tiles054](https://ambientcg.com/a/Tiles054) | CC0 1.0 |
+| `black-tile` | [Tiles108](https://ambientcg.com/a/Tiles108) | CC0 1.0 |
+| `carpet-beige` | [Carpet016](https://ambientcg.com/a/Carpet016) | CC0 1.0 |
+| `concrete` | [Concrete034](https://ambientcg.com/a/Concrete034) | CC0 1.0 |
+
+## HDRIs
+
+None. Image-based lighting uses three.js's procedural `RoomEnvironment` (MIT, part of the three package).

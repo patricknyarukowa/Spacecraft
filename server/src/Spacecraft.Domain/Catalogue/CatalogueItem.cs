@@ -110,9 +110,10 @@ public sealed class CatalogueItem
     public IReadOnlyList<CatalogueVariant> Variants =>
         JsonSerializer.Deserialize<List<CatalogueVariant>>(VariantsJson, Json) ?? [];
 
-    public static CatalogueItem Create(CatalogueItemSpec spec, DateTimeOffset now)
+    /// <summary>Creates an active item. Seeded items pass a fixed <c>id</c> so that seeding is idempotent.</summary>
+    public static CatalogueItem Create(CatalogueItemSpec spec, DateTimeOffset now, Guid? id = null)
     {
-        var item = new CatalogueItem { Id = Ids.New(now), IsActive = true, CreatedAt = now };
+        var item = new CatalogueItem { Id = id ?? Ids.New(now), IsActive = true, CreatedAt = now };
         item.Apply(spec, now);
         return item;
     }

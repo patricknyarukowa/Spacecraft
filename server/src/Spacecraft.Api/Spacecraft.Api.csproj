@@ -24,6 +24,10 @@
     <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The seeded furniture catalogue (ADR-087), published next to the API for CatalogueSeeder. -->
+    <Content Include="../../../assets/catalogue/**/*" LinkBase="SeedData/catalogue" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Spacecraft.Api.IntegrationTests" />
   </ItemGroup>
 </Project>

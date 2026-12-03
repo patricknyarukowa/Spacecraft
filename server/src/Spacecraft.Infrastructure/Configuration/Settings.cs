@@ -151,6 +151,21 @@ public sealed class SeedAdminSettings
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrWhiteSpace(Password);
 }
 
+/// <summary>
+/// The furniture catalogue shipped with the product (ADR-087): assets/catalogue, copied next to the API at build.
+/// Seeding is idempotent (fixed ids) and runs at startup unless disabled.
+/// </summary>
+public sealed class SeedCatalogueSettings
+{
+    public const string Section = "Seed:Catalogue";
+
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Folder holding manifest.json, relative to the API's base directory unless absolute.</summary>
+    [Required]
+    public string Path { get; init; } = "SeedData/catalogue";
+}
+
 /// <summary>Rate limits (PLAN section 6). Anonymous limits partition by IP; authenticated ones by user id.</summary>
 public sealed class RateLimitSettings
 {

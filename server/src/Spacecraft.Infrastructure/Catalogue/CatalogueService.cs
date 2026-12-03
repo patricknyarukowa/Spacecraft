@@ -128,7 +128,56 @@ public sealed partial class CatalogueService(
         return ToResponse(item);
     }
 
-    public async Task<Result<CatalogueItemResponse>> UploadModelAsync(Guid adminId, Guid id, Stream content, RequestContext context, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds a catalogue item shipped with the product (ADR-087) under a fixed id, through the same model and image
+    /// pipeline as admin uploads. An existing item is left as it is (an admin may have edited or retired it), except
+    /// that a file missing after an interrupted seed is uploaded again.
+    /// </summary>
+    public async Task<CatalogueSeedOutcome> SeedAsync(Guid id, CatalogueItemSpec spec, byte[] model, byte[] thumbnail, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        var item = await db.CatalogueItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+        var outcome = CatalogueSeedOutcome.Completed;
+        if (item is null)
+        {
+            item = CatalogueItem.Create(spec, time.GetUtcNow(), id);
+            db.CatalogueItems.Add(item);
+            audit.Add(null, AuditActions.AdminCatalogueCreated, TargetType, item.Id.ToString("D"), AuditOutcome.Success, ipAddress: null,
+                new { item.Name, seeded = true });
+            await db.SaveChangesAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            outcome = CatalogueSeedOutcome.Created;
+        }
+        else if (item.ModelKey is not null && item.ThumbnailKey is not null)
+        {
+            return CatalogueSeedOutcome.Unchanged;
+        }
+
+        var system = new RequestContext(null, null);
+        if (item.ModelKey is null)
+        {
+            await using var stream = new MemoryStream(model, writable: false);
+            var uploaded = await UploadModelAsync(null, id, stream, system, cancellationToken);
+            if (!uploaded.IsSuccess)
+            {
+                throw new InvalidOperationException($"The seeded model for {spec.Name} was refused: {uploaded.Error!.Code}.");
+            }
+        }
+
+        if (item.ThumbnailKey is null)
+        {
+            await using var stream = new MemoryStream(thumbnail, writable: false);
+            var uploaded = await UploadThumbnailAsync(null, id, stream, system, cancellationToken);
+            if (!uploaded.IsSuccess)
+            {
+                throw new InvalidOperationException($"The seeded thumbnail for {spec.Name} was refused: {uploaded.Error!.Code}.");
+            }
+        }
+
+        return outcome;
+    }
+
+    public async Task<Result<CatalogueItemResponse>> UploadModelAsync(Guid? adminId, Guid id, Stream content, RequestContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         var item = await db.CatalogueItems.FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
@@ -173,7 +222,7 @@ public sealed partial class CatalogueService(
         return ToResponse(item);
     }
 
-    public async Task<Result<CatalogueItemResponse>> UploadThumbnailAsync(Guid adminId, Guid id, Stream content, RequestContext context, CancellationToken cancellationToken)
+    public async Task<Result<CatalogueItemResponse>> UploadThumbnailAsync(Guid? adminId, Guid id, Stream content, RequestContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         var item = await db.CatalogueItems.FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
@@ -245,7 +294,7 @@ public sealed partial class CatalogueService(
         return ToResponse(item);
     }
 
-    private async Task<AppError?> ScanAsync(byte[] bytes, Guid adminId, string action, Guid id, RequestContext context, CancellationToken cancellationToken)
+    private async Task<AppError?> ScanAsync(byte[] bytes, Guid? adminId, string action, Guid id, RequestContext context, CancellationToken cancellationToken)
     {
         await using var stream = new MemoryStream(bytes, writable: false);
         return await scanner.ScanAsync(stream, cancellationToken) == MalwareScanVerdict.Clean
@@ -254,7 +303,7 @@ public sealed partial class CatalogueService(
                 FileError(UploadErrors.Infected, "The file was rejected by the malware scanner."), cancellationToken);
     }
 
-    private async Task<AppError> RejectUploadAsync(Guid adminId, string action, Guid id, string reason, RequestContext context, AppError error, CancellationToken cancellationToken)
+    private async Task<AppError> RejectUploadAsync(Guid? adminId, string action, Guid id, string reason, RequestContext context, AppError error, CancellationToken cancellationToken)
     {
         // A fresh change set: nothing else is pending when an upload is rejected.
         audit.Add(adminId, action, TargetType, id.ToString("D"), AuditOutcome.Denied, context.IpAddress, new { reason });
@@ -315,5 +364,14 @@ public sealed partial class CatalogueService(
 
     [LoggerMessage(EventId = 3002, EventName = "UploadRejected", Level = LogLevel.Warning,
         Message = "Upload by {AdminId} rejected for {Action} on {TargetId}: {Reason}.")]
-    private static partial void LogUploadRejected(ILogger logger, Guid adminId, string action, Guid targetId, string reason);
+    private static partial void LogUploadRejected(ILogger logger, Guid? adminId, string action, Guid targetId, string reason);
+}
+
+public enum CatalogueSeedOutcome
+{
+    Unchanged = 0,
+    Created = 1,
+
+    /// <summary>The item existed but a file was missing (an earlier seed was interrupted).</summary>
+    Completed = 2,
 }
