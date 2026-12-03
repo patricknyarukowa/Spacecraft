@@ -62,6 +62,7 @@ function catalogueItem(
     isActive: true,
     createdAt: '2026-12-03T10:00:00Z',
     updatedAt: '2026-12-03T10:00:00Z',
+    version: 'c1',
     ...overrides,
   };
 }
@@ -156,7 +157,7 @@ function apiMock() {
     getProject: vi.fn(async () => ({ name: 'Flat', recentColours: ['#FFFFFF'] })),
     listWholeCatalogue: vi.fn(async () => [SOFA, RUG, LAMP]),
     listWallTextures: vi.fn(async () => []),
-    saveScene: vi.fn(async (_id: string, scene: SceneDocument) => design(scene, `v${++versions}`, [])),
+    saveScene: vi.fn<ProjectsApi['saveScene']>(async (_id, scene) => design(scene, `v${++versions}`, [])),
     saveRecentColours: vi.fn(async (_id: string, colours: readonly string[]) => [...colours]),
     mediaUrl: vi.fn((path: string | null) => path),
   };
