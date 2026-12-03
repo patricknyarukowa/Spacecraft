@@ -71,6 +71,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["Storage:LocalRoot"] = StorageRoot,
             ["Storage:MediaSigningKey"] = Convert.ToBase64String(MediaSigningKey),
             ["Storage:DeletionWorkerIntervalSeconds"] = "0", // tests drive StorageDeletionProcessor directly
+            ["Maintenance:IntervalMinutes"] = "0", // tests run maintenance jobs directly
             ["Spa:Enabled"] = "true",
             ["Spa:RootPath"] = SpaRoot,
             ["Database:MigrateOnStartup"] = "false",

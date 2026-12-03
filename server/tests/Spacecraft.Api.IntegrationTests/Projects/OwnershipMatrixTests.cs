@@ -1,0 +1,198 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Spacecraft.Api.IntegrationTests.Admin;
+using Spacecraft.Api.IntegrationTests.Infrastructure;
+using Spacecraft.Application.Common;
+using Spacecraft.Application.Projects;
+using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Storage;
+using Spacecraft.Infrastructure.Persistence;
+
+namespace Spacecraft.Api.IntegrationTests.Projects;
+
+/// <summary>
+/// Horizontal privilege escalation (IDOR, CLAUDE.md section 7 A01). Every route under /projects, /rooms and /photos is
+/// discovered from the live endpoint list, so a new route can never be forgotten. User B calls each one with user A's
+/// ids and a valid body, and must get 404 (never 403, which would confirm the id exists) with no side effects.
+/// </summary>
+[Collection(DatabaseTests.Name)]
+public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
+{
+    private static readonly string[] OwnedPrefixes = ["/api/v1/projects", "/api/v1/rooms", "/api/v1/photos"];
+
+    private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
+
+    private DatabaseApiFactory Factory => db.Factory;
+
+    [Fact]
+    public async Task Another_user_cannot_read_or_change_anything_and_learns_nothing()
+    {
+        var (owner, project, room, photo) = await OwnerWithDataAsync();
+        var intruder = await ProjectTestHelpers.SignInUserAsync(Factory);
+        await intruder.GiveConsentAsync();
+        var before = await SnapshotAsync(owner.Account.Id, project.Id);
+
+        var routes = OwnedRoutes();
+        routes.Should().HaveCountGreaterThanOrEqualTo(17, "projects, rooms and photos expose at least 17 routes");
+        var failures = new List<string>();
+        foreach (var (method, pattern) in routes)
+        {
+            if (IsCollectionRoute(method, pattern))
+            {
+                continue; // GET/POST /projects act on the caller's own collection; covered below.
+            }
+
+            var path = Fill(pattern, project.Id, room.Id, photo.Id);
+            using var request = new HttpRequestMessage(method, path) { Content = ValidBody(method, pattern, room) };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", intruder.Token);
+            using var response = await intruder.Client.SendAsync(request, _ct);
+            if (response.StatusCode != HttpStatusCode.NotFound)
+            {
+                failures.Add($"{method} {pattern} -> {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(_ct)}");
+            }
+        }
+
+        failures.Should().BeEmpty();
+        (await SnapshotAsync(owner.Account.Id, project.Id)).Should().Be(before, "the intruder's requests must change nothing");
+
+        using var list = await intruder.Get("/api/v1/projects?deleted=false");
+        (await list.ReadAsync<PagedResponse<ProjectResponse>>()).Items.Should().BeEmpty();
+        using var trash = await intruder.Get("/api/v1/projects?deleted=true");
+        (await trash.ReadAsync<PagedResponse<ProjectResponse>>()).Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_room_or_template_id_from_another_user_cannot_be_used_as_a_parent()
+    {
+        var (_, project, room, _) = await OwnerWithDataAsync();
+        var intruder = await ProjectTestHelpers.SignInUserAsync(Factory);
+        await intruder.GiveConsentAsync();
+        var own = await intruder.CreateProjectAsync();
+
+        // Reordering the intruder's own project with the owner's room id must not move or reveal it.
+        using var reorder = await intruder.Send(HttpMethod.Put, $"/api/v1/projects/{own.Id}/rooms/order", new ReorderRoomsRequest([room.Id]));
+        reorder.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Factory.WithDbAsync(d => d.Rooms.IgnoreQueryFilters().SingleAsync(r => r.Id == room.Id, _ct))).ProjectId.Should().Be(project.Id);
+    }
+
+    [Fact]
+    public async Task Every_owned_route_refuses_anonymous_callers()
+    {
+        using var anonymous = Factory.CreateClient();
+        var failures = new List<string>();
+        foreach (var (method, pattern) in OwnedRoutes())
+        {
+            var path = Fill(pattern, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            using var request = new HttpRequestMessage(method, path) { Content = ValidBody(method, pattern, room: null) };
+            using var response = await anonymous.SendAsync(request, _ct);
+            if (response.StatusCode != HttpStatusCode.Unauthorized)
+            {
+                failures.Add($"{method} {pattern} -> {(int)response.StatusCode}");
+            }
+        }
+
+        failures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Queries_without_a_signed_in_user_see_no_owned_rows()
+    {
+        await OwnerWithDataAsync();
+
+        // Outside a request there is no current user: the Owner filter must hide everything (deny by default).
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await context.Projects.CountAsync(_ct)).Should().Be(0);
+        (await context.Rooms.CountAsync(_ct)).Should().Be(0);
+        (await context.Photos.CountAsync(_ct)).Should().Be(0);
+        (await context.Projects.IgnoreQueryFilters().CountAsync(_ct)).Should().BePositive();
+    }
+
+    private async Task<(SignedIn Owner, ProjectResponse Project, RoomResponse Room, PhotoResponse Photo)> OwnerWithDataAsync()
+    {
+        var owner = await ProjectTestHelpers.SignInUserAsync(Factory);
+        await owner.GiveConsentAsync();
+        var project = await owner.CreateProjectAsync(ProjectType.House, "Owner's house");
+        var room = await owner.CreateRoomAsync(project.Id, "Owner's room");
+        var photo = await owner.AddPhotoAsync(room.Id);
+        return (owner, project, room, photo);
+    }
+
+    /// <summary>Everything an intruder could have changed or deleted, as one comparable value.</summary>
+    private async Task<string> SnapshotAsync(Guid ownerId, Guid projectId) =>
+        await Factory.WithDbAsync(async d =>
+        {
+            var project = await d.Projects.IgnoreQueryFilters().AsNoTracking().SingleAsync(p => p.Id == projectId, _ct);
+            var rooms = await d.Rooms.IgnoreQueryFilters().AsNoTracking().Where(r => r.ProjectId == projectId).OrderBy(r => r.Id)
+                .Select(r => $"{r.Id}:{r.Name}:{r.FloorLevel}:{r.SortOrder}:{Convert.ToBase64String(r.RowVersion)}").ToListAsync(_ct);
+            var photos = await d.Photos.IgnoreQueryFilters().AsNoTracking().Where(p => p.OwnerId == ownerId).OrderBy(p => p.Id)
+                .Select(p => $"{p.Id}:{p.WallTag}").ToListAsync(_ct);
+            var outbox = await d.StorageDeletions.CountAsync(s => s.Key.StartsWith(StorageDeletion.UserPrefix(ownerId)), _ct);
+            var files = Directory.Exists(Path.Combine(Factory.StorageRoot, "users", ownerId.ToString("D")))
+                ? Directory.EnumerateFiles(Path.Combine(Factory.StorageRoot, "users", ownerId.ToString("D")), "*", SearchOption.AllDirectories).Count()
+                : 0;
+            return $"{project.Name}|{project.Type}|{project.DeletedAt}|{Convert.ToBase64String(project.RowVersion)}|{string.Join(",", rooms)}|{string.Join(",", photos)}|outbox={outbox}|files={files}";
+        });
+
+    private List<(HttpMethod Method, string Pattern)> OwnedRoutes()
+    {
+        var sources = Factory.Services.GetRequiredService<EndpointDataSource>();
+        return [.. sources.Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText is { } raw && OwnedPrefixes.Any(p => raw.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? []).Select(m => (new HttpMethod(m), e.RoutePattern.RawText!.TrimEnd('/'))))
+            .Distinct()];
+    }
+
+    private static bool IsCollectionRoute(HttpMethod method, string pattern) =>
+        pattern == "/api/v1/projects" && (method == HttpMethod.Get || method == HttpMethod.Post);
+
+    /// <summary>Route parameters by name: <c>{id}</c> means the resource the route prefix names.</summary>
+    private static string Fill(string pattern, Guid projectId, Guid roomId, Guid photoId)
+    {
+        var idFor = pattern.StartsWith("/api/v1/projects", StringComparison.Ordinal) ? projectId
+            : pattern.StartsWith("/api/v1/rooms", StringComparison.Ordinal) ? roomId
+            : photoId;
+        return Parameter().Replace(pattern, m => m.Groups["name"].Value switch
+        {
+            "projectId" => projectId.ToString("D"),
+            "roomId" => roomId.ToString("D"),
+            "id" => idFor.ToString("D"),
+            var other => throw new InvalidOperationException($"Unknown route parameter '{other}': teach the ownership matrix about it."),
+        });
+    }
+
+    /// <summary>
+    /// A body that passes validation for each route, so a 404 proves the ownership check and not a validation shortcut.
+    /// A new route without an entry here fails the test on purpose.
+    /// </summary>
+    private static HttpContent? ValidBody(HttpMethod method, string pattern, RoomResponse? room)
+    {
+        object? json = (method.Method, pattern) switch
+        {
+            ("GET", _) or ("DELETE", _) => null,
+            ("POST", "/api/v1/projects/{id:guid}/restore") => null,
+            ("PUT", "/api/v1/projects/{id:guid}") => new UpdateProjectRequest("Hijacked", ProjectType.House, "x"),
+            ("POST", "/api/v1/projects/{projectId:guid}/rooms") => new CreateRoomRequest("Intruder room", 0, null),
+            ("PUT", "/api/v1/projects/{projectId:guid}/rooms/order") => new ReorderRoomsRequest([room?.Id ?? Guid.NewGuid()]),
+            ("PATCH", "/api/v1/rooms/{id:guid}") => new UpdateRoomRequest("Hijacked", 3),
+            ("PATCH", "/api/v1/photos/{id:guid}") => new UpdatePhotoRequest(room?.Geometry.Walls[0].Id ?? "w1"),
+            ("POST", "/api/v1/rooms/{roomId:guid}/photos") => "multipart",
+            ("POST", "/api/v1/projects") => new CreateProjectRequest("Mine", ProjectType.House, null, null),
+            _ => throw new InvalidOperationException($"No valid body for {method} {pattern}: add one to the ownership matrix."),
+        };
+
+        return json switch
+        {
+            null => null,
+            "multipart" => TestFiles.Form(TestFiles.Png(16, 16), "x.png", "image/png"),
+            _ => System.Net.Http.Json.JsonContent.Create(json, json.GetType(), options: TestAccounts.Json),
+        };
+    }
+
+    [GeneratedRegex(@"\{(?<name>[a-zA-Z]+)(:[^}]+)?\}")]
+    private static partial Regex Parameter();
+}

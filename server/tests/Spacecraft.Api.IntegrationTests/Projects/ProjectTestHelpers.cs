@@ -1,0 +1,83 @@
+using System.Net;
+using System.Net.Http.Headers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Spacecraft.Api.IntegrationTests.Admin;
+using Spacecraft.Api.IntegrationTests.Infrastructure;
+using Spacecraft.Application.Auth;
+using Spacecraft.Application.Projects;
+using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Users;
+using Spacecraft.Infrastructure.Persistence;
+
+namespace Spacecraft.Api.IntegrationTests.Projects;
+
+public static class ProjectTestHelpers
+{
+    public static Task<SignedIn> SignInUserAsync(ApiFactory factory) => AdminTestHelpers.SignInAsync(factory, admin: false);
+
+    public static async Task GiveConsentAsync(this SignedIn who)
+    {
+        using var response = await who.Send(HttpMethod.Post, "/api/v1/account/photo-consent", new PhotoConsentRequest(PrivacyNotice.CurrentPhotoNoticeVersion));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    public static async Task<ProjectResponse> CreateProjectAsync(this SignedIn who, ProjectType type = ProjectType.House, string? name = null, Guid? templateId = null)
+    {
+        using var response = await who.Send(HttpMethod.Post, "/api/v1/projects",
+            new CreateProjectRequest(name ?? "Project " + Guid.NewGuid().ToString("N")[..8], type, "A description", templateId));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<ProjectResponse>();
+    }
+
+    public static async Task<RoomResponse> CreateRoomAsync(this SignedIn who, Guid projectId, string name = "Kitchen", int floorLevel = 0, Guid? templateId = null)
+    {
+        using var response = await who.Send(HttpMethod.Post, $"/api/v1/projects/{projectId}/rooms", new CreateRoomRequest(name, floorLevel, templateId));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<RoomResponse>();
+    }
+
+    public static async Task<HttpResponseMessage> UploadPhotoAsync(this SignedIn who, Guid roomId, byte[] content, string fileName = "kitchen.jpg", string contentType = "image/jpeg")
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/rooms/{roomId}/photos") { Content = TestFiles.Form(content, fileName, contentType) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", who.Token);
+        return await who.Client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public static async Task<PhotoResponse> AddPhotoAsync(this SignedIn who, Guid roomId, byte[]? content = null)
+    {
+        using var response = await who.UploadPhotoAsync(roomId, content ?? TestFiles.JpegWithGps(320, 240));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<PhotoResponse>();
+    }
+
+    public static async Task<HttpResponseMessage> SendWithIfMatch(this SignedIn who, HttpMethod method, string path, object body, string version)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = System.Net.Http.Json.JsonContent.Create(body, options: TestAccounts.Json) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", who.Token);
+        request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
+        return await who.Client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Raw database access for setup and assertions. The scope has no HTTP request, so the Owner filter hides every
+    /// row: callers use <c>IgnoreQueryFilters()</c> deliberately.
+    /// </summary>
+    public static async Task<T> WithDbAsync<T>(this ApiFactory factory, Func<AppDbContext, Task<T>> work)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(work);
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await work(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    public static Task WithDbAsync(this ApiFactory factory, Func<AppDbContext, Task> work) =>
+        factory.WithDbAsync<bool>(async db =>
+        {
+            await work(db);
+            return true;
+        });
+
+    public static Task<Project> ProjectRowAsync(this ApiFactory factory, Guid id) =>
+        factory.WithDbAsync(db => db.Projects.IgnoreQueryFilters().AsNoTracking().SingleAsync(p => p.Id == id, TestContext.Current.CancellationToken));
+}
