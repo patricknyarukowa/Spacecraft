@@ -1,0 +1,3236 @@
+{
+  "$comment": "Shared SceneDocument v1 cases (PLAN section 5.3, ADR-080). Read by Spacecraft.Domain.Tests and the planner engine's tests. Invalid cases pin the first error; valid cases pin the normalised document. floorMaterials and catalogue are the context both validators run with. The 200-item limit is tested in each suite rather than here, to keep this file small.",
+  "floorMaterials": [
+    "oak",
+    "walnut",
+    "pine",
+    "stone-tile",
+    "marble",
+    "black-tile",
+    "carpet-beige",
+    "concrete"
+  ],
+  "catalogue": [
+    {
+      "id": "0193a4f0-0000-7000-8000-00000000c001",
+      "widthMm": 2000,
+      "depthMm": 900,
+      "heightMm": 850,
+      "minScale": 0.5,
+      "maxScale": 2,
+      "variants": ["Linen", "Charcoal"]
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-00000000c002",
+      "widthMm": 400,
+      "depthMm": 400,
+      "heightMm": 1600,
+      "minScale": 0.75,
+      "maxScale": 1.5,
+      "variants": []
+    }
+  ],
+  "valid": [
+    {
+      "name": "the default empty design",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        }
+      }
+    },
+    {
+      "name": "a furnished, painted design (colours upper-cased)",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#F2EEE8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7A8F7B",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#FAFAFA"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      }
+    },
+    {
+      "name": "items resized to the exact ends of their scale range",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 1000,
+              "d": 1800,
+              "h": 425
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 300,
+              "d": 600,
+              "h": 2400
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 1000,
+              "d": 1800,
+              "h": 425
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 300,
+              "d": 600,
+              "h": 2400
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      }
+    },
+    {
+      "name": "rounding tolerance, far corners, top elevation and 359 degrees",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": -100000,
+              "y": 100000,
+              "elevationMm": 6000
+            },
+            "rotationDeg": 359,
+            "dimensionsMm": {
+              "w": 999,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": -100000,
+              "y": 100000,
+              "elevationMm": 6000
+            },
+            "rotationDeg": 359,
+            "dimensionsMm": {
+              "w": 999,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      }
+    },
+    {
+      "name": "64 wall finishes",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {
+            "w1": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w2": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w3": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w4": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w5": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w6": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w7": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w8": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w9": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w10": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w11": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w12": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w13": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w14": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w15": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w16": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w17": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w18": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w19": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w20": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w21": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w22": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w23": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w24": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w25": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w26": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w27": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w28": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w29": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w30": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w31": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w32": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w33": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w34": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w35": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w36": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w37": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w38": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w39": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w40": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w41": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w42": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w43": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w44": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w45": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w46": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w47": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w48": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w49": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w50": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w51": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w52": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w53": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w54": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w55": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w56": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w57": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w58": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w59": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w60": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w61": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w62": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w63": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w64": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "concrete",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {
+            "w1": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w2": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w3": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w4": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w5": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w6": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w7": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w8": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w9": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w10": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w11": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w12": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w13": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w14": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w15": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w16": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w17": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w18": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w19": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w20": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w21": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w22": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w23": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w24": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w25": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w26": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w27": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w28": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w29": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w30": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w31": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w32": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w33": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w34": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w35": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w36": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w37": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w38": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w39": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w40": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w41": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w42": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w43": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w44": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w45": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w46": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w47": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w48": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w49": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w50": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w51": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w52": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w53": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w54": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w55": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w56": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w57": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w58": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w59": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w60": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w61": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w62": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w63": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w64": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "concrete",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "an unknown schema version",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "schemaVersion must be 1."
+    },
+    {
+      "name": "an item id with capitals",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "Item1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item ids must be 1-16 lowercase letters or digits."
+    },
+    {
+      "name": "an item id that is too long",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "iiiiiiiiiiiiiiiii",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item ids must be 1-16 lowercase letters or digits."
+    },
+    {
+      "name": "an empty item id",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item ids must be 1-16 lowercase letters or digits."
+    },
+    {
+      "name": "duplicate item ids",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item ids must be unique."
+    },
+    {
+      "name": "an unknown wall finish kind",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "wallpaper",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The default wall finish must be paint or photo."
+    },
+    {
+      "name": "a named colour",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "red",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The default wall finish needs a hex colour like #F2EEE8."
+    },
+    {
+      "name": "a short hex colour on a wall",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {
+            "w1": {
+              "kind": "paint",
+              "colour": "#FFF",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The finish for wall w1 needs a hex colour like #F2EEE8."
+    },
+    {
+      "name": "an unknown sheen",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "eggshell"
+            }
+          },
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The finish for wall w2 needs a sheen of matte, satin or gloss."
+    },
+    {
+      "name": "wall finishes are checked in id order",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {
+            "w9": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "eggshell"
+            },
+            "w10": {
+              "kind": "x",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The finish for wall w10 must be paint or photo."
+    },
+    {
+      "name": "a wall finish key that is not a wall id",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {
+            "Wall-2": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Wall finish keys must be wall ids."
+    },
+    {
+      "name": "too many wall finishes",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {
+            "w0": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w1": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w2": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w3": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w4": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w5": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w6": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w7": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w8": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w9": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w10": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w11": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w12": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w13": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w14": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w15": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w16": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w17": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w18": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w19": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w20": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w21": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w22": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w23": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w24": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w25": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w26": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w27": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w28": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w29": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w30": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w31": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w32": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w33": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w34": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w35": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w36": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w37": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w38": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w39": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w40": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w41": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w42": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w43": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w44": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w45": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w46": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w47": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w48": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w49": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w50": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w51": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w52": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w53": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w54": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w55": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w56": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w57": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w58": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w59": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w60": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w61": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w62": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w63": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w64": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "A design can set at most 64 wall finishes."
+    },
+    {
+      "name": "an unknown floor material",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "lino",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The floor material is not available."
+    },
+    {
+      "name": "a floor turned a full circle",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 360
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The floor rotation must be between 0 and 359 degrees."
+    },
+    {
+      "name": "a negative floor rotation",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": -90
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The floor rotation must be between 0 and 359 degrees."
+    },
+    {
+      "name": "a three-digit ceiling colour",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "The ceiling colour must be a hex colour like #FFFFFF."
+    },
+    {
+      "name": "a catalogue item that does not exist",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c0ff",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 uses a catalogue item that does not exist."
+    },
+    {
+      "name": "a variant the item does not offer",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Velvet",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 uses a variant its catalogue item does not offer."
+    },
+    {
+      "name": "a variant on an item without variants",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": "Linen",
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i2 uses a variant its catalogue item does not offer."
+    },
+    {
+      "name": "an item too far from the origin",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 100001,
+              "y": 0,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 is more than 100 m from the origin."
+    },
+    {
+      "name": "an item below the floor",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 0,
+              "y": 0,
+              "elevationMm": -1
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 must be between 0 and 6000 mm above the floor."
+    },
+    {
+      "name": "an item above the highest ceiling",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 0,
+              "y": 0,
+              "elevationMm": 6001
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 must be between 0 and 6000 mm above the floor."
+    },
+    {
+      "name": "an item turned a full circle",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 360,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 rotation must be between 0 and 359 degrees."
+    },
+    {
+      "name": "an item shrunk below its scale range",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 998,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 must stay between 0.5x and 2x its catalogue size."
+    },
+    {
+      "name": "an item stretched beyond its scale range",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 2402
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i2 must stay between 0.75x and 1.5x its catalogue size."
+    },
+    {
+      "name": "a zero-depth item",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 0,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 must stay between 0.5x and 2x its catalogue size."
+    },
+    {
+      "name": "an unknown lighting mode",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "night"
+        }
+      },
+      "error": "lighting.mode must be day or evening."
+    },
+    {
+      "name": "finishes are checked before items and lighting",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "white"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 400,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "dusk"
+        }
+      },
+      "error": "The ceiling colour must be a hex colour like #FFFFFF."
+    },
+    {
+      "name": "items are checked in order",
+      "document": {
+        "schemaVersion": 1,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Velvet",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": -1,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true
+          }
+        ],
+        "lighting": {
+          "mode": "day"
+        }
+      },
+      "error": "Item i1 uses a variant its catalogue item does not offer."
+    }
+  ]
+}

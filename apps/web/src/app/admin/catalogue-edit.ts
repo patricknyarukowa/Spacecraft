@@ -38,7 +38,7 @@ import { readNotice } from '../workspace/projects';
 import { CATEGORY_LABEL, formatBytes } from './catalogue-list';
 
 /** Mirrors server CatalogueRules; the server validates again. */
-const RULES = { minMm: 10, maxMm: 10_000, minScale: 0.25, maxScale: 4, maxVariants: 12 } as const;
+const RULES = { minMm: 10, maxMm: 10_000, minScale: 0.25, maxScale: 4, maxVariants: 12, maxElevationMm: 5000 } as const;
 const MODEL_MAX_BYTES = 25 * 1024 * 1024;
 const IMAGE_MAX_BYTES = 15 * 1024 * 1024;
 const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic';
@@ -182,6 +182,21 @@ function size() {
                   />
                 </sc-form-field>
               </div>
+              <sc-form-field
+                label="Mounting height"
+                hint="Millimetres above the floor where the item is placed: 0 for floor-standing, about 1450 for a kitchen wall cabinet."
+                [error]="error('elevationMm')"
+              >
+                <input
+                  scInput
+                  type="number"
+                  inputmode="numeric"
+                  formControlName="elevationMm"
+                  min="0"
+                  max="5000"
+                  step="1"
+                />
+              </sc-form-field>
             </fieldset>
 
             <fieldset>
@@ -462,6 +477,12 @@ export class AdminCatalogueEdit implements OnInit {
     widthMm: size(),
     depthMm: size(),
     heightMm: size(),
+    elevationMm: new FormControl<number | null>(0, [
+      Validators.required,
+      Validators.min(0),
+      Validators.max(RULES.maxElevationMm),
+      integer,
+    ]),
     minScale: new FormControl<number | null>(0.5, [
       Validators.required,
       Validators.min(RULES.minScale),
@@ -536,6 +557,7 @@ export class AdminCatalogueEdit implements OnInit {
       widthMm: value.widthMm ?? 0,
       depthMm: value.depthMm ?? 0,
       heightMm: value.heightMm ?? 0,
+      elevationMm: value.elevationMm ?? 0,
       minScale: value.minScale ?? 1,
       maxScale: value.maxScale ?? 1,
       variants: value.variants.map((v) => ({ name: v.name.trim(), colourHex: v.colourHex.toUpperCase() })),
@@ -660,6 +682,7 @@ export class AdminCatalogueEdit implements OnInit {
       widthMm: item.widthMm,
       depthMm: item.depthMm,
       heightMm: item.heightMm,
+      elevationMm: item.elevationMm,
       minScale: item.minScale,
       maxScale: item.maxScale,
       licence: item.licence,

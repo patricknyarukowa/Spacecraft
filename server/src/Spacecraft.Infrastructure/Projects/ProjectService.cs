@@ -125,6 +125,7 @@ public sealed partial class ProjectService(
             if (room is not null)
             {
                 db.Rooms.Add(room);
+                db.Designs.Add(Design.CreateCurrentState(room, now));
             }
 
             await db.SaveChangesAsync(ct);
@@ -169,6 +170,20 @@ public sealed partial class ProjectService(
     }
 
     /// <summary>Soft delete: hidden at once, restorable for 30 days, then purged with its files by the maintenance job.</summary>
+    /// <summary>
+    /// Replaces the planner's recent colours. Last write wins without a version check: the list is a convenience,
+    /// and a set-based update never conflicts with an edit of the project's details.
+    /// </summary>
+    public async Task<Result<RecentColoursResponse>> UpdateRecentColoursAsync(Guid id, RecentColoursRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var colours = RecentColours.Normalise(request.Colours);
+        var json = RecentColours.Serialize(colours);
+        var updated = await db.Projects.Where(p => p.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.RecentColoursJson, json), cancellationToken);
+        return updated == 0 ? ProjectNotFound : new RecentColoursResponse(colours);
+    }
+
     public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
@@ -276,6 +291,7 @@ public sealed partial class ProjectService(
             var nextOrder = count == 0 ? 0 : await db.Rooms.Where(r => r.ProjectId == projectId).MaxAsync(r => r.SortOrder, ct) + 1;
             room ??= Room.Create(project, request.Name, request.FloorLevel, nextOrder, geometry.Value, request.TemplateId, now);
             db.Rooms.Add(room);
+            db.Designs.Add(Design.CreateCurrentState(room, now));
             await db.SaveChangesAsync(ct);
             await TouchProjectAsync(projectId, now, ct);
             return null;
@@ -506,7 +522,7 @@ public sealed partial class ProjectService(
 
     private sealed record ProjectRow(Project Project, int RoomCount, int PhotoCount, string? CoverKey);
 
-    private sealed record RoomRow(Room Room, int PhotoCount, string? CoverKey);
+    private sealed record RoomRow(Room Room, int PhotoCount, string? CoverKey, Guid? CurrentDesignId);
 
     private IQueryable<ProjectRow> Summaries(IQueryable<Project> projects, bool includeDeletedChildren)
     {
@@ -524,7 +540,8 @@ public sealed partial class ProjectService(
         rooms.Select(r => new RoomRow(
             r,
             db.Photos.Count(ph => ph.RoomId == r.Id),
-            db.Photos.Where(ph => ph.RoomId == r.Id).OrderByDescending(ph => ph.UploadedAt).Select(ph => ph.ThumbnailKey).FirstOrDefault()));
+            db.Photos.Where(ph => ph.RoomId == r.Id).OrderByDescending(ph => ph.UploadedAt).Select(ph => ph.ThumbnailKey).FirstOrDefault(),
+            db.Designs.Where(d => d.RoomId == r.Id && d.IsCurrentState).Select(d => (Guid?)d.Id).FirstOrDefault()));
 
     private async Task<ProjectResponse> ToResponseAsync(ProjectRow row, CancellationToken cancellationToken)
     {
@@ -540,6 +557,7 @@ public sealed partial class ProjectService(
             p.CreatedAt,
             p.UpdatedAt,
             p.DeletedAt,
+            RecentColours.Read(p.RecentColoursJson),
             Convert.ToBase64String(p.RowVersion));
     }
 
@@ -557,6 +575,7 @@ public sealed partial class ProjectService(
             geometry,
             r.TemplateId,
             row.PhotoCount,
+            row.CurrentDesignId,
             await CoverUrlAsync(row.CoverKey, cancellationToken),
             r.CreatedAt,
             r.UpdatedAt,

@@ -56,6 +56,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<WallTexture> WallTextures => Set<WallTexture>();
 
+    public DbSet<Design> Designs => Set<Design>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -69,6 +71,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         builder.Entity<Photo>().HasQueryFilter(QueryFilterNames.SoftDelete, p => Rooms.Any(r => r.Id == p.RoomId));
         builder.Entity<WallTexture>().HasQueryFilter(QueryFilterNames.Owner, t => t.OwnerId == CurrentUserId);
         builder.Entity<WallTexture>().HasQueryFilter(QueryFilterNames.SoftDelete, t => Rooms.Any(r => r.Id == t.RoomId));
+        builder.Entity<Design>().HasQueryFilter(QueryFilterNames.Owner, d => d.OwnerId == CurrentUserId);
+        builder.Entity<Design>().HasQueryFilter(QueryFilterNames.SoftDelete, d => Rooms.Any(r => r.Id == d.RoomId));
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

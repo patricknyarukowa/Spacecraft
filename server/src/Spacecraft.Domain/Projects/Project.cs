@@ -31,6 +31,9 @@ public static class ProjectRules
     /// <summary>Soft-deleted projects can be restored for this long, then the purge job removes them and their files.</summary>
     public static readonly TimeSpan RestoreWindow = TimeSpan.FromDays(30);
 
+    /// <summary>The planner's "recently used colours" list, newest first (CLAUDE.md section 5).</summary>
+    public const int MaxRecentColours = 16;
+
     public static int MaxRoomsFor(ProjectType type) => type == ProjectType.Room ? MaxRoomsInRoomProject : MaxRoomsPerProject;
 }
 
@@ -57,6 +60,9 @@ public sealed class Project : IOwned
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public DateTimeOffset? DeletedAt { get; private set; }
+
+    /// <summary>JSON array of up to <see cref="ProjectRules.MaxRecentColours"/> <c>#RRGGBB</c> colours.</summary>
+    public string RecentColoursJson { get; private set; } = "[]";
 
     public byte[] RowVersion { get; private set; } = [];
 
@@ -125,3 +131,25 @@ public sealed class Project : IOwned
         UpdatedAt = now;
     }
 }
+
+/// <summary>The project's recently used colours: upper case, without duplicates, newest first, at most 16.</summary>
+public static class RecentColours
+{
+    public static IReadOnlyList<string> Normalise(IEnumerable<string> colours) =>
+        [.. colours.Select(c => c.ToUpperInvariant()).Distinct(StringComparer.Ordinal).Take(ProjectRules.MaxRecentColours)];
+
+    public static string Serialize(IEnumerable<string> colours) => System.Text.Json.JsonSerializer.Serialize(Normalise(colours));
+
+    public static IReadOnlyList<string> Read(string json)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<string[]>(json) ?? [];
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return [];
+        }
+    }
+}
+

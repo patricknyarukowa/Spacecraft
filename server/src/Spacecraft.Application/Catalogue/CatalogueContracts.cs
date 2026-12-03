@@ -22,7 +22,8 @@ public sealed record CatalogueItemRequest(
     IReadOnlyList<CatalogueVariantDto>? Variants,
     string Licence,
     string? Attribution,
-    string? SourceUrl);
+    string? SourceUrl,
+    int? ElevationMm = null);
 
 public sealed record CatalogueItemResponse(
     Guid Id,
@@ -31,6 +32,7 @@ public sealed record CatalogueItemResponse(
     int WidthMm,
     int DepthMm,
     int HeightMm,
+    int ElevationMm,
     decimal MinScale,
     decimal MaxScale,
     IReadOnlyList<CatalogueVariantDto> Variants,
@@ -91,6 +93,7 @@ public sealed class CatalogueItemRequestValidator : AbstractValidator<CatalogueI
         RuleFor(r => r.WidthMm).InclusiveBetween(CatalogueRules.MinDimensionMm, CatalogueRules.MaxDimensionMm);
         RuleFor(r => r.DepthMm).InclusiveBetween(CatalogueRules.MinDimensionMm, CatalogueRules.MaxDimensionMm);
         RuleFor(r => r.HeightMm).InclusiveBetween(CatalogueRules.MinDimensionMm, CatalogueRules.MaxDimensionMm);
+        RuleFor(r => r.ElevationMm).InclusiveBetween(0, CatalogueRules.MaxElevationMm).When(r => r.ElevationMm is not null);
         RuleFor(r => r.MinScale).InclusiveBetween(CatalogueRules.MinScaleFloor, 1m).PrecisionScale(4, 2, true);
         RuleFor(r => r.MaxScale).InclusiveBetween(1m, CatalogueRules.MaxScaleCeiling).PrecisionScale(4, 2, true);
         RuleFor(r => r.Variants).Must(v => v is null || v.Count <= CatalogueRules.MaxVariants)

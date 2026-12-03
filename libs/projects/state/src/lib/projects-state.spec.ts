@@ -24,6 +24,7 @@ function project(overrides: Partial<ProjectResponse> = {}): ProjectResponse {
     createdAt: '2026-12-03T10:00:00Z',
     updatedAt: '2026-12-03T10:00:00Z',
     deletedAt: null,
+    recentColours: [],
     version: 'AAAAAAAAB9E=',
     ...overrides,
   };
@@ -54,6 +55,7 @@ function room(id: string, floorLevel = 0, sortOrder = 0): RoomResponse {
     },
     templateId: null,
     photoCount: 0,
+    currentDesignId: 'd1',
     coverThumbnailUrl: null,
     createdAt: '2026-12-03T10:00:00Z',
     updatedAt: '2026-12-03T10:00:00Z',

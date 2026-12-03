@@ -199,6 +199,7 @@ function catalogueItem(overrides: Partial<CatalogueItemResponse> = {}): Catalogu
     widthMm: 2000,
     depthMm: 900,
     heightMm: 800,
+    elevationMm: 0,
     minScale: 0.5,
     maxScale: 2,
     variants: [{ name: 'Grey', colourHex: '#A1B2C3' }],
@@ -304,17 +305,19 @@ describe('AdminCatalogueEdit', () => {
     const fixture = TestBed.createComponent(AdminCatalogueEdit);
     await settle(fixture);
     const root = fixture.nativeElement as HTMLElement;
-    const [name, width, depth, height] = [...root.querySelectorAll('input')] as HTMLInputElement[];
+    const [name, width, depth, height, elevation] = [...root.querySelectorAll('input')] as HTMLInputElement[];
 
-    type(name, 'Armchair');
+    type(name, 'Wall cabinet');
     type(width, '800');
-    type(depth, '850');
-    type(height, '900');
+    type(depth, '350');
+    type(height, '700');
+    expect(elevation.getAttribute('formcontrolname')).toBe('elevationMm');
+    type(elevation, '1450');
     root.querySelector('form')?.dispatchEvent(new Event('submit'));
     await settle(fixture);
 
     expect(createCatalogueItem).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Armchair', widthMm: 800, variants: [] }),
+      expect.objectContaining({ name: 'Wall cabinet', widthMm: 800, elevationMm: 1450, variants: [] }),
     );
     expect(navigate).toHaveBeenCalledWith(
       ['/admin/catalogue', 'new-id'],

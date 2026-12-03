@@ -1071,6 +1071,74 @@
         }
       }
     },
+    "/api/v1/projects/{id}/recent-colours": {
+      "put": {
+        "tags": ["Projects"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecentColoursRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentColoursResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{projectId}/rooms": {
       "get": {
         "tags": ["Rooms"],
@@ -1758,6 +1826,57 @@
         }
       }
     },
+    "/api/v1/rooms/{roomId}/designs": {
+      "get": {
+        "tags": ["Designs"],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DesignSummary"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/photos/{id}": {
       "get": {
         "tags": ["Photos"],
@@ -2029,6 +2148,159 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}": {
+      "get": {
+        "tags": ["Designs"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/scene": {
+      "put": {
+        "tags": ["Designs"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3978,6 +4250,10 @@
           },
           "sourceUrl": {
             "type": ["null", "string"]
+          },
+          "elevationMm": {
+            "type": ["null", "integer"],
+            "format": "int32"
           }
         }
       },
@@ -3989,6 +4265,7 @@
           "widthMm",
           "depthMm",
           "heightMm",
+          "elevationMm",
           "minScale",
           "maxScale",
           "variants",
@@ -4024,6 +4301,10 @@
             "format": "int32"
           },
           "heightMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "elevationMm": {
             "type": "integer",
             "format": "int32"
           },
@@ -4084,6 +4365,15 @@
             "type": "string"
           },
           "colourHex": {
+            "type": "string"
+          }
+        }
+      },
+      "CeilingFinish": {
+        "required": ["colour"],
+        "type": "object",
+        "properties": {
+          "colour": {
             "type": "string"
           }
         }
@@ -4183,6 +4473,98 @@
           }
         }
       },
+      "DesignResponse": {
+        "required": [
+          "id",
+          "roomId",
+          "projectId",
+          "name",
+          "isCurrentState",
+          "scene",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isCurrentState": {
+            "type": "boolean"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/SceneDocument"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "DesignSummary": {
+        "required": [
+          "id",
+          "roomId",
+          "name",
+          "isCurrentState",
+          "itemCount",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isCurrentState": {
+            "type": "boolean"
+          },
+          "itemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "DoorProperties": {
         "required": ["hinge", "swing"],
         "type": "object",
@@ -4204,6 +4586,19 @@
           }
         },
         "description": "Body of resend-confirmation and forgot-password."
+      },
+      "FloorFinish": {
+        "required": ["materialId", "rotationDeg"],
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string"
+          },
+          "rotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "GeometryCorner": {
         "required": ["id", "x", "y"],
@@ -4601,6 +4996,7 @@
           "createdAt",
           "updatedAt",
           "deletedAt",
+          "recentColours",
           "version"
         ],
         "type": "object",
@@ -4641,6 +5037,12 @@
             "type": ["null", "string"],
             "format": "date-time"
           },
+          "recentColours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "version": {
             "type": "string"
           }
@@ -4648,6 +5050,31 @@
       },
       "ProjectType": {
         "enum": ["room", "house"]
+      },
+      "RecentColoursRequest": {
+        "required": ["colours"],
+        "type": "object",
+        "properties": {
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The planner's recently used colours for a project, newest first (replaces the list)."
+      },
+      "RecentColoursResponse": {
+        "required": ["colours"],
+        "type": "object",
+        "properties": {
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "RefreshRequest": {
         "required": ["refreshToken"],
@@ -4750,6 +5177,7 @@
           "geometry",
           "templateId",
           "photoCount",
+          "currentDesignId",
           "coverThumbnailUrl",
           "createdAt",
           "updatedAt",
@@ -4790,6 +5218,10 @@
           "photoCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "currentDesignId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           },
           "coverThumbnailUrl": {
             "type": ["null", "string"]
@@ -4868,6 +5300,126 @@
           }
         }
       },
+      "SceneDimensions": {
+        "required": ["w", "d", "h"],
+        "type": "object",
+        "properties": {
+          "w": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "d": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "h": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SceneDocument": {
+        "required": ["schemaVersion", "finishes", "items", "lighting"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "finishes": {
+            "$ref": "#/components/schemas/SceneFinishes"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneItem"
+            }
+          },
+          "lighting": {
+            "$ref": "#/components/schemas/SceneLighting"
+          }
+        },
+        "description": "`SceneDocument` v1 (PLAN section 5.3, ADR-018): what a design adds to its room. Lengths are integer\r\n        millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis."
+      },
+      "SceneFinishes": {
+        "required": ["wallDefault", "walls", "floor", "ceiling"],
+        "type": "object",
+        "properties": {
+          "wallDefault": {
+            "$ref": "#/components/schemas/WallFinish"
+          },
+          "walls": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WallFinish"
+            }
+          },
+          "floor": {
+            "$ref": "#/components/schemas/FloorFinish"
+          },
+          "ceiling": {
+            "$ref": "#/components/schemas/CeilingFinish"
+          }
+        },
+        "description": "Surface finishes. A wall uses its entry in IReadOnlyDictionary&lt;string, WallFinish&gt; SceneFinishes.Walls if there is one, otherwise WallFinish SceneFinishes.WallDefault.\r\nEntries for walls that no longer exist are kept and ignored when drawing."
+      },
+      "SceneItem": {
+        "required": ["id", "catalogueItemId", "variant", "position", "rotationDeg", "dimensionsMm", "locked"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "catalogueItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variant": {
+            "type": ["null", "string"]
+          },
+          "position": {
+            "$ref": "#/components/schemas/ScenePosition"
+          },
+          "rotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dimensionsMm": {
+            "$ref": "#/components/schemas/SceneDimensions"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "description": "A placed catalogue item. ScenePosition SceneItem.Position is the centre of its footprint; at rotation 0 its width runs\r\nalong the plan's x axis and its front faces south (towards negative y)."
+      },
+      "SceneLighting": {
+        "required": ["mode"],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          }
+        }
+      },
+      "ScenePosition": {
+        "required": ["x", "y", "elevationMm"],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "elevationMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "TemporaryPasswordRequest": {
         "required": ["temporaryPassword"],
         "type": "object",
@@ -4943,6 +5495,22 @@
       "UserStatus": {
         "enum": ["active", "deactivated"],
         "description": "Account status. Deactivated users cannot sign in and hold no valid sessions."
+      },
+      "WallFinish": {
+        "required": ["kind", "colour", "sheen"],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string"
+          },
+          "sheen": {
+            "type": "string"
+          }
+        },
+        "description": "`paint`: string WallFinish.Colour with a string WallFinish.Sheen. `photo`: the wall's own photo texture (a wall\r\n        has at most one, ADR-082), or the paint as a fallback where the wall has none."
       },
       "WallTextureResponse": {
         "required": [
@@ -5031,6 +5599,9 @@
     },
     {
       "name": "Photos"
+    },
+    {
+      "name": "Designs"
     },
     {
       "name": "Admin: users"

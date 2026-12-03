@@ -5,6 +5,7 @@ using Spacecraft.Api.Security;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Geometry;
+using Spacecraft.Domain.Scenes;
 using Spacecraft.Infrastructure.Imaging;
 using Spacecraft.Infrastructure.Projects;
 
@@ -33,6 +34,8 @@ public static class ProjectEndpoints
         projects.MapDelete("/{id:guid}", DeleteProject).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         projects.MapPost("/{id:guid}/restore", RestoreProject).Produces<ProjectResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        projects.MapPut("/{id:guid}/recent-colours", UpdateRecentColours).Validate<RecentColoursRequest>().Produces<RecentColoursResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         projects.MapGet("/{projectId:guid}/rooms", ListRooms).WithTags("Rooms").Produces<IReadOnlyList<RoomResponse>>()
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -73,6 +76,17 @@ public static class ProjectEndpoints
 
         var textures = Owned("/wall-textures", "Wall textures");
         textures.MapDelete("/{id:guid}", DeleteWallTexture).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+
+        rooms.MapGet("/{roomId:guid}/designs", ListDesigns).WithTags("Designs").Produces<IReadOnlyList<DesignSummary>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        var designs = Owned("/designs", "Designs");
+        designs.MapGet("/{id:guid}", GetDesign).Produces<DesignResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        // The scene document is capped at 256 KB (PLAN section 5.3); the planner autosaves here.
+        designs.MapPut("/{id:guid}/scene", UpdateScene).WithMetadata(new RequestSizeLimitAttribute(SceneLimits.MaxJsonBytes + 4096))
+            .Produces<DesignResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         return projects;
     }
 
@@ -99,6 +113,9 @@ public static class ProjectEndpoints
         ProjectService service,
         CancellationToken ct) =>
         (await service.UpdateAsync(id, request, ifMatch, ct)).ToHttp(p => WithETag(http, p.Version, p));
+
+    private static async Task<IResult> UpdateRecentColours(Guid id, RecentColoursRequest request, ProjectService service, CancellationToken ct) =>
+        (await service.UpdateRecentColoursAsync(id, request, ct)).ToHttp(r => TypedResults.Ok(r));
 
     private static async Task<IResult> DeleteProject(Guid id, ProjectService service, CancellationToken ct) =>
         (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
@@ -177,6 +194,23 @@ public static class ProjectEndpoints
         (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
 
     private static string ETag(string version) => $"\"{version}\"";
+
+    // ---- Designs ----
+
+    private static async Task<IResult> ListDesigns(Guid roomId, DesignService service, CancellationToken ct) =>
+        (await service.ListAsync(roomId, ct)).ToHttp(d => TypedResults.Ok(d));
+
+    private static async Task<IResult> GetDesign(Guid id, HttpContext http, DesignService service, CancellationToken ct) =>
+        (await service.GetAsync(id, ct)).ToHttp(d => WithETag(http, d.Version, d));
+
+    private static async Task<IResult> UpdateScene(
+        Guid id,
+        SceneDocument scene,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        DesignService service,
+        CancellationToken ct) =>
+        (await service.UpdateSceneAsync(id, scene, ifMatch, ct)).ToHttp(d => WithETag(http, d.Version, d));
 
     private static Microsoft.AspNetCore.Http.HttpResults.Ok<T> WithETag<T>(HttpContext http, string version, T body)
     {

@@ -28,7 +28,8 @@ public sealed record CatalogueItemSpec(
     IReadOnlyList<CatalogueVariant> Variants,
     string Licence,
     string? Attribution,
-    string? SourceUrl);
+    string? SourceUrl,
+    int ElevationMm = 0);
 
 public static class CatalogueRules
 {
@@ -37,6 +38,9 @@ public static class CatalogueRules
     public const int SourceUrlMaxLength = 500;
     public const int MinDimensionMm = 10;
     public const int MaxDimensionMm = 10_000;
+
+    /// <summary>Highest default mounting height (wall cabinets, mirrors, a screen on a unit).</summary>
+    public const int MaxElevationMm = 5_000;
     public const decimal MinScaleFloor = 0.25m;
     public const decimal MaxScaleCeiling = 4m;
     public const int MaxVariants = 12;
@@ -72,6 +76,9 @@ public sealed class CatalogueItem
     public int DepthMm { get; private set; }
 
     public int HeightMm { get; private set; }
+
+    /// <summary>Where the planner places the item's base when it is added: 0 for floor-standing items.</summary>
+    public int ElevationMm { get; private set; }
 
     public decimal MinScale { get; private set; }
 
@@ -161,6 +168,9 @@ public sealed class CatalogueItem
             ArgumentOutOfRangeException.ThrowIfGreaterThan(size, CatalogueRules.MaxDimensionMm, nameof(spec));
         }
 
+        ArgumentOutOfRangeException.ThrowIfNegative(spec.ElevationMm, nameof(spec));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(spec.ElevationMm, CatalogueRules.MaxElevationMm, nameof(spec));
+
         if (spec.MinScale < CatalogueRules.MinScaleFloor || spec.MaxScale > CatalogueRules.MaxScaleCeiling
             || spec.MinScale > 1m || spec.MaxScale < 1m)
         {
@@ -183,6 +193,7 @@ public sealed class CatalogueItem
         WidthMm = spec.WidthMm;
         DepthMm = spec.DepthMm;
         HeightMm = spec.HeightMm;
+        ElevationMm = spec.ElevationMm;
         MinScale = spec.MinScale;
         MaxScale = spec.MaxScale;
         VariantsJson = JsonSerializer.Serialize(spec.Variants, Json);

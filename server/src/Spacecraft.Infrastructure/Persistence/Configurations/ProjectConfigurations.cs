@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Scenes;
 using Spacecraft.Domain.Storage;
 using Spacecraft.Domain.Templates;
 using Spacecraft.Infrastructure.Identity;
@@ -21,6 +22,9 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(p => p.Name).HasMaxLength(ProjectRules.NameMaxLength).IsRequired();
         builder.Property(p => p.Type).HasConversion<string>().HasMaxLength(10);
         builder.Property(p => p.Description).HasMaxLength(ProjectRules.DescriptionMaxLength);
+
+        // Up to 16 "#RRGGBB" strings as a JSON array.
+        builder.Property(p => p.RecentColoursJson).HasMaxLength(200).IsUnicode(false).IsRequired().HasDefaultValue("[]");
         builder.Property(p => p.RowVersion).IsRowVersion();
         builder.Ignore(p => p.IsDeleted);
 
@@ -95,5 +99,27 @@ internal sealed class WallTextureConfiguration : IEntityTypeConfiguration<WallTe
         builder.HasIndex(t => new { t.RoomId, t.WallId }).IsUnique();
         builder.HasIndex(t => t.OwnerId);
         builder.HasIndex(t => t.StorageKey);
+    }
+}
+
+internal sealed class DesignConfiguration : IEntityTypeConfiguration<Design>
+{
+    public void Configure(EntityTypeBuilder<Design> builder)
+    {
+        builder.ToTable("Designs");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.Name).HasMaxLength(DesignRules.NameMaxLength).IsRequired();
+
+        // Bounded in code (SceneLimits.MaxJsonBytes).
+        builder.Property(d => d.SceneJson).HasMaxLength(SceneLimits.MaxJsonBytes).IsRequired();
+        builder.Property(d => d.RowVersion).IsRowVersion();
+
+        builder.HasOne<Room>().WithMany().HasForeignKey(d => d.RoomId).OnDelete(DeleteBehavior.Cascade);
+
+        // Exactly one current-state design per room.
+        builder.HasIndex(d => d.RoomId).IsUnique().HasFilter("[IsCurrentState] = 1").HasDatabaseName("IX_Designs_RoomId_CurrentState");
+        builder.HasIndex(d => new { d.RoomId, d.CreatedAt });
+        builder.HasIndex(d => d.OwnerId);
     }
 }

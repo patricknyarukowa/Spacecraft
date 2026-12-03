@@ -24,6 +24,7 @@ public sealed record ProjectResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? DeletedAt,
+    IReadOnlyList<string> RecentColours,
     string Version);
 
 /// <summary>
@@ -57,6 +58,7 @@ public sealed record RoomResponse(
     RoomGeometry Geometry,
     Guid? TemplateId,
     int PhotoCount,
+    Guid? CurrentDesignId,
     string? CoverThumbnailUrl,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
@@ -193,3 +195,22 @@ internal static class ProjectFieldRules
         rule.Must(d => d is null || d.Trim().Length <= maxLength).WithMessage($"Use at most {maxLength} characters.")
             .Must(TextRules.IsSafeMultiline).WithMessage("The description contains characters that are not allowed.");
 }
+
+/// <summary>The planner's recently used colours for a project, newest first (replaces the list).</summary>
+public sealed record RecentColoursRequest(IReadOnlyList<string> Colours);
+
+public sealed record RecentColoursResponse(IReadOnlyList<string> Colours);
+
+public sealed partial class RecentColoursRequestValidator : AbstractValidator<RecentColoursRequest>
+{
+    public RecentColoursRequestValidator()
+    {
+        RuleFor(r => r.Colours).NotNull().Must(c => c.Count <= ProjectRules.MaxRecentColours)
+            .WithMessage($"Keep at most {ProjectRules.MaxRecentColours} recent colours.");
+        RuleForEach(r => r.Colours).NotNull().Matches(Colour()).WithMessage("Colours must be hex colours like #7A8F7B.");
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^#[0-9A-Fa-f]{6}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex Colour();
+}
+

@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<ProjectService>();
         services.AddScoped<PhotoService>();
         services.AddScoped<WallTextureService>();
+        services.AddScoped<DesignService>();
 
         // Reconstruction providers (CLAUDE.md section 4): manual now; depth estimation and ARCore register here later.
         services.AddSingleton<IRoomReconstructionProvider, ManualReconstructionProvider>();

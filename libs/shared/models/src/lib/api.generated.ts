@@ -1203,6 +1203,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/projects/{id}/recent-colours': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['RecentColoursRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['RecentColoursResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/projects/{projectId}/rooms': {
     parameters: {
       query?: never;
@@ -1839,6 +1907,61 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/rooms/{roomId}/designs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          roomId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignSummary'][];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/photos/{id}': {
     parameters: {
       query?: never;
@@ -2117,6 +2240,158 @@ export interface paths {
         };
       };
     };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/designs/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/designs/{id}/scene': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: {
+          'If-Match'?: string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SceneDocument'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Required */
+        428: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -3812,6 +4087,8 @@ export interface components {
       licence: string;
       attribution: null | string;
       sourceUrl: null | string;
+      /** Format: int32 */
+      elevationMm?: null | number;
     };
     CatalogueItemResponse: {
       /** Format: uuid */
@@ -3824,6 +4101,8 @@ export interface components {
       depthMm: number;
       /** Format: int32 */
       heightMm: number;
+      /** Format: int32 */
+      elevationMm: number;
       /** Format: double */
       minScale: number;
       /** Format: double */
@@ -3846,6 +4125,9 @@ export interface components {
     CatalogueVariantDto: {
       name: string;
       colourHex: string;
+    };
+    CeilingFinish: {
+      colour: string;
     };
     /** @description string? ChangePasswordRequest.CurrentPassword is required for a full session and omitted with a password-change token. */
     ChangePasswordRequest: {
@@ -3889,6 +4171,37 @@ export interface components {
     DeleteAccountRequest: {
       password: string;
     };
+    DesignResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      roomId: string;
+      /** Format: uuid */
+      projectId: string;
+      name: string;
+      isCurrentState: boolean;
+      scene: components['schemas']['SceneDocument'];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: string;
+    };
+    DesignSummary: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      roomId: string;
+      name: string;
+      isCurrentState: boolean;
+      /** Format: int32 */
+      itemCount: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: string;
+    };
     DoorProperties: {
       hinge: string;
       swing: string;
@@ -3896,6 +4209,11 @@ export interface components {
     /** @description Body of resend-confirmation and forgot-password. */
     EmailRequest: {
       email: string;
+    };
+    FloorFinish: {
+      materialId: string;
+      /** Format: int32 */
+      rotationDeg: number;
     };
     GeometryCorner: {
       id: string;
@@ -4054,10 +4372,18 @@ export interface components {
       updatedAt: string;
       /** Format: date-time */
       deletedAt: null | string;
+      recentColours: string[];
       version: string;
     };
     /** @enum {unknown} */
     ProjectType: 'room' | 'house';
+    /** @description The planner's recently used colours for a project, newest first (replaces the list). */
+    RecentColoursRequest: {
+      colours: string[];
+    };
+    RecentColoursResponse: {
+      colours: string[];
+    };
     /** @description Mobile sends its refresh token in the body; web sends nothing (the cookie is the credential). */
     RefreshRequest: {
       refreshToken: null | string;
@@ -4107,6 +4433,8 @@ export interface components {
       templateId: null | string;
       /** Format: int32 */
       photoCount: number;
+      /** Format: uuid */
+      currentDesignId: null | string;
       coverThumbnailUrl: null | string;
       /** Format: date-time */
       createdAt: string;
@@ -4132,6 +4460,63 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    SceneDimensions: {
+      /** Format: int32 */
+      w: number;
+      /** Format: int32 */
+      d: number;
+      /** Format: int32 */
+      h: number;
+    };
+    /**
+     * @description `SceneDocument` v1 (PLAN section 5.3, ADR-018): what a design adds to its room. Lengths are integer
+     *             millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis.
+     */
+    SceneDocument: {
+      /** Format: int32 */
+      schemaVersion: number;
+      finishes: components['schemas']['SceneFinishes'];
+      items: components['schemas']['SceneItem'][];
+      lighting: components['schemas']['SceneLighting'];
+    };
+    /**
+     * @description Surface finishes. A wall uses its entry in IReadOnlyDictionary&lt;string, WallFinish&gt; SceneFinishes.Walls if there is one, otherwise WallFinish SceneFinishes.WallDefault.
+     *     Entries for walls that no longer exist are kept and ignored when drawing.
+     */
+    SceneFinishes: {
+      wallDefault: components['schemas']['WallFinish'];
+      walls: {
+        [key: string]: components['schemas']['WallFinish'];
+      };
+      floor: components['schemas']['FloorFinish'];
+      ceiling: components['schemas']['CeilingFinish'];
+    };
+    /**
+     * @description A placed catalogue item. ScenePosition SceneItem.Position is the centre of its footprint; at rotation 0 its width runs
+     *     along the plan's x axis and its front faces south (towards negative y).
+     */
+    SceneItem: {
+      id: string;
+      /** Format: uuid */
+      catalogueItemId: string;
+      variant: null | string;
+      position: components['schemas']['ScenePosition'];
+      /** Format: int32 */
+      rotationDeg: number;
+      dimensionsMm: components['schemas']['SceneDimensions'];
+      locked: boolean;
+    };
+    SceneLighting: {
+      mode: string;
+    };
+    ScenePosition: {
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
+      /** Format: int32 */
+      elevationMm: number;
     };
     /** @description Option B (ADR-036): the admin chooses or generates the password; it is never echoed back. */
     TemporaryPasswordRequest: {
@@ -4166,6 +4551,15 @@ export interface components {
      * @enum {unknown}
      */
     UserStatus: 'active' | 'deactivated';
+    /**
+     * @description `paint`: string WallFinish.Colour with a string WallFinish.Sheen. `photo`: the wall's own photo texture (a wall
+     *             has at most one, ADR-082), or the paint as a fallback where the wall has none.
+     */
+    WallFinish: {
+      kind: string;
+      colour: string;
+      sheen: string;
+    };
     /** @description The URL is signed and short-lived (`urlExpiresAt`), like photo URLs. */
     WallTextureResponse: {
       /** Format: uuid */
@@ -4205,6 +4599,7 @@ export type CatalogueCategory = components['schemas']['CatalogueCategory'];
 export type CatalogueItemRequest = components['schemas']['CatalogueItemRequest'];
 export type CatalogueItemResponse = components['schemas']['CatalogueItemResponse'];
 export type CatalogueVariantDto = components['schemas']['CatalogueVariantDto'];
+export type CeilingFinish = components['schemas']['CeilingFinish'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type ClientType = components['schemas']['ClientType'];
 export type ConfirmEmailRequest = components['schemas']['ConfirmEmailRequest'];
@@ -4212,8 +4607,11 @@ export type CreateProjectRequest = components['schemas']['CreateProjectRequest']
 export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
 export type CreateWallTextureRequest = components['schemas']['CreateWallTextureRequest'];
 export type DeleteAccountRequest = components['schemas']['DeleteAccountRequest'];
+export type DesignResponse = components['schemas']['DesignResponse'];
+export type DesignSummary = components['schemas']['DesignSummary'];
 export type DoorProperties = components['schemas']['DoorProperties'];
 export type EmailRequest = components['schemas']['EmailRequest'];
+export type FloorFinish = components['schemas']['FloorFinish'];
 export type GeometryCorner = components['schemas']['GeometryCorner'];
 export type GeometryOpening = components['schemas']['GeometryOpening'];
 export type GeometrySource = components['schemas']['GeometrySource'];
@@ -4234,6 +4632,8 @@ export type PhotoResponse = components['schemas']['PhotoResponse'];
 export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type ProjectResponse = components['schemas']['ProjectResponse'];
 export type ProjectType = components['schemas']['ProjectType'];
+export type RecentColoursRequest = components['schemas']['RecentColoursRequest'];
+export type RecentColoursResponse = components['schemas']['RecentColoursResponse'];
 export type RefreshRequest = components['schemas']['RefreshRequest'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type ReorderRoomsRequest = components['schemas']['ReorderRoomsRequest'];
@@ -4242,6 +4642,12 @@ export type RoomGeometry = components['schemas']['RoomGeometry'];
 export type RoomResponse = components['schemas']['RoomResponse'];
 export type RoomTemplateRequest = components['schemas']['RoomTemplateRequest'];
 export type RoomTemplateResponse = components['schemas']['RoomTemplateResponse'];
+export type SceneDimensions = components['schemas']['SceneDimensions'];
+export type SceneDocument = components['schemas']['SceneDocument'];
+export type SceneFinishes = components['schemas']['SceneFinishes'];
+export type SceneItem = components['schemas']['SceneItem'];
+export type SceneLighting = components['schemas']['SceneLighting'];
+export type ScenePosition = components['schemas']['ScenePosition'];
 export type TemporaryPasswordRequest = components['schemas']['TemporaryPasswordRequest'];
 export type TexturePoint = components['schemas']['TexturePoint'];
 export type UpdatePhotoRequest = components['schemas']['UpdatePhotoRequest'];
@@ -4249,6 +4655,7 @@ export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest']
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];
 export type UpdateRoomRequest = components['schemas']['UpdateRoomRequest'];
 export type UserStatus = components['schemas']['UserStatus'];
+export type WallFinish = components['schemas']['WallFinish'];
 export type WallTextureResponse = components['schemas']['WallTextureResponse'];
 export type $defs = Record<string, never>;
 export interface operations {

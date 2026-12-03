@@ -61,6 +61,14 @@ public static class ProjectTestHelpers
         return await response.ReadAsync<WallTextureResponse>();
     }
 
+    /// <summary>GET that must succeed, read as <typeparamref name="T"/>.</summary>
+    public static async Task<T> GetAsync<T>(this SignedIn who, string path)
+    {
+        using var response = await who.Send(HttpMethod.Get, path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<T>();
+    }
+
     public static async Task<HttpResponseMessage> SendWithIfMatch(this SignedIn who, HttpMethod method, string path, object body, string version)
     {
         using var request = new HttpRequestMessage(method, path) { Content = System.Net.Http.Json.JsonContent.Create(body, options: TestAccounts.Json) };

@@ -258,6 +258,9 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
 
+                    b.Property<int>("ElevationMm")
+                        .HasColumnType("int");
+
                     b.Property<int>("HeightMm")
                         .HasColumnType("int");
 
@@ -321,6 +324,59 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasIndex("Category", "IsActive");
 
                     b.ToTable("CatalogueItems", (string)null);
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.Design", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsCurrentState")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SceneJson")
+                        .IsRequired()
+                        .HasMaxLength(262144)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("SceneSchemaVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("RoomId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Designs_RoomId_CurrentState")
+                        .HasFilter("[IsCurrentState] = 1");
+
+                    b.HasIndex("RoomId", "CreatedAt");
+
+                    b.ToTable("Designs", (string)null);
                 });
 
             modelBuilder.Entity("Spacecraft.Domain.Projects.Photo", b =>
@@ -410,6 +466,14 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecentColoursJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)")
+                        .HasDefaultValue("[]");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -872,6 +936,15 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasOne("Spacecraft.Infrastructure.Identity.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.Design", b =>
+                {
+                    b.HasOne("Spacecraft.Domain.Projects.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

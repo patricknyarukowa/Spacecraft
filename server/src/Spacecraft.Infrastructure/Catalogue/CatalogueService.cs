@@ -288,7 +288,8 @@ public sealed partial class CatalogueService(
         [.. (r.Variants ?? []).Select(v => new CatalogueVariant(v.Name.Trim(), v.ColourHex.ToUpperInvariant()))],
         r.Licence,
         r.Attribution?.Trim(),
-        r.SourceUrl?.Trim());
+        r.SourceUrl?.Trim(),
+        r.ElevationMm ?? 0);
 
     private CatalogueItemResponse ToResponse(CatalogueItem i) => new(
         i.Id,
@@ -297,6 +298,7 @@ public sealed partial class CatalogueService(
         i.WidthMm,
         i.DepthMm,
         i.HeightMm,
+        i.ElevationMm,
         i.MinScale,
         i.MaxScale,
         [.. i.Variants.Select(v => new CatalogueVariantDto(v.Name, v.ColourHex))],

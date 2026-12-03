@@ -23,6 +23,7 @@ const project = (overrides: Partial<ProjectResponse> = {}): ProjectResponse => (
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
   deletedAt: null,
+  recentColours: [],
   version: 'v',
   ...overrides,
 });
@@ -47,6 +48,7 @@ const room = (id: string, sortOrder = 0): RoomResponse => ({
   },
   templateId: null,
   photoCount: 0,
+  currentDesignId: 'd1',
   coverThumbnailUrl: null,
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
