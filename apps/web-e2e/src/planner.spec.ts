@@ -34,13 +34,11 @@ const saveState = (page: Page) => page.getByTestId('save-state');
 
 test.describe('Phase 6 planner', () => {
   // One test at a time per project: several software-rendered WebGL pages at once starve the browser so badly that
-  // timers (autosave) stall. In CI there is no GPU, so this keeps the run honest rather than flaky.
-  test.describe.configure({ mode: 'default' });
+  // timers (autosave) stall. In CI there is no GPU, so this keeps the run honest rather than flaky. Drawing the first
+  // frames in software blocks the page for seconds (clicks wait for it), so each journey here gets 60 s, not 30.
+  test.describe.configure({ mode: 'default', timeout: 60_000 });
 
   test('place furniture, paint the walls, change the floor, and reload the same design', async ({ page }) => {
-    // The whole journey (sign-up to reload) takes about 30 s when the phone project's software WebGL shares the CPU
-    // with the desktop project's; no single step is slow.
-    test.setTimeout(60_000);
     await plannerPage(page);
     await expect(page.locator('sc-design-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
       timeout: 20_000,
