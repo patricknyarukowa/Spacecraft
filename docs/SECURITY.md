@@ -10,13 +10,13 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 | OWASP 2025 | Area | Status |
 |---|---|---|
-| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs | **Implemented (P1–P3)**; owner filters and IDOR tests **Planned (P4)** |
+| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15) | **Implemented (P1–P4)** |
 | A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs | **Implemented (P1)** |
 | A03 Software Supply Chain Failures | Exact pins, lock files, locked restores, NuGetAudit, npm audit, Dependabot, SHA-pinned actions, gitleaks | **Implemented (P1)** |
 | A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens | **Implemented (P1–P2)** |
 | A05 Injection | EF Core parameterised queries; Angular sanitisation guarded by lint; FluentValidation on every request DTO | **Implemented (P1–P2)**, extended per endpoint in later phases |
-| A06 Insecure Design | Threat-driven plan (PLAN.md §4), ADR log, hardened upload pipeline (§2.14) | **Implemented (P0–P3)**; user photo uploads use the same pipeline in **P4** |
-| A07 Authentication Failures | Identity, email confirmation, escalating lockout counted atomically (race-proof), rate limits, generic errors with timing equalisation, breached-password check, refresh rotation with reuse detection | **Implemented (P2)** (§2.12); admin TOTP **Planned (P8, stretch)** |
+| A06 Insecure Design | Threat-driven plan (PLAN.md §4), ADR log, hardened upload pipeline (§2.14) | **Implemented (P0–P4)**; room photos use the same pipeline with consent, quotas and retention jobs (§2.15) |
+| A07 Authentication Failures | Identity, email confirmation, escalating lockout counted atomically (race-proof), rate limits, generic errors with timing equalisation, breached-password check, refresh rotation with reuse detection | **Implemented (P2, P4)** (§2.12; account deletion shares the atomic failure counter since P4); admin TOTP **Planned (P8, stretch)** |
 | A08 Software or Data Integrity Failures | Lock files, no CDN scripts, self-hosted fonts and decoders | **Implemented (P1)** |
 | A09 Security Logging and Alerting Failures | Serilog structured logs with redaction; request-log levels that reserve Error for server faults; AuditLog table with admin viewer | **Implemented (P1–P3)** |
 | A10 Mishandling of Exceptional Conditions | Global exception handler → ProblemDetails, no stack traces outside Development, fail-closed options validation | **Implemented (P1)** |
@@ -24,7 +24,7 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 ---
 
-## 2. Implemented controls (Phases 1–3)
+## 2. Implemented controls (Phases 1–4)
 
 ### 2.1 Access control: deny by default
 - **Fallback authorization policy** requires an authenticated user on every endpoint that does not call `.AllowAnonymous()` (`server/src/Spacecraft.Api/Security/AuthenticationSetup.cs`).
@@ -49,7 +49,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
-| `Cross-Origin-Resource-Policy` | `same-origin` (relaxed for `/media` in Phase 4 so the Android app can load signed images) |
+| `Cross-Origin-Resource-Policy` | `same-origin`; `cross-origin` on `/media` responses only, so the Android app (origin `https://localhost`) can load signed images |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` (non-Development) |
 | `Server` | removed |
 
@@ -182,20 +182,30 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Replaced files** are queued in a storage-deletion outbox and removed by a background worker (ADR-062).
 - **SPA static files** can't shadow server routes. Startup fails if the web build contains a top-level folder named like a reserved route. Angular's default `media/` font folder was silently hidden by `/media/{**key}`, so fonts now build to `static/` (ADR-067).
 
+### 2.15 Projects, rooms and photos (Phase 4)
+- **Ownership (A01).** Projects, rooms and photos carry `OwnerId`, and `AppDbContext` applies a named `Owner` query filter fed by `ICurrentUser` (ADR-070). Without a signed-in user the filter matches nothing. Opting out is explicit (`IgnoreQueryFilters`) and appears only in maintenance jobs and the "recently deleted" view (which drops only the `SoftDelete` filter). Another user's ids get **404, never 403**. Children are created only after loading the parent through the filtered set, so a foreign `projectId` or `roomId` is a 404. Reordering refuses any room id that isn't in the caller's project.
+- **IDOR matrix.** `OwnershipMatrixTests` discovers every route under `/projects`, `/rooms` and `/photos` and calls each one as a second user with the owner's ids and a body that passes validation (so the 404 comes from the ownership check, not a validation shortcut). It then compares a snapshot of the owner's rows, row versions, outbox entries and files. Anonymous calls must get 401. A new route without a known body fails the test.
+- **Quotas (A06).** 100 projects per user, 50 rooms per house, 60 photos per room. They're enforced inside a transaction holding an `sp_getapplock` on the parent, so parallel requests can't exceed them (ADR-072). The tests were run with the lock removed to prove they detect the race.
+- **Photo consent (POPIA).** Uploads need the current photo-notice version recorded (403 `photo_consent_required` otherwise, checked after ownership). Consent is an atomic update plus an audit entry. Both apps ask before any capture or upload and link to the privacy notice (ADR-078).
+- **Photo pipeline.** Same as §2.14: magic bytes, the 15 MB limit, an IHDR size check for PNG before decoding, explicit coder, re-encode to WebP with all metadata stripped, thumbnails, malware hook, rate limit. Keys are built from GUIDs only (ADR-071). Original filenames are kept for display only, sanitised (last path segment, NFC, controls, bidi overrides, reserved and unassigned characters removed, 100 characters) and never used in a path.
+- **Serving.** Photo URLs are signed for 5 minutes. Pages fetch fresh links when an image fails, at most every 30 seconds. The client accepts only `/media/...` or `https://` URLs from the API (`ProjectsApi.mediaUrl`).
+- **Erasure and retention.** Deleting a photo, room or account queues one prefix deletion. A deleted project is restorable for 30 days, then purged with its files. Daily jobs remove refresh tokens 30 days after expiry, null audit IP addresses after 12 months, and sweep unreferenced files older than 24 hours. The sweep has a safety stop, and a test fails if a new storage-key column isn't checked (ADR-074).
+- **Android.** `@capacitor/camera` adds no permissions (camera intent and Photo Picker; the merged manifest lists only `INTERNET`). Picked files are read only from local WebView URLs, and nothing is saved to the gallery (ADR-077). **Phase 8:** the production mobile CSP (`img-src`) must include the Azure Blob origin that serves SAS URLs.
+
 ---
 
 ## 3. Planned controls (by phase)
 
 | Phase | Control |
 |---|---|
-| P4 | Owner query filters and IDOR test matrix; room photo uploads through the §2.14 pipeline (camera, gallery, drag and drop); consent recording; orphaned-blob sweeper; POPIA privacy notice |
+| P5–P7 | Every new owned entity (`WallTexture`, `Design`) joins the `Owner` filter and the IDOR matrix's routes; geometry and scene JSON validated against versioned schemas |
 | P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review; signed release build; optional admin TOTP 2FA |
 
 ---
 
 ## 4. Malware scanning hook (production)
 
-Uploads pass through `IMalwareScanner.ScanAsync(stream)` before decoding (admin uploads since Phase 3; room photos from Phase 4). Development uses a no-op scanner. Two production options will be documented in PRODUCTION.md:
+Uploads pass through `IMalwareScanner.ScanAsync(stream)` before decoding (admin uploads since Phase 3, room photos since Phase 4). Development uses a no-op scanner. Two production options will be documented in PRODUCTION.md:
 
 1. **Defender for Storage on-upload scanning.** Raw uploads are staged to a private quarantine container. A scan-result event triggers processing, and only clean files are decoded.
 2. **Synchronous scanning** through an ICAP or AV service behind the same interface.
@@ -218,7 +228,11 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `SessionTests` | Refresh cookie flags, antiforgery and Origin checks on cookie refresh, channel binding, rotation, family revocation on reuse (and death of existing access tokens), hashed storage, expiry, logout |
 | `TokenValidationTests` | Tokens for unknown users, with a forged security stamp or with a foreign scope are refused |
 | `PasswordTests` | Resend and forgot answer the same for unknown addresses; tampered confirmation tokens refused; reset works once and ends every session; change needs the current password and signs out other sessions; forced change issues only a scoped token |
-| `AccountTests` | Profile, photo-consent version, sign-out everywhere, deletion with password erases everything, last-admin protection, deactivation revokes outstanding access tokens, authentication required |
+| `AccountTests` | Profile, photo-consent version (recorded atomically and audited), sign-out everywhere, deletion with password erases everything, parallel wrong passwords on deletion all counted (one lockout), last-admin protection, deactivation revokes outstanding access tokens, authentication required |
+| `OwnershipMatrixTests` | Every discovered project, room and photo route answers another user with 404 and changes nothing (rows, versions, outbox, files); anonymous callers get 401; another user's room id can't be reordered into your project; queries without a signed-in user see no rows |
+| `ProjectTests` | CRUD, search, filters and sort; `If-Match` (412 when stale); unsafe names refused; single-room rules; templates; reorder; soft delete, restore and the 30-day window; parallel creates can't exceed the project or room limits |
+| `PhotoTests` | Consent required; uploads re-encoded with EXIF and comments stripped and served by signed URL only; hostile filenames sanitised; SVG, MVG, decompression bomb, truncated and empty files refused, polyglot neutralised; oversized requests refused; wall tags validated against the room; delete through the outbox; parallel uploads can't exceed the limit; account deletion erases every photo file |
+| `MaintenanceJobTests` | Purge after 30 days (not 29); token cleanup; audit IP retention; orphan sweep keeps young and referenced files; safety stop deletes nothing; every storage-key column is checked; a job locked elsewhere is skipped |
 | `AdminSeedingAndRateLimitTests` | Admin seeded from configuration with forced change, idempotent, never promotes an existing account; login rate-limited per IP and per email across IPs |
 | `AdminAuthorizationMatrixTests` | Every discovered admin route refuses anonymous callers, ordinary users and the scoped password-change token; admin responses never cached |
 | `AdminUserTests` | Search, filters, sort and paging (wildcards literal, sort input never reaches SQL); detail never exposes secrets; deactivation blocks sign-in and kills sessions at once; self-actions refused and audited; last active admin protected; reset email single-use and sent only to the user; temporary password forces a change, ends sessions and is never echoed or stored, and must pass the policy; audit log filters |
@@ -230,5 +244,7 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `libs/shared/data-access` specs | In-memory access token, single-flight and cross-tab refresh, 401 retry once, guards, `safeReturnUrl` open-redirect cases |
 | E2E `auth.spec.ts` | Register → confirm (real email via Mailpit) → sign in → reload restores session → sign out; refresh cookie flags in a real browser; no web storage used; generic errors; reset flow; deletion; seeded admin forced change; WCAG 2.2 AA on auth pages |
 | E2E `admin.spec.ts` | Ordinary users never see or reach the console; deactivate blocks sign-in and activate restores it, both in the audit trail; temporary password forces a change; reset email via Mailpit; catalogue GLB and PNG uploads (a fake GLB refused), thumbnail served, retire; built-in templates read-only, parametric template created; WCAG 2.2 AA on admin pages; no sideways page scroll on a phone |
+| E2E `projects.spec.ts` | Create a house and room, consent before the first upload, upload and see the re-encoded image through a signed `/media` link, tag a wall (persists after reload), view, delete, soft delete and restore; another user gets "not found" for a foreign project and room; unsupported files refused before upload; WCAG 2.2 AA and no sideways scroll on dashboard, project and room pages |
+| `libs/projects/state` specs | Client pre-checks (type, extension fallback, size, room limit), at most three parallel uploads with progress, cancel aborts the request, consent-required handling and retry, media URL allow-list, optimistic reorder with rollback |
 | E2E `foundations.spec.ts` | No CSP violations or console errors in a real browser; nonce match; WCAG 2.2 AA (axe) |
 | ESLint probes | `bypassSecurityTrust*`, `localStorage` and boundary violations fail lint |

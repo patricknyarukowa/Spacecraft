@@ -12,7 +12,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 | Security controls and tests | [docs/SECURITY.md](docs/SECURITY.md) |
 | Asset licences | [ASSETS.md](ASSETS.md) |
 
-**Status:** Phase 3 (Admin console) complete: accounts and sessions (Phase 2) plus the admin console for users, the audit log, the furniture catalogue and room templates. Projects, rooms and photos arrive in Phase 4.
+**Status:** Phase 4 (Projects, rooms & photos) built and awaiting review. Accounts and sessions (Phase 2), the admin console (Phase 3), and now projects (single rooms or houses), rooms by floor, and room photos uploaded from the web (drag and drop) or the Android app (camera and gallery). Room modelling arrives in Phase 5.
 
 ---
 
@@ -72,6 +72,8 @@ npm ci
   - the audit log;
   - catalogue items: details, GLB model and thumbnail uploads, retire and restore;
   - room templates: the four built-ins are read-only (duplicate them to change them).
+- **Projects and photos:** after signing in, the dashboard (http://localhost:4200/app/projects) creates a single-room or house project. Open a room to add photos. The first upload asks you to accept the photo privacy notice, which is recorded once per account. Deleted projects stay under **Recently deleted** for 30 days.
+- **Daily maintenance jobs** (purge of deleted projects, token cleanup, audit IP retention, orphaned-file sweep) start 10 minutes after the API starts and then run every 24 hours. Set `Maintenance:IntervalMinutes` to `0` to turn them off, or to a few minutes to watch them in the logs.
 - **Uploaded files** go to `.data/storage` (git-ignored) in development. `dev-up.ps1` creates the media signing key in user-secrets. Set `Storage:Provider` to `Azure` to use Blob Storage (see `docs/SECURITY.md` §2.14).
 
 ## Everyday commands
@@ -105,6 +107,9 @@ npx playwright test -c apps/web-e2e/playwright.config.mts --project=desktop admi
 # Regenerate TypeScript API types after changing endpoints (commit the result)
 ./scripts/gen-api-types.ps1
 
+# Type-check spec files (Vitest strips types without checking them; CI runs this)
+node scripts/check-spec-types.mjs
+
 # Security checks run in CI
 ./scripts/check-vulnerable-packages.ps1
 npm audit --audit-level=high
@@ -121,19 +126,22 @@ npx nx run mobile:cap-open                          # open in Android Studio
 
 The emulator reaches the host API at `http://10.0.2.2:5180`. Plain HTTP is allowed only for that host and only in debug builds, and the API skips its HTTPS redirect in Development for this reason. Release builds are HTTPS-only.
 
+Room photos come from the system camera or the Android Photo Picker (`@capacitor/camera`). Neither needs an app permission, and nothing is saved to the gallery. In the browser preview, a file picker is shown instead.
+
 `npx nx serve mobile` previews the app in a browser at http://localhost:8100 against the dev API. Off-device the refresh token is kept in memory (never in web storage), so a reload signs you out. On a device it lives in the Android Keystore. Confirmation and reset links in emails open the web app.
 
 ## Repository layout
 
 ```
-apps/web              Angular web app (landing, auth, account, admin console; later: projects, planner)
+apps/web              Angular web app (landing, auth, account, projects and photos, admin console; later: planner)
 apps/web-e2e          Playwright E2E (production-like, API-hosted build)
 apps/mobile           Ionic + Capacitor Android app (android/ is the native project)
 libs/shared/ui        Design tokens, base styles, Ionic theme map, UI primitives (dialog, pagination, tables)
 libs/shared/models    Generated API types (do not edit by hand)
 libs/shared/util      Pure helpers (unit conversion); testing/ holds test-only helpers (dialog shim)
-libs/shared/data-access  API config, HTTP services, auth
+libs/shared/data-access  API config, HTTP services, auth, the paged-list store feature
 libs/admin/state      Admin API client and SignalStores, temporary passwords, room-shape helpers
+libs/projects/state   Projects, rooms and photos client, SignalStores and the photo upload queue (web and Android)
 server/               .NET 10 solution: Api, Application, Domain, Infrastructure + tests
 server/openapi        Generated OpenAPI document (committed)
 tools/openapi         Isolated, locked openapi-typescript toolchain
@@ -141,7 +149,7 @@ scripts/              PowerShell dev scripts and CI checks
 docs/                 Plan, decisions, security
 ```
 
-Later phases add `libs/projects/state` and `libs/planner/{engine,feature,floorplan}` (PLAN.md §3). Nx module-boundary rules for them are already enforced.
+Later phases add `libs/planner/{engine,feature,floorplan}` (PLAN.md §3). Nx module-boundary rules for them are already enforced.
 
 Every library has a private `package.json` declaring `sideEffects`, so unused barrel exports stay out of the initial bundle (ADR-068). Copy one when adding a library.
 

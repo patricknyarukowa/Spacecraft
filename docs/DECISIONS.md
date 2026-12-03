@@ -417,3 +417,69 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - E2E waits on explicit signals (`aria-busy`, headings, success messages) rather than `networkidle`, which the Playwright lint rules ban.
   - Serilog request logging uses `RequestLogLevel`. Error is reserved for exceptions and 5xx responses. Requests the client aborted log at Information.
 - **Consequences:** E2E runs need no ordering between spec files. Error-level log alerts mean a server fault.
+
+### ADR-070: Ownership as EF Core named query filters, fed by `ICurrentUser`
+- **Context:** CLAUDE.md section 6 needs every user-owned query filtered by owner on the server. One ownership check forgotten in a handler would be an IDOR.
+- **Decision:**
+  - Projects, rooms and photos carry `OwnerId`. `AppDbContext` adds a named `Owner` query filter (`OwnerId == CurrentUserId`) to each. `CurrentUserId` comes from a scoped `ICurrentUser`, which the API implements from the JWT `sub` claim.
+  - With no signed-in user (background jobs, design-time tools) the id is `Guid.Empty`, so filtered queries return nothing (deny by default). Jobs opt out explicitly with `IgnoreQueryFilters`.
+  - A second named filter, `SoftDelete`, hides deleted projects. Rooms and photos inherit it through their project. Only the "recently deleted" list turns it off, by name.
+  - Rooms and photos repeat `OwnerId` (denormalised, with no foreign key, because SQL Server allows one cascade path), so the filter needs no join.
+  - Another user's ids get 404, never 403, so their existence is never confirmed.
+- **Consequences:** Ownership can't be forgotten in a new query. `OwnershipMatrixTests` discovers every route under `/projects`, `/rooms` and `/photos` from the endpoint list and checks that another user gets 404 with no side effects, and that anonymous callers get 401. A new route without a test body fails the test.
+
+### ADR-071: Hierarchical photo storage keys, deleted by prefix
+- **Decision:** Photos are stored at `users/{owner}/projects/{project}/rooms/{room}/photos/{photo}/main.webp` (and `thumb.webp`). Deleting a photo, room, project or account queues one prefix deletion in the existing `StorageDeletion` outbox. The keys are built only from GUIDs (`StorageKeys`) and are never derived from user input.
+- **Consequences:** Erasure is one outbox row per object, whatever its size. The orphan sweep (ADR-074) catches files whose outbox row never existed, such as from a crash between storing and committing.
+
+### ADR-072: Quotas enforced with SQL Server application locks
+- **Context:** The Phase 3 lockout race (ADR-066) showed that count-then-insert checks fail under parallel requests.
+- **Decision:** 100 projects per user, 50 rooms per house, 1 room per single-room project and 60 photos per room. Each create runs in a transaction that takes `sp_getapplock` on the parent (`AppLocks`), recounts, then inserts. Photo uploads do the slow image work and storage writes first, and take the lock only for the final recount and insert. Over the limit, the stored files are deleted again and the API returns 409.
+- **Consequences:** Limits are exact. The parallel tests (3 or 5 requests racing for the last slot) failed with the lock removed (2 or 3 winners) and pass with it.
+
+### ADR-073: Single-room and house projects; soft delete with a 30-day restore
+- **Decision:**
+  - A single-room project is created with its room, from an optional template or the default 3 × 4 m rectangle. It can never have a second room. Switching a house with more rooms to single-room is refused (409).
+  - Deleting a project is soft. The dashboard offers Undo and a "Recently deleted" view, and `POST /projects/{id}/restore` works for 30 days, subject to the quota. Deleting a room or photo is permanent and immediate, behind a confirmation.
+- **Consequences:** A mistaken project delete is recoverable, and the data is still erased within 30 days (POPIA). Restoring after the window returns 404.
+
+### ADR-074: Daily maintenance jobs with a safety stop
+- **Decision:** A hosted `MaintenanceWorker` runs four jobs once a day, each under a session-owned application lock (`spacecraft:job:{name}`), so only one instance runs a job at a time:
+  - **SoftDeletePurge:** projects deleted more than 30 days ago get a prefix deletion queued and are hard-deleted, in batches of 50.
+  - **TokenCleanup:** refresh tokens that expired more than 30 days ago are deleted.
+  - **AuditRetention:** IP addresses on audit entries older than 12 months are set to null. The entries themselves are kept.
+  - **OrphanBlobSweep:** files under `users/`, `catalogue/` and `templates/` that are older than 24 hours and referenced by no row are deleted. The referenced columns are listed in `CheckedColumns`, and a test fails if a new `*Key` column is missing from that list. If more than 1,000 files, or more than half of 20 or more scanned, look orphaned, the job deletes nothing and logs an error, because that pattern points to a bug or a wrong database rather than real orphans.
+- **Consequences:** Retention promises in the privacy notice are enforced by code. `Maintenance:IntervalMinutes = 0` turns the worker off (tests, OpenAPI generation).
+
+### ADR-075: Shared failure counter for every password check
+- **Context:** While writing Phase 4, a test showed that account deletion counted wrong passwords with the old read-modify-write. Five parallel wrong guesses on `DELETE /account` left the account unlocked, which ADR-066 had fixed only for sign-in.
+- **Decision:** The atomic counting moved into `FailedPasswordCounter`, used by sign-in and account deletion (and any future password check).
+- **Consequences:** One implementation, one regression test per entry point. Photo consent is now an atomic `ExecuteUpdate` with an audit entry (`User.PhotoConsent.Grant`).
+
+### ADR-076: Frontend projects state shared by web and Android
+- **Decision:**
+  - A `projects-state` library (`type:state`, `scope:shared`) holds the typed client, three SignalStores (dashboard, project, room photos) and the upload queue.
+  - `withPagedList` and `toParams` moved from `admin-state` to `shared/data-access`, because two state libraries now need them and state libraries can't depend on each other.
+  - The upload queue pre-checks type (MIME type, or the extension when the browser reports none, which Android does for HEIC), size and the room's remaining slots. It sends at most three files at a time with progress, and supports cancel (which aborts the request) and retry. Files stay out of the store state.
+  - Pages fetch fresh signed URLs when an image fails to load, at most every 30 seconds.
+  - Route-driven loads run inside `untracked()`, because `load()` reads store signals. A component test caught the room page loading itself twice.
+  - `PlanPreview` moved from the admin area to `apps/web/src/app/shared`. Phase 5 moves the geometry helpers it uses from `admin-state` into the planner engine.
+- **Consequences:** Web and mobile behave the same, and the store tests cover both.
+
+### ADR-077: Android camera and gallery through `@capacitor/camera` 8.2.7
+- **Context:** Capacitor 9.0.0 was released on 2026-11-30, and `@capacitor/camera` 9 requires it. The app is on Capacitor 8.6.3.
+- **Decision:**
+  - Pin `@capacitor/camera` 8.2.7, the latest version that works with Capacitor 8. Upgrading the whole Capacitor platform to 9 is a separate change (a `chore:` commit with its own Android build and device check), not part of a feature phase.
+  - The plugin is used only in `PhotoCapture`. It calls `takePhoto` (the system camera intent) and `chooseFromGallery` (the Android Photo Picker), with nothing saved to the gallery and metadata not requested. Neither needs an Android permission: the merged manifest still lists only `INTERNET`.
+  - Picked files are read only through local WebView URLs (`_capacitor_file_`, `_capacitor_content_` or `blob:`).
+  - The backported Photo Picker module for older devices is not declared. Those devices fall back to the system document picker.
+- **Consequences:** iOS later means changing one file. The Capacitor 9 upgrade is tracked in PLAN.md.
+
+### ADR-078: Consent is asked before any capture or upload
+- **Decision:** Before the first photo, web shows a dialog and Android a sheet, both summarising the notice and linking to `/privacy#photos`. Agreeing records consent through `POST /account/photo-consent` with the current notice version (1). No photo is captured or sent before that. If the server still answers `photo_consent_required` (for example after a version bump), the queue marks those uploads and offers the notice, then retries them. On Android, the full notice opens in the system browser.
+- **Consequences:** Changing what the photo section of the privacy notice promises means bumping `UserRules.CurrentPhotoNoticeVersion` and `PHOTO_NOTICE_VERSION` together.
+
+### ADR-079: Spec files are type-checked in CI
+- **Context:** Vitest (through esbuild) strips TypeScript types without checking them. In Phase 4 a store test passed while its room fixture no longer matched the generated `RoomGeometry` type.
+- **Decision:** `scripts/check-spec-types.mjs` runs `tsc --noEmit` on every `tsconfig.spec.json`, and CI runs it after lint, test and build. Two spec configs (`shared-models`, `shared-util`) needed `module: preserve` to type-check their Vitest configs.
+- **Consequences:** Test fixtures drift with the API types no longer go unnoticed.

@@ -221,7 +221,7 @@ One file per request. The client uploads up to 3 in parallel with progress. Proc
    - `ResourceLimits` cap memory, area, width, height and time, and set disk to 0.
 6. **Normalise.** Auto-orient from EXIF, convert to sRGB, **strip all profiles and metadata** (EXIF, GPS, XMP, IPTC) and downscale the long edge to 4096 px.
 7. **Re-encode.** The main image is WebP q82 and the thumbnail is WebP q75 at 480 px long edge. Each output gets a SHA-256 hash.
-8. **Store** under a random key, `users/{ownerId}/photos/{photoId}/{main|thumb}.webp`. The user's filename is never part of a path. The original filename is sanitised (strip path and control characters, NFC, max 100 chars) and kept for display only.
+8. **Store** under a generated key, `users/{owner}/projects/{project}/rooms/{room}/photos/{photoId}/{main|thumb}.webp` (ADR-071). Deleting a photo, room, project or account is one prefix deletion. The user's filename is never part of a path. The original filename is sanitised (strip path and control characters, NFC, max 100 chars) and kept for display only.
 9. **Persist** the `Photo` row. Write a structured log (user id, detected type, byte size, dimensions, outcome). Rejections are logged with a reason code and no filename.
 
 **Serving.** `GET /photos/{id}` checks ownership through the query filter and returns metadata plus signed URLs with a 5-minute TTL. The `/media/{key}?exp=&sig=` endpoint is anonymous but checks an HMAC-SHA256 signature over (key, variant, exp) with a constant-time compare. It responds with `X-Content-Type-Options: nosniff`, `Content-Disposition: inline; filename*=UTF-8''…`, `Cache-Control: private, max-age=300` and the stored content type. In Azure the URL is a user-delegation SAS with read-only access, a 5-minute expiry and the response headers pinned.
@@ -256,10 +256,12 @@ These are `BackgroundService` instances with a `PeriodicTimer`. Each run takes a
 | Job | Interval | Work |
 |---|---|---|
 | `StorageDeletionWorker` | 1 min | Drain the `StorageDeletion` outbox (keys and prefixes) with retry and backoff. Guarantees erasure even if storage was down during account deletion. |
-| `OrphanBlobSweeper` | daily | Find blobs with no DB row that are older than 24 h, and delete them. |
-| `SoftDeletePurger` | daily | Hard-delete projects that were soft-deleted more than 30 days ago, and enqueue their blobs. |
-| `TokenCleanup` | daily | Remove refresh tokens that expired or were revoked more than 30 days ago. |
+| `OrphanBlobSweep` | daily | Delete files under `users/`, `catalogue/` and `templates/` that no row references and that are older than 24 h. Stops without deleting if more than 1,000 files (or more than half of 20+) look orphaned (ADR-074). |
+| `SoftDeletePurge` | daily | Hard-delete projects that were soft-deleted more than 30 days ago, and enqueue their files (batches of 50). |
+| `TokenCleanup` | daily | Remove refresh tokens that expired more than 30 days ago (a revoked token expires within 30 days of issue). |
 | `AuditRetention` | daily | Null the IP addresses on audit rows older than 12 months (POPIA minimisation). |
+
+As built in Phase 4, the four daily jobs run in one `MaintenanceWorker` (first run 10 minutes after start-up, then every 24 h; `Maintenance:IntervalMinutes = 0` disables it). Each job holds a session-owned application lock named `spacecraft:job:{name}` while it runs.
 
 **Account deletion** (`DELETE /account`) requires the current password. In one transaction it deletes the user and cascades to all owned data, writes an audit entry (actor id only), revokes tokens and enqueues `users/{id}/` for prefix deletion. It returns 202.
 
@@ -357,7 +359,7 @@ erDiagram
     string Name
     string Type "Room|House"
     string Description
-    string PreferencesJson "recent colours etc."
+    string PreferencesJson "recent colours etc. (Phase 6)"
     datetimeoffset CreatedAt
     datetimeoffset UpdatedAt
     datetimeoffset DeletedAt "soft delete"
@@ -591,17 +593,18 @@ Conventions:
 | `POST /account/logout-everywhere` | User | Revokes all families. |
 | `DELETE /account` | User, RL | `{password}` → 202. Full erasure (§4.7). |
 | **Projects** | | |
-| `GET /projects` | User | `search`, `type`, `sort`, `page`, `pageSize` |
-| `POST /projects` | User | |
-| `GET / PUT / DELETE /projects/{id}` | Owner | DELETE is soft. |
-| `PUT /projects/{id}/preferences` | Owner | Recent colours (max 16). |
+| `GET /projects` | User | `search`, `type`, `sort`, `deleted`, `page`, `pageSize`. `deleted=true` lists projects deleted within the 30-day restore window. |
+| `POST /projects` | User | `{name, type, description, templateId}`. A single-room project is created with its room. 100 per user. |
+| `GET / PUT / DELETE /projects/{id}` | Owner | PUT honours `If-Match` (412 when stale). DELETE is soft. |
+| `POST /projects/{id}/restore` | Owner | Within 30 days of deletion, subject to the quota (ADR-073). |
+| `PUT /projects/{id}/preferences` | Owner | Recent colours (max 16). Moved to Phase 6, where they're used. |
 | **Rooms** | | |
-| `GET /projects/{projectId}/rooms` · `POST …` | Owner | POST takes an optional `templateId`, otherwise a 3×4 m rectangle. |
-| `PUT /projects/{projectId}/rooms/order` | Owner | |
+| `GET /projects/{projectId}/rooms` · `POST …` | Owner | POST takes an optional `templateId` (active templates only), otherwise a 3×4 m rectangle. 50 per house, 1 per single-room project. |
+| `PUT /projects/{projectId}/rooms/order` | Owner | `{roomIds}`: every room of the project exactly once. |
 | `GET / PATCH / DELETE /rooms/{id}` | Owner | PATCH: name, floor level. |
 | `PUT /rooms/{id}/geometry` | Owner | `If-Match` required. Goes through `IRoomReconstructionProvider`. |
 | **Photos** | | |
-| `GET /rooms/{roomId}/photos` · `POST …` | Owner, RL | Multipart, single file, consent required. |
+| `GET /rooms/{roomId}/photos` · `POST …` | Owner, RL | Multipart, single file, consent required (403 `photo_consent_required`). 60 per room. |
 | `GET / PATCH / DELETE /photos/{id}` | Owner | PATCH: `wallTag`. GET returns signed URLs. |
 | `POST /photos/{id}/wall-textures` | Owner, RL | `{wallId, corners[4]}` → `WallTexture`. |
 | `GET /rooms/{roomId}/wall-textures` · `DELETE /wall-textures/{id}` | Owner | |
@@ -863,7 +866,7 @@ flowchart TB
 | | TypeScript | **6.0.3** | Angular 22 requires `>=6.0 <6.1`. TS 7.0.2 is incompatible (ADR-004). |
 | | Nx (+ @nx/angular, @nx/playwright, @nx/eslint) | **24.1.0** | Supports Angular `<23` |
 | | Ionic (`@ionic/angular`) / ionicons | **9.0.14** / **8.1.1** | |
-| | Capacitor core / cli / android | **8.3.7** | 9.0.0 released today. Plugins not yet aligned (ADR-005). |
+| | Capacitor core / cli / android | **8.6.3** | 9.0.0 released 2026-11-30. The upgrade is a separate chore (ADR-005, ADR-077). |
 | | @capacitor/camera · filesystem · app · keyboard · status-bar · splash-screen | 8.2.7 · 8.1.6 · 8.1.2 · 8.0.6 · 8.0.4 · 8.0.2 | |
 | | @aparajita/capacitor-secure-storage | **8.0.1** | Keystore-backed |
 | | three / @types/three | **0.187.0** | |
@@ -922,7 +925,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Web auth and account screens; mobile auth and account screens (Ionic) with Keystore storage.
   - [x] Tests: 169 server (Domain 100%, Application 98.6% coverage), 52 data-access, 13 UI, 24 web, 19 mobile, 30 Playwright E2E against real SQL Server, Mailpit and HIBP.
   - [ ] Gap: no emulator or device on the dev machine, so the Keystore adapter and the zoneless Ionic app are verified in unit tests, a browser preview against the real API, and a successful `assembleDebug`, but not on Android itself.
-- [x] **Phase 3: Admin console.** (awaiting approval)
+- [x] **Phase 3: Admin console.** (approved 2026-12-03)
   - [x] Domain: `RoomGeometry` v1 with validation and normalisation, parametric `RoomShapes`, catalogue items and room templates (four built-ins seeded read-only), storage keys and the deletion outbox entity.
   - [x] Admin API: users (search, filter, sort, page; deactivate and activate with self-protection and a serializable last-admin check; reset email; temporary password with forced change), audit log with filters, catalogue and template CRUD with `If-Match` concurrency, retire and restore, uploads. Rate limits for uploads and admin password actions.
   - [x] Files: hardened Magick.NET image pipeline (ADR-010), `GlbInspector`, `IMalwareScanner` hook, `IFileStorage` (local + Azure Blob with user-delegation SAS), `/media` endpoint with HMAC-signed private URLs, deletion outbox worker (ADR-062, ADR-063, ADR-064).
@@ -930,7 +933,16 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Fixes found by the Phase 3 E2E run: lost-update race in sign-in bookkeeping and lockout counting (overlapping sign-ins returned 500; parallel wrong guesses escaped lockout; ADR-066), fonts hidden by `/media` (ADR-067), a reset-email crash in the users table, phone overflow on table pages.
   - [x] Tests: 356 server (Domain 94.3%, Application 95.9% coverage; including Azurite storage tests and a route-discovered vertical-escalation matrix), 52 data-access, 32 util, 20 UI, 25 admin-state, 43 web, 19 mobile, 45 Playwright E2E (two consecutive green runs).
   - [ ] Gap: the admin console is web-only, as planned (ADR-024). The 3D template preview waits for the Phase 6 engine (ADR-061).
-- [ ] **Phase 4: Projects, rooms & photos.** CRUD with ownership filters, soft delete, room photos through the Phase 3 upload pipeline (consent, private keys, signed URLs, thumbnails), web drag-and-drop upload, mobile camera and gallery, gallery with wall tagging, orphan sweeper and the remaining jobs. IDOR test matrix.
+- [ ] **Phase 4: Projects, rooms & photos.** (built; awaiting approval)
+  - [x] Domain and API: projects (single room or house), rooms by floor with ordering and templates, photos with wall tags. Ownership as EF Core named query filters (ADR-070), soft delete with a 30-day restore (ADR-073), quotas held exact by application locks (ADR-072), hierarchical storage keys deleted by prefix (ADR-071).
+  - [x] Photos through the Phase 3 pipeline: consent gate, magic bytes, size and dimension checks (oversized PNG headers now report "too large"), re-encode with metadata stripped, thumbnails, signed URLs.
+  - [x] Jobs: soft-delete purge, token cleanup, audit IP retention and the orphan sweep with a safety stop (ADR-074).
+  - [x] Fix found while testing: account deletion counted wrong passwords with a racy read-modify-write. Now one shared atomic counter (ADR-075). Photo consent is atomic and audited.
+  - [x] Web: dashboard (search, type filter, sort, recently deleted with undo and restore), new-project dialog, project page (rooms by floor, add, rename, reorder, delete), room page (drag-and-drop and file picker, upload queue with progress, cancel and retry, gallery, wall tags, viewer, delete), consent dialog, privacy notice photo and retention sections.
+  - [x] Android: project list, project and room pages, camera and gallery through `@capacitor/camera` 8.2.7 with no extra permissions (ADR-077), consent sheet.
+  - [x] Shared `projects-state` library (ADR-076).
+  - [x] Tests: route-discovered IDOR matrix (another user gets 404 with no side effects, anonymous callers get 401, queries without a user see no rows), quota races proven to fail without the lock, hostile-file theory, maintenance jobs, domain and validator tests. Store, web and mobile component tests. Playwright flows. Totals: 445 server (Domain 95.3%, Application 96.6% coverage), 52 data-access, 32 util, 20 UI, 25 admin-state, 20 projects-state, 56 web, 28 mobile, 53 Playwright E2E (two consecutive green runs).
+  - [ ] Gaps: HEIC decoding has no automated test: Magick.NET reads HEIC but can't write it (no HEVC encoder), so tests can't generate a fixture. A small, openly licensed sample file is a Phase 8 item (it needs a licence entry in ASSETS.md). Capacitor 9 upgrade pending (ADR-077).
 - [ ] **Phase 5: Room modelling.** RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.
 - [ ] **Phase 6: Planner.** Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
 - [ ] **Phase 7: Designs & export.** Multiple designs, duplicate, rename, delete, compare (side-by-side and toggle), PNG export (web download, mobile share), design thumbnails, house overview by floor.
