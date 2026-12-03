@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 1 (Foundations), awaiting approval.** Written 2026-11-30, updated 2026-12-02. Plan approved 2026-12-01.
+> Status: **Phase 6 (Planner), in progress.** Written 2026-11-30, updated 2026-12-03. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -949,7 +949,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Shared `projects-state` library (ADR-076).
   - [x] Tests: route-discovered IDOR matrix (another user gets 404 with no side effects, anonymous callers get 401, queries without a user see no rows), quota races proven to fail without the lock, hostile-file theory, maintenance jobs, domain and validator tests. Store, web and mobile component tests. Playwright flows. Totals: 445 server (Domain 95.3%, Application 96.6% coverage), 52 data-access, 32 util, 20 UI, 25 admin-state, 20 projects-state, 56 web, 28 mobile, 53 Playwright E2E (two consecutive green runs).
   - [ ] Gaps: HEIC decoding has no automated test: Magick.NET reads HEIC but can't write it (no HEVC encoder), so tests can't generate a fixture. A small, openly licensed sample file is a Phase 8 item (it needs a licence entry in ASSETS.md). Capacitor 9 upgrade pending (ADR-077).
-- [x] **Phase 5: Room modelling.** RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.
+- [x] **Phase 5: Room modelling.** (approved 2026-12-03) RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.
   - [x] One geometry rule set in C# and TS, checked against `fixtures/room-geometry/cases.json`. Passage openings. Fix found while testing: normalising a clockwise outline renumbered the walls, so the stored document failed validation when loaded again; both suites now re-validate normalised output (ADR-080).
   - [x] `PUT /rooms/{id}/geometry` with required `If-Match` (428/412) through `RoomReconstruction` and the manual provider; removed walls clear tags and textures (ADR-081). Wall textures: create (rectified, one per wall), list, delete (ADR-082).
   - [x] `planner-engine`, `planner-three` (dynamic only) and `planner-floorplan` libraries (ADR-083). Editor: draw, drag, snap, zoom, keyboard control, typed metric/imperial lengths, openings, ceiling height, templates, undo/redo, conflict handling, unsaved-changes guard (ADR-084). Photo panel with click-to-tag, texture picker, lazy 3D view. Web and Android routes.
