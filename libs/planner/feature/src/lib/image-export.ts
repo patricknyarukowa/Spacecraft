@@ -124,7 +124,10 @@ export function standaloneSvg(svg: SVGSVGElement, width: number, height: number)
   return new XMLSerializer().serializeToString(clone);
 }
 
-/** Draws an on-screen SVG into a PNG at `scale` times its size, on the given background colour. */
+/**
+ * Draws an on-screen SVG into a PNG at `scale` times its size, on the given background colour. The SVG is read
+ * synchronously, during the call (callers rely on this to change it for the export and restore it straight after).
+ */
 export async function rasteriseSvg(svg: SVGSVGElement, scale: number, background: string): Promise<Blob> {
   const rect = svg.getBoundingClientRect();
   const width = Math.max(1, Math.round(rect.width));

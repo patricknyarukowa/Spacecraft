@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   computed,
@@ -333,10 +334,27 @@ export class DesignPlanView {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The plan as on screen, as a PNG at `scale` times its size, on the view's background. */
+  /**
+   * The plan as a PNG: the design, not the editor, so without the selection, its clearances and handle, or warning
+   * outlines. They are dropped for one synchronous render while {@link rasteriseSvg} serialises the SVG (it does so
+   * before its first await), then restored in the same task, so the screen never shows the difference.
+   */
   exportImage(scale = 2): Promise<Blob> {
     const background = getComputedStyle(this.host.nativeElement).backgroundColor || '#ffffff';
-    return rasteriseSvg(this.svg().nativeElement, scale, background);
+    this.picture.set(true);
+    this.changes.detectChanges();
+    try {
+      return rasteriseSvg(this.svg().nativeElement, scale, background);
+    } finally {
+      this.picture.set(false);
+      this.changes.detectChanges();
+    }
   }
+  private readonly changes = inject(ChangeDetectorRef);
+  /** Drawing for an export: no editing marks. */
+  private readonly picture = signal(false);
+  private readonly shownSelectedId = computed(() => (this.picture() ? null : this.selectedId()));
+  private readonly shownWarnedIds = computed(() => (this.picture() ? new Set<string>() : this.warnedIds()));
   private gesture: Gesture | null = null;
   /** Items keep their place while dragged; re-render only follows the scene input. */
   protected readonly dragging = signal(false);
@@ -436,8 +454,8 @@ export class DesignPlanView {
 
   protected readonly items = computed<ItemView[]>(() => {
     const catalogue = this.catalogue();
-    const selected = this.selectedId();
-    const warned = this.warnedIds();
+    const selected = this.shownSelectedId();
+    const warned = this.shownWarnedIds();
     const rank = (i: SceneItem) =>
       i.position.elevationMm > 0 ? 2 : i.dimensionsMm.h <= FLOOR_COVERING_MAX_HEIGHT_MM ? 0 : 1;
     return [...this.scene().items]
@@ -454,7 +472,7 @@ export class DesignPlanView {
   });
 
   protected readonly selection = computed(() => {
-    const id = this.selectedId();
+    const id = this.shownSelectedId();
     const item = id ? this.scene().items.find((i) => i.id === id) : undefined;
     if (!item) return null;
     const clear = wallClearances(item, this.geometry());

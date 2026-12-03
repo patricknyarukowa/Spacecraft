@@ -18,6 +18,7 @@ import { DesignPlanner } from './design-planner';
 import { AUTOSAVE_DELAY_MS, DesignPlannerStore } from './design-planner.store';
 import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
 import { FinishesPanel } from './finishes-panel';
+import * as imageExport from './image-export';
 import { downloadImage } from './image-export';
 import { ItemInspector } from './item-inspector';
 import { unsavedDesignGuard } from './unsaved-design.guard';
@@ -606,6 +607,30 @@ describe('DesignPlanView', () => {
     await fixture.whenStable();
     expect(el.querySelectorAll('.clearance').length).toBe(4);
     expect(el.querySelector('.handle')).not.toBeNull();
+  });
+
+  it('exports the design without the selection, its clearances and handle, or warnings', async () => {
+    const fixture = TestBed.createComponent(DesignPlanView);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('geometry', geometry());
+    fixture.componentRef.setInput('scene', { ...emptyScene(), items: [placed('a', SOFA, 2000, 1000)] });
+    fixture.componentRef.setInput('catalogue', new Map([[SOFA.id, SOFA]]));
+    fixture.componentRef.setInput('selectedId', 'a');
+    fixture.componentRef.setInput('warnedIds', new Set(['a']));
+    await fixture.whenStable();
+    const marks = () => el.querySelectorAll('.clearance, .handle, .item--selected, .item--warned').length;
+    expect(marks()).toBeGreaterThan(0);
+
+    let atExport = -1;
+    const rasterise = vi.spyOn(imageExport, 'rasteriseSvg').mockImplementation(async () => {
+      atExport = marks();
+      return new Blob(['png'], { type: 'image/png' });
+    });
+    await fixture.componentInstance.exportImage(2);
+
+    expect(rasterise).toHaveBeenCalledOnce();
+    expect(atExport).toBe(0);
+    expect(marks()).toBeGreaterThan(0);
   });
 });
 
