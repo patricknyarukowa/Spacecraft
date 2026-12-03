@@ -1,0 +1,5 @@
+{
+  "name": "@spacecraft/projects-state",
+  "private": true,
+  "sideEffects": false
+}

@@ -1,0 +1,10 @@
+{
+  "name": "projects-state",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/projects/state/src",
+  "prefix": "sc",
+  "projectType": "library",
+  "tags": ["type:state", "scope:shared"],
+  "// targets": "to see all targets run: nx show project projects-state --web",
+  "targets": {}
+}

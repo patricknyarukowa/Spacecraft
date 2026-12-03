@@ -1,0 +1,195 @@
+import { HttpClient, HttpEventType, HttpHeaders, type HttpEvent } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { API_CONFIG, ApiError, apiUrl, toParams } from '@spacecraft/shared/data-access';
+import type {
+  CreateProjectRequest,
+  CreateRoomRequest,
+  PagedResponseOfProjectResponse,
+  PhotoResponse,
+  ProjectResponse,
+  ProjectType,
+  RoomResponse,
+  RoomTemplateResponse,
+  UpdateProjectRequest,
+  UpdateRoomRequest,
+} from '@spacecraft/shared/models';
+import { Observable, filter, firstValueFrom, map } from 'rxjs';
+
+/** Sortable project columns; a leading '-' sorts descending (the server allow-lists the names). */
+export type ProjectSort = 'name' | 'createdAt' | 'updatedAt';
+
+export interface ProjectQuery {
+  readonly search?: string | null;
+  readonly type?: ProjectType | null;
+  readonly sort?: `${'' | '-'}${ProjectSort}` | null;
+  /** `true` lists projects deleted within the restore window (the "recently deleted" view). */
+  readonly deleted?: boolean | null;
+  readonly page?: number | null;
+  readonly pageSize?: number | null;
+}
+
+/** Progress of one upload: `progress` is 0..1 while sending; `photo` arrives when the server has processed it. */
+export type UploadEvent =
+  | { readonly kind: 'progress'; readonly progress: number }
+  | { readonly kind: 'done'; readonly photo: PhotoResponse };
+
+/**
+ * Typed client for projects, rooms and photos. Every call carries the access token through the auth interceptor;
+ * the server enforces ownership (404 for anything that isn't yours), so this client is not a security boundary.
+ * Failures become {@link ApiError}.
+ */
+@Injectable({ providedIn: 'root' })
+export class ProjectsApi {
+  private readonly http = inject(HttpClient);
+  private readonly config = inject(API_CONFIG);
+
+  // ---- Projects
+  listProjects(query: ProjectQuery): Promise<PagedResponseOfProjectResponse> {
+    return this.call(
+      this.http.get<PagedResponseOfProjectResponse>(this.url('/projects'), { params: toParams(query) }),
+    );
+  }
+
+  getProject(id: string): Promise<ProjectResponse> {
+    return this.call(this.http.get<ProjectResponse>(this.url(`/projects/${enc(id)}`)));
+  }
+
+  createProject(request: CreateProjectRequest): Promise<ProjectResponse> {
+    return this.call(this.http.post<ProjectResponse>(this.url('/projects'), request));
+  }
+
+  /** `version` is the last-seen version: a stale one fails with 412 instead of overwriting newer edits. */
+  updateProject(id: string, request: UpdateProjectRequest, version: string): Promise<ProjectResponse> {
+    return this.call(
+      this.http.put<ProjectResponse>(this.url(`/projects/${enc(id)}`), request, { headers: ifMatch(version) }),
+    );
+  }
+
+  /** Soft delete: the project can be restored for 30 days. */
+  deleteProject(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/projects/${enc(id)}`)));
+  }
+
+  restoreProject(id: string): Promise<ProjectResponse> {
+    return this.call(this.http.post<ProjectResponse>(this.url(`/projects/${enc(id)}/restore`), null));
+  }
+
+  // ---- Rooms
+  listRooms(projectId: string): Promise<RoomResponse[]> {
+    return this.call(this.http.get<RoomResponse[]>(this.url(`/projects/${enc(projectId)}/rooms`)));
+  }
+
+  getRoom(id: string): Promise<RoomResponse> {
+    return this.call(this.http.get<RoomResponse>(this.url(`/rooms/${enc(id)}`)));
+  }
+
+  createRoom(projectId: string, request: CreateRoomRequest): Promise<RoomResponse> {
+    return this.call(this.http.post<RoomResponse>(this.url(`/projects/${enc(projectId)}/rooms`), request));
+  }
+
+  updateRoom(id: string, request: UpdateRoomRequest): Promise<RoomResponse> {
+    return this.call(this.http.patch<RoomResponse>(this.url(`/rooms/${enc(id)}`), request));
+  }
+
+  /** Permanent: the room's photos are queued for deletion. */
+  deleteRoom(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/rooms/${enc(id)}`)));
+  }
+
+  reorderRooms(projectId: string, roomIds: readonly string[]): Promise<RoomResponse[]> {
+    return this.call(
+      this.http.put<RoomResponse[]>(this.url(`/projects/${enc(projectId)}/rooms/order`), { roomIds }),
+    );
+  }
+
+  /** Active room templates (built-in and admin-made) to start a room from. */
+  listTemplates(): Promise<RoomTemplateResponse[]> {
+    return this.call(this.http.get<RoomTemplateResponse[]>(this.url('/room-templates')));
+  }
+
+  // ---- Photos
+  listPhotos(roomId: string): Promise<PhotoResponse[]> {
+    return this.call(this.http.get<PhotoResponse[]>(this.url(`/rooms/${enc(roomId)}/photos`)));
+  }
+
+  getPhoto(id: string): Promise<PhotoResponse> {
+    return this.call(this.http.get<PhotoResponse>(this.url(`/photos/${enc(id)}`)));
+  }
+
+  /** `wallTag` is a wall id from the room's geometry, or null to clear the tag. */
+  tagPhoto(id: string, wallTag: string | null): Promise<PhotoResponse> {
+    return this.call(this.http.patch<PhotoResponse>(this.url(`/photos/${enc(id)}`), { wallTag }));
+  }
+
+  deletePhoto(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/photos/${enc(id)}`)));
+  }
+
+  /**
+   * Uploads one photo with progress. Unsubscribing aborts the request. Errors are {@link ApiError}s; the
+   * server re-encodes the image and strips its metadata, so the stored photo is not the file that was sent.
+   */
+  uploadPhoto(roomId: string, file: Blob, fileName: string): Observable<UploadEvent> {
+    const form = new FormData();
+    form.append('file', file, fileName);
+    return new Observable<UploadEvent>((subscriber) => {
+      const subscription = this.http
+        .post<PhotoResponse>(this.url(`/rooms/${enc(roomId)}/photos`), form, {
+          reportProgress: true,
+          observe: 'events',
+        })
+        .pipe(
+          map((event: HttpEvent<PhotoResponse>): UploadEvent | null => {
+            if (event.type === HttpEventType.UploadProgress) {
+              return { kind: 'progress', progress: event.total ? event.loaded / event.total : 0 };
+            }
+            if (event.type === HttpEventType.Response && event.body) {
+              return { kind: 'done', photo: event.body };
+            }
+            return null;
+          }),
+          filter((event): event is UploadEvent => event !== null),
+        )
+        .subscribe({
+          next: (event) => subscriber.next(event),
+          error: (error: unknown) => subscriber.error(ApiError.from(error)),
+          complete: () => subscriber.complete(),
+        });
+      return () => subscription.unsubscribe();
+    });
+  }
+
+  /**
+   * Media URLs are server-relative on local storage (`/media/...?exp=&sig=`) and absolute HTTPS SAS URLs on
+   * Azure. The Android app needs the API origin in front of relative ones. Anything else is refused.
+   */
+  mediaUrl(path: string | null | undefined): string | null {
+    if (!path) {
+      return null;
+    }
+    if (path.startsWith('/media/')) {
+      return apiUrl(this.config, path as `/${string}`);
+    }
+    return path.startsWith('https://') ? path : null;
+  }
+
+  private url(path: `/${string}`): string {
+    return apiUrl(this.config, `/api/v1${path}`);
+  }
+
+  private async call<T>(request: Observable<T>): Promise<T> {
+    try {
+      return await firstValueFrom(request, { defaultValue: undefined as T });
+    } catch (error) {
+      throw ApiError.from(error);
+    }
+  }
+}
+
+function enc(id: string): string {
+  return encodeURIComponent(id);
+}
+
+function ifMatch(version: string): HttpHeaders {
+  return new HttpHeaders({ 'If-Match': `"${version}"` });
+}
