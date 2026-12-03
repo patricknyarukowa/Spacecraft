@@ -2,16 +2,23 @@ import { HttpClient, HttpEventType, HttpHeaders, type HttpEvent } from '@angular
 import { Injectable, inject } from '@angular/core';
 import { API_CONFIG, ApiError, apiUrl, toParams } from '@spacecraft/shared/data-access';
 import type {
+  CatalogueCategory,
+  CatalogueItemResponse,
   CreateProjectRequest,
   CreateRoomRequest,
   CreateWallTextureRequest,
+  DesignResponse,
+  DesignSummary,
+  PagedResponseOfCatalogueItemResponse,
   PagedResponseOfProjectResponse,
   PhotoResponse,
   ProjectResponse,
   ProjectType,
+  RecentColoursResponse,
   RoomGeometry,
   RoomResponse,
   RoomTemplateResponse,
+  SceneDocument,
   UpdateProjectRequest,
   UpdateRoomRequest,
   WallTextureResponse,
@@ -31,13 +38,22 @@ export interface ProjectQuery {
   readonly pageSize?: number | null;
 }
 
+export interface CatalogueQuery {
+  readonly category?: CatalogueCategory | null;
+  readonly search?: string | null;
+  readonly maxWidthMm?: number | null;
+  readonly maxDepthMm?: number | null;
+  readonly page?: number | null;
+  readonly pageSize?: number | null;
+}
+
 /** Progress of one upload: `progress` is 0..1 while sending; `photo` arrives when the server has processed it. */
 export type UploadEvent =
   | { readonly kind: 'progress'; readonly progress: number }
   | { readonly kind: 'done'; readonly photo: PhotoResponse };
 
 /**
- * Typed client for projects, rooms and photos. Every call carries the access token through the auth interceptor;
+ * Typed client for projects, rooms, photos, designs and the furniture catalogue. Every call carries the access token through the auth interceptor;
  * the server enforces ownership (404 for anything that isn't yours), so this client is not a security boundary.
  * Failures become {@link ApiError}.
  */
@@ -156,6 +172,55 @@ export class ProjectsApi {
 
   deleteWallTexture(id: string): Promise<void> {
     return this.call(this.http.delete<void>(this.url(`/wall-textures/${enc(id)}`)));
+  }
+
+  // ---- Designs (Phase 6)
+  listDesigns(roomId: string): Promise<DesignSummary[]> {
+    return this.call(this.http.get<DesignSummary[]>(this.url(`/rooms/${enc(roomId)}/designs`)));
+  }
+
+  /** The design, its scene and every catalogue item the scene places (retired ones included). */
+  getDesign(id: string): Promise<DesignResponse> {
+    return this.call(this.http.get<DesignResponse>(this.url(`/designs/${enc(id)}`)));
+  }
+
+  /** Replaces the scene. `version` is required: a stale one fails with 412 (saved on another device). */
+  saveScene(id: string, scene: SceneDocument, version: string): Promise<DesignResponse> {
+    return this.call(
+      this.http.put<DesignResponse>(this.url(`/designs/${enc(id)}/scene`), scene, {
+        headers: ifMatch(version),
+      }),
+    );
+  }
+
+  /** The project's recently used paint colours, most recent first (at most 16). */
+  async saveRecentColours(projectId: string, colours: readonly string[]): Promise<string[]> {
+    const response = await this.call(
+      this.http.put<RecentColoursResponse>(this.url(`/projects/${enc(projectId)}/recent-colours`), {
+        colours: [...colours],
+      }),
+    );
+    return response.colours;
+  }
+
+  // ---- Furniture catalogue (active items only)
+  listCatalogue(query: CatalogueQuery = {}): Promise<PagedResponseOfCatalogueItemResponse> {
+    return this.call(
+      this.http.get<PagedResponseOfCatalogueItemResponse>(this.url('/catalogue/items'), {
+        params: toParams(query),
+      }),
+    );
+  }
+
+  /** Every active item, page by page (the server caps a page at 100). */
+  async listWholeCatalogue(): Promise<CatalogueItemResponse[]> {
+    const items: CatalogueItemResponse[] = [];
+    for (let page = 1; page <= 20; page++) {
+      const result = await this.listCatalogue({ page, pageSize: 100 });
+      items.push(...result.items);
+      if (items.length >= result.totalCount || result.items.length === 0) break;
+    }
+    return items;
   }
 
   /**
