@@ -61,7 +61,9 @@ export class ProjectsApi {
   /** `version` is the last-seen version: a stale one fails with 412 instead of overwriting newer edits. */
   updateProject(id: string, request: UpdateProjectRequest, version: string): Promise<ProjectResponse> {
     return this.call(
-      this.http.put<ProjectResponse>(this.url(`/projects/${enc(id)}`), request, { headers: ifMatch(version) }),
+      this.http.put<ProjectResponse>(this.url(`/projects/${enc(id)}`), request, {
+        headers: ifMatch(version),
+      }),
     );
   }
 

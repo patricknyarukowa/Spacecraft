@@ -91,7 +91,9 @@ const REFRESH_COOLDOWN_MS = 30_000;
         <header class="page-intro">
           <p class="eyebrow">{{ floor() }}</p>
           <h1>{{ room.name }}</h1>
-          <p class="muted">Photograph each wall and corner. {{ store.photos().length }} of {{ maxPhotos }} photos.</p>
+          <p class="muted">
+            Photograph each wall and corner. {{ store.photos().length }} of {{ maxPhotos }} photos.
+          </p>
         </header>
 
         @if (store.error() || problem(); as error) {
@@ -137,19 +139,34 @@ const REFRESH_COOLDOWN_MS = 30_000;
                   <h3>{{ upload.name }}</h3>
                   <p [class.danger]="upload.status === 'failed'">{{ status(upload) }}</p>
                   @if (upload.status === 'uploading' || upload.status === 'queued') {
-                    <ion-progress-bar [value]="upload.progress" [attr.aria-label]="'Uploading ' + upload.name" />
+                    <ion-progress-bar
+                      [value]="upload.progress"
+                      [attr.aria-label]="'Uploading ' + upload.name"
+                    />
                   }
                 </ion-label>
                 @if (upload.status === 'failed' && store.canRetry(upload.id) && !upload.code) {
-                  <ion-button slot="end" fill="clear" [attr.aria-label]="'Retry ' + upload.name" (click)="store.retry(upload.id)">
+                  <ion-button
+                    slot="end"
+                    fill="clear"
+                    [attr.aria-label]="'Retry ' + upload.name"
+                    (click)="store.retry(upload.id)"
+                  >
                     <ion-icon slot="icon-only" name="refresh" aria-hidden="true" />
                   </ion-button>
                 }
                 <ion-button
                   slot="end"
                   fill="clear"
-                  [attr.aria-label]="(upload.status === 'uploading' || upload.status === 'queued' ? 'Cancel ' : 'Dismiss ') + upload.name"
-                  (click)="upload.status === 'uploading' || upload.status === 'queued' ? store.cancel(upload.id) : store.dismiss(upload.id)"
+                  [attr.aria-label]="
+                    (upload.status === 'uploading' || upload.status === 'queued' ? 'Cancel ' : 'Dismiss ') +
+                    upload.name
+                  "
+                  (click)="
+                    upload.status === 'uploading' || upload.status === 'queued'
+                      ? store.cancel(upload.id)
+                      : store.dismiss(upload.id)
+                  "
                 >
                   <ion-icon slot="icon-only" name="close" aria-hidden="true" />
                 </ion-button>
@@ -164,8 +181,18 @@ const REFRESH_COOLDOWN_MS = 30_000;
           <ul class="gallery" aria-label="Room photos">
             @for (photo of store.photos(); track photo.id) {
               <li class="photo">
-                <button class="photo__open" type="button" [attr.aria-label]="'View ' + photo.originalFileName" (click)="viewing.set(photo)">
-                  <img [src]="media(photo.thumbnailUrl)" [alt]="'Photo ' + photo.originalFileName" loading="lazy" (error)="imageFailed()" />
+                <button
+                  class="photo__open"
+                  type="button"
+                  [attr.aria-label]="'View ' + photo.originalFileName"
+                  (click)="viewing.set(photo)"
+                >
+                  <img
+                    [src]="media(photo.thumbnailUrl)"
+                    [alt]="'Photo ' + photo.originalFileName"
+                    loading="lazy"
+                    (error)="imageFailed()"
+                  />
                 </button>
                 <div class="photo__body">
                   <ion-select
@@ -182,7 +209,11 @@ const REFRESH_COOLDOWN_MS = 30_000;
                       <ion-select-option [value]="wall.id">{{ wall.label }}</ion-select-option>
                     }
                   </ion-select>
-                  <ion-button fill="clear" [attr.aria-label]="'Delete ' + photo.originalFileName" (click)="remove(photo)">
+                  <ion-button
+                    fill="clear"
+                    [attr.aria-label]="'Delete ' + photo.originalFileName"
+                    (click)="remove(photo)"
+                  >
                     <ion-icon slot="icon-only" name="trash-outline" aria-hidden="true" />
                   </ion-button>
                 </div>
@@ -207,8 +238,14 @@ const REFRESH_COOLDOWN_MS = 30_000;
           </ion-header>
           <ion-content class="viewer">
             @if (viewing(); as photo) {
-              <img [src]="media(photo.url)" [alt]="'Photo ' + photo.originalFileName" (error)="imageFailed()" />
-              <p class="muted ion-padding">{{ photo.width }} × {{ photo.height }} px · {{ size(photo.sizeBytes) }}</p>
+              <img
+                [src]="media(photo.url)"
+                [alt]="'Photo ' + photo.originalFileName"
+                (error)="imageFailed()"
+              />
+              <p class="muted ion-padding">
+                {{ photo.width }} × {{ photo.height }} px · {{ size(photo.sizeBytes) }}
+              </p>
             }
           </ion-content>
         </ng-template>

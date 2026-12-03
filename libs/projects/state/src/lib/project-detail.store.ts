@@ -173,7 +173,12 @@ export const ProjectDetailStore = signalStore(
         if (!project || !next) return;
         patchState(store, { rooms: next, error: null });
         try {
-          setRooms(await api.reorderRooms(project.id, next.map((r) => r.id)));
+          setRooms(
+            await api.reorderRooms(
+              project.id,
+              next.map((r) => r.id),
+            ),
+          );
         } catch (error) {
           patchState(store, { rooms: before });
           fail(error);

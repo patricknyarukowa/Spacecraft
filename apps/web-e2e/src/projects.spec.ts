@@ -32,12 +32,19 @@ async function addRoom(page: Page, name: string): Promise<void> {
 
 async function expectImageLoaded(page: Page, selector: string): Promise<void> {
   await expect
-    .poll(() => page.locator(selector).first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .poll(() =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),
+    )
     .toBeGreaterThan(0);
 }
 
 test.describe('Phase 4 projects, rooms and photos', () => {
-  test('create a house, add a room, consent, upload, tag, delete, and restore the project', async ({ page }) => {
+  test('create a house, add a room, consent, upload, tag, delete, and restore the project', async ({
+    page,
+  }) => {
     await signedInUser(page);
     await expect(page.getByRole('heading', { name: 'Start your first project' })).toBeVisible();
 
@@ -47,10 +54,15 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Kitchen' })).toBeVisible();
 
     // Choosing a photo first asks for consent; nothing is uploaded until it is given.
-    await page.locator('input[type="file"]').setInputFiles({ name: 'kitchen.png', mimeType: 'image/png', buffer: png(320, 240) });
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: 'kitchen.png', mimeType: 'image/png', buffer: png(320, 240) });
     const consent = page.getByRole('dialog', { name: 'Before you add photos' });
     await expect(consent).toBeVisible();
-    await expect(consent.getByRole('link', { name: /privacy notice/ })).toHaveAttribute('href', '/privacy#photos');
+    await expect(consent.getByRole('link', { name: /privacy notice/ })).toHaveAttribute(
+      'href',
+      '/privacy#photos',
+    );
     await consent.getByRole('button', { name: 'I agree, add photos' }).click();
 
     await expect(page.getByRole('img', { name: 'Photo kitchen.png' })).toBeVisible();
@@ -61,7 +73,9 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     const src = await page.getByRole('img', { name: 'Photo kitchen.png' }).getAttribute('src');
     expect(src).toMatch(/^\/media\/users\/.+\/thumb\.webp\?/);
 
-    const tagged = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes('/api/v1/photos/'));
+    const tagged = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().includes('/api/v1/photos/'),
+    );
     await page.getByLabel('Wall shown in kitchen.png').selectOption({ label: 'Wall 2' });
     expect((await tagged).status()).toBe(200);
     await page.reload();
@@ -73,13 +87,22 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     await page.getByRole('dialog', { name: 'kitchen.png' }).getByRole('button', { name: 'Close' }).click();
 
     await page.getByRole('button', { name: 'Delete kitchen.png' }).click();
-    await page.getByRole('dialog', { name: 'Delete this photo?' }).getByRole('button', { name: 'Delete photo' }).click();
+    await page
+      .getByRole('dialog', { name: 'Delete this photo?' })
+      .getByRole('button', { name: 'Delete photo' })
+      .click();
     await expect(page.getByText('No photos yet.')).toBeVisible();
 
     // Soft delete, then restore from "Recently deleted".
-    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'E2E house' }).click();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'E2E house' })
+      .click();
     await page.locator('.page__header').getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('dialog', { name: 'Delete this project?' }).getByRole('button', { name: 'Delete project' }).click();
+    await page
+      .getByRole('dialog', { name: 'Delete this project?' })
+      .getByRole('button', { name: 'Delete project' })
+      .click();
     await expect(page).toHaveURL(/\/app\/projects$/);
     await expect(page.getByText('moved to recently deleted')).toBeVisible();
     await expect(page.getByRole('link', { name: 'E2E house' })).toHaveCount(0);
@@ -114,16 +137,27 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     await createHouse(page, 'Files house');
     await addRoom(page, 'Hall');
     await page.getByRole('link', { name: 'Hall' }).click();
-    await page.locator('input[type="file"]').setInputFiles({ name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
-    await page.getByRole('dialog', { name: 'Before you add photos' }).getByRole('button', { name: 'I agree, add photos' }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
+    await page
+      .getByRole('dialog', { name: 'Before you add photos' })
+      .getByRole('button', { name: 'I agree, add photos' })
+      .click();
     await expect(page.locator('.upload--failed')).toContainText('Only JPEG, PNG, WebP and HEIC');
   });
 
-  test('project pages have no detectable accessibility violations and fit small screens', async ({ page }) => {
+  test('project pages have no detectable accessibility violations and fit small screens', async ({
+    page,
+  }) => {
     await signedInUser(page);
     const scan = async () => {
-      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual(
+        [],
+      );
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

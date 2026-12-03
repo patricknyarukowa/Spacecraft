@@ -38,8 +38,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 
       <h2 id="photos">Room photos</h2>
       <p>
-        Photos of your rooms show the inside of your home, so we treat them as personal information. We ask for
-        your consent before your first upload, and record which version of this notice you agreed to.
+        Photos of your rooms show the inside of your home, so we treat them as personal information. We ask
+        for your consent before your first upload, and record which version of this notice you agreed to.
       </p>
       <ul>
         <li>
@@ -51,12 +51,13 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
           removes location (GPS), camera details and other hidden metadata. We also make a small preview copy.
         </li>
         <li>
-          <strong>Who can see them:</strong> only you. They are stored privately, never in a public folder, and
-          shown through links that expire after five minutes. We don't share them, sell them, or use them for
-          advertising or to train AI.
+          <strong>Who can see them:</strong> only you. They are stored privately, never in a public folder,
+          and shown through links that expire after five minutes. We don't share them, sell them, or use them
+          for advertising or to train AI.
         </li>
         <li>
-          <strong>Where they are stored:</strong> with our hosting provider (Microsoft Azure), encrypted at rest.
+          <strong>Where they are stored:</strong> with our hosting provider (Microsoft Azure), encrypted at
+          rest.
         </li>
         <li>
           <strong>How long we keep them:</strong> until you delete the photo, its room or project, or your
@@ -65,8 +66,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         </li>
       </ul>
       <p>
-        The name of each photo's original file is kept so you can recognise it. Rename files before uploading if
-        they contain anything you would rather we didn't store.
+        The name of each photo's original file is kept so you can recognise it. Rename files before uploading
+        if they contain anything you would rather we didn't store.
       </p>
 
       <h2>Cookies and browser storage</h2>
@@ -92,8 +93,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       <h2>Deleting your account</h2>
       <p>
         You can delete your account at any time from your account page. This permanently removes your account,
-        your projects, rooms and photos, and signs you out on every device. Stored files are erased within a few
-        minutes, and a daily check removes anything left behind.
+        your projects, rooms and photos, and signs you out on every device. Stored files are erased within a
+        few minutes, and a daily check removes anything left behind.
       </p>
 
       <h2>How long we keep records</h2>

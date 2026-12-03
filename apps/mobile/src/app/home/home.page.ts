@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -104,7 +112,10 @@ const TONE: Record<ApiHealth, StatusTone> = {
         <sc-alert tone="danger">{{ error }}</sc-alert>
       }
 
-      <ion-segment [value]="deletedView() ? 'deleted' : 'projects'" (ionChange)="showDeleted($event.detail.value === 'deleted')">
+      <ion-segment
+        [value]="deletedView() ? 'deleted' : 'projects'"
+        (ionChange)="showDeleted($event.detail.value === 'deleted')"
+      >
         <ion-segment-button value="projects"><ion-label>Projects</ion-label></ion-segment-button>
         <ion-segment-button value="deleted"><ion-label>Recently deleted</ion-label></ion-segment-button>
       </ion-segment>
@@ -143,7 +154,9 @@ const TONE: Record<ApiHealth, StatusTone> = {
                   <h2>{{ project.name }}</h2>
                   <p>{{ summary(project) }}</p>
                 </ion-label>
-                <ion-button slot="end" fill="outline" size="small" (click)="restore(project)">Restore</ion-button>
+                <ion-button slot="end" fill="outline" size="small" (click)="restore(project)"
+                  >Restore</ion-button
+                >
               </ion-item>
             } @else {
               <ion-item [routerLink]="['/projects', project.id]" detail="true">
@@ -151,7 +164,10 @@ const TONE: Record<ApiHealth, StatusTone> = {
                   @if (thumbnail(project); as src) {
                     <img [src]="src" alt="" (error)="thumbnailFailed(project.id)" />
                   } @else {
-                    <ion-icon [name]="project.type === 'house' ? 'home-outline' : 'cube-outline'" aria-hidden="true" />
+                    <ion-icon
+                      [name]="project.type === 'house' ? 'home-outline' : 'cube-outline'"
+                      aria-hidden="true"
+                    />
                   }
                 </ion-thumbnail>
                 <ion-label>
@@ -213,7 +229,12 @@ const TONE: Record<ApiHealth, StatusTone> = {
                 <ion-segment-button value="house"><ion-label>House</ion-label></ion-segment-button>
               </ion-segment>
               @if (form.controls.type.value === 'room') {
-                <ion-select label="Start from" labelPlacement="stacked" fill="outline" formControlName="templateId">
+                <ion-select
+                  label="Start from"
+                  labelPlacement="stacked"
+                  fill="outline"
+                  formControlName="templateId"
+                >
                   <ion-select-option value="">A plain 3 × 4 m room</ion-select-option>
                   @for (template of templates(); track template.id) {
                     <ion-select-option [value]="template.id">{{ template.name }}</ion-select-option>
@@ -259,7 +280,10 @@ export class HomePage implements OnInit, OnDestroy {
   private entered = false;
 
   protected readonly form = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)],
+    }),
     type: new FormControl<ProjectType>('room', { nonNullable: true }),
     templateId: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
@@ -280,7 +304,9 @@ export class HomePage implements OnInit, OnDestroy {
 
   /** Ionic keeps this page alive under pushed pages, so refresh the list (and pick up any notice) on return. */
   ionViewWillEnter(): void {
-    const state = (this.router.currentNavigation()?.extras.state ?? history.state) as { notice?: unknown } | null;
+    const state = (this.router.currentNavigation()?.extras.state ?? history.state) as {
+      notice?: unknown;
+    } | null;
     this.notice.set(typeof state?.notice === 'string' ? state.notice : null);
     if (this.entered) void this.store.load();
     this.entered = true;
@@ -306,7 +332,8 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   protected summary(project: ProjectResponse): string {
-    const rooms = project.type === 'house' ? `${project.roomCount} ${project.roomCount === 1 ? 'room' : 'rooms'} · ` : '';
+    const rooms =
+      project.type === 'house' ? `${project.roomCount} ${project.roomCount === 1 ? 'room' : 'rooms'} · ` : '';
     return `${project.type === 'house' ? 'House' : 'Single room'} · ${rooms}${project.photoCount} ${project.photoCount === 1 ? 'photo' : 'photos'}`;
   }
 

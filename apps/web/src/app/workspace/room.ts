@@ -87,7 +87,9 @@ const REFRESH_COOLDOWN_MS = 30_000;
         @if (store.consentRequired()) {
           <sc-alert tone="info">
             Please read and accept the photo privacy notice to upload.
-            <button scButton="secondary" size="sm" type="button" (click)="consentAndRetry()">Read notice</button>
+            <button scButton="secondary" size="sm" type="button" (click)="consentAndRetry()">
+              Read notice
+            </button>
           </sc-alert>
         }
 
@@ -117,7 +119,8 @@ const REFRESH_COOLDOWN_MS = 30_000;
               (change)="onPicked(picker)"
             />
             <p class="sc-muted small">
-              JPEG, PNG, WebP or HEIC, up to 15 MB each. {{ store.photos().length }} of {{ maxPhotos }} photos.
+              JPEG, PNG, WebP or HEIC, up to 15 MB each. {{ store.photos().length }} of
+              {{ maxPhotos }} photos.
             </p>
           </div>
 
@@ -196,7 +199,9 @@ const REFRESH_COOLDOWN_MS = 30_000;
                     <svg lucideMaximize2 class="photo__zoom" aria-hidden="true"></svg>
                   </button>
                   <div class="photo__body">
-                    <span class="photo__name" [title]="photo.originalFileName">{{ photo.originalFileName }}</span>
+                    <span class="photo__name" [title]="photo.originalFileName">{{
+                      photo.originalFileName
+                    }}</span>
                     <label class="photo__tag">
                       <span class="visually-hidden">Wall shown in {{ photo.originalFileName }}</span>
                       <select
@@ -207,7 +212,9 @@ const REFRESH_COOLDOWN_MS = 30_000;
                       >
                         <option value="">Which wall?</option>
                         @for (wall of store.walls(); track wall.id) {
-                          <option [value]="wall.id" [selected]="wall.id === photo.wallTag">{{ wall.label }}</option>
+                          <option [value]="wall.id" [selected]="wall.id === photo.wallTag">
+                            {{ wall.label }}
+                          </option>
                         }
                       </select>
                     </label>

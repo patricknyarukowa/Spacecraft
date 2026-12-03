@@ -41,15 +41,17 @@ import { environment } from '../../environments/environment';
         <ion-content class="ion-padding">
           <div class="consent">
             <h2>Before you add photos</h2>
-            <p>Photos of your rooms show the inside of your home, so we treat them as personal information.</p>
+            <p>
+              Photos of your rooms show the inside of your home, so we treat them as personal information.
+            </p>
             <ul>
               <li>
-                Every photo is re-processed when it arrives. Location, camera details and other hidden data are
-                removed.
+                Every photo is re-processed when it arrives. Location, camera details and other hidden data
+                are removed.
               </li>
               <li>
-                Only you can see your photos. They are stored privately and shown through links that expire after
-                a few minutes.
+                Only you can see your photos. They are stored privately and shown through links that expire
+                after a few minutes.
               </li>
               <li>We keep them until you delete them, their room or project, or your account.</li>
               <li>We never share your photos or use them to train AI or for advertising.</li>

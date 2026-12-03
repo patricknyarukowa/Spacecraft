@@ -96,7 +96,12 @@ function setup(
       { provide: ProjectsApi, useValue: { mediaUrl: (p: string | null) => p, ...api } },
       {
         provide: AuthService,
-        useValue: { user: signal({ displayName: 'Ada', photoConsentVersion: options.consent === undefined ? 1 : options.consent }) },
+        useValue: {
+          user: signal({
+            displayName: 'Ada',
+            photoConsentVersion: options.consent === undefined ? 1 : options.consent,
+          }),
+        },
       },
       { provide: AccountService, useValue: { recordPhotoConsent: vi.fn().mockResolvedValue({}) } },
       { provide: PhotoCapture, useValue: { native: true, ...options.capture } },
@@ -151,7 +156,10 @@ describe('mobile ProjectPage', () => {
     await settle(fixture);
     const root = fixture.nativeElement as HTMLElement;
 
-    expect([...root.querySelectorAll('.room-link')].map((a) => a.textContent?.trim())).toEqual(['Room a', 'Room b']);
+    expect([...root.querySelectorAll('.room-link')].map((a) => a.textContent?.trim())).toEqual([
+      'Room a',
+      'Room b',
+    ]);
     // Ionic moves aria-label from the ion-button host to its inner button, so call the handler directly.
     await (fixture.componentInstance as Handle).roomActions(room('b', 1), false, true);
     await settle(fixture);
@@ -164,7 +172,11 @@ describe('mobile ProjectPage', () => {
   it('deletes the project only when the alert is confirmed', async () => {
     const deleteProject = vi.fn().mockResolvedValue(undefined);
     const { navigate } = setup(
-      { getProject: vi.fn().mockResolvedValue(project()), listRooms: vi.fn().mockResolvedValue([]), deleteProject },
+      {
+        getProject: vi.fn().mockResolvedValue(project()),
+        listRooms: vi.fn().mockResolvedValue([]),
+        deleteProject,
+      },
       { sheet: { data: 'delete' }, alert: { role: 'destructive' } },
     );
     const fixture = TestBed.createComponent(ProjectPage);

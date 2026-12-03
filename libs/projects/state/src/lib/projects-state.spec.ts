@@ -167,16 +167,22 @@ describe('projects state', () => {
   it('offers an undo after a delete and restores', async () => {
     const store = TestBed.inject(ProjectsStore);
     const removing = store.remove({ id: 'p1', name: 'Flat' });
-    http.expectOne({ method: 'DELETE', url: '/api/v1/projects/p1' }).flush(null, { status: 204, statusText: 'No Content' });
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/projects/p1' })
+      .flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    http.expectOne((r) => r.url === '/api/v1/projects').flush({ items: [], page: 1, pageSize: 24, totalCount: 0 });
+    http
+      .expectOne((r) => r.url === '/api/v1/projects')
+      .flush({ items: [], page: 1, pageSize: 24, totalCount: 0 });
     await removing;
     expect(store.lastDeleted()).toEqual({ id: 'p1', name: 'Flat' });
 
     const restoring = store.restore('p1');
     http.expectOne({ method: 'POST', url: '/api/v1/projects/p1/restore' }).flush(project());
     await settle();
-    http.expectOne((r) => r.url === '/api/v1/projects').flush({ items: [project()], page: 1, pageSize: 24, totalCount: 1 });
+    http
+      .expectOne((r) => r.url === '/api/v1/projects')
+      .flush({ items: [project()], page: 1, pageSize: 24, totalCount: 1 });
     expect(await restoring).not.toBeNull();
     expect(store.lastDeleted()).toBeNull();
   });
@@ -193,7 +199,9 @@ describe('projects state', () => {
   it('turns failures into ApiErrors', async () => {
     const api = TestBed.inject(ProjectsApi);
     const getting = api.getProject('p9');
-    http.expectOne('/api/v1/projects/p9').flush({ title: 'Not found', code: 'not_found' }, { status: 404, statusText: 'Not Found' });
+    http
+      .expectOne('/api/v1/projects/p9')
+      .flush({ title: 'Not found', code: 'not_found' }, { status: 404, statusText: 'Not Found' });
     await expect(getting).rejects.toBeInstanceOf(ApiError);
   });
 
@@ -283,7 +291,9 @@ describe('projects state', () => {
   });
 
   it('shows pre-check failures without sending them, and respects the room limit', async () => {
-    const store = await loadedRoom(Array.from({ length: PHOTO_RULES.maxPhotosPerRoom - 1 }, (_, i) => photo(`p${i}`)));
+    const store = await loadedRoom(
+      Array.from({ length: PHOTO_RULES.maxPhotosPerRoom - 1 }, (_, i) => photo(`p${i}`)),
+    );
     store.enqueue([file('bad.gif', 10, 'image/gif'), file('ok.jpg'), file('over.jpg')]);
 
     const sent = http.match({ method: 'POST', url: '/api/v1/rooms/r1/photos' });
@@ -338,7 +348,9 @@ describe('projects state', () => {
     ]);
 
     const removing = store.remove('b');
-    http.expectOne({ method: 'DELETE', url: '/api/v1/photos/b' }).flush(null, { status: 204, statusText: 'No Content' });
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/photos/b' })
+      .flush(null, { status: 204, statusText: 'No Content' });
     expect(await removing).toBe(true);
     expect(store.photos().map((p) => p.id)).toEqual(['a']);
   });

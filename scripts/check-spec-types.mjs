@@ -21,7 +21,10 @@ walk(join(root, 'libs'), 0);
 const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
 let failed = 0;
 for (const config of configs) {
-  const result = spawnSync(process.execPath, [tsc, '-p', config, '--noEmit'], { cwd: root, encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [tsc, '-p', config, '--noEmit'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
   const name = relative(root, config).replaceAll('\\', '/');
   if (result.status === 0) {
     console.log(`ok   ${name}`);

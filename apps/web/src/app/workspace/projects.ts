@@ -53,7 +53,9 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
           <p class="sc-eyebrow">{{ deletedView() ? 'Recently deleted' : 'Dashboard' }}</p>
           <h1>{{ deletedView() ? 'Recently deleted' : 'Hello, ' + firstName() }}</h1>
           @if (deletedView()) {
-            <p class="sc-muted">Deleted projects can be restored for {{ restoreDays }} days, then they are erased.</p>
+            <p class="sc-muted">
+              Deleted projects can be restored for {{ restoreDays }} days, then they are erased.
+            </p>
           }
         </div>
         <div class="actions">
@@ -80,7 +82,13 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
         </sc-alert>
       }
 
-      <form class="toolbar" [formGroup]="filters" role="search" aria-label="Find projects" (ngSubmit)="search()">
+      <form
+        class="toolbar"
+        [formGroup]="filters"
+        role="search"
+        aria-label="Find projects"
+        (ngSubmit)="search()"
+      >
         <sc-form-field class="toolbar__search" label="Search">
           <input scInput type="search" formControlName="search" maxlength="100" placeholder="Project name" />
         </sc-form-field>
@@ -115,7 +123,8 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
           } @else {
             <h2 id="empty-title">Start your first project</h2>
             <p class="sc-muted">
-              A project is a single room or a whole house. Add photos of each room, then build and redesign it.
+              A project is a single room or a whole house. Add photos of each room, then build and redesign
+              it.
             </p>
             <button scButton type="button" (click)="openCreate()">
               <svg lucidePlus aria-hidden="true"></svg> New project
@@ -128,7 +137,13 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
             <li class="tile">
               <div class="tile__media">
                 @if (thumbnail(project); as src) {
-                  <img [src]="src" alt="" loading="lazy" decoding="async" (error)="thumbnailFailed(project.id)" />
+                  <img
+                    [src]="src"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    (error)="thumbnailFailed(project.id)"
+                  />
                 } @else if (project.type === 'house') {
                   <svg lucideHouse aria-hidden="true"></svg>
                 } @else {
@@ -175,7 +190,9 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
 
       @if (!deletedView()) {
         <p class="sc-muted">
-          <button class="link-button" type="button" (click)="showDeleted(true)">Recently deleted projects</button>
+          <button class="link-button" type="button" (click)="showDeleted(true)">
+            Recently deleted projects
+          </button>
         </p>
       }
     </div>
@@ -214,7 +231,9 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
           <textarea scInput formControlName="description" rows="3" maxlength="1000"></textarea>
         </sc-form-field>
         <div class="sc-dialog__actions">
-          <button scButton type="submit" [disabled]="creating()">{{ creating() ? 'Creating…' : 'Create project' }}</button>
+          <button scButton type="submit" [disabled]="creating()">
+            {{ creating() ? 'Creating…' : 'Create project' }}
+          </button>
           <button scButton="ghost" type="button" (click)="createDialog.close()">Cancel</button>
         </div>
       </form>
@@ -250,7 +269,10 @@ export class Projects implements OnInit {
   });
 
   protected readonly createForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)],
+    }),
     type: new FormControl<ProjectType>('room', { nonNullable: true }),
     templateId: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),

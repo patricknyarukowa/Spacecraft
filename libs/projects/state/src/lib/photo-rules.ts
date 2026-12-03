@@ -18,7 +18,9 @@ export const PHOTO_NOTICE_VERSION = 1;
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const EXTENSIONS = /\.(jpe?g|png|webp|hei[cf])$/i;
 
-export function hasPhotoConsent(user: Pick<AccountResponse, 'photoConsentVersion'> | null | undefined): boolean {
+export function hasPhotoConsent(
+  user: Pick<AccountResponse, 'photoConsentVersion'> | null | undefined,
+): boolean {
   return user?.photoConsentVersion === PHOTO_NOTICE_VERSION;
 }
 

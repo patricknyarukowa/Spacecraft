@@ -94,12 +94,16 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
         @for (floor of store.floors(); track floor.level) {
           <ion-list lines="full" [attr.aria-label]="floor.label">
             @if (project.type === 'house') {
-              <ion-list-header><ion-label>{{ floor.label }}</ion-label></ion-list-header>
+              <ion-list-header
+                ><ion-label>{{ floor.label }}</ion-label></ion-list-header
+              >
             }
             @for (room of floor.rooms; track room.id; let first = $first; let last = $last) {
               <ion-item>
                 <ion-label>
-                  <h2><a class="room-link" [routerLink]="['/rooms', room.id]">{{ room.name }}</a></h2>
+                  <h2>
+                    <a class="room-link" [routerLink]="['/rooms', room.id]">{{ room.name }}</a>
+                  </h2>
                   <p>{{ room.photoCount }} {{ room.photoCount === 1 ? 'photo' : 'photos' }}</p>
                 </ion-label>
                 <ion-button
@@ -156,14 +160,24 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
                 [class.ion-touched]="!!err()"
               />
               @if (store.project()?.type === 'house') {
-                <ion-select label="Floor" labelPlacement="stacked" fill="outline" formControlName="floorLevel">
+                <ion-select
+                  label="Floor"
+                  labelPlacement="stacked"
+                  fill="outline"
+                  formControlName="floorLevel"
+                >
                   @for (option of floorOptions; track option.level) {
                     <ion-select-option [value]="option.level">{{ option.label }}</ion-select-option>
                   }
                 </ion-select>
               }
               @if (!editing()) {
-                <ion-select label="Start from" labelPlacement="stacked" fill="outline" formControlName="templateId">
+                <ion-select
+                  label="Start from"
+                  labelPlacement="stacked"
+                  fill="outline"
+                  formControlName="templateId"
+                >
                   <ion-select-option value="">A plain 3 × 4 m room</ion-select-option>
                   @for (template of store.templates() ?? []; track template.id) {
                     <ion-select-option [value]="template.id">{{ template.name }}</ion-select-option>
@@ -197,7 +211,10 @@ export class ProjectPage {
   protected readonly formError = signal<string | null>(null);
 
   protected readonly roomForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)],
+    }),
     floorLevel: new FormControl(0, { nonNullable: true }),
     templateId: new FormControl('', { nonNullable: true }),
   });
@@ -319,7 +336,13 @@ export class ProjectPage {
   }
 
   private async deleteRoom(room: RoomResponse): Promise<void> {
-    if (await this.confirm('Delete this room?', `“${room.name}” and all its photos are deleted permanently.`, 'Delete')) {
+    if (
+      await this.confirm(
+        'Delete this room?',
+        `“${room.name}” and all its photos are deleted permanently.`,
+        'Delete',
+      )
+    ) {
       await this.store.deleteRoom(room.id);
     }
   }

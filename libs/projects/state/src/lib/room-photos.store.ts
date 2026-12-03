@@ -51,7 +51,9 @@ export const RoomPhotosStore = signalStore(
   withComputed((store) => ({
     pending: computed(() => store.uploads().filter((u) => u.status === 'queued' || u.status === 'uploading')),
     consentRequired: computed(() => store.uploads().some((u) => u.code === CONSENT_REQUIRED)),
-    walls: computed(() => store.room()?.geometry.walls.map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })) ?? []),
+    walls: computed(
+      () => store.room()?.geometry.walls.map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })) ?? [],
+    ),
   })),
   withComputed((store) => ({
     remainingSlots: computed(

@@ -89,7 +89,14 @@ function setup(api: ApiStub, consentVersion: number | null = 1, account: Partial
       { provide: ProjectsApi, useValue: { mediaUrl: (p: string | null) => p, ...api } },
       {
         provide: AuthService,
-        useValue: { user: signal({ id: 'u1', displayName: 'Ada Lovelace', roles: ['User'], photoConsentVersion: consentVersion }) },
+        useValue: {
+          user: signal({
+            id: 'u1',
+            displayName: 'Ada Lovelace',
+            roles: ['User'],
+            photoConsentVersion: consentVersion,
+          }),
+        },
       },
       { provide: AccountService, useValue: account },
     ],
@@ -111,7 +118,11 @@ function buttonByText(root: ParentNode, text: string): HTMLButtonElement {
   return button as HTMLButtonElement;
 }
 
-function type(input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, value: string, event = 'input') {
+function type(
+  input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
+  value: string,
+  event = 'input',
+) {
   input.value = value;
   input.dispatchEvent(new Event(event));
   input.dispatchEvent(new Event('blur'));
@@ -119,7 +130,10 @@ function type(input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
 
 describe('Projects dashboard', () => {
   it('greets the person, lists projects and shows an empty state when there are none', async () => {
-    const listProjects = vi.fn().mockResolvedValueOnce(paged([project()])).mockResolvedValue(paged([]));
+    const listProjects = vi
+      .fn()
+      .mockResolvedValueOnce(paged([project()]))
+      .mockResolvedValue(paged([]));
     setup({ listProjects });
     const fixture = TestBed.createComponent(Projects);
     await settle(fixture);
@@ -163,7 +177,12 @@ describe('Projects dashboard', () => {
     buttonByText(dialog, 'Create project').click();
     await settle(fixture);
 
-    expect(createProject).toHaveBeenCalledWith({ name: 'Studio', type: 'room', description: null, templateId: 't1' });
+    expect(createProject).toHaveBeenCalledWith({
+      name: 'Studio',
+      type: 'room',
+      description: null,
+      templateId: 't1',
+    });
     expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p9']);
   });
 
@@ -194,13 +213,17 @@ describe('Project page', () => {
   }
 
   it('lists rooms by floor with their size, and reorders with labelled buttons', async () => {
-    const reorderRooms = vi.fn().mockImplementation((_: string, ids: string[]) =>
-      Promise.resolve(ids.map((id, i) => room(id, { sortOrder: i }))),
-    );
+    const reorderRooms = vi
+      .fn()
+      .mockImplementation((_: string, ids: string[]) =>
+        Promise.resolve(ids.map((id, i) => room(id, { sortOrder: i }))),
+      );
     const getProject = vi.fn().mockResolvedValue(project({ roomCount: 2 }));
     const { fixture } = create({
       getProject,
-      listRooms: vi.fn().mockResolvedValue([room('a'), room('b', { sortOrder: 1 }), room('c', { floorLevel: 1 })]),
+      listRooms: vi
+        .fn()
+        .mockResolvedValue([room('a'), room('b', { sortOrder: 1 }), room('c', { floorLevel: 1 })]),
       reorderRooms,
     });
     await settle(fixture);
@@ -270,7 +293,10 @@ describe('Project page', () => {
     await settle(fixture);
 
     expect(deleteProject).toHaveBeenCalledWith('p1');
-    expect(navigate).toHaveBeenCalledWith(['/app/projects'], expect.objectContaining({ state: expect.anything() }));
+    expect(navigate).toHaveBeenCalledWith(
+      ['/app/projects'],
+      expect.objectContaining({ state: expect.anything() }),
+    );
   });
 });
 
@@ -308,7 +334,13 @@ describe('Room page', () => {
     expect(img.getAttribute('src')).toBe('/media/a-t?sig=1');
     expect(img.alt).toBe('Photo a.jpg');
     const select = root.querySelector('.photo__tag select') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent?.trim())).toEqual(['Which wall?', 'Wall 1', 'Wall 2', 'Wall 3', 'Wall 4']);
+    expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
+      'Which wall?',
+      'Wall 1',
+      'Wall 2',
+      'Wall 3',
+      'Wall 4',
+    ]);
     type(select, 'w2', 'change');
     await settle(fixture);
     expect(tagPhoto).toHaveBeenCalledWith('a', 'w2');
@@ -356,7 +388,9 @@ describe('Room page', () => {
     await settle(fixture);
     const root = fixture.nativeElement as HTMLElement;
 
-    drop(root.querySelector('.dropzone') as HTMLElement, [new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' })]);
+    drop(root.querySelector('.dropzone') as HTMLElement, [
+      new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }),
+    ]);
     await settle(fixture);
 
     expect(uploadPhoto).not.toHaveBeenCalled();

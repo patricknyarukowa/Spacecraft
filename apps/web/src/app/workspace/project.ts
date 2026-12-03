@@ -102,7 +102,13 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
                 <li class="tile">
                   <div class="tile__media">
                     @if (thumbnail(room); as src) {
-                      <img [src]="src" alt="" loading="lazy" decoding="async" (error)="thumbnailFailed(room.id)" />
+                      <img
+                        [src]="src"
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        (error)="thumbnailFailed(room.id)"
+                      />
                     } @else {
                       <sc-plan-preview [geometry]="room.geometry" />
                     }
@@ -241,7 +247,12 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
       </form>
     </dialog>
 
-    <sc-confirm-dialog #confirmProject heading="Delete this project?" confirmLabel="Delete project" tone="danger">
+    <sc-confirm-dialog
+      #confirmProject
+      heading="Delete this project?"
+      confirmLabel="Delete project"
+      tone="danger"
+    >
       <p>It moves to recently deleted. You can restore it for 30 days, then it and its photos are erased.</p>
     </sc-confirm-dialog>
     <sc-confirm-dialog #confirmRoom heading="Delete this room?" confirmLabel="Delete room" tone="danger">
@@ -278,13 +289,19 @@ export class Project {
   private readonly brokenThumbnails = signal<ReadonlySet<string>>(new Set());
 
   protected readonly editForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)],
+    }),
     type: new FormControl<ProjectType>('house', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
   });
 
   protected readonly roomForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)],
+    }),
     floorLevel: new FormControl(0, { nonNullable: true }),
     templateId: new FormControl('', { nonNullable: true }),
   });
