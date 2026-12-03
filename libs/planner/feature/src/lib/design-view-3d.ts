@@ -163,6 +163,8 @@ export class DesignView3d {
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
 
   protected readonly state = signal<'loading' | 'ready' | 'unsupported'>('loading');
+  /** Every placed model has arrived (or shows its placeholder box): a render now shows the design as it is. */
+  readonly modelsReady = signal(false);
   protected readonly knob = signal('translate(0, 0)');
   private readonly stage = viewChild.required<ElementRef<HTMLDivElement>>('stage');
   private readonly view = signal<PlannerView | null>(null);
@@ -239,12 +241,23 @@ export class DesignView3d {
    */
   private onModelsPending(count: number): void {
     this.stage().nativeElement.dataset['models'] = count > 0 ? 'loading' : 'loaded';
+    this.modelsReady.set(count === 0);
     if (count === 0) markOnce(MODELS_MARK);
   }
 
   /** The current view as a PNG data URL (null before the view is ready). */
   snapshot(): string | null {
     return this.view()?.snapshot() ?? null;
+  }
+
+  /** The current view as a PNG at `scale` times its size (null before the view is ready). */
+  exportImage(scale = 2): Promise<Blob> | null {
+    return this.view()?.exportImage(scale) ?? null;
+  }
+
+  /** The design from the default corner view, for its thumbnail (null before the room is shown). */
+  renderThumbnail(): Promise<Blob> | null {
+    return this.view()?.renderThumbnail() ?? null;
   }
 
   resetCamera(): void {

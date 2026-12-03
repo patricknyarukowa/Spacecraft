@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import {
   LucideBox,
+  LucideDownload,
   LucideFootprints,
   LucideMap,
   LucideMoon,
@@ -30,6 +31,7 @@ import { DesignPlanView } from './design-plan-view';
 import { DesignPlannerStore } from './design-planner.store';
 import { DesignView3d, type DragEvent3d, type RotateEvent3d } from './design-view-3d';
 import { FinishesPanel } from './finishes-panel';
+import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
 import { ItemInspector } from './item-inspector';
 import type { FlushesChanges } from './unsaved-design.guard';
 
@@ -64,6 +66,7 @@ const NUDGE_FAR_MM = 100;
     FinishesPanel,
     ItemInspector,
     LucideBox,
+    LucideDownload,
     LucideFootprints,
     LucideMap,
     LucideMoon,
@@ -151,6 +154,17 @@ const NUDGE_FAR_MM = 100;
             } @else {
               <svg lucideSun aria-hidden="true"></svg> Day
             }
+          </button>
+
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            title="Save the current view as an image"
+            [disabled]="exporting()"
+            (click)="exportView()"
+          >
+            <svg lucideDownload aria-hidden="true"></svg> Export image
           </button>
 
           <label class="select-label">
@@ -365,7 +379,13 @@ export class DesignPlanner implements FlushesChanges {
   protected readonly sheetOpen = signal(false);
   protected readonly narrow = signal(false);
   protected readonly announcement = signal('');
+  protected readonly exporting = signal(false);
   private readonly view3d = viewChild(DesignView3d);
+  private readonly planView = viewChild(DesignPlanView);
+  private readonly saver = inject(IMAGE_SAVER);
+  /** The last thumbnail upload: when, and the save it shows. */
+  private lastCapture: { at: number; savedAt: number | null } | null = null;
+  private capturing: Promise<void> | null = null;
 
   protected readonly resolveMedia = (path: string): string | null => this.api.mediaUrl(path);
 
@@ -425,7 +445,17 @@ export class DesignPlanner implements FlushesChanges {
   constructor() {
     effect(() => {
       const id = this.designId();
-      untracked(() => void this.store.load(id));
+      untracked(() => {
+        this.lastCapture = null;
+        void this.store.load(id);
+      });
+    });
+
+    // After a save, once every model shows, the design's thumbnail is refreshed (at most every 30 s).
+    effect(() => {
+      this.store.lastSavedAt();
+      const ready = this.view3d()?.modelsReady() ?? false;
+      if (ready) untracked(() => void this.captureThumbnail(false));
     });
 
     const query = globalThis.matchMedia?.(NARROW_QUERY);
@@ -437,9 +467,66 @@ export class DesignPlanner implements FlushesChanges {
     }
   }
 
-  /** For the route guard: saves pending edits before leaving. */
-  flush(): Promise<boolean> {
-    return this.store.flush();
+  /** For the route guard: saves pending edits before leaving, and refreshes the thumbnail if a save needs it. */
+  async flush(): Promise<boolean> {
+    const saved = await this.store.flush();
+    // The render is taken now, while the view exists; the upload may finish after the page has gone.
+    void this.captureThumbnail(true);
+    return saved;
+  }
+
+  /**
+   * Renders the design from the default corner view and stores it as its thumbnail (the room's cover). Best
+   * effort: a failed upload is retried with a later save, and never interrupts planning.
+   */
+  private captureThumbnail(leaving: boolean): Promise<void> {
+    if (this.capturing) return this.capturing;
+    const design = this.store.design();
+    const savedAt = this.store.lastSavedAt();
+    const view = this.view3d();
+    if (
+      !design ||
+      !view?.modelsReady() ||
+      !shouldCaptureThumbnail(savedAt, this.lastCapture, Date.now(), leaving)
+    ) {
+      return Promise.resolve();
+    }
+    const render = view.renderThumbnail();
+    if (!render) return Promise.resolve();
+    this.lastCapture = { at: Date.now(), savedAt };
+    this.capturing = render
+      .then((image) => this.api.uploadDesignThumbnail(design.id, image))
+      .then(
+        () => undefined,
+        () => {
+          // Try again after the next save.
+          this.lastCapture = null;
+        },
+      )
+      .finally(() => (this.capturing = null));
+    return this.capturing;
+  }
+
+  /** Saves what is on screen (3D or plan) as a PNG: a download on the web, the share sheet on Android. */
+  protected async exportView(): Promise<void> {
+    const render = this.view() === 'plan' ? this.planView()?.exportImage(2) : this.view3d()?.exportImage(2);
+    if (!render) return;
+    this.exporting.set(true);
+    try {
+      const image = await render;
+      const name = exportFileName([
+        this.store.room()?.name,
+        this.store.design()?.name,
+        this.view() === 'plan' ? 'plan' : null,
+      ]);
+      const result = await this.saver.save(image, name);
+      if (result === 'saved') this.announce(`Saved ${name}.`);
+    } catch {
+      this.announce('The image could not be exported.');
+      this.store.reportError('The image could not be exported. Please try again.');
+    } finally {
+      this.exporting.set(false);
+    }
   }
 
   /** The current 3D view as a PNG data URL, or null in the plan view. */

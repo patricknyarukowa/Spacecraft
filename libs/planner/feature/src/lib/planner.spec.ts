@@ -18,6 +18,7 @@ import { DesignPlanner } from './design-planner';
 import { AUTOSAVE_DELAY_MS, DesignPlannerStore } from './design-planner.store';
 import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
 import { FinishesPanel } from './finishes-panel';
+import { downloadImage } from './image-export';
 import { ItemInspector } from './item-inspector';
 import { unsavedDesignGuard } from './unsaved-design.guard';
 
@@ -680,6 +681,29 @@ describe('DesignPlanner', () => {
     await fixture.whenStable();
     expect(store().scene()?.lighting.mode).toBe('evening');
     expect(el().querySelector('[data-testid=save-state]')?.textContent).toContain('Unsaved');
+  });
+
+  it('exports the plan view as a PNG named after the room and design', async () => {
+    const image = new Blob(['png'], { type: 'image/png' });
+    const render = vi.spyOn(DesignPlanView.prototype, 'exportImage').mockResolvedValue(image);
+    const save = vi.spyOn(downloadImage, 'save').mockResolvedValue('saved');
+    [...el().querySelectorAll<HTMLButtonElement>('[role=radio]')]
+      .find((b) => b.textContent?.includes('Plan'))
+      ?.click();
+    await fixture.whenStable();
+
+    const exportButton = [...el().querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      b.textContent?.includes('Export image'),
+    );
+    exportButton?.click();
+    await settle();
+    await fixture.whenStable();
+
+    expect(render).toHaveBeenCalledWith(2);
+    expect(save).toHaveBeenCalledWith(image, 'lounge-current-state-plan.png');
+    expect(el().textContent).toContain('Saved lounge-current-state-plan.png.');
+    render.mockRestore();
+    save.mockRestore();
   });
 
   it('opens the paint tab and paints every wall', async () => {

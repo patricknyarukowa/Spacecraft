@@ -514,6 +514,11 @@ export const DesignPlannerStore = signalStore(
         patchState(store, { error: null });
       },
 
+      /** Shows a problem that did not come from the store itself (an export that failed). */
+      reportError(error: string): void {
+        patchState(store, { error });
+      },
+
       /** Fresh signed URLs for wall textures and models (they expire after a few minutes). */
       async refreshMedia(): Promise<void> {
         const design = store.design();

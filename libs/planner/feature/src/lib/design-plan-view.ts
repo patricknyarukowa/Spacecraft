@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   output,
   signal,
@@ -23,6 +24,7 @@ import type {
   SceneItem,
 } from '@spacecraft/shared/models';
 import { CATALOGUE_DRAG_TYPE, type DragEvent3d, type RotateEvent3d } from './design-view-3d';
+import { rasteriseSvg } from './image-export';
 
 const MARGIN_MM = 900;
 const HANDLE_GAP_MM = 300;
@@ -163,8 +165,8 @@ interface ItemView {
     <svg
       #svg
       [attr.viewBox]="viewBox()"
-      role="group"
-      aria-label="Plan view of the design. Select furniture to move it; arrow keys nudge the selected item."
+      [attr.role]="interactive() ? 'group' : 'img'"
+      [attr.aria-label]="label()"
       (pointerdown)="onBackgroundDown($event)"
       (pointermove)="onPointerMove($event)"
       (pointerup)="onPointerUp($event)"
@@ -221,8 +223,9 @@ interface ItemView {
       @for (v of items(); track v.item.id) {
         <g
           class="item"
-          role="button"
-          tabindex="0"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [attr.aria-hidden]="interactive() ? null : 'true'"
           [class.item--covering]="v.covering"
           [class.item--elevated]="v.elevated"
           [class.item--selected]="v.selected"
@@ -230,11 +233,11 @@ interface ItemView {
           [attr.aria-label]="
             v.name + (v.item.locked ? ', locked' : '') + (v.warned ? ', needs attention' : '')
           "
-          [attr.aria-pressed]="v.selected"
+          [attr.aria-pressed]="interactive() ? v.selected : null"
           [attr.transform]="v.transform"
           (pointerdown)="onItemDown($event, v.item)"
-          (keydown.enter)="selected.emit(v.item.id)"
-          (keydown.space)="$event.preventDefault(); selected.emit(v.item.id)"
+          (keydown.enter)="interactive() && selected.emit(v.item.id)"
+          (keydown.space)="$event.preventDefault(); interactive() && selected.emit(v.item.id)"
         >
           <rect
             [attr.x]="-v.item.dimensionsMm.w / 2"
@@ -315,6 +318,11 @@ export class DesignPlanView {
   readonly selectedId = input<string | null>(null);
   readonly warnedIds = input<ReadonlySet<string>>(new Set());
   readonly units = input<LengthUnits>('metric');
+  /** False draws the plan only (the compare page): no selecting, dragging or dropping, and it reads as an image. */
+  readonly interactive = input(true);
+  readonly label = input(
+    'Plan view of the design. Select furniture to move it; arrow keys nudge the selected item.',
+  );
 
   readonly selected = output<string | null>();
   readonly dragged = output<DragEvent3d>();
@@ -322,6 +330,13 @@ export class DesignPlanView {
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
 
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** The plan as on screen, as a PNG at `scale` times its size, on the view's background. */
+  exportImage(scale = 2): Promise<Blob> {
+    const background = getComputedStyle(this.host.nativeElement).backgroundColor || '#ffffff';
+    return rasteriseSvg(this.svg().nativeElement, scale, background);
+  }
   private gesture: Gesture | null = null;
   /** Items keep their place while dragged; re-render only follows the scene input. */
   protected readonly dragging = signal(false);
@@ -474,6 +489,7 @@ export class DesignPlanView {
   });
 
   protected onItemDown(event: PointerEvent, item: SceneItem): void {
+    if (!this.interactive()) return;
     event.stopPropagation();
     this.selected.emit(item.id);
     if (item.locked || event.button > 0) return;
@@ -506,6 +522,7 @@ export class DesignPlanView {
   }
 
   protected onBackgroundDown(event: PointerEvent): void {
+    if (!this.interactive()) return;
     if (event.target === this.svg().nativeElement || (event.target as Element).closest('g[aria-hidden]')) {
       this.selected.emit(null);
     }
@@ -546,7 +563,7 @@ export class DesignPlanView {
   }
 
   protected onDragOver(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes(CATALOGUE_DRAG_TYPE)) {
+    if (this.interactive() && event.dataTransfer?.types.includes(CATALOGUE_DRAG_TYPE)) {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
     }
@@ -554,7 +571,7 @@ export class DesignPlanView {
 
   protected onDrop(event: DragEvent): void {
     const id = event.dataTransfer?.getData(CATALOGUE_DRAG_TYPE);
-    if (!id) return;
+    if (!id || !this.interactive()) return;
     event.preventDefault();
     this.dropped.emit({ catalogueItemId: id, at: this.planPoint(event) });
   }
