@@ -16,6 +16,7 @@ public static class AuditActions
     public const string PasswordReset = "User.Password.Reset";
     public const string LogoutEverywhere = "User.Sessions.RevokeAll";
     public const string AccountDeleted = "User.Account.Delete";
+    public const string PhotoConsentGranted = "User.PhotoConsent.Grant";
     public const string RefreshTokenReuse = "Security.RefreshToken.Reuse";
     public const string AdminSeeded = "System.Admin.Seed";
 
@@ -40,7 +41,7 @@ public static class AuditActions
     /// <summary>Every action name, for the audit viewer's filter.</summary>
     public static readonly IReadOnlyList<string> All =
     [
-        PasswordChanged, PasswordReset, LogoutEverywhere, AccountDeleted, RefreshTokenReuse, AdminSeeded,
+        PasswordChanged, PasswordReset, LogoutEverywhere, AccountDeleted, PhotoConsentGranted, RefreshTokenReuse, AdminSeeded,
         AdminUserDeactivated, AdminUserActivated, AdminPasswordResetEmail, AdminTemporaryPassword,
         AdminCatalogueCreated, AdminCatalogueUpdated, AdminCatalogueModelUploaded, AdminCatalogueThumbnailUploaded,
         AdminCatalogueRetired, AdminCatalogueRestored,

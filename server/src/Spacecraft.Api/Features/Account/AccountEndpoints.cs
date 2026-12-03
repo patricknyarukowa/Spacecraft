@@ -31,8 +31,8 @@ public static class AccountEndpoints
     private static async Task<IResult> Update(UpdateProfileRequest request, HttpContext http, AccountService accounts) =>
         (await accounts.UpdateProfileAsync(http.UserId(), request)).ToHttp(a => TypedResults.Ok(a));
 
-    private static async Task<IResult> PhotoConsent(PhotoConsentRequest request, HttpContext http, AccountService accounts) =>
-        (await accounts.RecordPhotoConsentAsync(http.UserId(), request)).ToHttp(a => TypedResults.Ok(a));
+    private static async Task<IResult> PhotoConsent(PhotoConsentRequest request, HttpContext http, AccountService accounts, CancellationToken ct) =>
+        (await accounts.RecordPhotoConsentAsync(http.UserId(), request, http.ToRequestContext(), ct)).ToHttp(a => TypedResults.Ok(a));
 
     private static async Task<IResult> LogoutEverywhere(HttpContext http, AccountService accounts, CancellationToken ct)
     {

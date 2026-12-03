@@ -21,6 +21,7 @@ public sealed partial class AccountService(
     RefreshTokenService refreshTokens,
     UserSessionCache sessions,
     AuditWriter audit,
+    FailedPasswordCounter failedPasswords,
     TimeProvider time,
     ILogger<AccountService> logger)
 {
@@ -46,19 +47,26 @@ public sealed partial class AccountService(
         return AuthService.ToAccount(user, await users.GetRolesAsync(user));
     }
 
-    public async Task<Result<AccountResponse>> RecordPhotoConsentAsync(Guid userId, PhotoConsentRequest request)
+    /// <summary>
+    /// Records consent to the photo privacy notice (ADR-037) with a set-based update, so it cannot be lost to a concurrent
+    /// write to the user row, and audits it: consent is evidence the service must be able to show (POPIA).
+    /// </summary>
+    public async Task<Result<AccountResponse>> RecordPhotoConsentAsync(Guid userId, PhotoConsentRequest request, RequestContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null)
+        ArgumentNullException.ThrowIfNull(context);
+        var now = time.GetUtcNow();
+        var updated = await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(set => set
+            .SetProperty(u => u.PhotoConsentVersion, request.Version)
+            .SetProperty(u => u.PhotoConsentAt, now), cancellationToken);
+        if (updated == 0)
         {
             return SessionEnded;
         }
 
-        user.PhotoConsentVersion = request.Version;
-        user.PhotoConsentAt = time.GetUtcNow();
-        await users.UpdateAsync(user);
-        return AuthService.ToAccount(user, await users.GetRolesAsync(user));
+        audit.Add(userId, AuditActions.PhotoConsentGranted, "User", userId.ToString("D"), AuditOutcome.Success, context.IpAddress, new { version = request.Version });
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetAsync(userId);
     }
 
     public async Task<Result> LogoutEverywhereAsync(Guid userId, RequestContext context, CancellationToken cancellationToken)
@@ -99,7 +107,7 @@ public sealed partial class AccountService(
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await users.AccessFailedAsync(user);
+            await failedPasswords.RecordAsync(user.Id, cancellationToken);
             return AppError.Validation("password", "The password is incorrect.");
         }
 

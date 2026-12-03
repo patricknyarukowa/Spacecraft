@@ -37,6 +37,7 @@ public sealed partial class AuthService(
     EmailTemplates templates,
     EmailRateLimiter emailLimiter,
     AuditWriter audit,
+    FailedPasswordCounter failedPasswords,
     TimeProvider time,
     IOptions<AuthSettings> settings,
     ILogger<AuthService> logger)
@@ -76,7 +77,7 @@ public sealed partial class AuthService(
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await RecordFailedAttemptAsync(user, cancellationToken);
+            await failedPasswords.RecordAsync(user.Id, cancellationToken);
             LogLoginFailed(logger, EmailMasker.Mask(request.Email), "wrong_password");
             return InvalidCredentials;
         }
@@ -336,7 +337,7 @@ public sealed partial class AuthService(
             result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
             if (result.Errors.Any(e => e.Code == "PasswordMismatch"))
             {
-                await RecordFailedAttemptAsync(user, cancellationToken);
+                await failedPasswords.RecordAsync(user.Id, cancellationToken);
                 return AppError.Validation("currentPassword", "The current password is incorrect.");
             }
         }
@@ -387,42 +388,6 @@ public sealed partial class AuthService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Counts a failed password and applies the escalating lockout (ADR-038) when Identity locks the account.</summary>
-    private async Task RecordFailedAttemptAsync(AppUser user, CancellationToken cancellationToken)
-    {
-        // Counted in SQL, not through UserManager.AccessFailedAsync: that read-modify-write loses updates under
-        // the concurrency stamp, so parallel wrong guesses could under-count and never reach the lockout.
-        // Each write rotates the concurrency stamp, as Identity's own writes do, so a stale UserManager update
-        // fails instead of silently undoing a lockout.
-        var account = db.Users.Where(u => u.Id == user.Id);
-        await account.ExecuteUpdateAsync(set => set
-            .SetProperty(u => u.AccessFailedCount, u => u.AccessFailedCount + 1)
-            .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken);
-
-        var state = await account.AsNoTracking()
-            .Select(u => new { u.AccessFailedCount, u.ConsecutiveLockouts, u.LockoutEnabled })
-            .SingleAsync(cancellationToken);
-        if (!state.LockoutEnabled || state.AccessFailedCount < LockoutPolicy.MaxFailedAttempts)
-        {
-            return;
-        }
-
-        // Only one of several racing requests crosses the threshold: the predicate makes the lockout one-shot,
-        // so the escalation step (ADR-038) is applied once per lockout.
-        var duration = LockoutPolicy.DurationFor(state.ConsecutiveLockouts);
-        var lockedOut = await account
-            .Where(u => u.AccessFailedCount >= LockoutPolicy.MaxFailedAttempts && u.ConsecutiveLockouts == state.ConsecutiveLockouts)
-            .ExecuteUpdateAsync(set => set
-                .SetProperty(u => u.AccessFailedCount, 0)
-                .SetProperty(u => u.ConsecutiveLockouts, state.ConsecutiveLockouts + 1)
-                .SetProperty(u => u.LockoutEnd, time.GetUtcNow() + duration)
-                .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()), cancellationToken);
-        if (lockedOut == 1)
-        {
-            LogLockedOut(logger, user.Id, duration, state.ConsecutiveLockouts + 1);
-        }
-    }
-
     private async Task<bool> IsEligibleForSessionAsync(Guid userId, CancellationToken cancellationToken) =>
         await db.Users.AsNoTracking()
             .AnyAsync(u => u.Id == userId && u.Status == UserStatus.Active && u.EmailConfirmed && !u.MustChangePassword, cancellationToken);
@@ -455,10 +420,6 @@ public sealed partial class AuthService(
 
     [LoggerMessage(EventId = 1002, EventName = "AuthLoginFailed", Level = LogLevel.Warning, Message = "Sign-in failed for {Email}: {Reason}.")]
     private static partial void LogLoginFailed(ILogger logger, string email, string reason);
-
-    [LoggerMessage(EventId = 1003, EventName = "AuthLockedOut", Level = LogLevel.Warning,
-        Message = "User {UserId} locked out for {Duration} (lockout {Count} in a row).")]
-    private static partial void LogLockedOut(ILogger logger, Guid userId, TimeSpan duration, int count);
 
     [LoggerMessage(EventId = 1004, EventName = "AuthRegistered", Level = LogLevel.Information, Message = "User {UserId} registered.")]
     private static partial void LogRegistered(ILogger logger, Guid userId);

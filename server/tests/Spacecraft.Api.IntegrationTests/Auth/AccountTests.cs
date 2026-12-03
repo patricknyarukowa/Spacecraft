@@ -95,6 +95,50 @@ public sealed class AccountTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task Parallel_wrong_passwords_on_account_deletion_are_all_counted_and_lock_once()
+    {
+        // The delete-account password check is a second place to guess passwords. It must count failures as
+        // atomically as sign-in does (ADR-066), or parallel guesses escape the lockout.
+        var (client, session, account) = await SignInAsync();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, LockoutPolicy.MaxFailedAttempts).Select(_ =>
+            TestAccounts.SendWithTokenAsync(Factory.CreateClient(), HttpMethod.Delete, "/api/v1/account", session.AccessToken,
+                new DeleteAccountRequest("definitely wrong password"))));
+        foreach (var response in responses)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync(_ct));
+            response.Dispose();
+        }
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var user = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == account.Id, _ct);
+        user.ConsecutiveLockouts.Should().Be(1, "racing guesses must neither escape the lockout nor escalate it twice");
+        user.LockoutEnd.Should().BeCloseTo(DateTimeOffset.UtcNow.AddMinutes(15), TimeSpan.FromMinutes(1));
+
+        using var locked = await TestAccounts.SendWithTokenAsync(client, HttpMethod.Delete, "/api/v1/account", session.AccessToken,
+            new DeleteAccountRequest(account.Password));
+        locked.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task Photo_consent_is_recorded_and_audited()
+    {
+        var (client, session, account) = await SignInAsync();
+
+        using var response = await TestAccounts.SendWithTokenAsync(client, HttpMethod.Post, "/api/v1/account/photo-consent", session.AccessToken,
+            new PhotoConsentRequest(PrivacyNotice.CurrentPhotoNoticeVersion));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await context.Users.AsNoTracking().SingleAsync(u => u.Id == account.Id, _ct);
+        user.PhotoConsentVersion.Should().Be(PrivacyNotice.CurrentPhotoNoticeVersion);
+        user.PhotoConsentAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        var entry = await context.AuditLogs.AsNoTracking().SingleAsync(a => a.ActorUserId == account.Id && a.Action == AuditActions.PhotoConsentGranted, _ct);
+        entry.DetailsJson.Should().Contain($"\"version\":{PrivacyNotice.CurrentPhotoNoticeVersion}");
+    }
+
+    [Fact]
     public async Task The_last_active_admin_cannot_delete_their_account()
     {
         await db.ResetAsync();
