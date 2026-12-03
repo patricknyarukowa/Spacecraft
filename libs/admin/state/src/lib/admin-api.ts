@@ -1,6 +1,6 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { API_CONFIG, ApiError, apiUrl } from '@spacecraft/shared/data-access';
+import { API_CONFIG, ApiError, apiUrl, toParams } from '@spacecraft/shared/data-access';
 import type {
   AcceptedResponse,
   AdminUserDetail,
@@ -16,13 +16,6 @@ import type {
   UserStatus,
 } from '@spacecraft/shared/models';
 import { firstValueFrom, type Observable } from 'rxjs';
-
-export interface Paged<T> {
-  readonly items: readonly T[];
-  readonly page: number;
-  readonly pageSize: number;
-  readonly totalCount: number;
-}
 
 /** Sortable user columns; a leading '-' sorts descending (server allow-lists the names). */
 export type AdminUserSort = 'name' | 'email' | 'createdAt' | 'lastLoginAt';
@@ -274,18 +267,6 @@ export class AdminApi {
       throw ApiError.from(error);
     }
   }
-}
-
-/** Query parameters from defined, non-empty values only. */
-export function toParams(query: object): HttpParams {
-  let params = new HttpParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value === null || value === undefined || value === '') {
-      continue;
-    }
-    params = params.set(key, String(value));
-  }
-  return params;
 }
 
 function toForm(file: Blob, fileName: string): FormData {

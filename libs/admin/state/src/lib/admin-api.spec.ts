@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { ApiError, provideApiConfig } from '@spacecraft/shared/data-access';
 import type { AdminUserSummary, CatalogueItemRequest } from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AdminApi, requiresAttribution, toParams } from './admin-api';
+import { toParams } from '@spacecraft/shared/data-access';
+import { AdminApi, requiresAttribution } from './admin-api';
 import { AdminUsersStore } from './admin-users.store';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

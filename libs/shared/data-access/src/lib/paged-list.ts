@@ -1,7 +1,14 @@
 import { patchState, signalStoreFeature, withComputed, withMethods, withState } from '@ngrx/signals';
 import { computed } from '@angular/core';
-import { ApiError } from '@spacecraft/shared/data-access';
-import type { Paged } from './admin-api';
+import { HttpParams } from '@angular/common/http';
+import { ApiError } from './api-error';
+
+export interface Paged<T> {
+  readonly items: readonly T[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly totalCount: number;
+}
 
 export interface PagedQuery {
   readonly page?: number | null;
@@ -87,4 +94,16 @@ export function withPagedList<Q extends PagedQuery, T>(
       };
     }),
   );
+}
+
+/** Query parameters from defined, non-empty values only. */
+export function toParams(query: object): HttpParams {
+  let params = new HttpParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === null || value === undefined || value === '') {
+      continue;
+    }
+    params = params.set(key, String(value));
+  }
+  return params;
 }

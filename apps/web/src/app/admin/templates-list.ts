@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { LucidePlus } from '@lucide/angular';
 import { TemplatesAdminStore } from '@spacecraft/admin/state';
 import { Alert, Button, StatusBadge } from '@spacecraft/shared/ui';
-import { PlanPreview } from './plan-preview';
+import { PlanPreview } from '../shared/plan-preview';
 
 /** Room templates people can start a room from: built-ins (read-only) and admin-made ones. */
 @Component({

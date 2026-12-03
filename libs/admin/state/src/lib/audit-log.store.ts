@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import type { AuditLogEntry, AuditLogFilters } from '@spacecraft/shared/models';
 import { AdminApi, type AuditLogQuery } from './admin-api';
-import { DEFAULT_PAGE_SIZE, withPagedList } from './paged-list';
+import { DEFAULT_PAGE_SIZE, withPagedList } from '@spacecraft/shared/data-access';
 
 /** The audit log viewer: newest first, filtered by actor, action, target and time range. */
 export const AuditLogStore = signalStore(

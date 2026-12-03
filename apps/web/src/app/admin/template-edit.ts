@@ -34,7 +34,7 @@ import {
   controlError,
 } from '@spacecraft/shared/ui';
 import { readNotice } from '../workspace/projects';
-import { PlanPreview } from './plan-preview';
+import { PlanPreview } from '../shared/plan-preview';
 
 const IMAGE_MAX_BYTES = 15 * 1024 * 1024;
 

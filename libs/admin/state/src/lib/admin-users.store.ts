@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import type { AdminUserDetail, AdminUserSummary } from '@spacecraft/shared/models';
 import { AdminApi, type AdminUserQuery } from './admin-api';
-import { DEFAULT_PAGE_SIZE, withPagedList } from './paged-list';
+import { DEFAULT_PAGE_SIZE, withPagedList } from '@spacecraft/shared/data-access';
 
 const initialQuery: AdminUserQuery = { sort: '-createdAt', page: 1, pageSize: DEFAULT_PAGE_SIZE };
 

@@ -1,5 +1,4 @@
 export * from './lib/admin-api';
-export * from './lib/paged-list';
 export * from './lib/admin-users.store';
 export * from './lib/audit-log.store';
 export * from './lib/catalogue-admin.store';
