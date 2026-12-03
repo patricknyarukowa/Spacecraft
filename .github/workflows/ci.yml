@@ -61,6 +61,8 @@ jobs:
           fi
       - name: Lint, test and build
         run: npx nx run-many -t lint test build --exclude=server,web-e2e --output-style=static
+      - name: Type-check spec files (Vitest does not)
+        run: node scripts/check-spec-types.mjs
       - name: Three.js stays out of the initial bundle
         run: node scripts/check-initial-bundle.mjs dist/apps/web/browser
       - name: Dependency audit (fail on high/critical)
