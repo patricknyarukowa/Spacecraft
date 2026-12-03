@@ -183,6 +183,72 @@ export function warnedItemIds(warnings: readonly LayoutWarning[]): Set<string> {
 }
 
 /**
+ * Where to put a new item: the nearest point to `preferred` (on a `stepMm` grid, searching outwards) where it fits
+ * inside the room without overlapping what is already there, by the same rules as {@link layoutWarnings}. Falls
+ * back to `preferred` when nothing fits, so the warning then explains the problem.
+ */
+export function freeSpot(
+  scene: SceneDocument,
+  geometry: RoomGeometry,
+  item: Pick<SceneItem, 'rotationDeg' | 'dimensionsMm'> & { readonly elevationMm: number },
+  preferred: Point,
+  stepMm = 250,
+): Point {
+  const polygon = roomPolygon(geometry);
+  if (polygon.length < 3) {
+    return preferred;
+  }
+  const probe = (at: Point): SceneItem => ({
+    id: '',
+    catalogueItemId: '',
+    variant: null,
+    position: { x: at.x, y: at.y, elevationMm: item.elevationMm },
+    rotationDeg: item.rotationDeg,
+    dimensionsMm: item.dimensionsMm,
+    locked: false,
+  });
+  const others = scene.items.map((other) => ({ other, f: itemFootprint(other) }));
+  const fits = (at: Point): boolean => {
+    const candidate = probe(at);
+    const f = itemFootprint(candidate);
+    if (!insideRoom(f, polygon)) {
+      return false;
+    }
+    return isFloorCovering(candidate)
+      ? true
+      : others.every(
+          ({ other, f: g }) =>
+            isFloorCovering(other) || !heightsOverlap(candidate, other) || !footprintsOverlap(f, g),
+        );
+  };
+  const xs = polygon.map((p) => p.x);
+  const ys = polygon.map((p) => p.y);
+  const rings = Math.ceil(
+    Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / stepMm,
+  );
+  for (let ring = 0; ring <= rings; ring++) {
+    // Each ring: the grid points at Chebyshev distance `ring`, nearest (Euclidean) first.
+    const points: Point[] = [];
+    for (let i = -ring; i <= ring; i++) {
+      for (let j = -ring; j <= ring; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) === ring) {
+          points.push({ x: Math.round(preferred.x + i * stepMm), y: Math.round(preferred.y + j * stepMm) });
+        }
+      }
+    }
+    points.sort(
+      (a, b) =>
+        Math.hypot(a.x - preferred.x, a.y - preferred.y) - Math.hypot(b.x - preferred.x, b.y - preferred.y),
+    );
+    const found = points.find(fits);
+    if (found) {
+      return found;
+    }
+  }
+  return preferred;
+}
+
+/**
  * Snaps a footprint flat against the nearest wall when one of its faces is nearly parallel to that wall
  * (within {@link WALL_SNAP_ANGLE_DEG}) and close to it (within `distanceMm`, on either side). Then, keeping that
  * rotation, it snaps against a second wall too, so items settle into corners. Null when no wall is close.

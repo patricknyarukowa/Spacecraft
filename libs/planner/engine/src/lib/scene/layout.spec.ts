@@ -5,6 +5,7 @@ import { emptyScene } from './limits';
 import {
   footprint,
   footprintsOverlap,
+  freeSpot,
   insideRoom,
   layoutWarnings,
   roomCentre,
@@ -148,5 +149,55 @@ describe('wall clearances', () => {
       back: 750,
       front: 2750,
     });
+  });
+});
+
+describe('free spot for a new item', () => {
+  const size = (w: number, d: number, h = 800, elevationMm = 0) => ({
+    rotationDeg: 0,
+    dimensionsMm: { w, d, h },
+    elevationMm,
+  });
+  const scene = (...items: SceneItem[]) => ({ ...emptyScene(), items });
+  const centre = { x: 2000, y: 1500 };
+
+  it('uses the preferred point when it is free', () => {
+    expect(freeSpot(scene(), room, size(1000, 500), centre)).toEqual(centre);
+  });
+
+  it('moves to the nearest spot that does not overlap, inside the walls', () => {
+    const taken = scene(item('bed', 2000, 1500, 1600, 2000));
+    const spot = freeSpot(taken, room, size(1000, 500), centre);
+    const placed = { ...item('new', spot.x, spot.y), dimensionsMm: { w: 1000, d: 500, h: 800 } };
+    expect(spot).not.toEqual(centre);
+    expect(layoutWarnings(scene(taken.items[0], placed), room)).toEqual([]);
+    // Nearest: just clear of the bed's 800 mm half-width plus its own 500 mm.
+    expect(Math.abs(spot.x - 2000)).toBeLessThanOrEqual(1500);
+  });
+
+  it('ignores rugs, stacks by height, and puts rugs anywhere', () => {
+    expect(freeSpot(scene(item('rug', 2000, 1500, 2000, 1500, 10)), room, size(1000, 500), centre)).toEqual(
+      centre,
+    );
+    const shelf = size(1000, 300, 400, 1500);
+    expect(freeSpot(scene(item('desk', 2000, 1500, 1200, 600, 750)), room, shelf, centre)).toEqual(centre);
+    expect(freeSpot(scene(item('sofa', 2000, 1500, 2000, 900)), room, size(1600, 1600, 10), centre)).toEqual(
+      centre,
+    );
+  });
+
+  it('falls back to the preferred point when nothing fits', () => {
+    expect(freeSpot(scene(), room, size(5000, 500), centre)).toEqual(centre);
+    const full = scene(item('a', 2000, 1500, 4000, 3000));
+    expect(freeSpot(full, room, size(500, 500), centre)).toEqual(centre);
+  });
+
+  it('works in an L-shaped room', () => {
+    const spot = freeSpot(scene(item('a', 1500, 1500, 2800, 2800)), lShape, size(1000, 1000), {
+      x: 1500,
+      y: 1500,
+    });
+    const placed = { ...item('new', spot.x, spot.y), dimensionsMm: { w: 1000, d: 1000, h: 800 } };
+    expect(layoutWarnings(scene(item('a', 1500, 1500, 2800, 2800), placed), lShape)).toEqual([]);
   });
 });
