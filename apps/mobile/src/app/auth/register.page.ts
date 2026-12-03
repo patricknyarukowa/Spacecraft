@@ -15,6 +15,7 @@ import {
 } from '@ionic/angular';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { Alert, applyServerErrors, controlError } from '@spacecraft/shared/ui';
+import { environment } from '../../environments/environment';
 
 /** Registration, then an in-place "check your email" step with a resend button. */
 @Component({
@@ -94,6 +95,9 @@ import { Alert, applyServerErrors, controlError } from '@spacecraft/shared/ui';
             >
               <ion-input-password-toggle slot="end" />
             </ion-input>
+            <p class="hint">
+              Read the <a [href]="privacyUrl" rel="noopener">privacy notice</a> (opens in your browser).
+            </p>
             <ion-checkbox formControlName="privacy" labelPlacement="end" justify="start">
               I have read the privacy notice.
             </ion-checkbox>
@@ -114,6 +118,7 @@ import { Alert, applyServerErrors, controlError } from '@spacecraft/shared/ui';
 })
 export class RegisterPage {
   private readonly auth = inject(AuthService);
+  protected readonly privacyUrl = `${environment.webAppUrl}/privacy`;
 
   protected readonly form = new FormGroup({
     displayName: new FormControl('', {

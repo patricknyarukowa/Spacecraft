@@ -9,6 +9,7 @@ import { ApiError } from '../api-error';
 import { AccountService } from './account.service';
 import { AuthService } from './auth.service';
 import { authInterceptors } from './interceptors';
+import { PRIVACY_NOTICE_VERSION, needsPrivacyNotice } from './privacy';
 import { provideMobileAuth } from './provide-auth';
 import { TokenStore, type SecureStorage } from './token-store';
 
@@ -18,6 +19,7 @@ const user: AccountResponse = {
   displayName: 'Ada',
   roles: ['User'],
   photoConsentVersion: null,
+  privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
 };
 
 function session(
@@ -351,6 +353,49 @@ describe('AuthService (mobile token store)', () => {
 
       expect(auth.user()?.displayName).toBe('Ada L.');
     });
+
+    it('withdraws photo consent and acknowledges the current privacy notice', async () => {
+      setup();
+      const login = auth.login('ada@example.com', 'pw');
+      http.expectOne('https://api.example.com/api/v1/auth/login').flush({
+        session: {
+          ...session('at-1', 'rt-1'),
+          user: { ...user, photoConsentVersion: 1, privacyNoticeVersion: 1 },
+        },
+        passwordChange: null,
+      });
+      await login;
+      expect(needsPrivacyNotice(auth.user())).toBe(true);
+      const accounts = TestBed.inject(AccountService);
+
+      const withdraw = accounts.withdrawPhotoConsent();
+      const withdrawal = http.expectOne('https://api.example.com/api/v1/account/photo-consent');
+      expect(withdrawal.request.method).toBe('DELETE');
+      withdrawal.flush({ ...user, photoConsentVersion: null, privacyNoticeVersion: 1 });
+      await withdraw;
+      expect(auth.user()?.photoConsentVersion).toBeNull();
+
+      const accept = accounts.acceptPrivacyNotice();
+      const acknowledgement = http.expectOne('https://api.example.com/api/v1/account/privacy-notice');
+      expect(acknowledgement.request.body).toEqual({ version: PRIVACY_NOTICE_VERSION });
+      acknowledgement.flush(user);
+      await accept;
+      expect(needsPrivacyNotice(auth.user())).toBe(false);
+    });
+  });
+
+  it('registers with the privacy notice version the person has read', async () => {
+    setup();
+    const register = auth.register('ada@example.com', 'a long password', 'Ada');
+    const request = http.expectOne('https://api.example.com/api/v1/auth/register');
+    expect(request.request.body).toEqual({
+      email: 'ada@example.com',
+      password: 'a long password',
+      displayName: 'Ada',
+      privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+    });
+    request.flush({ message: 'ok' }, { status: 202, statusText: 'Accepted' });
+    await register;
   });
 
   it('uses the mobile token store', () => {

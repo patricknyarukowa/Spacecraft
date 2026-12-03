@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   OnInit,
+  computed,
   inject,
   signal,
   viewChild,
@@ -11,6 +12,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { Alert, Button, FormField, Input, RevealPassword, controlError } from '@spacecraft/shared/ui';
+import { hasPhotoConsent } from '@spacecraft/projects/state';
 import { readNotice } from './projects';
 
 /** Profile, security and account deletion (POPIA right to erasure). */
@@ -68,6 +70,26 @@ import { readNotice } from './projects';
         </div>
       </section>
 
+      <section class="section" aria-labelledby="photos-title">
+        <h2 id="photos-title">Room photos</h2>
+        @if (photoConsent()) {
+          <p class="sc-muted">
+            You have agreed to the <a routerLink="/privacy" fragment="photos">photo privacy notice</a>. If you
+            withdraw, you won't be able to upload photos until you agree again. Photos you have already
+            uploaded stay until you delete them.
+          </p>
+          <div class="section__actions">
+            <button scButton="secondary" type="button" (click)="openWithdraw()">
+              Withdraw photo consent…
+            </button>
+          </div>
+        } @else {
+          <p class="sc-muted">
+            You haven't agreed to the photo privacy notice. We'll ask you before you upload a photo.
+          </p>
+        }
+      </section>
+
       <section class="section section--danger" aria-labelledby="delete-title">
         <h2 id="delete-title">Delete account</h2>
         <p class="sc-muted">
@@ -78,6 +100,22 @@ import { readNotice } from './projects';
         </div>
       </section>
     </div>
+
+    <dialog #withdrawDialog aria-labelledby="withdraw-dialog-title">
+      <div class="dialog__body sc-form">
+        <h2 id="withdraw-dialog-title">Withdraw photo consent?</h2>
+        <p>
+          You won't be able to upload room photos until you agree again. Photos you have already uploaded are
+          kept; delete them from their rooms if you want them gone.
+        </p>
+        <div class="section__actions">
+          <button scButton type="button" (click)="confirmWithdraw()" [disabled]="busy() === 'consent'">
+            {{ busy() === 'consent' ? 'Withdrawing…' : 'Withdraw consent' }}
+          </button>
+          <button scButton="ghost" type="button" (click)="withdrawDialog.close()">Cancel</button>
+        </div>
+      </div>
+    </dialog>
 
     <dialog #deleteDialog aria-labelledby="delete-dialog-title" (close)="resetDelete()">
       <form class="dialog__body sc-form" [formGroup]="deleteForm" (ngSubmit)="confirmDelete()" novalidate>
@@ -105,10 +143,12 @@ export class Account implements OnInit {
   private readonly accounts = inject(AccountService);
   private readonly router = inject(Router);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('deleteDialog');
+  private readonly withdrawDialog = viewChild.required<ElementRef<HTMLDialogElement>>('withdrawDialog');
+  protected readonly photoConsent = computed(() => hasPhotoConsent(this.auth.user()));
 
   protected readonly notice = signal<string | null>(readNotice(this.router));
   protected readonly problem = signal<string | null>(null);
-  protected readonly busy = signal<'profile' | 'sessions' | 'delete' | null>(null);
+  protected readonly busy = signal<'profile' | 'sessions' | 'consent' | 'delete' | null>(null);
   // Each form has a FormGroup: ngSubmit only fires on forms with a [formGroup] (or NgForm) directive.
   protected readonly profileForm = new FormGroup({
     displayName: new FormControl(this.auth.user()?.displayName ?? '', {
@@ -174,6 +214,24 @@ export class Account implements OnInit {
     } catch (e) {
       this.problem.set(ApiError.from(e).userMessage);
     } finally {
+      this.busy.set(null);
+    }
+  }
+
+  protected openWithdraw(): void {
+    this.withdrawDialog().nativeElement.showModal();
+  }
+
+  protected async confirmWithdraw(): Promise<void> {
+    this.busy.set('consent');
+    this.problem.set(null);
+    try {
+      await this.accounts.withdrawPhotoConsent();
+      this.notice.set('Photo consent withdrawn. Your photos are kept until you delete them.');
+    } catch (e) {
+      this.problem.set(ApiError.from(e).userMessage);
+    } finally {
+      this.withdrawDialog().nativeElement.close();
       this.busy.set(null);
     }
   }

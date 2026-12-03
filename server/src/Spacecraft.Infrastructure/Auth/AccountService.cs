@@ -69,6 +69,45 @@ public sealed partial class AccountService(
         return await GetAsync(userId);
     }
 
+    /// <summary>
+    /// Withdraws consent to the photo notice (POPIA section 11(2)(b)). New uploads are refused until consent is given
+    /// again; stored photos stay until the user deletes them or the account. Audited, like the grant, as evidence.
+    /// </summary>
+    public async Task<Result<AccountResponse>> WithdrawPhotoConsentAsync(Guid userId, RequestContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var updated = await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(set => set
+            .SetProperty(u => u.PhotoConsentVersion, (int?)null)
+            .SetProperty(u => u.PhotoConsentAt, (DateTimeOffset?)null), cancellationToken);
+        if (updated == 0)
+        {
+            return SessionEnded;
+        }
+
+        audit.Add(userId, AuditActions.PhotoConsentWithdrawn, "User", userId.ToString("D"), AuditOutcome.Success, context.IpAddress, null);
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetAsync(userId);
+    }
+
+    /// <summary>Records that a signed-in user has read the current privacy notice after it changed (ADR-104).</summary>
+    public async Task<Result<AccountResponse>> AcceptPrivacyNoticeAsync(Guid userId, PrivacyNoticeRequest request, RequestContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(context);
+        var now = time.GetUtcNow();
+        var updated = await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(set => set
+            .SetProperty(u => u.PrivacyNoticeVersion, request.Version)
+            .SetProperty(u => u.PrivacyNoticeAcceptedAt, now), cancellationToken);
+        if (updated == 0)
+        {
+            return SessionEnded;
+        }
+
+        audit.Add(userId, AuditActions.PrivacyNoticeAccepted, "User", userId.ToString("D"), AuditOutcome.Success, context.IpAddress, new { version = request.Version });
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetAsync(userId);
+    }
+
     public async Task<Result> LogoutEverywhereAsync(Guid userId, RequestContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -26,7 +26,7 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
         var email = TestAccounts.NewEmail();
 
         using var register = await client.PostAsJsonAsync("/api/v1/auth/register",
-            new RegisterRequest(email, TestAccounts.Password, "  Ada   Lovelace "), _ct);
+            new RegisterRequest(email, TestAccounts.Password, "  Ada   Lovelace ", PrivacyNotice.CurrentNoticeVersion), _ct);
         register.StatusCode.Should().Be(HttpStatusCode.Accepted);
         (await register.ReadAsync<AcceptedResponse>()).Message.Should().Be(AuthMessages.RegistrationAccepted);
 
@@ -45,6 +45,12 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
         session.User.Email.Should().Be(email);
         session.User.DisplayName.Should().Be("Ada Lovelace");
         session.User.Roles.Should().Equal(RoleNames.User);
+        session.User.PrivacyNoticeVersion.Should().Be(PrivacyNotice.CurrentNoticeVersion);
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.AsNoTracking().SingleAsync(u => u.Email == email, _ct);
+            stored.PrivacyNoticeAcceptedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        }
 
         using var account = await TestAccounts.GetWithTokenAsync(client, "/api/v1/account", session.AccessToken);
         account.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -57,9 +63,9 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
         var client = Factory.CreateClient();
 
         using var fresh = await client.PostAsJsonAsync("/api/v1/auth/register",
-            new RegisterRequest(TestAccounts.NewEmail(), TestAccounts.Password, "New"), _ct);
+            new RegisterRequest(TestAccounts.NewEmail(), TestAccounts.Password, "New", PrivacyNotice.CurrentNoticeVersion), _ct);
         using var duplicate = await client.PostAsJsonAsync("/api/v1/auth/register",
-            new RegisterRequest(existing.Email, "a different long password", "Someone"), _ct);
+            new RegisterRequest(existing.Email, "a different long password", "Someone", PrivacyNotice.CurrentNoticeVersion), _ct);
 
         duplicate.StatusCode.Should().Be(fresh.StatusCode);
         (await duplicate.Content.ReadAsStringAsync(_ct)).Should().Be(await fresh.Content.ReadAsStringAsync(_ct));
@@ -76,7 +82,7 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
 
         foreach (var email in new[] { TestAccounts.NewEmail(), existing.Email })
         {
-            using var response = await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, password, "Name"), _ct);
+            using var response = await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, password, "Name", PrivacyNotice.CurrentNoticeVersion), _ct);
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await response.ReadProblemAsync()).GetProperty("errors").TryGetProperty("password", out _).Should().BeTrue();
         }
@@ -87,7 +93,7 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
     {
         var email = $"{Guid.NewGuid():N}@example.test";
         using var response = await Factory.CreateClient().PostAsJsonAsync("/api/v1/auth/register",
-            new RegisterRequest(email, email, "Name"), _ct);
+            new RegisterRequest(email, email, "Name", PrivacyNotice.CurrentNoticeVersion), _ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -96,7 +102,7 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
     public async Task Invalid_input_returns_field_errors()
     {
         using var response = await Factory.CreateClient().PostAsJsonAsync("/api/v1/auth/register",
-            new RegisterRequest("not-an-email", TestAccounts.Password, "   "), _ct);
+            new RegisterRequest("not-an-email", TestAccounts.Password, "   ", PrivacyNotice.CurrentNoticeVersion), _ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var errors = (await response.ReadProblemAsync()).GetProperty("errors");

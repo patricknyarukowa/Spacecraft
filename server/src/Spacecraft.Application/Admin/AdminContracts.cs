@@ -36,7 +36,9 @@ public sealed record AdminUserDetail(
     AdminUserSummary User,
     int ActiveSessions,
     int? PhotoConsentVersion,
-    DateTimeOffset? PhotoConsentAt);
+    DateTimeOffset? PhotoConsentAt,
+    int? PrivacyNoticeVersion,
+    DateTimeOffset? PrivacyNoticeAcceptedAt);
 
 /// <summary>Option B (ADR-036): the admin chooses or generates the password; it is never echoed back.</summary>
 public sealed record TemporaryPasswordRequest(string TemporaryPassword);

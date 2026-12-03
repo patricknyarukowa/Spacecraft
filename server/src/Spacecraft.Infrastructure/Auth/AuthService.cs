@@ -176,12 +176,16 @@ public sealed partial class AuthService(
             return Result.Success();
         }
 
+        var now = time.GetUtcNow();
         var user = new AppUser
         {
             UserName = emailAddress,
             Email = emailAddress,
             DisplayName = displayName,
-            CreatedAt = time.GetUtcNow(),
+            CreatedAt = now,
+            // The validator only accepts the current version, so this records what the person ticked as read (ADR-104).
+            PrivacyNoticeVersion = request.PrivacyNoticeVersion,
+            PrivacyNoticeAcceptedAt = now,
         };
 
         IdentityResult created;
@@ -357,7 +361,7 @@ public sealed partial class AuthService(
     }
 
     internal static AccountResponse ToAccount(AppUser user, IEnumerable<string> roles) =>
-        new(user.Id, user.Email!, user.DisplayName, roles.Order(StringComparer.Ordinal).ToList(), user.PhotoConsentVersion);
+        new(user.Id, user.Email!, user.DisplayName, roles.Order(StringComparer.Ordinal).ToList(), user.PhotoConsentVersion, user.PrivacyNoticeVersion);
 
     internal static AppError ToValidation(string field, IdentityResult result) =>
         AppError.Validation(new Dictionary<string, string[]>

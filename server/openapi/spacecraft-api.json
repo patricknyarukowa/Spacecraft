@@ -505,6 +505,58 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": ["Account"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/privacy-notice": {
+      "post": {
+        "tags": ["Account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyNoticeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/account/logout-everywhere": {
@@ -513,6 +565,23 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/legal/privacy-contacts": {
+      "get": {
+        "tags": ["Legal"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyContactsResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -4380,7 +4449,7 @@
         "description": "Generic acknowledgement used where the outcome must not reveal whether an account exists."
       },
       "AccountResponse": {
-        "required": ["id", "email", "displayName", "roles", "photoConsentVersion"],
+        "required": ["id", "email", "displayName", "roles", "photoConsentVersion", "privacyNoticeVersion"],
         "type": "object",
         "properties": {
           "id": {
@@ -4402,11 +4471,22 @@
           "photoConsentVersion": {
             "type": ["null", "integer"],
             "format": "int32"
+          },
+          "privacyNoticeVersion": {
+            "type": ["null", "integer"],
+            "format": "int32"
           }
         }
       },
       "AdminUserDetail": {
-        "required": ["user", "activeSessions", "photoConsentVersion", "photoConsentAt"],
+        "required": [
+          "user",
+          "activeSessions",
+          "photoConsentVersion",
+          "photoConsentAt",
+          "privacyNoticeVersion",
+          "privacyNoticeAcceptedAt"
+        ],
         "type": "object",
         "properties": {
           "user": {
@@ -4421,6 +4501,14 @@
             "format": "int32"
           },
           "photoConsentAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          },
+          "privacyNoticeVersion": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "privacyNoticeAcceptedAt": {
             "type": ["null", "string"],
             "format": "date-time"
           }
@@ -5152,6 +5240,21 @@
         "type": "string",
         "format": "binary"
       },
+      "LegalPartyResponse": {
+        "required": ["name", "address", "email"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": ["null", "string"]
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
       "LoginRequest": {
         "required": ["email", "password", "client"],
         "type": "object",
@@ -5381,6 +5484,32 @@
         },
         "description": "URLs are signed and short-lived (`urlsExpireAt`); fetch the photo again for fresh ones."
       },
+      "PrivacyContactsResponse": {
+        "required": ["responsibleParty", "informationOfficer", "configured"],
+        "type": "object",
+        "properties": {
+          "responsibleParty": {
+            "$ref": "#/components/schemas/LegalPartyResponse"
+          },
+          "informationOfficer": {
+            "$ref": "#/components/schemas/LegalPartyResponse"
+          },
+          "configured": {
+            "type": "boolean"
+          }
+        },
+        "description": "bool PrivacyContactsResponse.Configured is false while the owner's details are still placeholders (Development only)."
+      },
+      "PrivacyNoticeRequest": {
+        "required": ["version"],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -5505,7 +5634,7 @@
         "description": "Mobile sends its refresh token in the body; web sends nothing (the cookie is the credential)."
       },
       "RegisterRequest": {
-        "required": ["email", "password", "displayName"],
+        "required": ["email", "password", "displayName", "privacyNoticeVersion"],
         "type": "object",
         "properties": {
           "email": {
@@ -5516,8 +5645,13 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "privacyNoticeVersion": {
+            "type": "integer",
+            "format": "int32"
           }
-        }
+        },
+        "description": "int RegisterRequest.PrivacyNoticeVersion is the version of the notice the person ticked as read (ADR-104)."
       },
       "ReorderRoomsRequest": {
         "required": ["roomIds"],
@@ -6014,6 +6148,9 @@
     },
     {
       "name": "Account"
+    },
+    {
+      "name": "Legal"
     },
     {
       "name": "Catalogue"

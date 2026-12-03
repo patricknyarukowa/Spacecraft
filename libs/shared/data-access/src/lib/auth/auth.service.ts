@@ -10,6 +10,7 @@ import type {
 import { Subject, firstValueFrom } from 'rxjs';
 import { API_CONFIG, apiUrl } from '../api-config';
 import { ApiError } from '../api-error';
+import { PRIVACY_NOTICE_VERSION } from './privacy';
 import { TokenStore } from './token-store';
 
 /** Requests flagged with this are sent without the access token (anonymous auth endpoints, explicit headers). */
@@ -109,7 +110,13 @@ export class AuthService {
   }
 
   register(email: string, password: string, displayName: string): Promise<AcceptedResponse> {
-    return this.post<AcceptedResponse>('/api/v1/auth/register', { email, password, displayName });
+    // Registering means the person ticked "I have read the privacy notice"; the server records which version (ADR-104).
+    return this.post<AcceptedResponse>('/api/v1/auth/register', {
+      email,
+      password,
+      displayName,
+      privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+    });
   }
 
   async confirmEmail(userId: string, token: string): Promise<void> {

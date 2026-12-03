@@ -39,12 +39,22 @@ ion-input {
   }
 }
 
+.hint {
+  margin: 0;
+  font-size: var(--sc-text-sm);
+
+  a {
+    color: var(--sc-color-accent-strong);
+  }
+}
+
 .error {
   margin: 0;
   color: var(--sc-color-danger);
   font-size: var(--sc-text-xs);
 }
 
+.group,
 .danger {
   display: grid;
   gap: var(--sc-space-3);

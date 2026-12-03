@@ -4,6 +4,7 @@ export * from './lib/auth/account.service';
 export * from './lib/auth/auth.service';
 export * from './lib/auth/guards';
 export * from './lib/auth/interceptors';
+export * from './lib/auth/privacy';
 export * from './lib/auth/provide-auth';
 export * from './lib/auth/token-store';
 export * from './lib/health.service';

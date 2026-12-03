@@ -95,7 +95,8 @@ public sealed partial class AdminUserService(
         var roles = await RolesForAsync([user.Id], cancellationToken);
         var activeSessions = await db.RefreshTokens.CountAsync(
             t => t.UserId == user.Id && t.RevokedAt == null && t.ExpiresAt > now && t.FamilyExpiresAt > now, cancellationToken);
-        return new AdminUserDetail(ToSummary(user, roles.GetValueOrDefault(user.Id, []), now), activeSessions, user.PhotoConsentVersion, user.PhotoConsentAt);
+        return new AdminUserDetail(ToSummary(user, roles.GetValueOrDefault(user.Id, []), now), activeSessions, user.PhotoConsentVersion, user.PhotoConsentAt,
+            user.PrivacyNoticeVersion, user.PrivacyNoticeAcceptedAt);
     }
 
     /// <summary>Blocks sign-in and ends every session at once (refresh tokens revoked, security stamp rotated).</summary>

@@ -7,6 +7,7 @@ import { AccountPage } from './account.page';
 import { ChangePasswordPage } from './change-password.page';
 import { ForgotPage } from './forgot.page';
 import { LoginPage } from './login.page';
+import { PrivacyUpdate } from './privacy-update';
 import { RegisterPage } from './register.page';
 import { createSecureStorage, memoryStorage } from './secure-storage';
 
@@ -127,11 +128,13 @@ describe('mobile RegisterPage', () => {
     const resendConfirmation = vi.fn().mockResolvedValue({ message: 'A new link is on its way.' });
     setup({ register, resendConfirmation });
     const { fixture, c } = page(RegisterPage);
+    expect(fixture.nativeElement.querySelector('a[href$="/privacy"]')).not.toBeNull();
     c.form.setValue(valid);
 
     await c.submit();
     fixture.detectChanges();
     expect(register).toHaveBeenCalledWith('ada@example.com', 'quiet maple lantern', 'Ada');
+
     expect(fixture.nativeElement.textContent).toContain('Check your email');
 
     await c.resend();
@@ -242,6 +245,25 @@ describe('mobile AccountPage', () => {
     expect(c.deleteForm.controls.password.value).toBe('');
   });
 
+  it('withdraws photo consent after a second tap and keeps the photos', async () => {
+    const consenting = signal<Record<string, unknown>>({ ...user(), photoConsentVersion: 1 });
+    const withdrawPhotoConsent = vi.fn(() => {
+      consenting.set({ ...consenting(), photoConsentVersion: null });
+      return Promise.resolve(consenting());
+    });
+    setup({ user: consenting }, { withdrawPhotoConsent });
+    const { fixture, c } = page(AccountPage);
+    expect(fixture.nativeElement.textContent).toContain('Withdraw photo consent');
+
+    c.withdrawing.set(true);
+    await c.confirmWithdraw();
+    fixture.detectChanges();
+
+    expect(withdrawPhotoConsent).toHaveBeenCalledOnce();
+    expect(c.message()).toContain('Your photos are kept until you delete them.');
+    expect(fixture.nativeElement.textContent).toContain("You haven't agreed to the photo privacy notice.");
+  });
+
   it('a wrong password shows as a field error and stays on the page', async () => {
     const { navigate } = setup(
       { user },
@@ -288,5 +310,30 @@ describe('secure storage', () => {
     const a = memoryStorage();
     await a.set('k', 'v');
     expect(await memoryStorage().get('k')).toBeNull();
+  });
+});
+
+describe('mobile PrivacyUpdate', () => {
+  it('asks once after the notice changed and records the acknowledgement', async () => {
+    const user = signal({
+      id: 'u1',
+      email: 'a@b.co',
+      displayName: 'A',
+      roles: ['User'],
+      privacyNoticeVersion: 1,
+    });
+    const acceptPrivacyNotice = vi.fn(() => {
+      user.set({ ...user(), privacyNoticeVersion: 2 });
+      return Promise.resolve(user());
+    });
+    setup({ user, status: () => 'authenticated' }, { acceptPrivacyNotice });
+    const { fixture, c } = page(PrivacyUpdate);
+    expect(fixture.nativeElement.textContent).toContain("We've updated our privacy notice");
+
+    await c.acknowledge();
+    fixture.detectChanges();
+
+    expect(acceptPrivacyNotice).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.querySelector('section')).toBeNull();
   });
 });

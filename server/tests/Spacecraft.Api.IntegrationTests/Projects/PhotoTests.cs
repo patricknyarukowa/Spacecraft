@@ -39,6 +39,26 @@ public sealed class PhotoTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task Withdrawn_consent_blocks_new_uploads_but_keeps_stored_photos()
+    {
+        var user = await ProjectTestHelpers.SignInUserAsync(Factory);
+        var project = await user.CreateProjectAsync(ProjectType.Room);
+        var room = await RoomOf(user, project.Id);
+        await user.GiveConsentAsync();
+        using var first = await user.UploadPhotoAsync(room.Id, TestFiles.JpegWithGps(320, 240));
+        first.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        using var withdraw = await user.Send(HttpMethod.Delete, "/api/v1/account/photo-consent");
+        withdraw.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var refused = await user.UploadPhotoAsync(room.Id, TestFiles.JpegWithGps(320, 240));
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await refused.ReadProblemAsync()).GetProperty("code").GetString().Should().Be("photo_consent_required");
+        using var list = await user.Get($"/api/v1/rooms/{room.Id}/photos");
+        (await list.ReadAsync<List<PhotoResponse>>()).Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task Photos_are_reencoded_stripped_of_metadata_and_served_through_signed_urls()
     {
         var user = await ProjectTestHelpers.SignInUserAsync(Factory);

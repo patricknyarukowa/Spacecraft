@@ -22,4 +22,14 @@ setup('the seeded admin must choose a new password at first sign-in', async ({ p
   await page.getByRole('button', { name: 'Save new password' }).click();
   await expect(page).toHaveURL(/\/app\/projects$/);
   await expect(page.getByText('Your password has been changed.')).toBeVisible();
+
+  // The seeded admin predates privacy notice version 2, like any account from before it changed: asked once.
+  const update = page.getByRole('region', { name: "We've updated our privacy notice" });
+  await expect(update).toBeVisible();
+  await expect(update.getByRole('link', { name: 'Read the notice' })).toHaveAttribute('href', '/privacy');
+  await update.getByRole('button', { name: "I've read it" }).click();
+  await expect(update).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(update).toHaveCount(0);
 });

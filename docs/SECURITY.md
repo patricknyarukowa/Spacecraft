@@ -155,7 +155,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
   - It requires the current password.
   - It is refused for the last active admin, checked in a serializable transaction.
   - It deletes the user and their sessions, queues storage deletion of everything under the user's prefix, and writes an audit entry.
-- **Audit log:** password change and reset, sign-out everywhere, account deletion, refresh-token reuse and admin seeding are written with actor, target, outcome and IP. Secrets are never stored.
+- **Audit log:** password change and reset, sign-out everywhere, account deletion, photo consent granted and withdrawn, privacy notice acknowledged, refresh-token reuse and admin seeding are written with actor, target, outcome and IP. Secrets are never stored.
 - **Log redaction:** the `SensitiveDataEnricher` replaces properties named like password, token, secret, authorization, cookie, signing key or connection string with `[redacted]` and masks emails (`p***@e***.com`). A real-dependency run was checked for leaks.
 
 ### 2.13 Admin console (Phase 3)
@@ -216,13 +216,19 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Names (A05).** Design names are validated server-side (required, at most 100 characters, the same unsafe-character rules as project names) and reach the page only through bindings.
 - **Export.** Images are made in the browser from what is on screen; the server has no rendering endpoint. Plan exports carry their styles as SVG presentation attributes, so the CSP needs no `'unsafe-inline'` for style attributes; the SVG is drawn into a canvas from a same-document blob and never inserted into the page (ADR-098).
 
+### 2.19 Hardening and privacy (Phase 8)
+- **Dependencies (A06).** Patch updates across Angular, Ionic, Vite, Vitest 5, Playwright and Scalar; `npm audit` and the NuGet vulnerability check are clean. Capacitor stays on 8.6.3 because the Keystore secure-storage plugin has no Capacitor 9 release (ADR-103).
+- **Privacy notice acknowledgement (POPIA s18).** Registration requires the current notice version (validator; anything else is 400) and stores the version and time on the user. Accounts from before version 2 are asked once, in both apps, until they acknowledge it; the acknowledgement is an atomic update plus an audit entry (`User.PrivacyNotice.Accept`). Admins see both versions on the user detail (ADR-104).
+- **Withdrawing photo consent (POPIA s11(2)(b)).** `DELETE /api/v1/account/photo-consent` clears the consent atomically and is audited (`User.PhotoConsent.Withdraw`). Uploads then fail with `photo_consent_required` until consent is given again; stored photos are kept until the user deletes them.
+- **Responsible party details.** The notice's responsible party and Information Officer come from `Legal:*` configuration through the anonymous, read-only `GET /api/v1/legal/privacy-contacts` (allow-listed in `AuthorizationTests`, configuration only, no user data). The shipped values are marked placeholders; the `LegalSettingsValidator` stops the API from starting outside Development and Testing until they are replaced. The owner must supply them, and the notice needs a lawyer's review before launch.
+
 ---
 
 ## 3. Planned controls (by phase)
 
 | Phase | Control |
 |---|---|
-| P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review (including the Capacitor 9 upgrade, ADR-101); narrow the Android `FileProvider` paths; signed release build; optional admin TOTP 2FA |
+| P8 | Full re-audit against this document and ASVS L2; header and CSP review; narrow the Android `FileProvider` paths; signed release build; admin TOTP 2FA (done so far: dependency review, privacy notice acknowledgement, photo-consent withdrawal, responsible-party configuration; §2.19) |
 
 ---
 
@@ -252,6 +258,7 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `TokenValidationTests` | Tokens for unknown users, with a forged security stamp or with a foreign scope are refused |
 | `PasswordTests` | Resend and forgot answer the same for unknown addresses; tampered confirmation tokens refused; reset works once and ends every session; change needs the current password and signs out other sessions; forced change issues only a scoped token |
 | `AccountTests` | Profile, photo-consent version (recorded atomically and audited), sign-out everywhere, deletion with password erases everything, parallel wrong passwords on deletion all counted (one lockout), last-admin protection, deactivation revokes outstanding access tokens, authentication required |
+| `LegalTests`, `PhotoTests` (withdrawal), `RegistrationAndLoginTests` | The privacy contacts are public and flag placeholders; Production refuses to start with placeholders; registration stores the notice version and time; a stale notice version is refused; withdrawn consent blocks uploads but keeps stored photos; withdrawal and acknowledgement are audited |
 | `OwnershipMatrixTests` | Every discovered project, room, photo, wall-texture and design route (scenes, proposals, renders) answers another user with 404 and changes nothing (rows, versions, outbox, files); anonymous callers get 401; another user's room id can't be reordered into your project; queries without a signed-in user see no rows |
 | `ProjectTests` | CRUD, search, filters and sort; `If-Match` (412 when stale); unsafe names refused; single-room rules; templates; reorder; soft delete, restore and the 30-day window; parallel creates can't exceed the project or room limits |
 | `PhotoTests` | Consent required; uploads re-encoded with EXIF and comments stripped and served by signed URL only; hostile filenames sanitised; SVG, MVG, decompression bomb, truncated and empty files refused, polyglot neutralised; oversized requests refused; wall tags validated against the room; delete through the outbox; parallel uploads can't exceed the limit; account deletion erases every photo file |
@@ -280,6 +287,7 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | E2E `auth.spec.ts` | Register → confirm (real email via Mailpit) → sign in → reload restores session → sign out; refresh cookie flags in a real browser; no web storage used; generic errors; reset flow; deletion; seeded admin forced change; WCAG 2.2 AA on auth pages |
 | E2E `admin.spec.ts` | Ordinary users never see or reach the console; deactivate blocks sign-in and activate restores it, both in the audit trail; temporary password forces a change; reset email via Mailpit; catalogue GLB and PNG uploads (a fake GLB refused), thumbnail served, retire; built-in templates read-only, parametric template created; WCAG 2.2 AA on admin pages; no sideways page scroll on a phone |
 | E2E `projects.spec.ts` | Create a house and room, consent before the first upload, upload and see the re-encoded image through a signed `/media` link, tag a wall (persists after reload), view, delete, soft delete and restore; another user gets "not found" for a foreign project and room; unsupported files refused before upload; WCAG 2.2 AA and no sideways scroll on dashboard, project and room pages |
+| E2E `privacy.spec.ts`, `admin.setup.ts` | The notice shows the configured responsible party and the Regulator's complaints page with no axe violations; withdrawing photo consent keeps the photos and asks again before the next upload; an account from before notice version 2 is asked once and the acknowledgement persists |
 | `libs/projects/state` specs | Client pre-checks (type, extension fallback, size, room limit), at most three parallel uploads with progress, cancel aborts the request, consent-required handling and retry, media URL allow-list, optimistic reorder with rollback |
 | E2E `foundations.spec.ts` | No CSP violations or console errors in a real browser; nonce match; WCAG 2.2 AA (axe) |
 | ESLint probes | `bypassSecurityTrust*`, `localStorage` and boundary violations fail lint |

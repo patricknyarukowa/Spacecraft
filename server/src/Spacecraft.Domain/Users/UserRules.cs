@@ -12,8 +12,15 @@ public static class DisplayNames
     }
 }
 
-/// <summary>Versions of the privacy notice that need explicit consent (ADR-037). Bump when the photo notice changes.</summary>
+/// <summary>Versions of the privacy notice (ADR-037, ADR-104).</summary>
 public static class PrivacyNotice
 {
+    /// <summary>The photo section, which needs explicit consent before the first upload. Bump when it changes.</summary>
     public const int CurrentPhotoNoticeVersion = 1;
+
+    /// <summary>
+    /// The whole notice, acknowledged at registration and again by signed-in users after it changes. Version 1 was the
+    /// notice before Phase 8, whose acknowledgement was not recorded; version 2 added the POPIA section 18 details.
+    /// </summary>
+    public const int CurrentNoticeVersion = 2;
 }

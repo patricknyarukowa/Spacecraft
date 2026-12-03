@@ -1,8 +1,13 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { LegalService } from '@spacecraft/shared/data-access';
+import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
 
 /**
- * Privacy notice (POPIA). Photo notice version 1 (UserRules.CurrentPhotoNoticeVersion): changing what the
- * "Room photos" section promises means bumping that version, so everyone is asked to consent again.
+ * Privacy notice (POPIA section 18), notice version 2 (PrivacyNotice.CurrentNoticeVersion, PRIVACY_NOTICE_VERSION):
+ * changing it means bumping that version, so signed-in users are asked to read it again (ADR-104).
+ * The "Room photos" section is photo notice version 1 (CurrentPhotoNoticeVersion): changing what it promises also
+ * means bumping that version, so everyone is asked to consent to photos again.
+ * The responsible party and Information Officer come from the API's Legal configuration.
  */
 @Component({
   selector: 'sc-privacy',
@@ -14,8 +19,54 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       <h1>Privacy notice</h1>
       <p>
         Spacecraft collects only what it needs to run the service, in line with the Protection of Personal
-        Information Act (POPIA).
+        Information Act (POPIA). Version 2.
       </p>
+
+      <h2 id="who">Who is responsible for your information</h2>
+      @if (contacts(); as c) {
+        <dl class="cookies" data-testid="privacy-contacts">
+          <dt>Responsible party</dt>
+          <dd>
+            {{ c.responsibleParty.name }}<br />
+            {{ c.responsibleParty.address }}<br />
+            <a [href]="'mailto:' + c.responsibleParty.email">{{ c.responsibleParty.email }}</a>
+          </dd>
+          <dt>Information Officer</dt>
+          <dd>
+            {{ c.informationOfficer.name }}<br />
+            @if (c.informationOfficer.address) {
+              {{ c.informationOfficer.address }}<br />
+            }
+            <a [href]="'mailto:' + c.informationOfficer.email">{{ c.informationOfficer.email }}</a>
+          </dd>
+        </dl>
+      } @else if (contactsFailed()) {
+        <p role="status">
+          We couldn't load our contact details just now. Please reload the page, or try again later.
+        </p>
+      } @else {
+        <p role="status">Loading contact details…</p>
+      }
+      <p>
+        Write to the Information Officer about anything in this notice, or to use any of your rights below.
+      </p>
+
+      <h2>Why we process it, and on what basis</h2>
+      <ul>
+        <li>
+          <strong>To run your account and the planner</strong>, which you ask us to do when you sign up. Your
+          email address and a password are needed for an account; without them we can't provide the service.
+        </li>
+        <li>
+          <strong>Room photos</strong>, only with your consent. They are optional: you can model and redesign
+          rooms without them.
+        </li>
+        <li>
+          <strong>To keep accounts secure</strong> (the security log and sign-in records), which is in your
+          interest and ours.
+        </li>
+      </ul>
+      <p>We don't use your information for marketing, profiling or automated decisions about you.</p>
 
       <h2>What we keep about your account</h2>
       <ul>
@@ -64,10 +115,73 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
           account. A deleted project can be restored for 30 days, then it and its photos are erased. A deleted
           room or photo is erased straight away.
         </li>
+        <li>
+          <strong>Changing your mind:</strong> you can withdraw your consent at any time on your account page.
+          We then stop accepting new photos from you; the photos you already uploaded stay until you delete
+          them, so you can remove them yourself.
+        </li>
       </ul>
       <p>
         The name of each photo's original file is kept so you can recognise it. Rename files before uploading
         if they contain anything you would rather we didn't store.
+      </p>
+
+      <h2>Who else handles it</h2>
+      <p>
+        We don't sell or share your information. These service providers process it for us, only on our
+        instructions:
+      </p>
+      <ul>
+        <li>
+          <strong>Microsoft Azure</strong> hosts the service and stores your account, designs and photos, in
+          its South Africa North region (Johannesburg), encrypted at rest.
+        </li>
+        <li>
+          <strong>Our email provider</strong> delivers account emails (confirmation, password reset), so it
+          receives your email address and name.
+        </li>
+        <li>
+          <strong>Have I Been Pwned</strong> receives only the first five characters of a one-way hash of a
+          new password. It can't identify you or the password.
+        </li>
+      </ul>
+
+      <h2>Information sent outside South Africa</h2>
+      <p>
+        Your account, designs and photos are stored in South Africa. If a provider above handles information
+        outside South Africa, we only use one that is bound by law or by agreement to protect it to a standard
+        at least as high as POPIA's.
+      </p>
+
+      <h2 id="rights">Your rights</h2>
+      <ul>
+        <li>
+          <strong>See it:</strong> ask what information we hold about you. Your profile and your projects are
+          always visible in the app.
+        </li>
+        <li>
+          <strong>Correct or delete it:</strong> change your name on your account page, delete any photo, room
+          or project, or delete your whole account.
+        </li>
+        <li><strong>Withdraw consent</strong> to room photos, on your account page.</li>
+        <li>
+          <strong>Object</strong> to how we process your information, by writing to the Information Officer.
+        </li>
+        <li>
+          <strong>Complain to the Information Regulator</strong> if you're unhappy with how we handle your
+          information: see
+          <a href="https://inforegulator.org.za/complaints/" rel="noopener" target="_blank"
+            >how to lodge a complaint</a
+          >
+          on inforegulator.org.za, or email enquiries&#64;inforegulator.org.za.
+        </li>
+      </ul>
+
+      <h2>How we protect it</h2>
+      <p>
+        All traffic is encrypted. Passwords are stored only as salted one-way hashes, photos are re-processed
+        and stored privately, and every request is checked so that only you can reach your projects. Our admin
+        tools never show your password or your photos.
       </p>
 
       <h2>Cookies and browser storage</h2>
@@ -102,7 +216,24 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <li>Expired sign-in sessions are removed 30 days after they end.</li>
         <li>IP addresses in the security log are erased after 12 months.</li>
       </ul>
+
+      <h2>Changes to this notice</h2>
+      <p>
+        If we change this notice, we'll ask you to read it the next time you sign in. If we change what we do
+        with room photos, we'll ask for your consent again before your next upload.
+      </p>
     </article>
   `,
 })
-export class Privacy {}
+export class Privacy {
+  private readonly legal = inject(LegalService);
+  protected readonly contacts = signal<PrivacyContactsResponse | null>(null);
+  protected readonly contactsFailed = signal(false);
+
+  constructor() {
+    this.legal.privacyContacts().then(
+      (c) => this.contacts.set(c),
+      () => this.contactsFailed.set(true),
+    );
+  }
+}

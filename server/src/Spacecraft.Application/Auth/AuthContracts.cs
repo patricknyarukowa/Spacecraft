@@ -6,7 +6,8 @@ namespace Spacecraft.Application.Auth;
 // Request and response DTOs for /api/v1/auth and /api/v1/account (PLAN section 6).
 // Passwords and tokens are never logged; the API's log redaction also masks these property names.
 
-public sealed record RegisterRequest(string Email, string Password, string DisplayName);
+/// <summary><see cref="PrivacyNoticeVersion"/> is the version of the notice the person ticked as read (ADR-104).</summary>
+public sealed record RegisterRequest(string Email, string Password, string DisplayName, int PrivacyNoticeVersion);
 
 public sealed record ConfirmEmailRequest(Guid UserId, string Token);
 
@@ -28,7 +29,8 @@ public sealed record AccountResponse(
     string Email,
     string DisplayName,
     IReadOnlyList<string> Roles,
-    int? PhotoConsentVersion);
+    int? PhotoConsentVersion,
+    int? PrivacyNoticeVersion);
 
 /// <summary>A signed-in session. <see cref="RefreshToken"/> is only present for mobile clients.</summary>
 public sealed record AuthSession(string AccessToken, int ExpiresIn, AccountResponse User)
@@ -46,6 +48,8 @@ public sealed record LoginResponse(AuthSession? Session, PasswordChangeChallenge
 public sealed record UpdateProfileRequest(string DisplayName);
 
 public sealed record PhotoConsentRequest(int Version);
+
+public sealed record PrivacyNoticeRequest(int Version);
 
 public sealed record DeleteAccountRequest(string Password);
 

@@ -879,6 +879,12 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<int?>("PhotoConsentVersion")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset?>("PrivacyNoticeAcceptedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("PrivacyNoticeVersion")
+                        .HasColumnType("int");
+
                     b.Property<string>("SecurityStamp")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");

@@ -75,7 +75,7 @@ public sealed class AuthValidatorTests
 
     [Fact]
     public void Registration_accepts_valid_input() =>
-        new RegisterRequestValidator().Validate(new RegisterRequest("ada@example.com", Good, "Ada")).IsValid.Should().BeTrue();
+        new RegisterRequestValidator().Validate(new RegisterRequest("ada@example.com", Good, "Ada", PrivacyNotice.CurrentNoticeVersion)).IsValid.Should().BeTrue();
 
     [Theory]
     [InlineData("not-an-email", Good, "Ada", "Email")]
@@ -83,12 +83,28 @@ public sealed class AuthValidatorTests
     [InlineData("ada@example.com", Good, "   ", "DisplayName")]
     [InlineData("ada@example.com", Good, "Bad\u0000Name", "DisplayName")]
     public void Registration_rejects_invalid_fields(string email, string password, string name, string field) =>
-        new RegisterRequestValidator().Validate(new RegisterRequest(email, password, name))
+        new RegisterRequestValidator().Validate(new RegisterRequest(email, password, name, PrivacyNotice.CurrentNoticeVersion))
             .Errors.Should().Contain(e => e.PropertyName == field);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(PrivacyNotice.CurrentNoticeVersion - 1)]
+    [InlineData(PrivacyNotice.CurrentNoticeVersion + 1)]
+    public void Registration_needs_the_current_privacy_notice(int version) =>
+        new RegisterRequestValidator().Validate(new RegisterRequest("ada@example.com", Good, "Ada", version))
+            .Errors.Should().ContainSingle(e => e.PropertyName == "PrivacyNoticeVersion");
+
+    [Fact]
+    public void Only_the_current_privacy_notice_can_be_acknowledged()
+    {
+        var validator = new PrivacyNoticeRequestValidator();
+        validator.Validate(new PrivacyNoticeRequest(PrivacyNotice.CurrentNoticeVersion)).IsValid.Should().BeTrue();
+        validator.Validate(new PrivacyNoticeRequest(PrivacyNotice.CurrentNoticeVersion - 1)).IsValid.Should().BeFalse();
+    }
 
     [Fact]
     public void Passwords_longer_than_the_maximum_are_rejected() =>
-        new RegisterRequestValidator().Validate(new RegisterRequest("a@b.co", new string('x', PasswordRules.MaxLength + 1), "A"))
+        new RegisterRequestValidator().Validate(new RegisterRequest("a@b.co", new string('x', PasswordRules.MaxLength + 1), "A", PrivacyNotice.CurrentNoticeVersion))
             .IsValid.Should().BeFalse();
 
     [Fact]

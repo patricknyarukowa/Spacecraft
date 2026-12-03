@@ -14,6 +14,7 @@ using Spacecraft.Api.Features.Admin;
 using Spacecraft.Api.Features.Auth;
 using Spacecraft.Api.Features.Catalogue;
 using Spacecraft.Api.Features.Health;
+using Spacecraft.Api.Features.Legal;
 using Spacecraft.Api.Features.Media;
 using Spacecraft.Api.Features.Projects;
 using Spacecraft.Api.Logging;
@@ -27,7 +28,8 @@ using Spacecraft.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-if (Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
+var generatingOpenApiDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+if (generatingOpenApiDocument)
 {
     // Build-time OpenAPI generation (scripts/gen-api-types.ps1) starts the host without secrets or real config.
     // Placeholder values satisfy startup validation; nothing is persisted, signed or sent.
@@ -57,6 +59,10 @@ builder.Services.AddSerilog((services, logger) => logger
 builder.Services.AddOptions<CorsSettings>().Bind(builder.Configuration.GetSection(CorsSettings.Section)).ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<CorsSettings>, CorsSettingsValidator>();
 builder.Services.AddOptions<SpaSettings>().Bind(builder.Configuration.GetSection(SpaSettings.Section));
+builder.Services.AddOptions<LegalSettings>().Bind(builder.Configuration.GetSection(LegalSettings.Section)).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<LegalSettings>>(
+    new LegalSettingsValidator(allowPlaceholders:
+        builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing") || generatingOpenApiDocument));
 builder.Services.AddOptions<CspSettings>().Bind(builder.Configuration.GetSection(CspSettings.Section));
 
 // ---- Errors: RFC 9457 ProblemDetails everywhere, with a trace id and no stack traces outside Development.
@@ -145,6 +151,7 @@ app.MapHealthEndpoints();
 var api = app.MapGroup("/api/v1");
 api.MapAuthEndpoints();
 api.MapAccountEndpoints();
+api.MapLegalEndpoints();
 api.MapCatalogueEndpoints();
 api.MapProjectEndpoints();
 api.MapAdminEndpoints();

@@ -19,7 +19,10 @@ describe('HomePage (mobile)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideApiConfig({ baseUrl: 'http://10.0.2.2:5180' }),
-        { provide: AuthService, useValue: { user: signal({ displayName: 'Ada Lovelace' }) } },
+        {
+          provide: AuthService,
+          useValue: { user: signal({ displayName: 'Ada Lovelace' }), status: signal('authenticated') },
+        },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);

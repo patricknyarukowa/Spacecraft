@@ -5,6 +5,7 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import { API_CONFIG, apiUrl } from '../api-config';
 import { ApiError } from '../api-error';
 import { AuthService } from './auth.service';
+import { PRIVACY_NOTICE_VERSION } from './privacy';
 
 /** Self-service account operations. Requests carry the access token via the auth interceptor. */
 @Injectable({ providedIn: 'root' })
@@ -27,6 +28,22 @@ export class AccountService {
 
   async recordPhotoConsent(version: number): Promise<AccountResponse> {
     const account = await this.call(this.http.post<AccountResponse>(this.url('/photo-consent'), { version }));
+    this.auth.updateUser(account);
+    return account;
+  }
+
+  /** Withdraws photo consent: new uploads need consent again; stored photos are kept until deleted. */
+  async withdrawPhotoConsent(): Promise<AccountResponse> {
+    const account = await this.call(this.http.delete<AccountResponse>(this.url('/photo-consent')));
+    this.auth.updateUser(account);
+    return account;
+  }
+
+  /** Records that the user has read the current privacy notice (asked once after it changes). */
+  async acceptPrivacyNotice(): Promise<AccountResponse> {
+    const account = await this.call(
+      this.http.post<AccountResponse>(this.url('/privacy-notice'), { version: PRIVACY_NOTICE_VERSION }),
+    );
     this.auth.updateUser(account);
     return account;
   }

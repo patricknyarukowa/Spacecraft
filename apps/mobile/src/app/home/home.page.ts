@@ -39,6 +39,7 @@ import type { ProjectResponse, ProjectType, RoomTemplateResponse } from '@spacec
 import { Alert, Pagination, StatusBadge, controlError, type StatusTone } from '@spacecraft/shared/ui';
 import { addIcons } from 'ionicons';
 import { add, cubeOutline, homeOutline } from 'ionicons/icons';
+import { PrivacyUpdate } from '../auth/privacy-update';
 
 const LABEL: Record<ApiHealth, string> = {
   unknown: 'Checking service…',
@@ -58,6 +59,7 @@ const TONE: Record<ApiHealth, StatusTone> = {
 @Component({
   selector: 'sc-home',
   imports: [
+    PrivacyUpdate,
     ReactiveFormsModule,
     RouterLink,
     IonButtons,
@@ -104,6 +106,7 @@ const TONE: Record<ApiHealth, StatusTone> = {
         <p class="eyebrow">Hello, {{ firstName() }}</p>
         <h1>See a space before you change it.</h1>
       </section>
+      <sc-privacy-update />
 
       @if (notice()) {
         <sc-alert tone="success">{{ notice() }}</sc-alert>

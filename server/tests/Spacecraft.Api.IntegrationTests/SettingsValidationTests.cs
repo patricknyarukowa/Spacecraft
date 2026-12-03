@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Configuration;
 using Spacecraft.Api.Configuration;
 using Spacecraft.Infrastructure.Configuration;
 
@@ -58,6 +59,40 @@ public sealed class SettingsValidationTests
         validator.Validate(null, new StorageSettings { Provider = StorageProvider.Azure }).Failed.Should().BeTrue();
         validator.Validate(null, new StorageSettings { Provider = StorageProvider.Azure, AzureServiceUri = "https://acct.blob.core.windows.net" })
             .Succeeded.Should().BeTrue();
+    }
+
+    private static LegalSettings Legal(string name = "Example (Pty) Ltd", string email = "privacy@example.com") => new()
+    {
+        ResponsibleParty = new LegalParty { Name = name, Address = "1 Example Street, Johannesburg", Email = email },
+        InformationOfficer = new LegalParty { Name = "A. N. Officer", Email = "io@example.com" },
+    };
+
+    [Theory]
+    [InlineData("[Responsible party: company or person name]")]
+    [InlineData("")]
+    public void Legal_placeholders_stop_a_production_start_but_not_development(string name)
+    {
+        new LegalSettingsValidator(allowPlaceholders: false).Validate(null, Legal(name)).Failed.Should().BeTrue();
+        new LegalSettingsValidator(allowPlaceholders: true).Validate(null, Legal(name)).Succeeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Legal_details_are_accepted_once_filled_in() =>
+        new LegalSettingsValidator(allowPlaceholders: false).Validate(null, Legal()).Succeeded.Should().BeTrue();
+
+    [Fact]
+    public void Legal_contact_emails_must_be_plain_addresses() =>
+        new LegalSettingsValidator(allowPlaceholders: false).Validate(null, Legal(email: "Privacy <privacy@example.com>")).Failed.Should().BeTrue();
+
+    [Fact]
+    public void The_shipped_appsettings_hold_legal_placeholders()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+        var config = new ConfigurationBuilder().AddJsonFile(path).Build();
+        var legal = new LegalSettings();
+        config.GetSection(LegalSettings.Section).Bind(legal);
+
+        legal.HasPlaceholders.Should().BeTrue("the owner must supply them before launch");
     }
 
     [Theory]

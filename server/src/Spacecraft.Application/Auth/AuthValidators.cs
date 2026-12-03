@@ -40,6 +40,9 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
         RuleFor(r => r.Email).ValidEmail();
         RuleFor(r => r.Password).ValidNewPassword();
         RuleFor(r => r.DisplayName).ValidDisplayName();
+        RuleFor(r => r.PrivacyNoticeVersion)
+            .Equal(PrivacyNotice.CurrentNoticeVersion)
+            .WithMessage("Please confirm you have read the current privacy notice.");
     }
 }
 
@@ -107,6 +110,14 @@ public sealed class PhotoConsentRequestValidator : AbstractValidator<PhotoConsen
         RuleFor(r => r.Version)
             .Equal(PrivacyNotice.CurrentPhotoNoticeVersion)
             .WithMessage("Consent must be given to the current version of the privacy notice.");
+}
+
+public sealed class PrivacyNoticeRequestValidator : AbstractValidator<PrivacyNoticeRequest>
+{
+    public PrivacyNoticeRequestValidator() =>
+        RuleFor(r => r.Version)
+            .Equal(PrivacyNotice.CurrentNoticeVersion)
+            .WithMessage("Only the current version of the privacy notice can be acknowledged.");
 }
 
 public sealed class DeleteAccountRequestValidator : AbstractValidator<DeleteAccountRequest>

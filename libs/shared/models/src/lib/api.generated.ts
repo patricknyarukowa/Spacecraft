@@ -647,6 +647,73 @@ export interface paths {
         };
       };
     };
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AccountResponse'];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/privacy-notice': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['PrivacyNoticeRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AccountResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -680,6 +747,41 @@ export interface paths {
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/legal/privacy-contacts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['PrivacyContactsResponse'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4348,6 +4450,8 @@ export interface components {
       roles: string[];
       /** Format: int32 */
       photoConsentVersion: null | number;
+      /** Format: int32 */
+      privacyNoticeVersion: null | number;
     };
     AdminUserDetail: {
       user: components['schemas']['AdminUserSummary'];
@@ -4357,6 +4461,10 @@ export interface components {
       photoConsentVersion: null | number;
       /** Format: date-time */
       photoConsentAt: null | string;
+      /** Format: int32 */
+      privacyNoticeVersion: null | number;
+      /** Format: date-time */
+      privacyNoticeAcceptedAt: null | string;
     };
     AdminUserSummary: {
       /** Format: uuid */
@@ -4620,6 +4728,11 @@ export interface components {
     };
     /** Format: binary */
     IFormFile: string;
+    LegalPartyResponse: {
+      name: string;
+      address: null | string;
+      email: string;
+    };
     LoginRequest: {
       email: string;
       password: string;
@@ -4702,6 +4815,16 @@ export interface components {
       /** Format: date-time */
       urlsExpireAt: string;
     };
+    /** @description bool PrivacyContactsResponse.Configured is false while the owner's details are still placeholders (Development only). */
+    PrivacyContactsResponse: {
+      responsibleParty: components['schemas']['LegalPartyResponse'];
+      informationOfficer: components['schemas']['LegalPartyResponse'];
+      configured: boolean;
+    };
+    PrivacyNoticeRequest: {
+      /** Format: int32 */
+      version: number;
+    };
     ProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -4743,10 +4866,13 @@ export interface components {
     RefreshRequest: {
       refreshToken: null | string;
     };
+    /** @description int RegisterRequest.PrivacyNoticeVersion is the version of the notice the person ticked as read (ADR-104). */
     RegisterRequest: {
       email: string;
       password: string;
       displayName: string;
+      /** Format: int32 */
+      privacyNoticeVersion: number;
     };
     /** @description Every room of the project, in the new order. */
     ReorderRoomsRequest: {
@@ -4982,6 +5108,7 @@ export type GeometryWall = components['schemas']['GeometryWall'];
 export type HealthResponse = components['schemas']['HealthResponse'];
 export type HttpValidationProblemDetails = components['schemas']['HttpValidationProblemDetails'];
 export type IFormFile = components['schemas']['IFormFile'];
+export type LegalPartyResponse = components['schemas']['LegalPartyResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
 export type PagedResponseOfAdminUserSummary = components['schemas']['PagedResponseOfAdminUserSummary'];
@@ -4992,6 +5119,8 @@ export type PagedResponseOfProjectResponse = components['schemas']['PagedRespons
 export type PasswordChangeChallenge = components['schemas']['PasswordChangeChallenge'];
 export type PhotoConsentRequest = components['schemas']['PhotoConsentRequest'];
 export type PhotoResponse = components['schemas']['PhotoResponse'];
+export type PrivacyContactsResponse = components['schemas']['PrivacyContactsResponse'];
+export type PrivacyNoticeRequest = components['schemas']['PrivacyNoticeRequest'];
 export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type ProjectResponse = components['schemas']['ProjectResponse'];
 export type ProjectType = components['schemas']['ProjectType'];

@@ -31,6 +31,11 @@ public sealed class AppUser : IdentityUser<Guid>
 
     public DateTimeOffset? PhotoConsentAt { get; set; }
 
+    /// <summary>Version of the privacy notice the user acknowledged, at registration or after it changed (ADR-104).</summary>
+    public int? PrivacyNoticeVersion { get; set; }
+
+    public DateTimeOffset? PrivacyNoticeAcceptedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset? LastLoginAt { get; set; }

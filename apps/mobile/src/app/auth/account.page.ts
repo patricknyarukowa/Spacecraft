@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -15,6 +15,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
+import { hasPhotoConsent } from '@spacecraft/projects/state';
 import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
 import { Alert, applyServerErrors, controlError } from '@spacecraft/shared/ui';
 
@@ -80,6 +81,28 @@ import { Alert, applyServerErrors, controlError } from '@spacecraft/shared/ui';
           </ion-item>
         </ion-list>
 
+        <section class="group" aria-labelledby="photos-heading">
+          <h2 id="photos-heading">Room photos</h2>
+          @if (photoConsent()) {
+            <p>
+              You have agreed to the photo privacy notice. If you withdraw, you can't upload photos until you
+              agree again. Photos you have already uploaded stay until you delete them.
+            </p>
+            @if (withdrawing()) {
+              <ion-button expand="block" (click)="confirmWithdraw()" [disabled]="busy()">
+                Withdraw consent
+              </ion-button>
+              <ion-button expand="block" fill="clear" (click)="withdrawing.set(false)">Cancel</ion-button>
+            } @else {
+              <ion-button expand="block" fill="outline" (click)="withdrawing.set(true)">
+                Withdraw photo consent…
+              </ion-button>
+            }
+          } @else {
+            <p>You haven't agreed to the photo privacy notice. We'll ask you before you add a photo.</p>
+          }
+        </section>
+
         <section class="danger" aria-labelledby="delete-heading">
           <h2 id="delete-heading">Delete account</h2>
           <p>This permanently removes your account, projects and photos. It cannot be undone.</p>
@@ -129,6 +152,8 @@ export class AccountPage {
   });
   protected readonly busy = signal(false);
   protected readonly deleting = signal(false);
+  protected readonly withdrawing = signal(false);
+  protected readonly photoConsent = computed(() => hasPhotoConsent(this.auth.user()));
   protected readonly message = signal<string | null>(null);
   protected readonly failed = signal(false);
 
@@ -160,6 +185,14 @@ export class AccountPage {
     await this.run(async () => {
       await this.account.logoutEverywhere();
       await this.router.navigate(['/login'], { queryParams: { reason: 'signed-out' }, replaceUrl: true });
+    });
+  }
+
+  protected async confirmWithdraw(): Promise<void> {
+    await this.run(async () => {
+      await this.account.withdrawPhotoConsent();
+      this.withdrawing.set(false);
+      this.show('Photo consent withdrawn. Your photos are kept until you delete them.');
     });
   }
 

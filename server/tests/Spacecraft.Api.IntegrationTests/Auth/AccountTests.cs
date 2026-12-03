@@ -139,6 +139,48 @@ public sealed class AccountTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task Withdrawing_photo_consent_clears_it_and_is_audited()
+    {
+        var (client, session, account) = await SignInAsync();
+        using var grant = await TestAccounts.SendWithTokenAsync(client, HttpMethod.Post, "/api/v1/account/photo-consent", session.AccessToken,
+            new PhotoConsentRequest(PrivacyNotice.CurrentPhotoNoticeVersion));
+        grant.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var withdraw = await TestAccounts.SendWithTokenAsync(client, HttpMethod.Delete, "/api/v1/account/photo-consent", session.AccessToken);
+
+        withdraw.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await withdraw.ReadAsync<AccountResponse>()).PhotoConsentVersion.Should().BeNull();
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await context.Users.AsNoTracking().SingleAsync(u => u.Id == account.Id, _ct);
+        user.PhotoConsentVersion.Should().BeNull();
+        user.PhotoConsentAt.Should().BeNull();
+        (await context.AuditLogs.AsNoTracking().CountAsync(a => a.ActorUserId == account.Id && a.Action == AuditActions.PhotoConsentWithdrawn, _ct))
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_signed_in_user_can_acknowledge_the_current_privacy_notice_only()
+    {
+        var (client, session, account) = await SignInAsync();
+
+        using var stale = await TestAccounts.SendWithTokenAsync(client, HttpMethod.Post, "/api/v1/account/privacy-notice", session.AccessToken,
+            new PrivacyNoticeRequest(PrivacyNotice.CurrentNoticeVersion - 1));
+        using var current = await TestAccounts.SendWithTokenAsync(client, HttpMethod.Post, "/api/v1/account/privacy-notice", session.AccessToken,
+            new PrivacyNoticeRequest(PrivacyNotice.CurrentNoticeVersion));
+
+        stale.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        current.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await current.ReadAsync<AccountResponse>()).PrivacyNoticeVersion.Should().Be(PrivacyNotice.CurrentNoticeVersion);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await context.Users.AsNoTracking().SingleAsync(u => u.Id == account.Id, _ct);
+        user.PrivacyNoticeAcceptedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        var entry = await context.AuditLogs.AsNoTracking().SingleAsync(a => a.ActorUserId == account.Id && a.Action == AuditActions.PrivacyNoticeAccepted, _ct);
+        entry.DetailsJson.Should().Contain($"\"version\":{PrivacyNotice.CurrentNoticeVersion}");
+    }
+
+    [Fact]
     public async Task The_last_active_admin_cannot_delete_their_account()
     {
         await db.ResetAsync();

@@ -18,6 +18,8 @@ public static class AccountEndpoints
         account.MapGet("/", Get).Produces<AccountResponse>();
         account.MapPut("/", Update).Validate<UpdateProfileRequest>().Produces<AccountResponse>();
         account.MapPost("/photo-consent", PhotoConsent).Validate<PhotoConsentRequest>().Produces<AccountResponse>();
+        account.MapDelete("/photo-consent", WithdrawPhotoConsent).Produces<AccountResponse>();
+        account.MapPost("/privacy-notice", AcceptPrivacyNotice).Validate<PrivacyNoticeRequest>().Produces<AccountResponse>();
         account.MapPost("/logout-everywhere", LogoutEverywhere).Produces(StatusCodes.Status204NoContent);
         account.MapDelete("/", Delete).RequireRateLimiting(RateLimitPolicies.AccountDelete).Validate<DeleteAccountRequest>()
             .Produces<AcceptedResponse>(StatusCodes.Status202Accepted).ProducesProblem(StatusCodes.Status409Conflict);
@@ -33,6 +35,12 @@ public static class AccountEndpoints
 
     private static async Task<IResult> PhotoConsent(PhotoConsentRequest request, HttpContext http, AccountService accounts, CancellationToken ct) =>
         (await accounts.RecordPhotoConsentAsync(http.UserId(), request, http.ToRequestContext(), ct)).ToHttp(a => TypedResults.Ok(a));
+
+    private static async Task<IResult> WithdrawPhotoConsent(HttpContext http, AccountService accounts, CancellationToken ct) =>
+        (await accounts.WithdrawPhotoConsentAsync(http.UserId(), http.ToRequestContext(), ct)).ToHttp(a => TypedResults.Ok(a));
+
+    private static async Task<IResult> AcceptPrivacyNotice(PrivacyNoticeRequest request, HttpContext http, AccountService accounts, CancellationToken ct) =>
+        (await accounts.AcceptPrivacyNoticeAsync(http.UserId(), request, http.ToRequestContext(), ct)).ToHttp(a => TypedResults.Ok(a));
 
     private static async Task<IResult> LogoutEverywhere(HttpContext http, AccountService accounts, CancellationToken ct)
     {

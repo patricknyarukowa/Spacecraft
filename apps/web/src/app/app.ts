@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, HealthService, type ApiHealth } from '@spacecraft/shared/data-access';
 import { Button, StatusBadge, type StatusTone } from '@spacecraft/shared/ui';
+import { PrivacyUpdate } from './shared/privacy-update';
 
 const HEALTH_LABEL: Record<ApiHealth, string> = {
   unknown: 'Checking service…',
@@ -20,7 +21,7 @@ const HEALTH_TONE: Record<ApiHealth, StatusTone> = {
 
 @Component({
   selector: 'sc-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, StatusBadge],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, StatusBadge, PrivacyUpdate],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
