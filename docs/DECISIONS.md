@@ -646,3 +646,11 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 ### ADR-102: WebGL E2E specs run in their own one-worker projects
 - **Decision:** The planner, designs and modelling specs run in `desktop-3d` and `mobile-3d` Playwright projects limited to one worker each; every other spec stays in the parallel `desktop` and `mobile` projects. ADR-094 serialised the tests inside the planner file, but once a second WebGL file (designs) existed, the files ran side by side: the first Phase 7 full run had seven timeouts, including sign-ins and dialogs in non-3D specs, because software-rendered 3D pages starved the machine.
 - **Consequences:** At most one WebGL page per browser project at any time, the same load as Phase 6. A new spec that draws in 3D must be added to `WEBGL_SPECS` in the Playwright config.
+
+### ADR-103: Phase 8 dependency review; Capacitor stays on 8
+- **Decision:**
+  - Patch updates taken: Angular 22.3.2, Ionic 9.0.15, Lucide 1.87.0, Playwright 1.65.2, Prettier 3.10.2, Vite 8.4.1, Scalar 3.4.2. Vitest moves to 5.1.2; Angular's unit-test builder, Analog and Nx all declare support for it.
+  - Not taken: TypeScript 7 (Angular 22 requires `>=6.0 <6.1`) and the .NET 11 packages (.NET 11 isn't LTS; CLAUDE.md asks for the current LTS). .NET is on the latest 10.0 servicing release (runtime 10.0.15, SDK 10.0.404).
+  - Capacitor 9 is not adopted. `@aparajita/capacitor-secure-storage`, which keeps the refresh token in the Android Keystore, has no Capacitor 9 release: 8.0.1 depends on `@capacitor/core ^8`. Replacing it would weaken or rewrite the token storage for no security gain. Capacitor 8.6.3 is the newest 8.x and includes the GHSA-rvm3-566m-v7fv fix (ADR-058).
+  - `@oxc-project/runtime` stays at the version Vite's Oxc transform expects; nothing declares it, so it is pinned by hand.
+- **Consequences:** Revisit Capacitor 9 when the secure-storage plugin supports it; Dependabot will raise it. `npm audit` and the NuGet vulnerability check are clean.

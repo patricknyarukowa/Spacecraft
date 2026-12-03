@@ -963,7 +963,7 @@
         "dependencies": {
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
-          "Scalar.AspNetCore": "[3.4.0, )",
+          "Scalar.AspNetCore": "[3.4.2, )",
           "Serilog.AspNetCore": "[11.0.0, )",
           "Serilog.Settings.Configuration": "[11.0.0, )",
           "Serilog.Sinks.File": "[7.0.0, )",
@@ -1124,9 +1124,9 @@
       },
       "Scalar.AspNetCore": {
         "type": "CentralTransitive",
-        "requested": "[3.4.0, )",
-        "resolved": "3.4.0",
-        "contentHash": "sX6lXjCKAxC7wxrXXIhWL8CpJlSmmZJ1cq6MZhaEoyYHEsCPfquBbdpBRh2basS/KTWrZfoai1A4q4eIgCJ3Mw=="
+        "requested": "[3.4.2, )",
+        "resolved": "3.4.2",
+        "contentHash": "Mq8NwPi9qZzhuCtO5VMizYrBlJPKNexB/B8NPfbLnGs2dyDKjuUH0nPBV5P0SkfZTg9IEFpFnHhLRg9ZuOXVjw=="
       },
       "Serilog.AspNetCore": {
         "type": "CentralTransitive",
