@@ -7,4 +7,6 @@ export const environment = {
   production: false,
   apiBaseUrl:
     globalThis.location?.hostname === 'localhost' ? 'http://localhost:5180' : 'http://10.0.2.2:5180',
+  /** The web app, for pages that live only there (the privacy notice). Opened in the system browser. */
+  webAppUrl: 'http://localhost:4200',
 };

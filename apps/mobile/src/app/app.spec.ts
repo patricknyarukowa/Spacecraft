@@ -32,19 +32,26 @@ describe('HomePage (mobile)', () => {
     fixture.detectChanges();
 
     http.expectOne('http://10.0.2.2:5180/health/ready').flush({ status: 'Healthy' });
-    fixture.detectChanges();
+    http
+      .expectOne((r) => r.url === 'http://10.0.2.2:5180/api/v1/projects')
+      .flush({ items: [], page: 1, pageSize: 24, totalCount: 0 });
     await fixture.whenStable();
+    fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('See a space before you change it');
     expect(el.querySelector('.eyebrow')?.textContent).toContain('Hello, Ada');
     expect(el.querySelector('sc-status-badge')?.textContent).toContain('All systems normal');
+    expect(el.textContent).toContain('Start your first project');
   });
 
   it('stops polling when the page is destroyed', () => {
     const fixture = TestBed.createComponent(HomePage);
     fixture.detectChanges();
     http.expectOne('http://10.0.2.2:5180/health/ready').flush({ status: 'Healthy' });
+    http
+      .expectOne((r) => r.url === 'http://10.0.2.2:5180/api/v1/projects')
+      .flush({ items: [], page: 1, pageSize: 24, totalCount: 0 });
 
     fixture.destroy();
     http.expectNone('http://10.0.2.2:5180/health/ready');

@@ -1,0 +1,259 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { ActionSheetController, AlertController, provideIonicAngular } from '@ionic/angular';
+import { ProjectsApi } from '@spacecraft/projects/state';
+import { AccountService, AuthService } from '@spacecraft/shared/data-access';
+import type { PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
+import { of } from 'rxjs';
+import { PhotoCapture, extensionFor, isLocalWebPath } from './photo-capture';
+import { ProjectPage } from './project.page';
+import { RoomPage } from './room.page';
+
+type ApiStub = Partial<Record<keyof ProjectsApi, ReturnType<typeof vi.fn>>>;
+
+const project = (overrides: Partial<ProjectResponse> = {}): ProjectResponse => ({
+  id: 'p1',
+  name: 'Beach house',
+  type: 'house',
+  description: null,
+  roomCount: 2,
+  photoCount: 0,
+  coverThumbnailUrl: null,
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+  deletedAt: null,
+  version: 'v',
+  ...overrides,
+});
+
+const room = (id: string, sortOrder = 0): RoomResponse => ({
+  id,
+  projectId: 'p1',
+  name: `Room ${id}`,
+  floorLevel: 0,
+  sortOrder,
+  ceilingHeightMm: 2500,
+  geometry: {
+    schemaVersion: 1,
+    source: { provider: 'manual', providerVersion: 1 },
+    ceilingHeightMm: 2500,
+    corners: [
+      { id: 'c1', x: 0, y: 0 },
+      { id: 'c2', x: 3000, y: 0 },
+    ],
+    walls: [{ id: 'w1', from: 'c1', to: 'c2', thicknessMm: 100 }],
+    openings: [],
+  },
+  templateId: null,
+  photoCount: 0,
+  coverThumbnailUrl: null,
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+  version: 'r',
+});
+
+const photo = (id: string): PhotoResponse => ({
+  id,
+  roomId: 'r1',
+  originalFileName: `${id}.jpg`,
+  contentType: 'image/webp',
+  sizeBytes: 100,
+  width: 4,
+  height: 3,
+  wallTag: null,
+  uploadedAt: '2026-12-03T10:00:00Z',
+  url: `/media/${id}?sig=1`,
+  thumbnailUrl: `/media/${id}-t?sig=1`,
+  urlsExpireAt: '2026-12-03T10:05:00Z',
+});
+
+/** Ionic overlays are replaced by stubs that answer with a chosen action. */
+function overlay(result: { data?: unknown; role?: string }) {
+  return {
+    create: vi.fn().mockResolvedValue({
+      present: vi.fn().mockResolvedValue(undefined),
+      onDidDismiss: vi.fn().mockResolvedValue(result),
+    }),
+  };
+}
+
+function setup(
+  api: ApiStub,
+  options: {
+    consent?: number | null;
+    capture?: Partial<PhotoCapture>;
+    sheet?: { data?: unknown; role?: string };
+    alert?: { role?: string };
+  } = {},
+) {
+  const actionSheets = overlay(options.sheet ?? {});
+  const alerts = overlay(options.alert ?? {});
+  TestBed.configureTestingModule({
+    providers: [
+      provideIonicAngular({ mode: 'md' }),
+      provideRouter([{ path: '**', children: [] }]),
+      { provide: ProjectsApi, useValue: { mediaUrl: (p: string | null) => p, ...api } },
+      {
+        provide: AuthService,
+        useValue: { user: signal({ displayName: 'Ada', photoConsentVersion: options.consent === undefined ? 1 : options.consent }) },
+      },
+      { provide: AccountService, useValue: { recordPhotoConsent: vi.fn().mockResolvedValue({}) } },
+      { provide: PhotoCapture, useValue: { native: true, ...options.capture } },
+      { provide: ActionSheetController, useValue: actionSheets },
+      { provide: AlertController, useValue: alerts },
+    ],
+  });
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  return { navigate, actionSheets, alerts };
+}
+
+const settle = async (fixture: { whenStable: () => Promise<unknown>; detectChanges: () => void }) => {
+  await fixture.whenStable();
+  await new Promise((resolve) => setTimeout(resolve));
+  fixture.detectChanges();
+  await fixture.whenStable();
+};
+
+// Protected members are reached through an untyped handle in tests only.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Handle = any;
+
+describe('mobile photo capture helpers', () => {
+  it('reads only local WebView paths', () => {
+    expect(isLocalWebPath('https://localhost/_capacitor_file_/data/user/0/x.jpg')).toBe(true);
+    expect(isLocalWebPath('https://localhost/_capacitor_content_/media/1')).toBe(true);
+    expect(isLocalWebPath('blob:https://localhost/abc')).toBe(true);
+    expect(isLocalWebPath('https://evil.example/x.jpg')).toBe(false);
+    expect(isLocalWebPath('file:///data/x.jpg')).toBe(false);
+  });
+
+  it('names files by their type', () => {
+    expect(extensionFor('image/png')).toBe('png');
+    expect(extensionFor('image/HEIC')).toBe('heic');
+    expect(extensionFor('')).toBe('jpg');
+  });
+});
+
+describe('mobile ProjectPage', () => {
+  it('lists rooms and moves one up through its action sheet', async () => {
+    const reorderRooms = vi.fn().mockResolvedValue([room('b', 0), room('a', 1)]);
+    const { actionSheets } = setup(
+      {
+        getProject: vi.fn().mockResolvedValue(project()),
+        listRooms: vi.fn().mockResolvedValue([room('a', 0), room('b', 1)]),
+        reorderRooms,
+      },
+      { sheet: { data: 'up' } },
+    );
+    const fixture = TestBed.createComponent(ProjectPage);
+    fixture.componentRef.setInput('id', 'p1');
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect([...root.querySelectorAll('.room-link')].map((a) => a.textContent?.trim())).toEqual(['Room a', 'Room b']);
+    // Ionic moves aria-label from the ion-button host to its inner button, so call the handler directly.
+    await (fixture.componentInstance as Handle).roomActions(room('b', 1), false, true);
+    await settle(fixture);
+
+    const buttons = actionSheets.create.mock.calls[0][0].buttons.map((b: { text: string }) => b.text);
+    expect(buttons).toEqual(['Open photos', 'Rename', 'Move up', 'Delete room', 'Cancel']);
+    expect(reorderRooms).toHaveBeenCalledWith('p1', ['b', 'a']);
+  });
+
+  it('deletes the project only when the alert is confirmed', async () => {
+    const deleteProject = vi.fn().mockResolvedValue(undefined);
+    const { navigate } = setup(
+      { getProject: vi.fn().mockResolvedValue(project()), listRooms: vi.fn().mockResolvedValue([]), deleteProject },
+      { sheet: { data: 'delete' }, alert: { role: 'destructive' } },
+    );
+    const fixture = TestBed.createComponent(ProjectPage);
+    fixture.componentRef.setInput('id', 'p1');
+    await settle(fixture);
+
+    await (fixture.componentInstance as Handle).projectActions();
+
+    expect(deleteProject).toHaveBeenCalledWith('p1');
+    expect(navigate).toHaveBeenCalledWith(['/'], expect.objectContaining({ replaceUrl: true }));
+  });
+});
+
+describe('mobile RoomPage', () => {
+  function create(api: ApiStub, options: Parameters<typeof setup>[1] = {}) {
+    setup(
+      {
+        getRoom: vi.fn().mockResolvedValue(room('r1')),
+        listPhotos: vi.fn().mockResolvedValue([]),
+        getProject: vi.fn().mockResolvedValue(project()),
+        ...api,
+      },
+      options,
+    );
+    const fixture = TestBed.createComponent(RoomPage);
+    fixture.componentRef.setInput('id', 'r1');
+    return fixture;
+  }
+
+  it('takes a photo with the camera and uploads it', async () => {
+    const file = new File(['x'], 'photo-1.jpg', { type: 'image/jpeg' });
+    const uploadPhoto = vi.fn().mockReturnValue(of({ kind: 'done', photo: photo('new') }));
+    const fixture = create({ uploadPhoto }, { capture: { takePhoto: vi.fn().mockResolvedValue(file) } });
+    await settle(fixture);
+
+    await (fixture.componentInstance as Handle).takePhoto();
+    await settle(fixture);
+
+    expect(uploadPhoto).toHaveBeenCalledWith('r1', file, 'photo-1.jpg');
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.gallery li')).toHaveLength(1);
+  });
+
+  it('does not open the camera before consent is given', async () => {
+    const takePhoto = vi.fn();
+    const fixture = create({}, { consent: null, capture: { takePhoto } });
+    await settle(fixture);
+    const c = fixture.componentInstance as Handle;
+
+    const taking = c.takePhoto();
+    await settle(fixture);
+    c.consentSheet().settle(); // "Not now"
+    await taking;
+
+    expect(takePhoto).not.toHaveBeenCalled();
+  });
+
+  it('asks the gallery for no more photos than the room has room for', async () => {
+    const chooseFromGallery = vi.fn().mockResolvedValue([]);
+    const fixture = create(
+      { listPhotos: vi.fn().mockResolvedValue(Array.from({ length: 58 }, (_, i) => photo(`p${i}`))) },
+      { capture: { chooseFromGallery } },
+    );
+    await settle(fixture);
+
+    await (fixture.componentInstance as Handle).chooseFromGallery();
+
+    expect(chooseFromGallery).toHaveBeenCalledWith(2);
+  });
+
+  it('explains a camera failure instead of failing silently', async () => {
+    const fixture = create({}, { capture: { takePhoto: vi.fn().mockRejectedValue(new Error('No camera')) } });
+    await settle(fixture);
+
+    await (fixture.componentInstance as Handle).takePhoto();
+    await settle(fixture);
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain("camera couldn't be opened");
+  });
+
+  it('deletes a photo only after confirmation', async () => {
+    const deletePhoto = vi.fn().mockResolvedValue(undefined);
+    const fixture = create(
+      { listPhotos: vi.fn().mockResolvedValue([photo('a')]), deletePhoto },
+      { alert: { role: 'cancel' } },
+    );
+    await settle(fixture);
+    const c = fixture.componentInstance as Handle;
+
+    await c.remove(photo('a'));
+    expect(deletePhoto).not.toHaveBeenCalled();
+  });
+});

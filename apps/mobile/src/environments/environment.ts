@@ -2,4 +2,5 @@
 export const environment = {
   production: true,
   apiBaseUrl: 'https://api.spacecraft.invalid',
+  webAppUrl: 'https://spacecraft.invalid',
 };

@@ -13,6 +13,16 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
   },
   {
+    path: 'projects/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/project.page').then((m) => m.ProjectPage),
+  },
+  {
+    path: 'rooms/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/room.page').then((m) => m.RoomPage),
+  },
+  {
     path: 'account',
     canActivate: [authGuard],
     loadComponent: () => import('./auth/account.page').then((m) => m.AccountPage),

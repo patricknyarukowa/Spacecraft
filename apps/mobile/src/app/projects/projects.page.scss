@@ -1,0 +1,151 @@
+.page-intro {
+  display: grid;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-2) var(--sc-space-1) var(--sc-space-5);
+
+  h1 {
+    margin: 0;
+    font-size: var(--sc-text-h2);
+    line-height: var(--sc-leading-h2);
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: var(--sc-text-xs);
+  font-weight: var(--sc-weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sc-color-text-muted);
+}
+
+.muted {
+  color: var(--sc-color-text-muted);
+}
+
+.danger {
+  color: var(--sc-color-danger);
+}
+
+.description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+ion-list {
+  margin-block: 0 var(--sc-space-5);
+  background: transparent;
+}
+
+.room-link {
+  color: inherit;
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--sc-space-3);
+  margin-block: var(--sc-space-6);
+  padding: var(--sc-space-8) var(--sc-space-4);
+  border: var(--sc-border-width) dashed var(--sc-color-border-strong);
+  border-radius: var(--sc-radius-lg);
+  text-align: center;
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h1,
+  h2 {
+    font-size: var(--sc-text-h3);
+  }
+}
+
+.sheet {
+  display: grid;
+  gap: var(--sc-space-4);
+}
+
+.capture {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  margin-block-end: var(--sc-space-4);
+
+  ion-button {
+    flex: 1 1 9rem;
+    margin: 0;
+  }
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--sc-space-3);
+  margin: 0;
+  padding: 0 0 var(--sc-space-12);
+  list-style: none;
+}
+
+.photo {
+  display: grid;
+  overflow: hidden;
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-color-surface);
+}
+
+.photo__open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: var(--sc-color-surface-sunken);
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+}
+
+.photo__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-inline-start: var(--sc-space-2);
+
+  ion-select {
+    min-width: 0;
+    font-size: var(--sc-text-sm);
+  }
+}
+
+.viewer img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
