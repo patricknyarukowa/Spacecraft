@@ -51,6 +51,20 @@ public static class ImageSniffer
 
         return SniffedImageType.Unknown;
     }
+
+    /// <summary>Reads width and height from a PNG's IHDR chunk, which the format requires to come first.</summary>
+    public static bool TryReadPngSize(ReadOnlySpan<byte> data, out uint width, out uint height)
+    {
+        width = height = 0;
+        if (data.Length < 24 || !data.Slice(12, 4).SequenceEqual("IHDR"u8))
+        {
+            return false;
+        }
+
+        width = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.Slice(16, 4));
+        height = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.Slice(20, 4));
+        return true;
+    }
 }
 
 /// <summary>
@@ -98,6 +112,14 @@ public sealed partial class MagickImageProcessor : IImageProcessor, IDisposable
         if (type == SniffedImageType.Unknown)
         {
             return Reject(UploadErrors.UnsupportedType, "Upload a JPEG, PNG, WebP or HEIC image.");
+        }
+
+        // libpng enforces our size limits itself while reading IHDR and reports a generic "Invalid IHDR data", which
+        // would read as "corrupt". The PNG header is trivial to read, so check its dimensions first and say "too large".
+        if (type == SniffedImageType.Png && ImageSniffer.TryReadPngSize(bytes, out var pngWidth, out var pngHeight)
+            && (pngWidth > MaxSide || pngHeight > MaxSide || (long)pngWidth * pngHeight > MaxPixels))
+        {
+            return Reject(UploadErrors.DimensionsTooLarge, DimensionsMessage);
         }
 
         var settings = new MagickReadSettings { Format = ToMagickFormat(type) };
