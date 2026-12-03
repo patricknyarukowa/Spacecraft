@@ -15,6 +15,11 @@ public static class AppLocks
 
     public static string Photos(Guid roomId) => $"spacecraft:photos:{roomId:N}";
 
+    public static string Designs(Guid roomId) => $"spacecraft:designs:{roomId:N}";
+
+    /// <summary>Serialises replacing a design's thumbnail (one row per design).</summary>
+    public static string DesignThumbnail(Guid designId) => $"spacecraft:design-thumbnail:{designId:N}";
+
     /// <summary>Serialises replacing a wall's texture (one per wall, enforced by a unique index as well).</summary>
     public static string WallTextures(Guid roomId) => $"spacecraft:wall-textures:{roomId:N}";
 

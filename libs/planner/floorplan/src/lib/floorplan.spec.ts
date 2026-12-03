@@ -31,6 +31,7 @@ function room(geometry: RoomGeometry = rectangle(), version = 'v1'): RoomRespons
     geometry,
     templateId: null,
     photoCount: 1,
+    designCount: 1,
     currentDesignId: 'd1',
     coverThumbnailUrl: null,
     createdAt: '2026-12-03T10:00:00Z',

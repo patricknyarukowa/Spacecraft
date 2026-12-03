@@ -1955,7 +1955,68 @@ export interface paths {
       };
     };
     put?: never;
-    post?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          roomId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateDesignRequest'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignSummary'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -2293,6 +2354,280 @@ export interface paths {
       };
     };
     put?: never;
+    post?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch: {
+      parameters: {
+        query?: never;
+        header?: {
+          'If-Match'?: string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateDesignRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignSummary'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/api/v1/designs/{id}/duplicate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['DuplicateDesignRequest'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignSummary'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/designs/{id}/thumbnail': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'multipart/form-data': {
+            file: components['schemas']['IFormFile'];
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignSummary'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
     post?: never;
     delete?: never;
     options?: never;
@@ -4145,6 +4480,10 @@ export interface components {
       userId: string;
       token: string;
     };
+    /** @description A blank proposal: the room as it is, default finishes, no furniture. */
+    CreateDesignRequest: {
+      name: string;
+    };
     /** @description `templateId` applies to Room projects, which are created with their one room. */
     CreateProjectRequest: {
       name: string;
@@ -4192,6 +4531,10 @@ export interface components {
       updatedAt: string;
       version: string;
     };
+    /**
+     * @description string? DesignSummary.ThumbnailUrl is a signed, short-lived link to the latest render (null until the planner has made
+     *             one). Guid? DesignSummary.DuplicatedFromId names the design this one was copied from, if it still exists.
+     */
     DesignSummary: {
       /** Format: uuid */
       id: string;
@@ -4201,6 +4544,9 @@ export interface components {
       isCurrentState: boolean;
       /** Format: int32 */
       itemCount: number;
+      /** Format: uuid */
+      duplicatedFromId: null | string;
+      thumbnailUrl: null | string;
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */
@@ -4210,6 +4556,10 @@ export interface components {
     DoorProperties: {
       hinge: string;
       swing: string;
+    };
+    /** @description A proposal that starts as a copy of the design. */
+    DuplicateDesignRequest: {
+      name: string;
     };
     /** @description Body of resend-confirmation and forgot-password. */
     EmailRequest: {
@@ -4438,6 +4788,8 @@ export interface components {
       templateId: null | string;
       /** Format: int32 */
       photoCount: number;
+      /** Format: int32 */
+      designCount: number;
       /** Format: uuid */
       currentDesignId: null | string;
       coverThumbnailUrl: null | string;
@@ -4533,6 +4885,10 @@ export interface components {
       /** Format: double */
       y: number;
     };
+    /** @description Renames a design. Honours `If-Match` when sent (412 when stale). */
+    UpdateDesignRequest: {
+      name: string;
+    };
     /** @description Sets or clears (`null`) the wall a photo shows. The wall must exist in the room's geometry. */
     UpdatePhotoRequest: {
       wallTag: null | string;
@@ -4608,6 +4964,7 @@ export type CeilingFinish = components['schemas']['CeilingFinish'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type ClientType = components['schemas']['ClientType'];
 export type ConfirmEmailRequest = components['schemas']['ConfirmEmailRequest'];
+export type CreateDesignRequest = components['schemas']['CreateDesignRequest'];
 export type CreateProjectRequest = components['schemas']['CreateProjectRequest'];
 export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
 export type CreateWallTextureRequest = components['schemas']['CreateWallTextureRequest'];
@@ -4615,6 +4972,7 @@ export type DeleteAccountRequest = components['schemas']['DeleteAccountRequest']
 export type DesignResponse = components['schemas']['DesignResponse'];
 export type DesignSummary = components['schemas']['DesignSummary'];
 export type DoorProperties = components['schemas']['DoorProperties'];
+export type DuplicateDesignRequest = components['schemas']['DuplicateDesignRequest'];
 export type EmailRequest = components['schemas']['EmailRequest'];
 export type FloorFinish = components['schemas']['FloorFinish'];
 export type GeometryCorner = components['schemas']['GeometryCorner'];
@@ -4655,6 +5013,7 @@ export type SceneLighting = components['schemas']['SceneLighting'];
 export type ScenePosition = components['schemas']['ScenePosition'];
 export type TemporaryPasswordRequest = components['schemas']['TemporaryPasswordRequest'];
 export type TexturePoint = components['schemas']['TexturePoint'];
+export type UpdateDesignRequest = components['schemas']['UpdateDesignRequest'];
 export type UpdatePhotoRequest = components['schemas']['UpdatePhotoRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];

@@ -522,17 +522,23 @@ public sealed partial class ProjectService(
 
     private sealed record ProjectRow(Project Project, int RoomCount, int PhotoCount, string? CoverKey);
 
-    private sealed record RoomRow(Room Room, int PhotoCount, string? CoverKey, Guid? CurrentDesignId);
+    private sealed record RoomRow(Room Room, int PhotoCount, int DesignCount, string? CoverKey, Guid? CurrentDesignId);
 
     private IQueryable<ProjectRow> Summaries(IQueryable<Project> projects, bool includeDeletedChildren)
     {
         var rooms = includeDeletedChildren ? db.Rooms.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.Rooms;
         var photos = includeDeletedChildren ? db.Photos.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.Photos;
+        var designs = includeDeletedChildren ? db.Designs.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.Designs;
+        var renders = includeDeletedChildren ? db.DesignThumbnails.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.DesignThumbnails;
+
+        // The cover is the latest design render, or failing that the latest photo.
         return projects.Select(p => new ProjectRow(
             p,
             rooms.Count(r => r.ProjectId == p.Id),
             photos.Count(ph => rooms.Any(r => r.Id == ph.RoomId && r.ProjectId == p.Id)),
-            photos.Where(ph => rooms.Any(r => r.Id == ph.RoomId && r.ProjectId == p.Id))
+            renders.Where(t => designs.Any(d => d.Id == t.DesignId && rooms.Any(r => r.Id == d.RoomId && r.ProjectId == p.Id)))
+                .OrderByDescending(t => t.RenderedAt).Select(t => t.StorageKey).FirstOrDefault()
+            ?? photos.Where(ph => rooms.Any(r => r.Id == ph.RoomId && r.ProjectId == p.Id))
                 .OrderByDescending(ph => ph.UploadedAt).Select(ph => ph.ThumbnailKey).FirstOrDefault()));
     }
 
@@ -540,7 +546,10 @@ public sealed partial class ProjectService(
         rooms.Select(r => new RoomRow(
             r,
             db.Photos.Count(ph => ph.RoomId == r.Id),
-            db.Photos.Where(ph => ph.RoomId == r.Id).OrderByDescending(ph => ph.UploadedAt).Select(ph => ph.ThumbnailKey).FirstOrDefault(),
+            db.Designs.Count(d => d.RoomId == r.Id),
+            db.DesignThumbnails.Where(t => db.Designs.Any(d => d.Id == t.DesignId && d.RoomId == r.Id))
+                .OrderByDescending(t => t.RenderedAt).Select(t => t.StorageKey).FirstOrDefault()
+            ?? db.Photos.Where(ph => ph.RoomId == r.Id).OrderByDescending(ph => ph.UploadedAt).Select(ph => ph.ThumbnailKey).FirstOrDefault(),
             db.Designs.Where(d => d.RoomId == r.Id && d.IsCurrentState).Select(d => (Guid?)d.Id).FirstOrDefault()));
 
     private async Task<ProjectResponse> ToResponseAsync(ProjectRow row, CancellationToken cancellationToken)
@@ -575,6 +584,7 @@ public sealed partial class ProjectService(
             geometry,
             r.TemplateId,
             row.PhotoCount,
+            row.DesignCount,
             row.CurrentDesignId,
             await CoverUrlAsync(row.CoverKey, cancellationToken),
             r.CreatedAt,

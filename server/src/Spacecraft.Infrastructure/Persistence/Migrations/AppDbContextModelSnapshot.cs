@@ -334,6 +334,9 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("DuplicatedFromId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsCurrentState")
                         .HasColumnType("bit");
 
@@ -377,6 +380,37 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasIndex("RoomId", "CreatedAt");
 
                     b.ToTable("Designs", (string)null);
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.DesignThumbnail", b =>
+                {
+                    b.Property<Guid>("DesignId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RenderedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("DesignId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("StorageKey");
+
+                    b.ToTable("DesignThumbnails", (string)null);
                 });
 
             modelBuilder.Entity("Spacecraft.Domain.Projects.Photo", b =>
@@ -945,6 +979,15 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasOne("Spacecraft.Domain.Projects.Room", null)
                         .WithMany()
                         .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.DesignThumbnail", b =>
+                {
+                    b.HasOne("Spacecraft.Domain.Projects.Design", null)
+                        .WithOne()
+                        .HasForeignKey("Spacecraft.Domain.Projects.DesignThumbnail", "DesignId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

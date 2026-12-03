@@ -56,6 +56,7 @@ function room(id: string, overrides: Partial<RoomResponse> = {}): RoomResponse {
     },
     templateId: null,
     photoCount: 0,
+    designCount: 1,
     currentDesignId: 'd1',
     coverThumbnailUrl: null,
     createdAt: '2026-12-01T10:00:00Z',

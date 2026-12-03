@@ -58,6 +58,7 @@ public sealed record RoomResponse(
     RoomGeometry Geometry,
     Guid? TemplateId,
     int PhotoCount,
+    int DesignCount,
     Guid? CurrentDesignId,
     string? CoverThumbnailUrl,
     DateTimeOffset CreatedAt,

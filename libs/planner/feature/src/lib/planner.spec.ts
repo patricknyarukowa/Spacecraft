@@ -139,6 +139,7 @@ function room(): RoomResponse {
     geometry: g,
     templateId: null,
     photoCount: 0,
+    designCount: 1,
     currentDesignId: 'd1',
     coverThumbnailUrl: null,
     createdAt: '2026-12-03T10:00:00Z',

@@ -7,12 +7,18 @@ public static class DesignRules
 {
     public const int NameMaxLength = 100;
     public const string CurrentStateName = "Current state";
+
+    /// <summary>The current state plus proposals (Phase 7). Enforced under an application lock.</summary>
+    public const int MaxDesignsPerRoom = 20;
+
+    /// <summary>Planner renders are small; anything bigger isn't one.</summary>
+    public const int MaxThumbnailBytes = 4 * 1024 * 1024;
 }
 
 /// <summary>
 /// A design of a room: finishes, furniture and lighting over the room's geometry (PLAN section 5.3). Every room has
-/// exactly one current-state design, created with the room; proposals (Phase 7) are further designs.
-/// <see cref="OwnerId"/> is copied from the room.
+/// exactly one current-state design, created with the room and never deleted; proposals are further designs, blank or
+/// duplicated from another design of the same room. <see cref="OwnerId"/> is copied from the room.
 /// </summary>
 public sealed class Design : IOwned
 {
@@ -31,6 +37,9 @@ public sealed class Design : IOwned
     public string SceneJson { get; private set; } = string.Empty;
 
     public int SceneSchemaVersion { get; private set; }
+
+    /// <summary>The design this one was copied from, for display only: no foreign key, so either can be deleted.</summary>
+    public Guid? DuplicatedFromId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -54,6 +63,49 @@ public sealed class Design : IOwned
             CreatedAt = now,
             UpdatedAt = now,
         };
+    }
+
+    /// <summary>A blank proposal: the room as it is, with default finishes and no furniture.</summary>
+    public static Design CreateProposal(Room room, string name, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        var scene = SceneLimits.Empty();
+        return new Design
+        {
+            Id = Ids.New(now),
+            RoomId = room.Id,
+            OwnerId = room.OwnerId,
+            Name = TextRules.RequireName(name, DesignRules.NameMaxLength, nameof(name)),
+            IsCurrentState = false,
+            SceneJson = SceneDocumentJson.Serialize(scene),
+            SceneSchemaVersion = scene.SchemaVersion,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+    }
+
+    /// <summary>
+    /// A proposal with this design's scene. The stored scene was validated when saved, and retired catalogue items stay
+    /// valid in scenes that place them (ADR-089), so the copy is taken as it is.
+    /// </summary>
+    public Design Duplicate(string name, DateTimeOffset now) => new()
+    {
+        Id = Ids.New(now),
+        RoomId = RoomId,
+        OwnerId = OwnerId,
+        Name = TextRules.RequireName(name, DesignRules.NameMaxLength, nameof(name)),
+        IsCurrentState = false,
+        SceneJson = SceneJson,
+        SceneSchemaVersion = SceneSchemaVersion,
+        DuplicatedFromId = Id,
+        CreatedAt = now,
+        UpdatedAt = now,
+    };
+
+    public void Rename(string name, DateTimeOffset now)
+    {
+        Name = TextRules.RequireName(name, DesignRules.NameMaxLength, nameof(name));
+        UpdatedAt = now;
     }
 
     /// <summary>Replaces the scene with a validated, canonical document.</summary>

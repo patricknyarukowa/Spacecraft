@@ -33,7 +33,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
     [Fact]
     public async Task Another_user_cannot_read_or_change_anything_and_learns_nothing()
     {
-        var (owner, project, room, photo, texture) = await OwnerWithDataAsync();
+        var (owner, project, room, photo, texture, proposal) = await OwnerWithDataAsync();
         var intruder = await ProjectTestHelpers.SignInUserAsync(Factory);
         await intruder.GiveConsentAsync();
         var before = await SnapshotAsync(owner.Account.Id, project.Id);
@@ -48,7 +48,8 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
                 continue; // GET/POST /projects act on the caller's own collection; covered below.
             }
 
-            var path = Fill(pattern, project.Id, room.Id, photo.Id, texture.Id, room.CurrentDesignId!.Value);
+            // Design routes target a proposal with a thumbnail: unlike the current state, it can be deleted.
+            var path = Fill(pattern, project.Id, room.Id, photo.Id, texture.Id, proposal.Id);
             using var request = new HttpRequestMessage(method, path) { Content = ValidBody(method, pattern, room) };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", intruder.Token);
             using var response = await intruder.Client.SendAsync(request, _ct);
@@ -70,7 +71,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
     [Fact]
     public async Task A_room_or_template_id_from_another_user_cannot_be_used_as_a_parent()
     {
-        var (_, project, room, _, _) = await OwnerWithDataAsync();
+        var (_, project, room, _, _, _) = await OwnerWithDataAsync();
         var intruder = await ProjectTestHelpers.SignInUserAsync(Factory);
         await intruder.GiveConsentAsync();
         var own = await intruder.CreateProjectAsync();
@@ -113,10 +114,12 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         (await context.Photos.CountAsync(_ct)).Should().Be(0);
         (await context.WallTextures.CountAsync(_ct)).Should().Be(0);
         (await context.Designs.CountAsync(_ct)).Should().Be(0);
+        (await context.DesignThumbnails.CountAsync(_ct)).Should().Be(0);
+        (await context.DesignThumbnails.IgnoreQueryFilters().CountAsync(_ct)).Should().BePositive();
         (await context.Projects.IgnoreQueryFilters().CountAsync(_ct)).Should().BePositive();
     }
 
-    private async Task<(SignedIn Owner, ProjectResponse Project, RoomResponse Room, PhotoResponse Photo, WallTextureResponse Texture)> OwnerWithDataAsync()
+    private async Task<(SignedIn Owner, ProjectResponse Project, RoomResponse Room, PhotoResponse Photo, WallTextureResponse Texture, DesignSummary Proposal)> OwnerWithDataAsync()
     {
         var owner = await ProjectTestHelpers.SignInUserAsync(Factory);
         await owner.GiveConsentAsync();
@@ -124,7 +127,9 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         var room = await owner.CreateRoomAsync(project.Id, "Owner's room");
         var photo = await owner.AddPhotoAsync(room.Id);
         var texture = await owner.AddWallTextureAsync(photo.Id, room.Geometry.Walls[0].Id);
-        return (owner, project, room, photo, texture);
+        var proposal = await owner.DuplicateDesignAsync(room.CurrentDesignId!.Value, "Owner's proposal");
+        await owner.SetDesignThumbnailAsync(proposal.Id);
+        return (owner, project, room, photo, texture, proposal);
     }
 
     /// <summary>Everything an intruder could have changed or deleted, as one comparable value.</summary>
@@ -140,11 +145,13 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
                 .Select(t => $"{t.Id}:{t.WallId}:{t.StorageKey}").ToListAsync(_ct);
             var designs = await d.Designs.IgnoreQueryFilters().AsNoTracking().Where(x => x.OwnerId == ownerId).OrderBy(x => x.Id)
                 .Select(x => $"{x.Id}:{x.Name}:{Convert.ToBase64String(x.RowVersion)}").ToListAsync(_ct);
+            var thumbnails = await d.DesignThumbnails.IgnoreQueryFilters().AsNoTracking().Where(t => t.OwnerId == ownerId).OrderBy(t => t.DesignId)
+                .Select(t => $"{t.DesignId}:{t.StorageKey}:{t.RenderedAt:O}").ToListAsync(_ct);
             var outbox = await d.StorageDeletions.CountAsync(s => s.Key.StartsWith(StorageDeletion.UserPrefix(ownerId)), _ct);
             var files = Directory.Exists(Path.Combine(Factory.StorageRoot, "users", ownerId.ToString("D")))
                 ? Directory.EnumerateFiles(Path.Combine(Factory.StorageRoot, "users", ownerId.ToString("D")), "*", SearchOption.AllDirectories).Count()
                 : 0;
-            return $"{project.Name}|{project.Type}|{project.DeletedAt}|{Convert.ToBase64String(project.RowVersion)}|{string.Join(",", rooms)}|{string.Join(",", photos)}|{string.Join(",", textures)}|{string.Join(",", designs)}|{project.RecentColoursJson}|outbox={outbox}|files={files}";
+            return $"{project.Name}|{project.Type}|{project.DeletedAt}|{Convert.ToBase64String(project.RowVersion)}|{string.Join(",", rooms)}|{string.Join(",", photos)}|{string.Join(",", textures)}|{string.Join(",", designs)}|{string.Join(",", thumbnails)}|{project.RecentColoursJson}|outbox={outbox}|files={files}";
         });
 
     private List<(HttpMethod Method, string Pattern)> OwnedRoutes()
@@ -195,6 +202,10 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
             ("PUT", "/api/v1/rooms/{id:guid}/geometry") => room?.Geometry ?? RoomShapes.Rectangle(3000, 4000),
             ("POST", "/api/v1/photos/{id:guid}/wall-textures") => new CreateWallTextureRequest(room?.Geometry.Walls[0].Id ?? "w1", ProjectTestHelpers.WholePhoto),
             ("PUT", "/api/v1/designs/{id:guid}/scene") => SceneLimits.Empty() with { Lighting = new SceneLighting("evening") },
+            ("POST", "/api/v1/rooms/{roomId:guid}/designs") => new CreateDesignRequest("Intruder design"),
+            ("PATCH", "/api/v1/designs/{id:guid}") => new UpdateDesignRequest("Hijacked"),
+            ("POST", "/api/v1/designs/{id:guid}/duplicate") => new DuplicateDesignRequest("Stolen copy"),
+            ("PUT", "/api/v1/designs/{id:guid}/thumbnail") => "multipart",
             ("PUT", "/api/v1/projects/{id:guid}/recent-colours") => new RecentColoursRequest(["#7A8F7B"]),
             ("POST", "/api/v1/projects") => new CreateProjectRequest("Mine", ProjectType.House, null, null),
             _ => throw new InvalidOperationException($"No valid body for {method} {pattern}: add one to the ownership matrix."),

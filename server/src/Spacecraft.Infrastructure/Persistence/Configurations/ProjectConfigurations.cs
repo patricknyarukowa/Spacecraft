@@ -123,3 +123,17 @@ internal sealed class DesignConfiguration : IEntityTypeConfiguration<Design>
         builder.HasIndex(d => d.OwnerId);
     }
 }
+
+internal sealed class DesignThumbnailConfiguration : IEntityTypeConfiguration<DesignThumbnail>
+{
+    public void Configure(EntityTypeBuilder<DesignThumbnail> builder)
+    {
+        builder.ToTable("DesignThumbnails");
+        builder.HasKey(t => t.DesignId);
+        builder.Property(t => t.DesignId).ValueGeneratedNever();
+        builder.Property(t => t.StorageKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
+        builder.HasOne<Design>().WithOne().HasForeignKey<DesignThumbnail>(t => t.DesignId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(t => t.OwnerId);
+        builder.HasIndex(t => t.StorageKey);
+    }
+}

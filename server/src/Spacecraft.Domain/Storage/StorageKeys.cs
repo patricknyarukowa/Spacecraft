@@ -61,6 +61,14 @@ public static partial class StorageKeys
     public static string WallTexture(Guid ownerId, Guid projectId, Guid roomId, Guid photoId, Guid textureId) =>
         $"{PhotoPrefix(ownerId, projectId, roomId, photoId)}walls/{textureId:D}.webp";
 
+    /// <summary>Files of one design (its rendered thumbnail), under the room's prefix so room and project deletes cover them.</summary>
+    public static string DesignPrefix(Guid ownerId, Guid projectId, Guid roomId, Guid designId) =>
+        $"{RoomPrefix(ownerId, projectId, roomId)}designs/{designId:D}/";
+
+    /// <summary>Named by content hash, so a new render never reuses a URL a browser may have cached.</summary>
+    public static string DesignThumbnail(Guid ownerId, Guid projectId, Guid roomId, Guid designId, string sha256Hex) =>
+        $"{DesignPrefix(ownerId, projectId, roomId, designId)}thumb-{Short(sha256Hex)}.webp";
+
     private static string Short(string sha256Hex)
     {
         if (sha256Hex is not { Length: 64 } || !sha256Hex.All(Uri.IsHexDigit))

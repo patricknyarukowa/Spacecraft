@@ -58,6 +58,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<Design> Designs => Set<Design>();
 
+    public DbSet<DesignThumbnail> DesignThumbnails => Set<DesignThumbnail>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -73,6 +75,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         builder.Entity<WallTexture>().HasQueryFilter(QueryFilterNames.SoftDelete, t => Rooms.Any(r => r.Id == t.RoomId));
         builder.Entity<Design>().HasQueryFilter(QueryFilterNames.Owner, d => d.OwnerId == CurrentUserId);
         builder.Entity<Design>().HasQueryFilter(QueryFilterNames.SoftDelete, d => Rooms.Any(r => r.Id == d.RoomId));
+        builder.Entity<DesignThumbnail>().HasQueryFilter(QueryFilterNames.Owner, t => t.OwnerId == CurrentUserId);
+        builder.Entity<DesignThumbnail>().HasQueryFilter(QueryFilterNames.SoftDelete, t => Designs.Any(d => d.Id == t.DesignId));
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

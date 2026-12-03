@@ -5,6 +5,7 @@ using Spacecraft.Api.Security;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Geometry;
+using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
 using Spacecraft.Infrastructure.Imaging;
 using Spacecraft.Infrastructure.Projects;
@@ -79,8 +80,20 @@ public static class ProjectEndpoints
 
         rooms.MapGet("/{roomId:guid}/designs", ListDesigns).WithTags("Designs").Produces<IReadOnlyList<DesignSummary>>()
             .ProducesProblem(StatusCodes.Status404NotFound);
+        rooms.MapPost("/{roomId:guid}/designs", CreateDesign).WithTags("Designs").Validate<CreateDesignRequest>()
+            .Produces<DesignSummary>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         var designs = Owned("/designs", "Designs");
         designs.MapGet("/{id:guid}", GetDesign).Produces<DesignResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        designs.MapPatch("/{id:guid}", RenameDesign).Validate<UpdateDesignRequest>().Produces<DesignSummary>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed);
+        designs.MapDelete("/{id:guid}", DeleteDesign).Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        designs.MapPost("/{id:guid}/duplicate", DuplicateDesign).Validate<DuplicateDesignRequest>()
+            .Produces<DesignSummary>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        // A render from the planner (ADR-095): small, through the image pipeline, sharing the upload rate limit.
+        designs.MapPut("/{id:guid}/thumbnail", SetDesignThumbnail).AsUpload(DesignRules.MaxThumbnailBytes)
+            .Produces<DesignSummary>().ProducesProblem(StatusCodes.Status404NotFound);
 
         // The scene document is capped at 256 KB (PLAN section 5.3); the planner autosaves here.
         designs.MapPut("/{id:guid}/scene", UpdateScene).WithMetadata(new RequestSizeLimitAttribute(SceneLimits.MaxJsonBytes + 4096))
@@ -202,6 +215,30 @@ public static class ProjectEndpoints
 
     private static async Task<IResult> GetDesign(Guid id, HttpContext http, DesignService service, CancellationToken ct) =>
         (await service.GetAsync(id, ct)).ToHttp(d => WithETag(http, d.Version, d));
+
+    private static async Task<IResult> CreateDesign(Guid roomId, CreateDesignRequest request, DesignService service, CancellationToken ct) =>
+        (await service.CreateAsync(roomId, request, ct)).ToHttp(d => TypedResults.Created($"/api/v1/designs/{d.Id:D}", d));
+
+    private static async Task<IResult> DuplicateDesign(Guid id, DuplicateDesignRequest request, DesignService service, CancellationToken ct) =>
+        (await service.DuplicateAsync(id, request, ct)).ToHttp(d => TypedResults.Created($"/api/v1/designs/{d.Id:D}", d));
+
+    private static async Task<IResult> RenameDesign(
+        Guid id,
+        UpdateDesignRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        DesignService service,
+        CancellationToken ct) =>
+        (await service.RenameAsync(id, request, ifMatch, ct)).ToHttp(d => WithETag(http, d.Version, d));
+
+    private static async Task<IResult> DeleteDesign(Guid id, DesignService service, CancellationToken ct) =>
+        (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
+
+    private static async Task<IResult> SetDesignThumbnail(Guid id, IFormFile file, DesignService service, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return (await service.SetThumbnailAsync(id, stream, ct)).ToHttp(d => TypedResults.Ok(d));
+    }
 
     private static async Task<IResult> UpdateScene(
         Guid id,

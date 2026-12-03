@@ -51,6 +51,27 @@ public static class ProjectTestHelpers
         return await response.ReadAsync<PhotoResponse>();
     }
 
+    public static async Task<DesignSummary> DuplicateDesignAsync(this SignedIn who, Guid designId, string name = "Proposal A")
+    {
+        using var response = await who.Send(HttpMethod.Post, $"/api/v1/designs/{designId}/duplicate", new DuplicateDesignRequest(name));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<DesignSummary>();
+    }
+
+    public static async Task<HttpResponseMessage> UploadDesignThumbnailAsync(this SignedIn who, Guid designId, byte[] content, string fileName = "render.png", string contentType = "image/png")
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/designs/{designId}/thumbnail") { Content = TestFiles.Form(content, fileName, contentType) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", who.Token);
+        return await who.Client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public static async Task<DesignSummary> SetDesignThumbnailAsync(this SignedIn who, Guid designId, byte[]? content = null)
+    {
+        using var response = await who.UploadDesignThumbnailAsync(designId, content ?? TestFiles.Png(640, 400));
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<DesignSummary>();
+    }
+
     /// <summary>Corners covering the whole photo, in the required order (top-left, top-right, bottom-right, bottom-left).</summary>
     public static readonly IReadOnlyList<TexturePoint> WholePhoto = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
 
