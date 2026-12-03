@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 /**
- * Privacy notice (POPIA). Describes what the service does today (accounts); the sections on room photos,
- * processing and consent are added in Phase 4, before photo uploads are enabled.
+ * Privacy notice (POPIA). Photo notice version 1 (UserRules.CurrentPhotoNoticeVersion): changing what the
+ * "Room photos" section promises means bumping that version, so everyone is asked to consent again.
  */
 @Component({
   selector: 'sc-privacy',
@@ -36,6 +36,39 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         our server.
       </p>
 
+      <h2 id="photos">Room photos</h2>
+      <p>
+        Photos of your rooms show the inside of your home, so we treat them as personal information. We ask for
+        your consent before your first upload, and record which version of this notice you agreed to.
+      </p>
+      <ul>
+        <li>
+          <strong>Why we keep them:</strong> only so you can see them and use them as a reference while you
+          model and redesign your rooms.
+        </li>
+        <li>
+          <strong>How they are processed:</strong> every photo is decoded and saved again on our server. This
+          removes location (GPS), camera details and other hidden metadata. We also make a small preview copy.
+        </li>
+        <li>
+          <strong>Who can see them:</strong> only you. They are stored privately, never in a public folder, and
+          shown through links that expire after five minutes. We don't share them, sell them, or use them for
+          advertising or to train AI.
+        </li>
+        <li>
+          <strong>Where they are stored:</strong> with our hosting provider (Microsoft Azure), encrypted at rest.
+        </li>
+        <li>
+          <strong>How long we keep them:</strong> until you delete the photo, its room or project, or your
+          account. A deleted project can be restored for 30 days, then it and its photos are erased. A deleted
+          room or photo is erased straight away.
+        </li>
+      </ul>
+      <p>
+        The name of each photo's original file is kept so you can recognise it. Rename files before uploading if
+        they contain anything you would rather we didn't store.
+      </p>
+
       <h2>Cookies and browser storage</h2>
       <p>
         We use only cookies that are strictly necessary for signing in. There are no analytics, advertising or
@@ -59,13 +92,15 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       <h2>Deleting your account</h2>
       <p>
         You can delete your account at any time from your account page. This permanently removes your account,
-        signs you out on every device and queues everything stored under your account for deletion.
+        your projects, rooms and photos, and signs you out on every device. Stored files are erased within a few
+        minutes, and a daily check removes anything left behind.
       </p>
 
-      <p>
-        Before photo uploads are switched on, this page will also explain how room photos are processed and
-        stored, how long we keep them, and how you consent to their use.
-      </p>
+      <h2>How long we keep records</h2>
+      <ul>
+        <li>Expired sign-in sessions are removed 30 days after they end.</li>
+        <li>IP addresses in the security log are erased after 12 months.</li>
+      </ul>
     </article>
   `,
 })

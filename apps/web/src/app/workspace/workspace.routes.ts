@@ -9,6 +9,16 @@ export const workspaceRoutes: Route[] = [
     title: 'Your projects · Spacecraft',
   },
   {
+    path: 'projects/:id',
+    loadComponent: () => import('./project').then((m) => m.Project),
+    title: 'Project · Spacecraft',
+  },
+  {
+    path: 'rooms/:id',
+    loadComponent: () => import('./room').then((m) => m.Room),
+    title: 'Room · Spacecraft',
+  },
+  {
     path: 'account',
     loadComponent: () => import('./account').then((m) => m.Account),
     title: 'Your account · Spacecraft',
