@@ -1,0 +1,228 @@
+import type { RoomGeometry } from '@spacecraft/shared/models';
+import {
+  BufferAttribute,
+  BackSide,
+  Color,
+  DoubleSide,
+  ExtrudeGeometry,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Path,
+  PlaneGeometry,
+  Shape,
+  ShapeGeometry,
+  Vector2,
+  Vector3,
+  type Material,
+  type Texture,
+} from 'three';
+import { wallFrames, type WallFrame } from '@spacecraft/planner/engine';
+
+/** Scene units are metres; plan (x, y) in mm maps to (x, height, -y) so north is -z and the plan reads north-up. */
+export const MM = 0.001;
+
+export interface RoomLook {
+  readonly wallColor?: string;
+  readonly floorColor?: string;
+  readonly ceilingColor?: string;
+  /** Rectified photo textures by wall id (ADR-034); they cover the wall's interior face. */
+  readonly wallTextures?: ReadonlyMap<string, Texture>;
+  /** Hide the ceiling so an orbit camera can look in from above. */
+  readonly showCeiling?: boolean;
+}
+
+export const DEFAULT_LOOK = {
+  wallColor: '#f2efea',
+  floorColor: '#c9b79c',
+  ceilingColor: '#fbfaf8',
+} as const;
+
+/** Mesh names, so tests and the planner can find parts without holding references. */
+export const PART = {
+  floor: 'floor',
+  ceiling: 'ceiling',
+  wall: (id: string) => `wall:${id}`,
+  wallFace: (id: string) => `wall-face:${id}`,
+  glass: (id: string) => `glass:${id}`,
+} as const;
+
+/**
+ * Builds the room's 3D shell from validated geometry: an extruded slab per wall with holes for its openings,
+ * extended at convex corners so the outside corners close; a separate interior face per wall for paint and photo
+ * textures; the floor and an optional ceiling. Everything the group owns is released by {@link disposeObject}.
+ */
+export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
+  const room = new Group();
+  room.name = 'room';
+  const height = geometry.ceilingHeightMm * MM;
+  const frames = wallFrames(geometry);
+  const outline = new Shape(geometry.corners.map((c) => new Vector2(c.x * MM, c.y * MM)));
+
+  const floor = new Mesh(
+    new ShapeGeometry(outline),
+    standard(look.floorColor ?? DEFAULT_LOOK.floorColor, 0.85),
+  );
+  floor.geometry.rotateX(-Math.PI / 2);
+  floor.name = PART.floor;
+  room.add(floor);
+
+  if (look.showCeiling ?? true) {
+    const ceilingGeometry = new ShapeGeometry(outline);
+    ceilingGeometry.rotateX(-Math.PI / 2);
+    const ceiling = new Mesh(ceilingGeometry, standard(look.ceilingColor ?? DEFAULT_LOOK.ceilingColor, 0.95));
+    (ceiling.material as MeshStandardMaterial).side = BackSide;
+    ceiling.position.y = height;
+    ceiling.name = PART.ceiling;
+    room.add(ceiling);
+  }
+
+  const wallMaterial = standard(look.wallColor ?? DEFAULT_LOOK.wallColor, 0.9);
+  frames.forEach((frame, i) => {
+    const previous = frames[(i - 1 + frames.length) % frames.length];
+    const next = frames[(i + 1) % frames.length];
+    const openings = geometry.openings.filter((o) => o.wallId === frame.wall.id);
+    const toWorld = wallMatrix(frame);
+
+    // Extend into the corner only where the corner is convex; reflex corners already overlap on the outside.
+    const startExtension = isConvex(previous, frame) ? previous.wall.thicknessMm * MM : 0;
+    const endExtension = isConvex(frame, next) ? next.wall.thicknessMm * MM : 0;
+    const length = frame.length * MM;
+    const slabShape = rectangle(-startExtension, 0, length + endExtension, height);
+    const holes = openings.map((o) =>
+      rectangle(
+        o.offsetMm * MM,
+        o.sillMm * MM,
+        (o.offsetMm + o.widthMm) * MM,
+        Math.min(o.sillMm + o.heightMm, geometry.ceilingHeightMm - 1) * MM,
+      ),
+    );
+    slabShape.holes.push(...holes.map(toPath));
+    const slab = new Mesh(
+      new ExtrudeGeometry(slabShape, { depth: frame.wall.thicknessMm * MM, bevelEnabled: false }),
+      wallMaterial,
+    );
+    slab.geometry.applyMatrix4(toWorld);
+    slab.name = PART.wall(frame.wall.id);
+    room.add(slab);
+
+    // The interior face: same outline without the corner extensions, a hair inside the slab to avoid z-fighting.
+    const faceShape = rectangle(0, 0, length, height);
+    faceShape.holes.push(...holes.map(toPath));
+    const faceGeometry = new ShapeGeometry(faceShape);
+    normaliseUvs(faceGeometry, length, height);
+    faceGeometry.translate(0, 0, -0.0015);
+    faceGeometry.applyMatrix4(toWorld);
+    const texture = look.wallTextures?.get(frame.wall.id);
+    const face = new Mesh(
+      faceGeometry,
+      texture ? textured(texture) : standard(look.wallColor ?? DEFAULT_LOOK.wallColor, 0.9),
+    );
+    (face.material as MeshStandardMaterial).side = DoubleSide;
+    face.name = PART.wallFace(frame.wall.id);
+    room.add(face);
+
+    for (const opening of openings.filter((o) => o.type === 'window')) {
+      const width = opening.widthMm * MM;
+      const glassHeight = opening.heightMm * MM;
+      const glass = new Mesh(new PlaneGeometry(width, glassHeight), glassMaterial());
+      glass.geometry.translate(
+        (opening.offsetMm + opening.widthMm / 2) * MM,
+        (opening.sillMm + opening.heightMm / 2) * MM,
+        (frame.wall.thicknessMm * MM) / 2,
+      );
+      glass.geometry.applyMatrix4(toWorld);
+      glass.name = PART.glass(opening.id);
+      room.add(glass);
+    }
+  });
+
+  return room;
+}
+
+/** Centre and size of the room in scene units, for framing a camera. */
+export function roomBounds(geometry: RoomGeometry): { centre: Vector3; size: Vector3 } {
+  const xs = geometry.corners.map((c) => c.x * MM);
+  const ys = geometry.corners.map((c) => c.y * MM);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const height = geometry.ceilingHeightMm * MM;
+  return {
+    centre: new Vector3((minX + maxX) / 2, height / 2, -(minY + maxY) / 2),
+    size: new Vector3(maxX - minX, height, maxY - minY),
+  };
+}
+
+/** Disposes every geometry, material and texture under `root`. Textures shared across rooms are the caller's. */
+export function disposeObject(
+  root: { traverse(callback: (object: unknown) => void): void },
+  keep?: ReadonlySet<Texture>,
+): void {
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    object.geometry.dispose();
+    const materials: Material[] = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      const map = (material as MeshStandardMaterial).map;
+      if (map && !keep?.has(map)) map.dispose();
+      material.dispose();
+    }
+  });
+}
+
+/** Local wall frame -> scene: x along the wall, y up, z outward (into the wall's thickness). */
+function wallMatrix(frame: WallFrame): Matrix4 {
+  const along = new Vector3(frame.ux, 0, -frame.uy);
+  const outward = new Vector3(frame.nx, 0, -frame.ny);
+  const origin = new Vector3(frame.from.x * MM, 0, -frame.from.y * MM);
+  return new Matrix4().makeBasis(along, new Vector3(0, 1, 0), outward).setPosition(origin);
+}
+
+/** For a counter-clockwise outline, a left turn from `a` into `b` is a convex corner. */
+function isConvex(a: WallFrame, b: WallFrame): boolean {
+  return a.ux * b.uy - a.uy * b.ux > 0;
+}
+
+function rectangle(x0: number, y0: number, x1: number, y1: number): Shape {
+  const shape = new Shape();
+  shape.moveTo(x0, y0);
+  shape.lineTo(x1, y0);
+  shape.lineTo(x1, y1);
+  shape.lineTo(x0, y1);
+  shape.closePath();
+  return shape;
+}
+
+function toPath(shape: Shape): Path {
+  return new Path(shape.getPoints());
+}
+
+/** Shape UVs are in metres; textures should span the whole wall, so scale them to 0..1. */
+function normaliseUvs(geometry: ShapeGeometry, width: number, height: number): void {
+  const uv = geometry.getAttribute('uv') as BufferAttribute;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) / width, uv.getY(i) / height);
+  }
+  uv.needsUpdate = true;
+}
+
+function standard(color: string, roughness: number): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color: new Color(color), roughness, metalness: 0 });
+}
+
+function textured(texture: Texture): MeshStandardMaterial {
+  return new MeshStandardMaterial({ map: texture, roughness: 0.9, metalness: 0 });
+}
+
+function glassMaterial(): MeshStandardMaterial {
+  return new MeshStandardMaterial({
+    color: new Color('#bcd4e6'),
+    transparent: true,
+    opacity: 0.25,
+    roughness: 0.1,
+    side: DoubleSide,
+  });
+}
