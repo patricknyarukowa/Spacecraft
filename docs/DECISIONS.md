@@ -483,3 +483,57 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** Vitest (through esbuild) strips TypeScript types without checking them. In Phase 4 a store test passed while its room fixture no longer matched the generated `RoomGeometry` type.
 - **Decision:** `scripts/check-spec-types.mjs` runs `tsc --noEmit` on every `tsconfig.spec.json`, and CI runs it after lint, test and build. Two spec configs (`shared-models`, `shared-util`) needed `module: preserve` to type-check their Vitest configs.
 - **Consequences:** Test fixtures drift with the API types no longer go unnoticed.
+
+### ADR-080: One geometry rule set, checked against shared fixtures
+- **Context:** The editor must explain problems before saving, and the server must refuse the same documents (ADR-018).
+- **Decision:**
+  - `RoomGeometryValidator` (C#) and `validateGeometry` (TS, `planner-engine`) apply the same rules, in the same order, with the same messages. `fixtures/room-geometry/cases.json` (7 valid, 31 invalid) is read by both test suites: each invalid case pins its first message, each valid case its normalised output.
+  - A third opening type, `passage` (an opening with no door: sill 0, no door properties), joins `door` and `window`.
+  - Normalising a clockwise outline keeps the first corner first and reverses the rest, so wall *i* still runs from corner *i* to corner *i+1*. Reversing the whole list (the Phase 4 code) produced documents that failed validation when loaded again; it was latent until Phase 5 let users draw clockwise. Both suites now check that every normalised document validates again.
+- **Consequences:** A rule change is one fixture edit and two implementations, and CI fails if they drift.
+
+### ADR-081: Saving a plan goes through the reconstruction provider and requires If-Match
+- **Decision:**
+  - `PUT /api/v1/rooms/{id}/geometry` takes a whole `RoomGeometry` (64 KB body cap). It **requires** `If-Match`: without one it answers 428 `precondition_required` (new `ErrorKind.PreconditionRequired`), and a stale version answers 412. A blind overwrite of a plan someone else saved is never possible.
+  - The body goes through `RoomReconstruction`, which dispatches to the first `IRoomReconstructionProvider` that accepts the input. The only provider is `ManualReconstructionProvider`, which validates, normalises and stamps `source` as `manual` v1, whatever the client claimed. Depth and ARCore providers can be added later without touching the endpoint or the editor.
+  - Walls missing from the new plan lose their photo tags (`ExecuteUpdate`) and their wall textures (rows deleted, files queued in the deletion outbox) in the same transaction as the save.
+  - The editor resolves a 412 by letting the user choose: load the other version, or keep theirs (it fetches the latest version and saves again).
+- **Consequences:** Two devices can't silently overwrite each other. Saving can clear photo links, so the editor asks first (ADR-084).
+
+### ADR-082: Wall texture details
+- **Decision (refines ADR-034):**
+  - One texture per wall: a unique (`RoomId`, `WallId`) index, and a new texture replaces the old one under an application lock, with the old file outboxed.
+  - Corners are fractions of the photo in the order top-left, top-right, bottom-right, bottom-left. They must lie inside the photo, turn the same way at every corner (convex, in order) and cover at least 1% of it. The client mirrors these rules for instant feedback.
+  - The output keeps the wall's proportions (length / ceiling height), uses the source's resolution and is capped at 2048 px on the long edge. It is a stripped WebP stored under the photo's prefix (`.../photos/{photoId}/walls/{textureId}.webp`), so deleting the photo, room, project or account removes it with everything else, and the orphan sweeper knows the column.
+  - The route shares the upload rate limit, because rectification decodes a full photo.
+  - Signed `/media` links work cross-origin without credentials (default CORS policy), which the Android app needs to use a texture in WebGL. A test pins this.
+  - The `WallTextures.RoomId` foreign key is `NoAction` (photos cascade to textures; a second cascade path from rooms is not allowed by SQL Server). Rooms reach textures through their photos.
+- **Consequences:** No new upload surface: the input is always the stored, re-encoded photo.
+
+### ADR-083: Planner libraries and the north-up plan
+- **Decision:**
+  - `planner-engine` (`@spacecraft/planner/engine`): geometry rules, editing operations, snapping, units, shapes and undo history. Pure TypeScript, no Angular (lint-enforced), imported statically.
+  - `planner-three` (`@spacecraft/planner/three`): the Three.js room builder and scene host, imported **dynamically only**. It started as a second entry point of the engine, but Nx treats a project imported dynamically anywhere as lazy-loaded, and then forbids every static import of it. A separate project keeps the rule meaningful. `type:engine` libraries may now depend on each other.
+  - `planner-floorplan` (`type:feature`): the plan store, editor, inspector, photo panel, texture picker, 3D preview and the `RoomPlanner` workspace, used by both the web and the Android page.
+  - The parametric shape helpers moved from `admin-state` into the engine.
+  - Plans are drawn north-up: SVG y is the negated plan y, and Three.js maps plan (x, y) to (x, -y) in metres. The admin template preview flipped with them.
+- **Consequences:** The engine is unit-tested in Node. Three.js loads only when a 3D view opens.
+
+### ADR-084: Floor-plan editor interaction
+- **Decision:**
+  - The SVG editor is controlled: it draws a geometry and emits edits, and the store records them. One drag is one undo step (a merge key per gesture). History holds whole snapshots (a plan is a few kB), capped at 100.
+  - Snapping: to a neighbour corner's x or y within 10 screen pixels, then to 15° angles, then to a 50 mm grid.
+  - Everything works from the keyboard: corners, walls and openings are focusable buttons with descriptive names; arrows move by 1 cm (Shift: 10 cm), Delete removes; the inspector edits lengths as typed text (metric or imperial, parsed forgivingly). The units choice is not persisted, to avoid adding client storage.
+  - A redrawn outline or an applied template gets ids the room never used, so photo tags and textures are cleared on save rather than silently moved to a different wall. Before such a save the editor says how many tags and textures will be cleared and asks.
+  - Leaving with unsaved edits asks first: a route guard (`window.confirm`, modal and accessible on web and in the Android WebView) and `beforeunload`.
+- **Consequences:** The planner phase can build on the same history and selection model.
+
+### ADR-085: `@lucide/angular` stays out of the initial bundle
+- **Context:** The package is a single ES module. esbuild keeps, in the chunk that first imports a module, every export used anywhere in the app, so an eager import (`provideLucideConfig` in `app.config.ts`, icons on the landing page) put every icon of every lazy page into `main`. The web initial bundle had reached 412 kB (over the 400 kB warning budget) by the end of Phase 4, and Phase 5's icons took it to 448 kB.
+- **Decision:** Icon defaults are provided on each lazy route tree (`apps/web/src/app/icons.ts`). The landing page's three icons are inlined (Lucide paths, ISC). `scripts/check-initial-bundle.mjs` now also fails if the initial bundle contains Lucide.
+- **Consequences:** Initial bundle 338 kB. Icons used by eager code must be inlined.
+
+### ADR-086: The Android app loads the shared class-based primitives
+- **Context:** `planner-floorplan` is the first shared feature library rendered inside the Ionic app. It uses `scButton`, `scInput`/`sc-form-field`, the native `<dialog>` and utility classes such as `sc-visually-hidden`, all styled by global partials that only the web app loaded. A phone-sized check of the Android preview showed unstyled buttons and visible "hidden" labels; unit tests can't see global CSS.
+- **Decision:** The utility classes moved from `_base.scss` into `_utilities.scss`. `apps/mobile/src/styles.scss` now loads `utilities`, `button`, `form` and `dialog` after the Ionic theme. These partials are class-based (the dialog partial styles only `<dialog>`, which Ionic doesn't use), so they don't collide with Ionic. The element reset in `_base` stays web-only.
+- **Consequences:** Shared libraries can use the shared primitives in both apps. Any shared screen gets a phone-sized look in the Android preview before its phase ends.

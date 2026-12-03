@@ -75,9 +75,12 @@ flowchart LR
   /projects/state         headless SignalStores for projects/rooms/photos/designs (shared by both apps)
   /admin/state            headless stores for the admin console (web only)
   /planner
-    /engine               framework-agnostic TS: geometry, snapping, collision, command stack, Three.js scene
+    /engine               framework-agnostic TS: geometry, snapping, units, collision, undo history (static imports)
+    /three                Three.js room builder and scene host (dynamic imports only, ADR-083)
     /feature              Angular planner UI: canvas host, toolbars, panels, catalogue, paint, floors, 2D plan
-    /floorplan            Angular 2D floor-plan editor (SVG), photo reference panel
+    /floorplan            Angular 2D floor-plan editor (SVG), photo reference panel, wall textures, 3D preview
+/fixtures
+  /room-geometry          cases.json: shared validator cases read by the C# and TS test suites (ADR-080)
 /server
   Spacecraft.slnx
   Directory.Build.props, Directory.Packages.props   (global.json and .editorconfig live at the repo root)
@@ -399,6 +402,7 @@ erDiagram
     uuid RoomId FK
     uuid PhotoId FK
     uuid OwnerId "denormalised"
+    string WallId "unique per room"
     string StorageKey
     string CornersJson "4 points, normalised"
     int Width
@@ -560,7 +564,7 @@ All lengths are **integer millimetres**. Plan coordinates are `x` (east) and `y`
 
 The server validates structure and bounds. Positional rules (inside walls, overlaps) are UX warnings computed client-side and are not rejected.
 
-Both schemas ship as C# records in Domain and TS types in `libs/shared/models`. A shared set of JSON fixtures in `/server/tests/fixtures/schemas` is consumed by **both** test suites, so the two implementations can't drift. Each `schemaVersion` bump adds a migrator `vN → vN+1` on both sides.
+Both schemas ship as C# records in Domain and TS types in `libs/shared/models`. A shared set of JSON fixtures under `/fixtures` (`room-geometry/cases.json` since Phase 5) is consumed by **both** test suites, so the two implementations can't drift. Each `schemaVersion` bump adds a migrator `vN → vN+1` on both sides.
 
 ---
 
@@ -602,7 +606,7 @@ Conventions:
 | `GET /projects/{projectId}/rooms` · `POST …` | Owner | POST takes an optional `templateId` (active templates only), otherwise a 3×4 m rectangle. 50 per house, 1 per single-room project. |
 | `PUT /projects/{projectId}/rooms/order` | Owner | `{roomIds}`: every room of the project exactly once. |
 | `GET / PATCH / DELETE /rooms/{id}` | Owner | PATCH: name, floor level. |
-| `PUT /rooms/{id}/geometry` | Owner | `If-Match` required. Goes through `IRoomReconstructionProvider`. |
+| `PUT /rooms/{id}/geometry` | Owner | `If-Match` required (428 without it, 412 if stale). Goes through `IRoomReconstructionProvider`. Removed walls lose their photo tags and textures (ADR-081). |
 | **Photos** | | |
 | `GET /rooms/{roomId}/photos` · `POST …` | Owner, RL | Multipart, single file, consent required (403 `photo_consent_required`). 60 per room. |
 | `GET / PATCH / DELETE /photos/{id}` | Owner | PATCH: `wallTag`. GET returns signed URLs. |
@@ -688,7 +692,7 @@ Both apps use standalone components, signals, `OnPush` everywhere and **zoneless
 /admin                 lazy (adminGuard, scope:admin): users, audit log, catalogue, templates
 ```
 
-Build budgets (raw, uncompressed): web initial ≤ 400 kB (warn) / 600 kB (error); mobile 600 kB / 900 kB. Phase 1 web initial is about 297 kB raw. `scripts/check-initial-bundle.mjs` fails CI if any initial file contains Three.js.
+Build budgets (raw, uncompressed): web initial ≤ 400 kB (warn) / 600 kB (error); mobile 600 kB / 900 kB. Phase 1 web initial is about 297 kB raw; end of Phase 5, 338 kB. `scripts/check-initial-bundle.mjs` fails CI if any initial file contains Three.js or `@lucide/angular` (ADR-085).
 
 ### 7.4 Design system (`libs/shared/ui`)
 
@@ -716,7 +720,7 @@ Tokens are CSS custom properties. They are semantic, so dark mode is just an ove
 | `--sc-motion-fast/base/slow` | 150 / 200 / 250 ms, `cubic-bezier(0.2, 0.8, 0.2, 1)` | 0 ms under `prefers-reduced-motion` |
 | Breakpoints | 360 / 600 / 900 / 1200 / 1600 | |
 
-Fonts are self-hosted through `@fontsource-variable/*` (OFL) and bundled. Icons come from **Lucide** (ISC) via `@lucide/angular` at 1.5 px stroke. `ionic-theme.scss` maps `--ion-color-primary*`, `--ion-background-color`, `--ion-text-color`, `--ion-font-family`, `--ion-border-color` and the other Ionic variables to the tokens, so the two apps read as one product. Accessible primitives (dialog, menu, listbox and focus trap) are built on the Angular CDK. Angular Material and Tailwind are not used (ADR-025).
+Fonts are self-hosted through `@fontsource-variable/*` (OFL) and bundled. Icons come from **Lucide** (ISC) via `@lucide/angular` at 1.5 px stroke. `ionic-theme.scss` maps `--ion-color-primary*`, `--ion-background-color`, `--ion-text-color`, `--ion-font-family`, `--ion-border-color` and the other Ionic variables to the tokens, so the two apps read as one product. The Android app also loads the class-based primitives (utilities, button, form, dialog) without the web reset, so shared feature libraries look the same in both (ADR-086). Accessible primitives (dialog, menu, listbox and focus trap) are built on the Angular CDK. Angular Material and Tailwind are not used (ADR-025).
 
 ### 7.5 Planner engine (`libs/planner/engine`, framework-agnostic)
 
@@ -779,17 +783,19 @@ flowchart TB
 
 ### 7.6 Floor-plan editor (`libs/planner/floorplan`)
 
-- SVG canvas with pan and zoom, a grid (100 mm minor, 1 m major) and snapping to the grid and to 90°/45° angles.
+- SVG canvas with pan, zoom (wheel, pinch, buttons) and a grid (100 mm minor, 1 m major). Drags snap to a neighbour corner's x or y, then to 15° angles, then to a 50 mm grid (ADR-084).
 - Interactions:
-  - Click or tap to place corners.
-  - Drag corners or walls.
-  - Click a wall's dimension label to type an exact length; the room adjusts by moving the next corner.
+  - Draw a new outline: click or tap to place corners, finish on the first corner or with Enter.
+  - Drag corners; drag doors and windows along their wall. Corners and openings also move with the arrow keys.
+  - Select a wall (or its dimension label) to type an exact length in the inspector; the wall's end corner moves.
+  - Split a wall (adds a corner) and remove corners.
   - Toggle between metric and imperial.
-- Start from templates (rectangle, L-shape and admin templates).
-- Openings palette: door, window and open passage, dragged onto walls, with an inspector for width, height and sill.
+- Start from templates (the active room templates, built-in and admin-made).
+- Openings: door, window and passage, added to the selected wall, with an inspector for width, height, sill, position, hinge and swing.
 - Photo reference panel (a side strip, or a bottom sheet on mobile): enlarge a photo, tag it with a wall by clicking the wall, and create a wall texture with a 4-corner picker.
 - Inline validation messages (self-intersection, opening too wide) before saving.
-- A 3D preview pane extrudes the room live.
+- A 3D view extrudes the room (walls with opening holes, wall textures) and loads Three.js only when opened.
+- Undo/redo (one drag is one step), save with conflict handling, and a warning before leaving with unsaved changes.
 
 ---
 
@@ -943,7 +949,13 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Shared `projects-state` library (ADR-076).
   - [x] Tests: route-discovered IDOR matrix (another user gets 404 with no side effects, anonymous callers get 401, queries without a user see no rows), quota races proven to fail without the lock, hostile-file theory, maintenance jobs, domain and validator tests. Store, web and mobile component tests. Playwright flows. Totals: 445 server (Domain 95.3%, Application 96.6% coverage), 52 data-access, 32 util, 20 UI, 25 admin-state, 20 projects-state, 56 web, 28 mobile, 53 Playwright E2E (two consecutive green runs).
   - [ ] Gaps: HEIC decoding has no automated test: Magick.NET reads HEIC but can't write it (no HEVC encoder), so tests can't generate a fixture. A small, openly licensed sample file is a Phase 8 item (it needs a licence entry in ASSETS.md). Capacitor 9 upgrade pending (ADR-077).
-- [ ] **Phase 5: Room modelling.** RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.
+- [x] **Phase 5: Room modelling.** RoomGeometry v1 (C# + TS + shared fixtures), `IRoomReconstructionProvider` + manual provider, SVG floor-plan editor (snapping, typed lengths, units), templates, openings, ceiling height, photo reference panel, wall-texture rectification, 3D extrusion preview.
+  - [x] One geometry rule set in C# and TS, checked against `fixtures/room-geometry/cases.json`. Passage openings. Fix found while testing: normalising a clockwise outline renumbered the walls, so the stored document failed validation when loaded again; both suites now re-validate normalised output (ADR-080).
+  - [x] `PUT /rooms/{id}/geometry` with required `If-Match` (428/412) through `RoomReconstruction` and the manual provider; removed walls clear tags and textures (ADR-081). Wall textures: create (rectified, one per wall), list, delete (ADR-082).
+  - [x] `planner-engine`, `planner-three` (dynamic only) and `planner-floorplan` libraries (ADR-083). Editor: draw, drag, snap, zoom, keyboard control, typed metric/imperial lengths, openings, ceiling height, templates, undo/redo, conflict handling, unsaved-changes guard (ADR-084). Photo panel with click-to-tag, texture picker, lazy 3D view. Web and Android routes.
+  - [x] Found while verifying: the web initial bundle was already 412 kB at the end of Phase 4 (over the 400 kB warning budget) because `@lucide/angular` was eagerly imported; now 338 kB with a CI check (ADR-085). The Android app lacked the shared primitive styles that the floorplan library uses (ADR-086).
+  - [x] Tests: 509 server (Domain 96.9%, Application 96.9% coverage), 89 engine, 6 three, 17 floorplan, 21 projects-state, 18 admin-state, 52 data-access, 32 util, 20 UI, 56 web, 28 mobile, 59 Playwright E2E (two consecutive green runs). Android debug build; phone-sized check of the Android preview (plan, save, 3D, dialog).
+  - [ ] Gaps: the Android preview check is a manual script, not CI. Wall textures are shown in the 3D view only (the plan stays schematic).
 - [ ] **Phase 6: Planner.** Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
 - [ ] **Phase 7: Designs & export.** Multiple designs, duplicate, rename, delete, compare (side-by-side and toggle), PNG export (web download, mobile share), design thumbnails, house overview by floor.
 - [ ] **Phase 8: Hardening & release.** OWASP Top 10 / ASVS L2 review against SECURITY.md with fixes, dependency and header re-audit, performance pass on a real mid-range Android device, WCAG 2.2 AA pass (axe + manual keyboard), signed release build guide, PRODUCTION.md (App Service, Azure SQL, Blob, Key Vault, managed identity, Defender for Storage, region), admin TOTP 2FA (stretch). Privacy follow-ups deferred by the owner on 2026-12-03: record acceptance of the privacy notice at registration (version and time), let users withdraw photo consent, and complete the notice's POPIA section 18 details (responsible party, Information Officer, data-subject rights, Information Regulator, third parties, cross-border transfer) once the owner supplies them.

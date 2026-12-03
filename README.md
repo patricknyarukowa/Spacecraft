@@ -133,15 +133,19 @@ Room photos come from the system camera or the Android Photo Picker (`@capacitor
 ## Repository layout
 
 ```
-apps/web              Angular web app (landing, auth, account, projects and photos, admin console; later: planner)
+apps/web              Angular web app (landing, auth, account, projects and photos, floor plans, admin console)
 apps/web-e2e          Playwright E2E (production-like, API-hosted build)
 apps/mobile           Ionic + Capacitor Android app (android/ is the native project)
 libs/shared/ui        Design tokens, base styles, Ionic theme map, UI primitives (dialog, pagination, tables)
 libs/shared/models    Generated API types (do not edit by hand)
 libs/shared/util      Pure helpers (unit conversion); testing/ holds test-only helpers (dialog shim)
 libs/shared/data-access  API config, HTTP services, auth, the paged-list store feature
-libs/admin/state      Admin API client and SignalStores, temporary passwords, room-shape helpers
+libs/admin/state      Admin API client and SignalStores, temporary passwords
 libs/projects/state   Projects, rooms and photos client, SignalStores and the photo upload queue (web and Android)
+libs/planner/engine   Pure TS: RoomGeometry rules, editing, snapping, units, undo history
+libs/planner/three    Three.js room builder and scene host (import dynamically only)
+libs/planner/floorplan  Floor-plan editor, photo reference panel, wall textures, 3D preview (web and Android)
+fixtures/             Shared validator cases read by both the C# and TS tests
 server/               .NET 10 solution: Api, Application, Domain, Infrastructure + tests
 server/openapi        Generated OpenAPI document (committed)
 tools/openapi         Isolated, locked openapi-typescript toolchain
@@ -149,7 +153,7 @@ scripts/              PowerShell dev scripts and CI checks
 docs/                 Plan, decisions, security
 ```
 
-Later phases add `libs/planner/{engine,feature,floorplan}` (PLAN.md §3). Nx module-boundary rules for them are already enforced.
+Phase 6 adds `libs/planner/feature` (PLAN.md §3). Nx module-boundary rules for it are already enforced.
 
 Every library has a private `package.json` declaring `sideEffects`, so unused barrel exports stay out of the initial bundle (ADR-068). Copy one when adding a library.
 

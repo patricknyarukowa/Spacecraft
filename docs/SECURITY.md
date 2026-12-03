@@ -10,7 +10,7 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 | OWASP 2025 | Area | Status |
 |---|---|---|
-| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15) | **Implemented (P1–P4)** |
+| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15, §2.16) | **Implemented (P1–P5)** |
 | A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs | **Implemented (P1)** |
 | A03 Software Supply Chain Failures | Exact pins, lock files, locked restores, NuGetAudit, npm audit, Dependabot, SHA-pinned actions, gitleaks | **Implemented (P1)** |
 | A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens | **Implemented (P1–P2)** |
@@ -24,7 +24,7 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 ---
 
-## 2. Implemented controls (Phases 1–4)
+## 2. Implemented controls (Phases 1–5)
 
 ### 2.1 Access control: deny by default
 - **Fallback authorization policy** requires an authenticated user on every endpoint that does not call `.AllowAnonymous()` (`server/src/Spacecraft.Api/Security/AuthenticationSetup.cs`).
@@ -192,13 +192,21 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Erasure and retention.** Deleting a photo, room or account queues one prefix deletion. A deleted project is restorable for 30 days, then purged with its files. Daily jobs remove refresh tokens 30 days after expiry, null audit IP addresses after 12 months, and sweep unreferenced files older than 24 hours. The sweep has a safety stop, and a test fails if a new storage-key column isn't checked (ADR-074).
 - **Android.** `@capacitor/camera` adds no permissions (camera intent and Photo Picker; the merged manifest lists only `INTERNET`). Picked files are read only from local WebView URLs, and nothing is saved to the gallery (ADR-077). **Phase 8:** the production mobile CSP (`img-src`) must include the Azure Blob origin that serves SAS URLs.
 
+### 2.16 Room modelling and wall textures (Phase 5)
+- **Ownership (A01).** `WallTexture` carries `OwnerId` and joins the `Owner` and `SoftDelete` filters. The IDOR matrix now also discovers `/wall-textures` and the new geometry and texture routes, and its snapshot includes textures. A texture can only be made from the caller's own photo, for a wall of that photo's room.
+- **Geometry input (A05, A06).** `PUT /rooms/{id}/geometry` caps the body at 64 KB (declared on the endpoint; Kestrel enforces it), validates every rule server-side (corner, wall and opening counts and sizes, simple polygon, coordinates within ±100 m, id format) and stamps the provider itself, ignoring what the client claims (ADR-081). The client's validator only gives earlier feedback.
+- **Lost updates.** Saving requires `If-Match` (428 without it, 412 if stale), so a plan saved elsewhere is never overwritten silently. Removing walls clears their photo tags and textures in the same transaction.
+- **Texture pipeline.** Rectification reads only the stored, already re-encoded WebP photo, never new user bytes. Corners are validated (inside the photo, in order, convex, at least 1% of it), and the output size is bounded (2048 px long edge, 16 px short edge). The result is a stripped WebP stored under the photo's GUID prefix, served by signed URL only, and removed with its photo, room, project or account. The route shares the upload rate limit (ADR-082).
+- **Cross-origin media.** Signed `/media` links get a CORS grant (no credentials) for the allow-listed app origins, which WebGL needs to use a texture on Android. The signature is still required.
+- **3D view.** Three.js is bundled (no CDN) and loaded lazily. The E2E run of the 3D view checks for CSP violations and console errors.
+
 ---
 
 ## 3. Planned controls (by phase)
 
 | Phase | Control |
 |---|---|
-| P5–P7 | Every new owned entity (`WallTexture`, `Design`) joins the `Owner` filter and the IDOR matrix's routes; geometry and scene JSON validated against versioned schemas |
+| P6–P7 | `Design` joins the `Owner` filter and the IDOR matrix's routes; scene JSON validated against a versioned schema |
 | P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review; signed release build; optional admin TOTP 2FA |
 
 ---
@@ -229,10 +237,15 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `TokenValidationTests` | Tokens for unknown users, with a forged security stamp or with a foreign scope are refused |
 | `PasswordTests` | Resend and forgot answer the same for unknown addresses; tampered confirmation tokens refused; reset works once and ends every session; change needs the current password and signs out other sessions; forced change issues only a scoped token |
 | `AccountTests` | Profile, photo-consent version (recorded atomically and audited), sign-out everywhere, deletion with password erases everything, parallel wrong passwords on deletion all counted (one lockout), last-admin protection, deactivation revokes outstanding access tokens, authentication required |
-| `OwnershipMatrixTests` | Every discovered project, room and photo route answers another user with 404 and changes nothing (rows, versions, outbox, files); anonymous callers get 401; another user's room id can't be reordered into your project; queries without a signed-in user see no rows |
+| `OwnershipMatrixTests` | Every discovered project, room, photo and wall-texture route answers another user with 404 and changes nothing (rows, versions, outbox, files); anonymous callers get 401; another user's room id can't be reordered into your project; queries without a signed-in user see no rows |
 | `ProjectTests` | CRUD, search, filters and sort; `If-Match` (412 when stale); unsafe names refused; single-room rules; templates; reorder; soft delete, restore and the 30-day window; parallel creates can't exceed the project or room limits |
 | `PhotoTests` | Consent required; uploads re-encoded with EXIF and comments stripped and served by signed URL only; hostile filenames sanitised; SVG, MVG, decompression bomb, truncated and empty files refused, polyglot neutralised; oversized requests refused; wall tags validated against the room; delete through the outbox; parallel uploads can't exceed the limit; account deletion erases every photo file |
-| `MaintenanceJobTests` | Purge after 30 days (not 29); token cleanup; audit IP retention; orphan sweep keeps young and referenced files; safety stop deletes nothing; every storage-key column is checked; a job locked elsewhere is skipped |
+| `RoomModellingTests` | Geometry saves need `If-Match` (428) and a current version (412); plans are validated with every message, normalised and stamped as manual; oversized bodies refused; removed walls clear photo tags and textures; textures keep the wall's proportions, are stripped WebP served by signed URL only, and load cross-origin for the app without credentials; bad corners and foreign walls refused; textures removed with their photo or room |
+| Domain/Application geometry tests | C# validator against the shared fixtures; normalised documents validate again; texture corner rules and output sizes; the manual provider and dispatcher |
+| `libs/planner/engine` specs | TS validator against the same fixtures; editing operations, snapping, units parsing, undo history |
+| `libs/planner/floorplan` specs | Plan store (save with version, conflict resolution, refusing invalid plans, counting tags and textures a save would clear); keyboard editing; client corner rules mirror the server |
+| E2E `modelling.spec.ts` | Edit with typed sizes, add a door, keyboard nudge and undo, save and reload the same plan; draw a new outline; tag a photo by clicking a wall; make a wall texture; the 3D view loads without CSP violations or console errors; WCAG 2.2 AA on the plan page |
+| `MaintenanceJobTests` | Purge after 30 days (not 29); token cleanup; audit IP retention; orphan sweep keeps young and referenced files (wall textures included); safety stop deletes nothing; every storage-key column is checked; a job locked elsewhere is skipped |
 | `AdminSeedingAndRateLimitTests` | Admin seeded from configuration with forced change, idempotent, never promotes an existing account; login rate-limited per IP and per email across IPs |
 | `AdminAuthorizationMatrixTests` | Every discovered admin route refuses anonymous callers, ordinary users and the scoped password-change token; admin responses never cached |
 | `AdminUserTests` | Search, filters, sort and paging (wildcards literal, sort input never reaches SQL); detail never exposes secrets; deactivation blocks sign-in and kills sessions at once; self-actions refused and audited; last active admin protected; reset email single-use and sent only to the user; temporary password forces a change, ends sessions and is never echoed or stored, and must pass the policy; audit log filters |
