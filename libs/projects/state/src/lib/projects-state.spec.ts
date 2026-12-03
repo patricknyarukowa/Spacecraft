@@ -237,6 +237,45 @@ describe('projects state', () => {
     await deleting;
   });
 
+  it('creates, duplicates, renames, deletes and uploads renders for designs', async () => {
+    const api = TestBed.inject(ProjectsApi);
+    const creating = api.createDesign('r1', 'Proposal B');
+    const create = http.expectOne({ method: 'POST', url: '/api/v1/rooms/r1/designs' });
+    expect(create.request.body).toEqual({ name: 'Proposal B' });
+    create.flush({ id: 'd2' });
+    await creating;
+
+    const duplicating = api.duplicateDesign('d/1', 'Proposal A');
+    const duplicate = http.expectOne({ method: 'POST', url: '/api/v1/designs/d%2F1/duplicate' });
+    expect(duplicate.request.body).toEqual({ name: 'Proposal A' });
+    duplicate.flush({ id: 'd3' });
+    await duplicating;
+
+    const renaming = api.renameDesign('d2', 'Sage walls', 'CCCC');
+    const rename = http.expectOne({ method: 'PATCH', url: '/api/v1/designs/d2' });
+    expect(rename.request.headers.get('If-Match')).toBe('"CCCC"');
+    expect(rename.request.body).toEqual({ name: 'Sage walls' });
+    rename.flush({ id: 'd2' });
+    await renaming;
+
+    const renamingBlind = api.renameDesign('d2', 'Sage');
+    const blind = http.expectOne({ method: 'PATCH', url: '/api/v1/designs/d2' });
+    expect(blind.request.headers.has('If-Match')).toBe(false);
+    blind.flush({ id: 'd2' });
+    await renamingBlind;
+
+    const deleting = api.deleteDesign('d2');
+    http.expectOne({ method: 'DELETE', url: '/api/v1/designs/d2' }).flush(null);
+    await deleting;
+
+    const uploading = api.uploadDesignThumbnail('d3', new Blob(['x'], { type: 'image/webp' }));
+    const put = http.expectOne({ method: 'PUT', url: '/api/v1/designs/d3/thumbnail' });
+    const file = (put.request.body as FormData).get('file') as File;
+    expect(file.name).toBe('render.webp');
+    put.flush({ id: 'd3' });
+    await uploading;
+  });
+
   it('turns failures into ApiErrors', async () => {
     const api = TestBed.inject(ProjectsApi);
     const getting = api.getProject('p9');

@@ -193,6 +193,43 @@ export class ProjectsApi {
     );
   }
 
+  // ---- Design proposals (Phase 7)
+  /** A blank proposal: the room as it is, nothing placed. A room holds at most 20 designs (409 past that). */
+  createDesign(roomId: string, name: string): Promise<DesignSummary> {
+    return this.call(this.http.post<DesignSummary>(this.url(`/rooms/${enc(roomId)}/designs`), { name }));
+  }
+
+  /** A copy of the design's scene under a new name; never the current state. */
+  duplicateDesign(id: string, name: string): Promise<DesignSummary> {
+    return this.call(this.http.post<DesignSummary>(this.url(`/designs/${enc(id)}/duplicate`), { name }));
+  }
+
+  /** Renames a design. With `version`, a rename racing another device fails with 412. */
+  renameDesign(id: string, name: string, version?: string): Promise<DesignSummary> {
+    return this.call(
+      this.http.patch<DesignSummary>(
+        this.url(`/designs/${enc(id)}`),
+        { name },
+        version ? { headers: ifMatch(version) } : {},
+      ),
+    );
+  }
+
+  /** Deletes a proposal and its render. The current state cannot be deleted (409). */
+  deleteDesign(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/designs/${enc(id)}`)));
+  }
+
+  /**
+   * Stores a render of the design as its thumbnail (and the room's cover). The server re-encodes it; this never
+   * changes the design's version, so it cannot make the next autosave a conflict.
+   */
+  uploadDesignThumbnail(id: string, image: Blob): Promise<DesignSummary> {
+    const form = new FormData();
+    form.append('file', image, image.type === 'image/png' ? 'render.png' : 'render.webp');
+    return this.call(this.http.put<DesignSummary>(this.url(`/designs/${enc(id)}/thumbnail`), form));
+  }
+
   /** The project's recently used paint colours, most recent first (at most 16). */
   async saveRecentColours(projectId: string, colours: readonly string[]): Promise<string[]> {
     const response = await this.call(
