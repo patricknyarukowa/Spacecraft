@@ -38,6 +38,11 @@ export const workspaceRoutes: Route[] = [
         title: 'Planner · Spacecraft',
       },
       {
+        path: 'compare',
+        loadComponent: () => import('./design-compare').then((m) => m.DesignComparePage),
+        title: 'Compare designs · Spacecraft',
+      },
+      {
         path: 'account',
         loadComponent: () => import('./account').then((m) => m.Account),
         title: 'Your account · Spacecraft',

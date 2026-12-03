@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
-import type { PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
+import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
 import { Project } from './project';
 import { Projects } from './projects';
 import { Room } from './room';
@@ -80,6 +80,22 @@ function photo(id: string): PhotoResponse {
     url: `/media/${id}?sig=1`,
     thumbnailUrl: `/media/${id}-t?sig=1`,
     urlsExpireAt: '2026-12-03T10:05:00Z',
+  };
+}
+
+function designSummary(id: string, name: string, overrides: Partial<DesignSummary> = {}): DesignSummary {
+  return {
+    id,
+    roomId: 'r1',
+    name,
+    isCurrentState: id === 'd1',
+    itemCount: 2,
+    duplicatedFromId: null,
+    thumbnailUrl: id === 'd1' ? `/media/${id}-render?sig=1` : null,
+    createdAt: `2026-12-03T10:00:0${id.length}Z`,
+    updatedAt: '2026-12-03T10:00:00Z',
+    version: `v-${id}`,
+    ...overrides,
   };
 }
 
@@ -310,6 +326,7 @@ describe('Room page', () => {
         getRoom: vi.fn().mockResolvedValue(room('r1')),
         listPhotos: vi.fn().mockResolvedValue([photo('a')]),
         getProject: vi.fn().mockResolvedValue(project()),
+        listDesigns: vi.fn().mockResolvedValue([designSummary('d1', 'Current state')]),
         ...api,
       },
       consent,
@@ -398,6 +415,64 @@ describe('Room page', () => {
 
     expect(uploadPhoto).not.toHaveBeenCalled();
     expect(root.querySelector('.upload--failed')?.textContent).toContain('Only JPEG, PNG, WebP and HEIC');
+  });
+
+  it('lists designs with their render, and makes a copy that opens in the planner', async () => {
+    const duplicateDesign = vi.fn().mockResolvedValue(designSummary('d22', 'Proposal A'));
+    const fixture = create({ duplicateDesign });
+    const { navigate } = { navigate: vi.mocked(TestBed.inject(Router).navigate) };
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    const designs = root.querySelector('ul[aria-label="Designs"]') as HTMLElement;
+    expect(designs.querySelector('h3')?.textContent?.trim()).toBe('Current state');
+    expect(designs.querySelector('img')?.getAttribute('src')).toBe('/media/d1-render?sig=1');
+    expect(root.querySelector('a[href^="/app/compare"]')).toBeNull();
+
+    buttonByText(root.querySelector('.designs__actions') as HTMLElement, 'New design').click();
+    await settle(fixture);
+    const dialog = root.querySelector('dialog[aria-labelledby="design-dialog-title"]') as HTMLElement;
+    expect((dialog.querySelector('input') as HTMLInputElement).value).toBe('Proposal A');
+    expect((dialog.querySelector('select') as HTMLSelectElement).value).toBe('d1');
+    buttonByText(dialog, 'Create design').click();
+    await settle(fixture);
+
+    expect(duplicateDesign).toHaveBeenCalledWith('d1', 'Proposal A');
+    expect(navigate).toHaveBeenCalledWith(['/app/designs', 'd22']);
+  });
+
+  it('renames, compares and deletes proposals, but never deletes the current state', async () => {
+    const listDesigns = vi
+      .fn()
+      .mockResolvedValue([designSummary('d1', 'Current state'), designSummary('d22', 'Proposal A')]);
+    const renameDesign = vi.fn().mockResolvedValue(designSummary('d22', 'Sage walls'));
+    const deleteDesign = vi.fn().mockResolvedValue(undefined);
+    const fixture = create({ listDesigns, renameDesign, deleteDesign });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('[aria-label="Delete Current state"]')).toBeNull();
+    expect(
+      root.querySelector('a[aria-label="Compare Proposal A with Current state"]')?.getAttribute('href'),
+    ).toBe('/app/compare?a=d1&b=d22');
+
+    (root.querySelector('[aria-label="Rename Proposal A"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    const dialog = root.querySelector('dialog[aria-labelledby="design-dialog-title"]') as HTMLElement;
+    expect(dialog.querySelector('select')).toBeNull();
+    type(dialog.querySelector('input') as HTMLInputElement, 'Sage walls');
+    buttonByText(dialog, 'Save').click();
+    await settle(fixture);
+    expect(renameDesign).toHaveBeenCalledWith('d22', 'Sage walls', 'v-d22');
+    expect(root.querySelector('ul[aria-label="Designs"]')?.textContent).toContain('Sage walls');
+
+    (root.querySelector('[aria-label="Delete Sage walls"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(deleteDesign).not.toHaveBeenCalled();
+    buttonByText(root, 'Delete design').click();
+    await settle(fixture);
+    expect(deleteDesign).toHaveBeenCalledWith('d22');
+    expect(root.querySelector('ul[aria-label="Designs"]')?.textContent).not.toContain('Sage walls');
   });
 
   it('deletes a photo only after confirmation', async () => {

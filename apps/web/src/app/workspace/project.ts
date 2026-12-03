@@ -120,6 +120,7 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
                     <p class="meta">
                       <span>{{ size(room) }}</span>
                       <span>{{ room.photoCount }} {{ room.photoCount === 1 ? 'photo' : 'photos' }}</span>
+                      <span>{{ room.designCount }} {{ room.designCount === 1 ? 'design' : 'designs' }}</span>
                     </p>
                     <div class="tile__actions">
                       @if (project.type === 'house') {

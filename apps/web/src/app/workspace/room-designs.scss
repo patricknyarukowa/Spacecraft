@@ -1,0 +1,134 @@
+:host {
+  display: block;
+}
+
+.designs {
+  display: grid;
+  gap: var(--sc-space-4);
+  margin-block: var(--sc-space-8);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--sc-space-3);
+
+    h2 {
+      margin: 0 0 var(--sc-space-1);
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sc-space-2);
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+}
+
+.small {
+  font-size: var(--sc-text-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--sc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-color-surface);
+  transition:
+    box-shadow var(--sc-duration-fast) var(--sc-ease-out),
+    border-color var(--sc-duration-fast) var(--sc-ease-out);
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--sc-color-border-strong);
+    box-shadow: var(--sc-shadow-sm);
+  }
+
+  &__media {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 8 / 5;
+    background: var(--sc-color-surface-sunken);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__placeholder {
+    color: var(--sc-color-text-muted);
+    font-size: var(--sc-text-sm);
+  }
+
+  &__body {
+    display: grid;
+    gap: var(--sc-space-1);
+    padding: var(--sc-space-3) var(--sc-space-4) var(--sc-space-2);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__name {
+    margin: 0;
+    font-size: var(--sc-text-lg);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+
+    a {
+      color: inherit;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--sc-space-1);
+    margin-inline-start: calc(-1 * var(--sc-space-2));
+  }
+}
+
+.badge {
+  display: inline-block;
+  margin-inline-end: var(--sc-space-1);
+  padding: 0 var(--sc-space-2);
+  border-radius: 999px;
+  background: var(--sc-color-accent-soft);
+  color: var(--sc-color-text);
+  font-size: var(--sc-text-xs, 0.75rem);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

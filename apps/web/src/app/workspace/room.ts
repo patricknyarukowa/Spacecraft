@@ -26,6 +26,7 @@ import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { PhotoResponse } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog, Input } from '@spacecraft/shared/ui';
 import { PhotoConsent } from './photo-consent';
+import { RoomDesigns } from './room-designs';
 
 /** Signed links last five minutes; after a refresh, wait this long before trying again for a failing image. */
 const REFRESH_COOLDOWN_MS = 30_000;
@@ -41,6 +42,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
     ConfirmDialog,
     Input,
     PhotoConsent,
+    RoomDesigns,
     LucideMaximize2,
     LucideRotateCcw,
     LucideTrash2,
@@ -76,7 +78,8 @@ const REFRESH_COOLDOWN_MS = 30_000;
             <p class="sc-eyebrow">{{ floor() }}</p>
             <h1>{{ room.name }}</h1>
             <p class="sc-muted">
-              Photograph each wall and corner. The photos guide you when you build the room's model.
+              Photograph each wall and corner, model the room from the photos, then furnish and decorate it in
+              designs.
             </p>
           </div>
           <div class="page__actions">
@@ -98,6 +101,8 @@ const REFRESH_COOLDOWN_MS = 30_000;
             </button>
           </sc-alert>
         }
+
+        <sc-room-designs [room]="room" />
 
         <section class="uploader" aria-labelledby="upload-title">
           <h2 id="upload-title" class="visually-hidden">Add photos</h2>
