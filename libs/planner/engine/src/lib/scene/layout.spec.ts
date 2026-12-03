@@ -1,0 +1,152 @@
+import type { SceneItem } from '@spacecraft/shared/models';
+import { describe, expect, it } from 'vitest';
+import { buildGeometry } from '../geometry/shapes';
+import { emptyScene } from './limits';
+import {
+  footprint,
+  footprintsOverlap,
+  insideRoom,
+  layoutWarnings,
+  roomCentre,
+  roomPolygon,
+  roomWalls,
+  snapToWalls,
+  wallClearances,
+  warnedItemIds,
+} from './layout';
+
+// 4 m x 3 m: w1 runs along the south wall (y = 0), w2 east, w3 north, w4 west.
+const room = buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 });
+// 6 m x 5 m with the north-east 3 m x 2 m cut away.
+const lShape = buildGeometry({
+  kind: 'l-shape',
+  widthMm: 6000,
+  depthMm: 5000,
+  cutWidthMm: 3000,
+  cutDepthMm: 2000,
+});
+
+function item(
+  id: string,
+  x: number,
+  y: number,
+  w = 1000,
+  d = 500,
+  h = 800,
+  rotationDeg = 0,
+  elevationMm = 0,
+): SceneItem {
+  return {
+    id,
+    catalogueItemId: 'c',
+    variant: null,
+    position: { x, y, elevationMm },
+    rotationDeg,
+    dimensionsMm: { w, d, h },
+    locked: false,
+  };
+}
+
+describe('room outline', () => {
+  it('orders walls counter-clockwise with outward normals, whatever the stored winding', () => {
+    const reversed = { ...room, walls: room.walls.map((w) => ({ ...w, from: w.to, to: w.from })).reverse() };
+
+    for (const geometry of [room, reversed]) {
+      const south = roomWalls(geometry).find((w) => w.id === 'w1');
+      expect(south?.outward.x).toBeCloseTo(0);
+      expect(south?.outward.y).toBeCloseTo(-1);
+    }
+    expect(roomPolygon(room)).toHaveLength(4);
+  });
+
+  it('drops new items in the middle of the room, or inside an L', () => {
+    expect(roomCentre(room)).toEqual({ x: 2000, y: 1500 });
+    const centre = roomCentre(lShape);
+    expect(insideRoom(footprint(centre, 0, 10, 10), roomPolygon(lShape))).toBe(true);
+  });
+});
+
+describe('layout warnings', () => {
+  it('flags items outside the walls, including across the notch of an L', () => {
+    const scene = {
+      ...emptyScene(),
+      items: [item('i1', 500, 250), item('i2', 3900, 1500), item('i3', 4000, 3000, 3000, 400)],
+    };
+    const lScene = { ...emptyScene(), items: [item('i4', 4500, 2900, 400, 400), item('i5', 1500, 4000)] };
+
+    expect(layoutWarnings(scene, room)).toEqual([
+      { kind: 'outside', itemId: 'i2' },
+      { kind: 'outside', itemId: 'i3' },
+    ]);
+    expect(layoutWarnings(lScene, lShape)).toEqual([{ kind: 'outside', itemId: 'i4' }]);
+  });
+
+  it('flags overlapping items, but not touching ones, stacked ones or rugs underneath', () => {
+    const scene = {
+      ...emptyScene(),
+      items: [
+        item('a', 1000, 1000),
+        item('b', 1000, 1300), // overlaps a
+        item('c', 2000, 1000), // touches a's right side exactly
+        item('cab', 1000, 1000, 1000, 500, 700, 0, 1450), // wall cabinet above a
+        item('rug', 1200, 1200, 2000, 1400, 10), // under everything
+      ],
+    };
+
+    const warnings = layoutWarnings(scene, room);
+
+    expect(warnings).toEqual([{ kind: 'overlap', itemIds: ['a', 'b'] }]);
+    expect(warnedItemIds(warnings)).toEqual(new Set(['a', 'b']));
+  });
+
+  it('uses rotated footprints, not bounding boxes', () => {
+    const diamond = footprint({ x: 0, y: 0 }, 45, 1000, 1000);
+    // Inside the diamond's bounding box but past its edge.
+    expect(footprintsOverlap(diamond, footprint({ x: 650, y: 650 }, 0, 200, 200))).toBe(false);
+    expect(footprintsOverlap(diamond, footprint({ x: 300, y: 300 }, 0, 200, 200))).toBe(true);
+  });
+});
+
+describe('snapping against walls', () => {
+  it('pushes the back of an item flush against a nearby wall and squares it up', () => {
+    // A sofa turned 184 degrees, its back 100 mm from the south wall.
+    const snap = snapToWalls({ x: 2000, y: 550 }, 184, 1800, 900, room);
+
+    expect(snap).toEqual({ position: { x: 2000, y: 450 }, rotationDeg: 180, wallIds: ['w1'] });
+  });
+
+  it('snaps a side against a wall, and settles into a corner', () => {
+    const snap = snapToWalls({ x: 3600, y: 2650 }, 0, 600, 600, room);
+
+    expect(snap?.position).toEqual({ x: 3700, y: 2700 });
+    expect(snap?.wallIds).toHaveLength(2);
+  });
+
+  it('pulls an item back in that went slightly through a wall', () => {
+    expect(snapToWalls({ x: 2000, y: 2600 }, 0, 1000, 1000, room)?.position).toEqual({ x: 2000, y: 2500 });
+  });
+
+  it('leaves items alone that are far from walls or at an angle to them', () => {
+    expect(snapToWalls({ x: 2000, y: 1500 }, 0, 1000, 500, room)).toBeNull();
+    expect(snapToWalls({ x: 2000, y: 300 }, 30, 1000, 500, room)).toBeNull();
+  });
+});
+
+describe('wall clearances', () => {
+  it('measures straight out from each face', () => {
+    expect(wallClearances(item('i1', 1000, 1000, 1000, 500), room)).toEqual({
+      back: 1750,
+      front: 750,
+      right: 2500,
+      left: 500,
+    });
+  });
+
+  it('follows the item when it is turned', () => {
+    // Turned 90 degrees, the item's back faces west.
+    expect(wallClearances(item('i1', 1000, 1000, 1000, 500, 800, 90), room)).toMatchObject({
+      back: 750,
+      front: 2750,
+    });
+  });
+});
