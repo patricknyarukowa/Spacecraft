@@ -274,7 +274,7 @@ export class DesignCompare {
     const pair = this.pair();
     if (!pair) return [];
     const names = new Map([...pair.inA.catalogue, ...pair.inB.catalogue]);
-    return designDifferences(pair.a.scene, pair.b.scene, names);
+    return designDifferences(pair.a.scene, pair.b.scene, names, new Set(this.textureUrls().keys()));
   });
 
   protected readonly textureUrls = computed(() => {

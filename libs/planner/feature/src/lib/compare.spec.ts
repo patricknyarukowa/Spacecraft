@@ -99,6 +99,26 @@ describe('designDifferences', () => {
     expect(rows.get('Light')).toMatchObject({ a: 'Day', b: 'Evening', differs: true });
   });
 
+  it('describes a photo finish as its paint when the room has no wall photos', () => {
+    const a = emptyScene(); // the default: the wall's photo where there is one
+    const b = setWallFinish(emptyScene(), null, { ...a.finishes.wallDefault, kind: 'paint' });
+    const colour = a.finishes.wallDefault.colour.toUpperCase();
+
+    const without = new Map(designDifferences(a, b, names).map((r) => [r.label, r]));
+    expect(without.get('Walls')).toMatchObject({
+      a: `${colour} matte`,
+      b: `${colour} matte`,
+      differs: false,
+    });
+
+    const withPhoto = new Map(designDifferences(a, b, names, new Set(['w1'])).map((r) => [r.label, r]));
+    expect(withPhoto.get('Walls')).toMatchObject({
+      a: `${colour} matte, photo on 1 wall`,
+      b: `${colour} matte`,
+      differs: true,
+    });
+  });
+
   it('tells moved furniture from different furniture', () => {
     const a = { ...emptyScene(), items: [item('i1', SOFA, 1000)] };
     const b = { ...emptyScene(), items: [item('x9', SOFA, 2500)] };

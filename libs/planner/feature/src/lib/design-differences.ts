@@ -11,13 +11,16 @@ export interface DifferenceRow {
 
 const SHEEN: Record<string, string> = { matte: 'matte', satin: 'satin', gloss: 'gloss' };
 
-function finish(f: WallFinish): string {
-  return f.kind === 'photo' ? 'photo of the wall' : `${f.colour.toUpperCase()} ${SHEEN[f.sheen] ?? f.sheen}`;
+/** A "photo" finish shows the wall's photo where it has one, and its paint elsewhere; the text says the same. */
+function finish(f: WallFinish, photoWalls: ReadonlySet<string>): string {
+  const paint = `${f.colour.toUpperCase()} ${SHEEN[f.sheen] ?? f.sheen}`;
+  if (f.kind !== 'photo' || photoWalls.size === 0) return paint;
+  return `${paint}, photo on ${photoWalls.size} ${photoWalls.size === 1 ? 'wall' : 'walls'}`;
 }
 
-function walls(scene: SceneDocument): string {
+function walls(scene: SceneDocument, photoWalls: ReadonlySet<string>): string {
   const own = Object.keys(scene.finishes.walls).length;
-  const base = finish(scene.finishes.wallDefault);
+  const base = finish(scene.finishes.wallDefault, photoWalls);
   return own === 0 ? base : `${base}, ${own} ${own === 1 ? 'wall' : 'walls'} different`;
 }
 
@@ -66,6 +69,8 @@ export function designDifferences(
   a: SceneDocument,
   b: SceneDocument,
   names: ReadonlyMap<string, CatalogueItemResponse>,
+  /** Walls of the room that have a photo texture. */
+  photoWalls: ReadonlySet<string> = new Set(),
 ): DifferenceRow[] {
   const floor = (s: SceneDocument) => {
     const material = FLOOR_MATERIALS.find((m) => m.id === s.finishes.floor.materialId)?.name ?? 'Plain';
@@ -87,7 +92,17 @@ export function designDifferences(
       // Only meaningful when both have the same pieces; otherwise the furniture line already differs.
       differs: sameFurniture && layoutKey(a) !== layoutKey(b),
     },
-    row('Walls', walls, (s) => JSON.stringify([s.finishes.wallDefault, s.finishes.walls])),
+    row(
+      'Walls',
+      (s) => walls(s, photoWalls),
+      (s) => {
+        // Without photos a "photo" finish is its paint, so it matches the same paint.
+        const shown = (f: WallFinish) =>
+          f.kind === 'photo' && photoWalls.size === 0 ? { ...f, kind: 'paint' } : f;
+        const own = Object.entries(s.finishes.walls).map(([id, f]) => [id, shown(f)]);
+        return JSON.stringify([shown(s.finishes.wallDefault), own]);
+      },
+    ),
     row('Floor', floor),
     row('Ceiling', (s) => s.finishes.ceiling.colour.toUpperCase()),
     row('Light', (s) => (s.lighting.mode === 'evening' ? 'Evening' : 'Day')),
