@@ -38,6 +38,9 @@ test.describe('Phase 6 planner', () => {
   test.describe.configure({ mode: 'default' });
 
   test('place furniture, paint the walls, change the floor, and reload the same design', async ({ page }) => {
+    // The whole journey (sign-up to reload) takes about 30 s when the phone project's software WebGL shares the CPU
+    // with the desktop project's; no single step is slow.
+    test.setTimeout(60_000);
     await plannerPage(page);
     await expect(page.locator('sc-design-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
       timeout: 20_000,
