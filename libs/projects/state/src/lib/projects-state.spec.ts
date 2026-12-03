@@ -2,13 +2,30 @@ import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ApiError, provideApiConfig } from '@spacecraft/shared/data-access';
-import type { PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
+import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PHOTO_RULES, formatBytes, hasPhotoConsent, photoProblem } from './photo-rules';
 import { ProjectDetailStore, floorLabel, groupByFloor, moveRoom } from './project-detail.store';
 import { ProjectsApi, type UploadEvent } from './projects-api';
 import { ProjectsStore } from './projects.store';
+import { RoomDesignsStore, nextProposalName } from './room-designs.store';
 import { CONSENT_REQUIRED, RoomPhotosStore } from './room-photos.store';
+
+function designSummary(id: string, name: string, overrides: Partial<DesignSummary> = {}): DesignSummary {
+  return {
+    id,
+    roomId: 'r1',
+    name,
+    isCurrentState: false,
+    itemCount: 0,
+    duplicatedFromId: null,
+    thumbnailUrl: null,
+    createdAt: `2026-12-03T10:00:0${id.length % 10}Z`,
+    updatedAt: '2026-12-03T10:00:00Z',
+    version: `v-${id}`,
+    ...overrides,
+  };
+}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -149,6 +166,7 @@ describe('projects state', () => {
         ProjectsStore,
         ProjectDetailStore,
         RoomPhotosStore,
+        RoomDesignsStore,
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -446,5 +464,87 @@ describe('projects state', () => {
       { kind: 'progress', progress: 0.25 },
       { kind: 'done', photo: photo('x') },
     ]);
+  });
+
+  it('lists the current state first, creates blank or copied designs, renames and deletes', async () => {
+    const store = TestBed.inject(RoomDesignsStore);
+    const loading = store.load('r1');
+    http
+      .expectOne({ method: 'GET', url: '/api/v1/rooms/r1/designs' })
+      .flush([
+        designSummary('d22', 'Proposal A', { createdAt: '2026-12-03T11:00:00Z' }),
+        designSummary('d1', 'Current state', { isCurrentState: true, createdAt: '2026-12-03T12:00:00Z' }),
+      ]);
+    await loading;
+    expect(store.designs().map((d) => d.name)).toEqual(['Current state', 'Proposal A']);
+    expect(store.suggestedName()).toBe('Proposal B');
+
+    const copying = store.create('Proposal B', 'd1');
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/designs/d1/duplicate' })
+      .flush(designSummary('d333', 'Proposal B', { createdAt: '2026-12-03T13:00:00Z' }));
+    expect((await copying)?.id).toBe('d333');
+
+    const blank = store.create('Empty', null);
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/rooms/r1/designs' })
+      .flush(designSummary('d4444', 'Empty', { createdAt: '2026-12-03T14:00:00Z' }));
+    await blank;
+    expect(store.proposals().map((d) => d.name)).toEqual(['Proposal A', 'Proposal B', 'Empty']);
+
+    const renaming = store.rename(store.proposals()[0], 'Sage walls');
+    const rename = http.expectOne({ method: 'PATCH', url: '/api/v1/designs/d22' });
+    expect(rename.request.headers.get('If-Match')).toBe('"v-d22"');
+    rename.flush(designSummary('d22', 'Sage walls', { createdAt: '2026-12-03T11:00:00Z' }));
+    expect(await renaming).toBe(true);
+
+    const removing = store.remove(store.proposals()[2]);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/designs/d4444' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    expect(await removing).toBe(true);
+    expect(store.designs().map((d) => d.name)).toEqual(['Current state', 'Sage walls', 'Proposal B']);
+  });
+
+  it('explains the design limit and reloads after a rename conflict', async () => {
+    const store = TestBed.inject(RoomDesignsStore);
+    const loading = store.load('r1');
+    http
+      .expectOne('/api/v1/rooms/r1/designs')
+      .flush([designSummary('d1', 'Current state', { isCurrentState: true })]);
+    await loading;
+
+    const creating = store.create('One more', null);
+    http
+      .expectOne('/api/v1/rooms/r1/designs')
+      .flush(
+        { title: 'Limit', status: 409, code: 'design_limit_reached' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    expect(await creating).toBeNull();
+    expect(store.error()).toContain('at most 20 designs');
+
+    const renaming = store.rename(store.designs()[0], 'Before');
+    http
+      .expectOne({ method: 'PATCH', url: '/api/v1/designs/d1' })
+      .flush(
+        { title: 'Stale', status: 412, code: 'stale_version' },
+        { status: 412, statusText: 'Precondition Failed' },
+      );
+    expect(await renaming).toBe(false);
+    http
+      .expectOne({ method: 'GET', url: '/api/v1/rooms/r1/designs' })
+      .flush([designSummary('d1', 'Renamed elsewhere', { isCurrentState: true })]);
+    await settle();
+    expect(store.designs()[0].name).toBe('Renamed elsewhere');
+  });
+});
+
+describe('nextProposalName', () => {
+  it('takes the first free letter, then numbers', () => {
+    expect(nextProposalName([])).toBe('Proposal A');
+    expect(nextProposalName([{ name: 'proposal a' }, { name: 'Proposal C' }])).toBe('Proposal B');
+    const all = Array.from({ length: 26 }, (_, i) => ({ name: `Proposal ${String.fromCharCode(65 + i)}` }));
+    expect(nextProposalName(all)).toBe('Proposal 27');
   });
 });
