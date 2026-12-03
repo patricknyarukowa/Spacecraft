@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 6 (Planner), in progress.** Written 2026-11-30, updated 2026-12-03. Plan approved 2026-12-01.
+> Status: **Phase 6 (Planner), complete; awaiting approval.** Written 2026-11-30, updated 2026-12-03. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -362,7 +362,7 @@ erDiagram
     string Name
     string Type "Room|House"
     string Description
-    string PreferencesJson "recent colours etc. (Phase 6)"
+    string RecentColoursJson "up to 16 #RRGGBB (ADR-090)"
     datetimeoffset CreatedAt
     datetimeoffset UpdatedAt
     datetimeoffset DeletedAt "soft delete"
@@ -601,7 +601,7 @@ Conventions:
 | `POST /projects` | User | `{name, type, description, templateId}`. A single-room project is created with its room. 100 per user. |
 | `GET / PUT / DELETE /projects/{id}` | Owner | PUT honours `If-Match` (412 when stale). DELETE is soft. |
 | `POST /projects/{id}/restore` | Owner | Within 30 days of deletion, subject to the quota (ADR-073). |
-| `PUT /projects/{id}/preferences` | Owner | Recent colours (max 16). Moved to Phase 6, where they're used. |
+| `PUT /projects/{id}/recent-colours` | Owner | `{colours}`: at most 16 `#RRGGBB`, last write wins (ADR-090). Projects return `recentColours`. |
 | **Rooms** | | |
 | `GET /projects/{projectId}/rooms` · `POST …` | Owner | POST takes an optional `templateId` (active templates only), otherwise a 3×4 m rectangle. 50 per house, 1 per single-room project. |
 | `PUT /projects/{projectId}/rooms/order` | Owner | `{roomIds}`: every room of the project exactly once. |
@@ -614,10 +614,10 @@ Conventions:
 | `GET /rooms/{roomId}/wall-textures` · `DELETE /wall-textures/{id}` | Owner | |
 | `GET /media/{**key}?v=&exp=&sig=` | Signed (Anon) | Local storage only. |
 | **Designs** | | |
-| `GET /rooms/{roomId}/designs` · `POST …` | Owner | POST `{name, from: "blank"\|"current"\|designId}` |
-| `GET /designs/{id}` | Owner | Returns an `ETag`. |
+| `GET /rooms/{roomId}/designs` · `POST …` | Owner | GET (Phase 6) lists summaries. POST (Phase 7) `{name, from: "blank"\|"current"\|designId}` |
+| `GET /designs/{id}` | Owner | The scene, an `ETag`, and the catalogue entries the scene places, retired ones included (ADR-089). |
 | `PATCH / DELETE /designs/{id}` | Owner | The current-state design can't be deleted. |
-| `PUT /designs/{id}/scene` | Owner | `If-Match` required (autosave target). |
+| `PUT /designs/{id}/scene` | Owner | `If-Match` required (428/412); validated against `SceneDocument` v1 and the placed items' size limits (autosave target, ADR-092). |
 | `POST /designs/{id}/duplicate` | Owner | |
 | `PUT /designs/{id}/thumbnail` | Owner, RL | PNG/WebP render through the image pipeline. |
 | **Catalogue (read)** | | |
@@ -754,7 +754,7 @@ flowchart TB
   View2D -- "user intent → commands" --> CS
 ```
 
-- **A single source of truth.** Every edit is a `Command` applied to the immutable `SceneDocument`. Both the 3D and SVG views *reconcile* from the document, diffing by item id much as React does. That gives undo and redo for free and keeps 2D and 3D in sync. Continuous drags merge into one command, so undo returns the item to where the drag started.
+- **A single source of truth.** Every edit is a pure function from one immutable `SceneDocument` to the next, recorded in a snapshot history (`libs/planner/engine/src/lib/history.ts`; a scene is a few kB). Both the 3D and SVG views *reconcile* from the document, diffing by item id much as React does. That gives undo and redo for free and keeps 2D and 3D in sync. Continuous drags merge into one step, so undo returns the item to where the drag started.
 - **Geometry:**
   - Each wall is a 2D shape in wall-local coordinates with its openings as holes, extruded by the wall thickness. There is no CSG dependency.
   - The floor and ceiling are `ShapeGeometry` from the polygon.
@@ -762,15 +762,16 @@ flowchart TB
 - **Placement:**
   - Dragging raycasts onto the floor plane.
   - Footprints are oriented bounding boxes. Separating-axis tests flag overlap (warning outline, not blocking).
-  - Polygon containment keeps items inside, clamping to the nearest valid point.
-  - Within 150 mm of a wall, the item snaps flush and aligns to the wall's angle.
-  - While dragging, the view shows live distances to the nearest wall on each side.
+  - Items outside the walls get the same warning outline; nothing is blocked (ADR-093).
+  - Within 150 mm of a wall, the item snaps flush and aligns to the wall's angle, then into a corner.
+  - The plan view shows the selected item's distance to the nearest wall on each side, live while it is dragged.
+  - A pressed catalogue item goes to the nearest free spot (`freeSpot`).
 - **Rendering performance:**
   - Render on demand: frames run only on change or while controls are active. Walkthrough runs a continuous loop.
-  - `setPixelRatio(min(dpr, 2))`, with adaptive DPR on mobile if frame time exceeds 33 ms.
-  - One shadow-casting directional light (PCF soft; 1024 px map on mobile, 2048 px on desktop) plus a small Poly Haven HDRI as the environment.
+  - `setPixelRatio(min(dpr, 2))`, lower on touch devices (`lowPower`).
+  - One shadow-casting directional light (PCF soft; 1024 px map on touch devices, 2048 px on desktop), a hemisphere light and the procedural `RoomEnvironment` (ADR-091).
   - Repeated items share geometry and materials (instancing only where it measurably helps).
-  - GLBs are Draco/meshopt-compressed with KTX2 textures.
+  - Draco, meshopt and KTX2 are supported and used where they pay off; the seed models are small untextured GLBs and floors are WebP (ADR-088).
   - Every created GPU resource registers with a disposer.
 - **2D:** all plan rendering is SVG, both the floor-plan editor and the planner's top-down plan. It gives crisp lines and dimension labels, simple hit-testing and accessible markup, and stays fast at ≤ 30 items.
 - **Compare:** one `WebGLRenderer` with two scissor viewports and linked cameras (toggle mode swaps documents in a single viewport). This avoids running two WebGL contexts on phones.
@@ -796,6 +797,15 @@ flowchart TB
 - Inline validation messages (self-intersection, opening too wide) before saving.
 - A 3D view extrudes the room (walls with opening holes, wall textures) and loads Three.js only when opened.
 - Undo/redo (one drag is one step), save with conflict handling, and a warning before leaving with unsaved changes.
+
+### 7.7 Design planner (`libs/planner/feature`)
+
+- `DesignPlannerStore` holds the design, its room, the catalogue and the project's recent colours. Edits go through the engine; autosave and conflicts follow ADR-092.
+- `DesignPlanner` page: toolbar (undo/redo, 3D / Walk / Plan, day/evening, units, save state and Save), tools panel (Furniture, Paint, Floor, Ceiling), canvas, and the selected item's properties. Below 1100 px the panels are bottom sheets (ADR-094).
+- 3D view (`DesignView3d`): imports `@spacecraft/planner/three` when it first renders; orbit, walkthrough with an on-screen pad, drag and rotate on furniture, drop from the catalogue; a message instead of a crash without WebGL.
+- Plan view (`DesignPlanView`): SVG, north up; walls with lengths, openings, footprints (rugs underneath, wall-mounted items dashed), drag, rotate handle, wall clearances. Items are focusable buttons.
+- Keyboard: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, Ctrl+S, Ctrl+D duplicate, Delete, Q/E turn 15°, L lock, arrows nudge 10 mm (Shift: 100 mm), Esc deselects. Walk mode keeps arrows and WASD for walking.
+- Routes: `/app/designs/:id` (web) and `designs/:id` (Android), reached from a room's "Furnish and decorate". Leaving saves pending edits first.
 
 ---
 
@@ -857,7 +867,7 @@ flowchart TB
   - `dev-down.ps1` and `reset-db.ps1` stop the environment and reset the database.
   - `seed-admin.ps1` prompts for credentials and writes them to user-secrets.
   - `gen-api-types.ps1` regenerates the API types.
-  - `process-assets.ps1` runs gltf-transform with Draco and KTX2.
+  - `node scripts/catalogue/build-catalogue.mjs <kit.zip>` and `node scripts/catalogue/build-floors.mjs <folder>` rebuild the seed catalogue and floor textures from checked downloads (ADR-087).
 
 ---
 
@@ -956,7 +966,15 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Found while verifying: the web initial bundle was already 412 kB at the end of Phase 4 (over the 400 kB warning budget) because `@lucide/angular` was eagerly imported; now 338 kB with a CI check (ADR-085). The Android app lacked the shared primitive styles that the floorplan library uses (ADR-086).
   - [x] Tests: 509 server (Domain 96.9%, Application 96.9% coverage), 89 engine, 6 three, 17 floorplan, 21 projects-state, 18 admin-state, 52 data-access, 32 util, 20 UI, 56 web, 28 mobile, 59 Playwright E2E (two consecutive green runs). Android debug build; phone-sized check of the Android preview (plan, save, 3D, dialog).
   - [ ] Gaps: the Android preview check is a manual script, not CI. Wall textures are shown in the 3D view only (the plan stays schematic).
-- [ ] **Phase 6: Planner.** Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
+- [x] **Phase 6: Planner.** (awaiting approval) Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
+  - [x] Catalogue: 71 CC0 Kenney models sized to real dimensions with colour variants, thumbnails and mounting heights, built by a checked script and seeded at startup through the upload pipeline (ADR-087). Eight CC0 floor materials as WebP (ADR-088).
+  - [x] `SceneDocument` v1 in C# and TS with shared fixtures; designs keep retired items, and responses carry the catalogue entries they place (ADR-089). `PUT /designs/{id}/scene` with `If-Match`; recent colours per project (ADR-090).
+  - [x] Engine: editing operations, snapshot history with merged gestures, wall and corner snapping, 15° turns, overlap and outside-the-walls warnings with height ranges and floor coverings, wall clearances, free-spot placement (ADR-093).
+  - [x] Three.js: furniture layer (model cache, variants, placeholders, selection box, rotate ring), finishes (paint sheens, PBR floors, photo walls), day/evening lighting with `RoomEnvironment` (ADR-091), orbit with sphere-fit framing, walkthrough with collision and an on-screen pad, picking, drag and rotate.
+  - [x] `planner-feature` library: store with autosave, conflicts and validation (ADR-092); 3D and plan views; catalogue, paint, floor, ceiling and item panels; keyboard control; bottom sheets on phones (ADR-094). Web and Android routes, "Furnish and decorate" on room pages, leave-page flush.
+  - [x] Found while verifying: items pressed in from the catalogue stacked at the centre (now `freeSpot`); walk mode was ignored when the view opened in it; the room was framed too small; SVG plan text vanished under a CSS `font` shorthand; the Android preview showed the walk pad behind the tools sheet, wall labels crossing walls and the item sheet hiding the selection.
+  - [x] Tests: 562 server (Domain 97.3%, Application 97.2% coverage), 157 engine, 14 three, 28 planner-feature, 17 floorplan, 21 projects-state, 18 admin-state, 52 data-access, 32 util, 20 UI, 2 models, 56 web, 28 mobile, 66 Playwright E2E (two consecutive green runs). Android debug build; phone-sized check of the Android planner (3D, catalogue, item sheet, paint, plan, walk, autosave).
+  - [ ] Gaps: no device, so the 3 s load and frame-rate targets are measured on a phone in Phase 8 (E2E checks load timing with software WebGL: design shown in about 0.7 s, every model in about 4.4 s; ADR-094). The planner is checked by touch emulation, not real gestures on a device.
 - [ ] **Phase 7: Designs & export.** Multiple designs, duplicate, rename, delete, compare (side-by-side and toggle), PNG export (web download, mobile share), design thumbnails, house overview by floor.
 - [ ] **Phase 8: Hardening & release.** OWASP Top 10 / ASVS L2 review against SECURITY.md with fixes, dependency and header re-audit, performance pass on a real mid-range Android device, WCAG 2.2 AA pass (axe + manual keyboard), signed release build guide, PRODUCTION.md (App Service, Azure SQL, Blob, Key Vault, managed identity, Defender for Storage, region), admin TOTP 2FA (stretch). Privacy follow-ups deferred by the owner on 2026-12-03: record acceptance of the privacy notice at registration (version and time), let users withdraw photo consent, and complete the notice's POPIA section 18 details (responsible party, Information Officer, data-subject rights, Information Regulator, third parties, cross-border transfer) once the owner supplies them.
 
@@ -980,7 +998,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
 | Risk | Mitigation |
 |---|---|
 | **Realistic CC0 furniture is scarce.** Kenney and Quaternius models are stylised and can clash with the premium aesthetic. | Prefer Poly Haven models for hero items, use a consistent neutral re-material pass in the asset pipeline, and give placeholder boxes a refined look (soft-edged, labelled) rather than an obviously unfinished one. |
-| WebGL performance on low-end Android WebViews | Render on demand, adaptive DPR, KTX2, a texture size cap on mobile, and a test on a real device in Phase 6 (not only Phase 8) |
+| WebGL performance on low-end Android WebViews | Render on demand, lower DPR and shadow maps on touch devices, small assets (ADR-088), load marks for remote profiling (ADR-094). No device was available in Phase 6, so the device test is in Phase 8. |
 | Ionic 9 + Angular 22 zoneless compatibility | Verify in Phase 1. Fallback is zone-based change detection in the mobile app only. |
 | Capacitor 9 just shipped | Stay on 8.3.x. Reassess in Phase 8 once secure storage and camera support 9. |
 | HEIC decoding relies on libheif/libde265 inside Magick.NET native binaries (HEVC patent and LGPL questions) | Server-side SaaS use only, never distributed. Noted for legal review. HEIC can be disabled by configuration without code changes. |

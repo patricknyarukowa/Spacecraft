@@ -45,7 +45,7 @@ npm ci
 1. Generates `.env` with a random SQL Server password (git-ignored) and stores the connection string and a 256-bit JWT key in `dotnet user-secrets`.
 2. Starts SQL Server 2025 and Mailpit in Docker (loopback-only ports) and waits until they are healthy.
 3. Applies EF Core migrations.
-4. Opens the API and the web app in two new windows.
+4. Opens the API and the web app in two new windows. On first start the API seeds the admin and the 71-item furniture catalogue (`Seed:Catalogue:Enabled`; existing items and admin edits are left alone).
 
 | Service | URL |
 |---|---|
@@ -110,6 +110,11 @@ npx playwright test -c apps/web-e2e/playwright.config.mts --project=desktop admi
 # Type-check spec files (Vitest strips types without checking them; CI runs this)
 node scripts/check-spec-types.mjs
 
+# Rebuild the seed furniture or floor textures (rarely; the output is committed). Download the
+# sources listed in ASSETS.md first; the scripts check each file's SHA-256 before using it.
+node scripts/catalogue/build-catalogue.mjs C:/Downloads/kenney_furniture-kit.zip
+node scripts/catalogue/build-floors.mjs C:/Downloads/ambientcg
+
 # Security checks run in CI
 ./scripts/check-vulnerable-packages.ps1
 npm audit --audit-level=high
@@ -133,7 +138,7 @@ Room photos come from the system camera or the Android Photo Picker (`@capacitor
 ## Repository layout
 
 ```
-apps/web              Angular web app (landing, auth, account, projects and photos, floor plans, admin console)
+apps/web              Angular web app (landing, auth, account, projects and photos, floor plans, planner, admin console)
 apps/web-e2e          Playwright E2E (production-like, API-hosted build)
 apps/mobile           Ionic + Capacitor Android app (android/ is the native project)
 libs/shared/ui        Design tokens, base styles, Ionic theme map, UI primitives (dialog, pagination, tables)
@@ -145,15 +150,15 @@ libs/projects/state   Projects, rooms and photos client, SignalStores and the ph
 libs/planner/engine   Pure TS: RoomGeometry rules, editing, snapping, units, undo history
 libs/planner/three    Three.js room builder and scene host (import dynamically only)
 libs/planner/floorplan  Floor-plan editor, photo reference panel, wall textures, 3D preview (web and Android)
+libs/planner/feature  The design planner: store, 3D and plan views, catalogue, paint, floors, inspector (web and Android)
+assets/catalogue      Seed furniture: GLBs, thumbnails and manifest, built by scripts/catalogue (committed)
 fixtures/             Shared validator cases read by both the C# and TS tests
 server/               .NET 10 solution: Api, Application, Domain, Infrastructure + tests
 server/openapi        Generated OpenAPI document (committed)
 tools/openapi         Isolated, locked openapi-typescript toolchain
-scripts/              PowerShell dev scripts and CI checks
+scripts/              PowerShell dev scripts, CI checks, and the catalogue and floor asset builders
 docs/                 Plan, decisions, security
 ```
-
-Phase 6 adds `libs/planner/feature` (PLAN.md §3). Nx module-boundary rules for it are already enforced.
 
 Every library has a private `package.json` declaring `sideEffects`, so unused barrel exports stay out of the initial bundle (ADR-068). Copy one when adding a library.
 

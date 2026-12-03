@@ -537,3 +537,62 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** `planner-floorplan` is the first shared feature library rendered inside the Ionic app. It uses `scButton`, `scInput`/`sc-form-field`, the native `<dialog>` and utility classes such as `sc-visually-hidden`, all styled by global partials that only the web app loaded. A phone-sized check of the Android preview showed unstyled buttons and visible "hidden" labels; unit tests can't see global CSS.
 - **Decision:** The utility classes moved from `_base.scss` into `_utilities.scss`. `apps/mobile/src/styles.scss` now loads `utilities`, `button`, `form` and `dialog` after the Ionic theme. These partials are class-based (the dialog partial styles only `<dialog>`, which Ionic doesn't use), so they don't collide with Ionic. The element reset in `_base` stays web-only.
 - **Consequences:** Shared libraries can use the shared primitives in both apps. Any shared screen gets a phone-sized look in the Android preview before its phase ends.
+
+### ADR-087: A seeded furniture catalogue built from committed, checked sources
+- **Context:** The planner needs a catalogue covering every category from day one (CLAUDE.md section 5), with open-licence models only.
+- **Decision:**
+  - Source: Kenney's Furniture Kit 2.0 (CC0). `scripts/catalogue/build-catalogue.mjs <zip>` checks the archive's SHA-256, extracts it with the system `tar`, converts the kit's flat colours to named PBR materials (`fabric*` materials take the variant colour), sizes each model to real dimensions from `items.mjs` (with overrides where the kit's proportions are unrealistic), renders a 512 px WebP thumbnail in headless Chromium and writes `assets/catalogue/` (GLBs, thumbnails, `manifest.json`). The output is committed, so builds never download anything.
+  - 71 items, each with a fixed id (`0193a4f0-0000-7000-8000-c{n}`), so re-seeding is idempotent and references in designs stay valid.
+  - `CatalogueSeeder` runs at startup (`Seed:Catalogue:Enabled`, on by default; off for the build-time OpenAPI host and the integration-test factory). Each file goes through the normal upload pipeline (GLB inspection, image re-encode) via `CatalogueService.SeedAsync`, and creation is audited as a seed. An item that already exists is left alone, apart from re-uploading a missing file: an admin's edits win.
+  - Every model is recorded in `ASSETS.md`.
+- **Consequences:** A fresh database has a complete catalogue at first start (a few seconds). Replacing the kit is a script run plus a review of `ASSETS.md`.
+
+### ADR-088: Compress assets where it pays off
+- **Context:** CLAUDE.md section 5 asks for Draco-compressed GLBs and KTX2 textures. The seed models are untextured and 20 kB each on average (1.4 MB for all 71). The floor textures are photographs.
+- **Decision:**
+  - The seed GLBs ship without Draco: decoding would cost more (a 250 kB WebAssembly decoder and wrapper, plus start-up) than the bytes it saves.
+  - Floor textures are WebP (colour 1024 px; normal and roughness 512 px; 1.3 MB for eight floors) rather than KTX2. ETC1S loses fine detail such as wood grain, and UASTC files are several times larger than WebP. Each floor is decoded once and cached.
+  - The loaders still handle Draco, meshopt and KTX2 (decoders self-hosted under `/planner/`), so admin uploads that use them work.
+- **Consequences:** CLAUDE.md section 5 now says compression is applied where it pays off. Revisit if the catalogue gains textured models.
+
+### ADR-089: Scene document details
+- **Decision:**
+  - `SceneDocument` v1 (PLAN section 5.3) is validated by the same rules in C# and TypeScript, checked against shared fixtures. The editor adds one client-only rule: positions, sizes and angles are whole numbers.
+  - Each item stores its own dimensions, so a design looks the same if the catalogue entry is later edited. Resizing is limited to the entry's `minScale`..`maxScale`.
+  - Catalogue items have an `ElevationMm` (mounting height, 0 to 5000) that new items start at, so wall cabinets and mirrors don't land on the floor.
+  - Wall finish `kind: "photo"` (the default) shows the wall's rectified photo texture when it has one and its paint colour otherwise, so a new design starts as the room really looks.
+  - Designs may keep items an admin has since retired. `GET /designs/{id}` and scene saves return the catalogue entries the scene places, retired ones included, because the public catalogue hides them. Saving validates against those entries too.
+- **Consequences:** Retiring furniture never breaks a saved design.
+
+### ADR-090: Recent colours are saved without If-Match
+- **Decision:** `PUT /projects/{id}/recent-colours` replaces the project's list (at most 16, upper-case hex) and is last-write-wins. The planner saves it one second after the last paint change.
+- **Consequences:** Two devices painting at once may drop each other's latest colour from the list. The list is a convenience and is rebuilt as the user paints, so it doesn't warrant a conflict dialog.
+
+### ADR-091: Lighting without an HDRI download
+- **Decision:** The environment is Three.js's procedural `RoomEnvironment` (PMREM), not a Poly Haven HDRI as PLAN first proposed. Lighting is a hemisphere light plus one shadow-casting sun. "Evening" adds a warm ceiling light and a dark background. The mode is part of the scene, so it is saved and undoable.
+- **Consequences:** Nothing extra to download or license; the light suits interiors. An HDRI could still be added for exterior views.
+
+### ADR-092: The planner saves on its own
+- **Decision:**
+  - Edits save automatically 1.5 s after the last change, with the version the design was loaded at (`If-Match`). A drag or turn waits until it ends. Edits made while a save is in flight stay unsaved and go in the next one. A Save button and Ctrl+S save at once.
+  - A 412 stops autosave and shows a choice: load the other version, or keep mine (re-read the version and save over it).
+  - Scenes that the shared rules reject aren't sent: the planner says why.
+  - Leaving the page first saves pending edits (route guard). It asks only when that fails; `beforeunload` covers closing the tab.
+  - One undo history per visit (100 steps). A drag, a turn or a run of arrow-key nudges is one step.
+- **Consequences:** The status in the toolbar ("Saving…", "Saved", "Unsaved changes", "Not saved: …") is the user's only save feedback, so it is a live region.
+
+### ADR-093: Placement rules
+- **Decision:**
+  - Overlaps and items outside the walls are warnings (red outline, a note in the inspector), never blocked: real rooms have furniture against odd corners, and users may be mid-arrangement.
+  - Rugs and other floor coverings (at most 30 mm high, on the floor) are exempt; items overlap only if their height ranges overlap, so a shelf can hang over a desk.
+  - Within 150 mm and 10° of a wall, an item snaps flush to it, then into a corner if a second wall is close. The handle turns in 15° steps (Shift: free).
+  - A pressed catalogue item goes to the free spot nearest the middle of the room (`freeSpot`), then against a wall if that adds no warning. A dropped item lands where it was dropped.
+  - Locked items can't be moved, turned, resized or deleted, only unlocked.
+- **Consequences:** The same rules drive the warnings, placement and the server-independent checks, all in the engine and unit-tested.
+
+### ADR-094: Planner layout, tests and the load budget
+- **Decision:**
+  - Below 1100 px wide the tools and the selected item's properties become bottom sheets over the canvas; above, they are side panels.
+  - Load timing uses `performance.mark`s (`sc:planner-design`, `sc:planner-models`) from navigation start. E2E asserts the design is on screen within 2 s for a 30-item room and guards model loading at 8 s. CI renders with software WebGL, which takes several seconds to draw the first frames, so the 3 s device target (CLAUDE.md section 5) is checked on a phone in the Phase 8 performance pass, using the same marks over remote debugging.
+  - Planner E2E tests in one file run one at a time per browser project: several software-WebGL pages at once starved the browser until timers stalled.
+- **Consequences:** CI measures loading honestly; frame rate needs a device.

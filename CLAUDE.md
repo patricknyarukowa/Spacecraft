@@ -175,7 +175,7 @@ All providers output the same **RoomGeometry** model, so the planner engine neve
 
 ### Performance targets
 - Planner loads a typical room (≤ 30 items) in under 3 seconds on a mid-range Android phone.
-- Keep 60 fps on desktop and at least 30 fps on mid-range Android. Use instancing where useful, compressed textures (KTX2) and Draco-compressed GLBs, and dispose of geometries and materials properly.
+- Keep 60 fps on desktop and at least 30 fps on mid-range Android. Use instancing where useful, compress models (Draco/meshopt) and textures (KTX2) where it pays off (ADR-088: the seed models are small untextured GLBs and the floors are WebP), and dispose of geometries and materials properly.
 - Lazy-load the planner module and Three.js. They must not bloat the landing or auth bundles.
 
 ---

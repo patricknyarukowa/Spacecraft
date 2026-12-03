@@ -10,7 +10,7 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 | OWASP 2025 | Area | Status |
 |---|---|---|
-| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15, §2.16) | **Implemented (P1–P5)** |
+| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15–§2.17) | **Implemented (P1–P6)** |
 | A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs | **Implemented (P1)** |
 | A03 Software Supply Chain Failures | Exact pins, lock files, locked restores, NuGetAudit, npm audit, Dependabot, SHA-pinned actions, gitleaks | **Implemented (P1)** |
 | A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens | **Implemented (P1–P2)** |
@@ -24,7 +24,7 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 ---
 
-## 2. Implemented controls (Phases 1–5)
+## 2. Implemented controls (Phases 1–6)
 
 ### 2.1 Access control: deny by default
 - **Fallback authorization policy** requires an authenticated user on every endpoint that does not call `.AllowAnonymous()` (`server/src/Spacecraft.Api/Security/AuthenticationSetup.cs`).
@@ -200,13 +200,21 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Cross-origin media.** Signed `/media` links get a CORS grant (no credentials) for the allow-listed app origins, which WebGL needs to use a texture on Android. The signature is still required.
 - **3D view.** Three.js is bundled (no CDN) and loaded lazily. The E2E run of the 3D view checks for CSP violations and console errors.
 
+### 2.17 Designs, scenes and the furniture catalogue (Phase 6)
+- **Ownership (A01).** `Design` carries `OwnerId` and joins the `Owner` filter, and the `SoftDelete` filter through its room. The IDOR matrix discovers every `/designs` route and its snapshot includes designs and the project's recent colours, so another user's ids return 404 and change nothing.
+- **Scene input (A05).** `PUT /designs/{id}/scene` caps the body at 256 KB plus a small margin (declared on the endpoint) and validates `SceneDocument` v1 server-side: schema version, at most 200 items and 64 wall finishes, ids, coordinates within ±100 m, mounting heights, finish kinds and `#RRGGBB` colours, floor materials from a fixed list, and each item's size within its catalogue entry's limits. Unknown catalogue ids are refused. The client runs the same rules only for earlier feedback (ADR-089).
+- **Lost updates.** Scene saves require `If-Match` (428/412). The planner never overwrites another device's save without the user choosing "Keep mine" (ADR-092). Recent colours are last-write-wins by design (ADR-090) and validated (at most 16 hex colours).
+- **Catalogue exposure.** The public catalogue lists active items only. A design response adds the entries its own scene places, retired ones included, so a user sees nothing beyond their own design's furniture.
+- **Seeded assets (A08).** The seed catalogue is built from downloads checked by SHA-256 and committed. At startup each file still goes through the normal GLB inspection and image re-encoding, and creation is audited (ADR-087). No asset is fetched at build or run time.
+- **Output.** Item names, colours and dimensions reach the page only through Angular bindings (interpolation, attribute and style bindings, which Angular sanitises); nothing bypasses sanitisation. Models load from same-origin `/media`; decoders are self-hosted under `/planner/`.
+
 ---
 
 ## 3. Planned controls (by phase)
 
 | Phase | Control |
 |---|---|
-| P6–P7 | `Design` joins the `Owner` filter and the IDOR matrix's routes; scene JSON validated against a versioned schema |
+| P7 | Creating, duplicating, renaming and deleting designs join the IDOR matrix; design thumbnails go through the image pipeline |
 | P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review; signed release build; optional admin TOTP 2FA |
 
 ---
@@ -245,6 +253,10 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `libs/planner/engine` specs | TS validator against the same fixtures; editing operations, snapping, units parsing, undo history |
 | `libs/planner/floorplan` specs | Plan store (save with version, conflict resolution, refusing invalid plans, counting tags and textures a save would clear); keyboard editing; client corner rules mirror the server |
 | E2E `modelling.spec.ts` | Edit with typed sizes, add a door, keyboard nudge and undo, save and reload the same plan; draw a new outline; tag a photo by clicking a wall; make a wall texture; the 3D view loads without CSP violations or console errors; WCAG 2.2 AA on the plan page |
+| `DesignTests` | Every room gets a current-state design; scene saves need `If-Match` (428) and the current version (412); scenes checked against the catalogue items they place (unknown ids and out-of-range sizes refused); a design keeps retired items and can still be saved; malformed and oversized scenes refused; designs go with their room and project; recent colours validated and kept per project |
+| `CatalogueSeedTests` | The shipped catalogue is seeded with fixed ids through the upload pipeline (every category, CC0, models served as `model/gltf-binary`); re-seeding keeps an admin's edits and only re-uploads a missing file |
+| `libs/planner/feature` specs | Planner store (autosave with the loaded version, gestures as one step, conflicts, edits during a save, refusing invalid scenes, locked items, recent colours); panels; plan view; keyboard |
+| E2E `planner.spec.ts` | Place, recolour, paint, floor, reload the same design; plan drag, turn, lock, delete and undo; a save from another tab is a conflict; WCAG 2.2 AA on the planner UI; load budget; no CSP violations or console errors |
 | `MaintenanceJobTests` | Purge after 30 days (not 29); token cleanup; audit IP retention; orphan sweep keeps young and referenced files (wall textures included); safety stop deletes nothing; every storage-key column is checked; a job locked elsewhere is skipped |
 | `AdminSeedingAndRateLimitTests` | Admin seeded from configuration with forced change, idempotent, never promotes an existing account; login rate-limited per IP and per email across IPs |
 | `AdminAuthorizationMatrixTests` | Every discovered admin route refuses anonymous callers, ordinary users and the scoped password-change token; admin responses never cached |
