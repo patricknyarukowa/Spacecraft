@@ -96,7 +96,14 @@ const REFRESH_COOLDOWN_MS = 30_000;
           <p class="muted">
             Photograph each wall and corner. {{ store.photos().length }} of {{ maxPhotos }} photos.
           </p>
-          <ion-button expand="block" [routerLink]="['/rooms', room.id, 'plan']">Model the room</ion-button>
+          <ion-button expand="block" fill="outline" [routerLink]="['/rooms', room.id, 'plan']"
+            >Model the room</ion-button
+          >
+          @if (room.currentDesignId) {
+            <ion-button expand="block" [routerLink]="['/designs', room.currentDesignId]"
+              >Furnish and decorate</ion-button
+            >
+          }
         </header>
 
         @if (store.error() || problem(); as error) {

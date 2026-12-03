@@ -1,5 +1,6 @@
 import { Route } from '@angular/router';
 import { provideIcons } from '../icons';
+import { unsavedDesignGuard } from '@spacecraft/planner/feature';
 import { unsavedPlanGuard } from '@spacecraft/planner/floorplan';
 
 /** Lazy `/app/*` routes; the parent route applies `authGuard`. */
@@ -29,6 +30,12 @@ export const workspaceRoutes: Route[] = [
         loadComponent: () => import('./room-plan').then((m) => m.RoomPlan),
         canDeactivate: [unsavedPlanGuard],
         title: 'Floor plan · Spacecraft',
+      },
+      {
+        path: 'designs/:id',
+        loadComponent: () => import('./design-plan').then((m) => m.DesignPlan),
+        canDeactivate: [unsavedDesignGuard],
+        title: 'Planner · Spacecraft',
       },
       {
         path: 'account',

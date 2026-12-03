@@ -27,6 +27,12 @@
   }
 }
 
+.page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+}
+
 .page__title {
   display: grid;
   gap: var(--sc-space-2);

@@ -1,0 +1,6 @@
+.design-page {
+  // The canvas is the hero: use the whole width with a small gutter.
+  display: grid;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-4) var(--sc-space-4) var(--sc-space-6);
+}
