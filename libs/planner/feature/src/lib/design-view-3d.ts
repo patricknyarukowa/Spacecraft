@@ -79,7 +79,8 @@ export interface RotateEvent3d {
     .pad {
       position: absolute;
       inset-inline-start: var(--sc-space-4);
-      inset-block-end: var(--sc-space-4);
+      /* The planner raises it above the tools sheet on phones. */
+      inset-block-end: var(--sc-planner-overlay-bottom, var(--sc-space-4));
       width: 7.5rem;
       height: 7.5rem;
       border-radius: 50%;
@@ -102,7 +103,7 @@ export interface RotateEvent3d {
     .hint {
       position: absolute;
       inset-inline-end: var(--sc-space-3);
-      inset-block-end: var(--sc-space-3);
+      inset-block-end: var(--sc-planner-overlay-bottom, var(--sc-space-3));
       margin: 0;
       padding: var(--sc-space-1) var(--sc-space-2);
       border-radius: var(--sc-radius-sm);
@@ -138,7 +139,9 @@ export interface RotateEvent3d {
       >
         <span class="pad__knob" [style.transform]="knob()"></span>
       </div>
-      <p class="hint">Drag to look · WASD or arrow keys to walk</p>
+      <p class="hint">
+        {{ coarse ? 'Drag to look · use the pad to walk' : 'Drag to look · WASD or arrow keys to walk' }}
+      </p>
     }
   `,
 })
@@ -164,6 +167,8 @@ export class DesignView3d {
   private readonly stage = viewChild.required<ElementRef<HTMLDivElement>>('stage');
   private readonly view = signal<PlannerView | null>(null);
   private padCentre: { x: number; y: number; radius: number } | null = null;
+  /** A touch screen: the walk hint mentions the pad rather than keys, and rendering is lighter. */
+  protected readonly coarse = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 
   protected readonly label = () =>
     this.mode() === 'walk'
@@ -182,10 +187,9 @@ export class DesignView3d {
       try {
         const { PlannerView } = await import('@spacecraft/planner/three');
         if (destroyed) return;
-        const lowPower = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
         this.view.set(
           new PlannerView(this.stage().nativeElement, {
-            lowPower,
+            lowPower: this.coarse,
             events: {
               select: (id) => this.selected.emit(id),
               drag: (id, centre, phase) => this.dragged.emit({ id, centre, phase }),

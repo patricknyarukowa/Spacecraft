@@ -196,8 +196,10 @@ interface ItemView {
           <text
             class="dim"
             text-anchor="middle"
+            dominant-baseline="central"
             [attr.x]="w.label.x"
             [attr.y]="w.label.y"
+            [attr.transform]="w.label.rotate"
             [attr.font-size]="fontSize()"
           >
             {{ w.length }}
@@ -367,7 +369,13 @@ export class DesignPlanView {
       // Walls extrude outward from the interior line: shift the stroke out by half its thickness.
       const dx = (w.outward.x * t) / 2;
       const dy = (-w.outward.y * t) / 2;
-      const labelOffset = t + this.fontSize() * 1.4;
+      // Labels run along their wall (turned to read left to right or bottom to top), just outside it.
+      const labelOffset = t + this.fontSize() * 0.9;
+      let angle = (Math.atan2(-(w.b.y - w.a.y), w.b.x - w.a.x) * 180) / Math.PI;
+      if (angle >= 90) angle -= 180;
+      if (angle < -90) angle += 180;
+      const lx = (w.a.x + w.b.x) / 2 + w.outward.x * labelOffset;
+      const ly = -((w.a.y + w.b.y) / 2 + w.outward.y * labelOffset);
       return {
         id: w.id,
         a: w.a,
@@ -375,10 +383,7 @@ export class DesignPlanView {
         thickness: t,
         offset: `translate(${dx},${dy})`,
         length: formatLength(w.length, this.units()),
-        label: {
-          x: (w.a.x + w.b.x) / 2 + w.outward.x * labelOffset,
-          y: -((w.a.y + w.b.y) / 2 + w.outward.y * labelOffset) + this.fontSize() / 3,
-        },
+        label: { x: lx, y: ly, rotate: `rotate(${Math.round(angle * 10) / 10} ${lx} ${ly})` },
       };
     });
   });

@@ -119,6 +119,8 @@
   &--narrow,
   &--narrow.workspace--selected {
     position: relative;
+    // Overlays inside the 3D view (walk pad, hints) sit above the collapsed tools sheet.
+    --sc-planner-overlay-bottom: 5rem;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'canvas';
   }
@@ -237,6 +239,11 @@
     border-radius: var(--sc-radius-lg) var(--sc-radius-lg) 0 0;
     box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12);
     animation: sc-sheet-in 200ms ease-out;
+  }
+
+  // Furniture usually stands mid-room: a lower item sheet keeps the selected piece in view.
+  .inspector {
+    max-height: 45%;
   }
 
   .tools:not(.tools--open) {
