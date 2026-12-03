@@ -1,0 +1,692 @@
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { buildGeometry, emptyScene, findItem } from '@spacecraft/planner/engine';
+import { ProjectsApi } from '@spacecraft/projects/state';
+import { ApiError } from '@spacecraft/shared/data-access';
+import type {
+  CatalogueItemResponse,
+  DesignResponse,
+  RoomGeometry,
+  RoomResponse,
+  SceneDocument,
+  SceneItem,
+} from '@spacecraft/shared/models';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CataloguePanel } from './catalogue-panel';
+import { DesignPlanView } from './design-plan-view';
+import { DesignPlanner } from './design-planner';
+import { AUTOSAVE_DELAY_MS, DesignPlannerStore } from './design-planner.store';
+import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
+import { FinishesPanel } from './finishes-panel';
+import { ItemInspector } from './item-inspector';
+import { unsavedDesignGuard } from './unsaved-design.guard';
+
+// jsdom has no WebGL: the 3D view must fall back without taking the page down.
+vi.mock('@spacecraft/planner/three', () => ({
+  PlannerView: class {
+    constructor() {
+      throw new Error('WebGL is not available');
+    }
+  },
+}));
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const geometry = (): RoomGeometry => buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 });
+
+function catalogueItem(
+  id: string,
+  name: string,
+  overrides: Partial<CatalogueItemResponse> = {},
+): CatalogueItemResponse {
+  return {
+    id,
+    name,
+    category: 'living',
+    widthMm: 2000,
+    depthMm: 900,
+    heightMm: 800,
+    elevationMm: 0,
+    minScale: 0.5,
+    maxScale: 1.5,
+    variants: [
+      { name: 'Sage', colourHex: '#8A9E8B' },
+      { name: 'Navy', colourHex: '#33415C' },
+    ],
+    licence: 'CC0-1.0',
+    attribution: null,
+    sourceUrl: null,
+    modelUrl: `/media/catalogue/${id}.glb`,
+    modelBytes: 1000,
+    thumbnailUrl: `/media/catalogue/${id}.webp`,
+    isActive: true,
+    createdAt: '2026-12-03T10:00:00Z',
+    updatedAt: '2026-12-03T10:00:00Z',
+    ...overrides,
+  };
+}
+
+const SOFA = catalogueItem('c-sofa', 'Sofa');
+const RUG = catalogueItem('c-rug', 'Round rug', {
+  category: 'decor',
+  widthMm: 1600,
+  depthMm: 1600,
+  heightMm: 10,
+  variants: [],
+});
+const LAMP = catalogueItem('c-lamp', 'Floor lamp', {
+  category: 'decor',
+  widthMm: 400,
+  depthMm: 400,
+  heightMm: 1600,
+  variants: [],
+});
+const RETIRED = catalogueItem('c-old', 'Old armchair', {
+  widthMm: 800,
+  depthMm: 800,
+  isActive: false,
+  variants: [],
+});
+
+function placed(
+  id: string,
+  catalogue: CatalogueItemResponse,
+  x: number,
+  y: number,
+  extra: Partial<SceneItem> = {},
+): SceneItem {
+  return {
+    id,
+    catalogueItemId: catalogue.id,
+    variant: catalogue.variants[0]?.name ?? null,
+    position: { x, y, elevationMm: 0 },
+    rotationDeg: 0,
+    dimensionsMm: { w: catalogue.widthMm, d: catalogue.depthMm, h: catalogue.heightMm },
+    locked: false,
+    ...extra,
+  };
+}
+
+function design(
+  scene: SceneDocument = emptyScene(),
+  version = 'v1',
+  catalogue: CatalogueItemResponse[] = [],
+): DesignResponse {
+  return {
+    id: 'd1',
+    roomId: 'r1',
+    projectId: 'p1',
+    name: 'Current state',
+    isCurrentState: true,
+    scene,
+    catalogue,
+    createdAt: '2026-12-03T10:00:00Z',
+    updatedAt: '2026-12-03T10:00:00Z',
+    version,
+  };
+}
+
+function room(): RoomResponse {
+  const g = geometry();
+  return {
+    id: 'r1',
+    projectId: 'p1',
+    name: 'Lounge',
+    floorLevel: 0,
+    sortOrder: 0,
+    ceilingHeightMm: g.ceilingHeightMm,
+    geometry: g,
+    templateId: null,
+    photoCount: 0,
+    currentDesignId: 'd1',
+    coverThumbnailUrl: null,
+    createdAt: '2026-12-03T10:00:00Z',
+    updatedAt: '2026-12-03T10:00:00Z',
+    version: 'r-v1',
+  };
+}
+
+let versions = 1;
+let initial: DesignResponse;
+
+function apiMock() {
+  return {
+    getDesign: vi.fn(async () => initial),
+    getRoom: vi.fn(async () => room()),
+    getProject: vi.fn(async () => ({ name: 'Flat', recentColours: ['#FFFFFF'] })),
+    listWholeCatalogue: vi.fn(async () => [SOFA, RUG, LAMP]),
+    listWallTextures: vi.fn(async () => []),
+    saveScene: vi.fn(async (_id: string, scene: SceneDocument) => design(scene, `v${++versions}`, [])),
+    saveRecentColours: vi.fn(async (_id: string, colours: readonly string[]) => [...colours]),
+    mediaUrl: vi.fn((path: string | null) => path),
+  };
+}
+
+let api: ReturnType<typeof apiMock>;
+
+beforeEach(() => {
+  versions = 1;
+  initial = design();
+  api = apiMock();
+  TestBed.configureTestingModule({
+    providers: [
+      provideZonelessChangeDetection(),
+      DesignPlannerStore,
+      { provide: ProjectsApi, useValue: api },
+    ],
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function loadedStore(): Promise<InstanceType<typeof DesignPlannerStore>> {
+  const store = TestBed.inject(DesignPlannerStore);
+  await store.load('d1');
+  await settle();
+  return store;
+}
+
+describe('DesignPlannerStore', () => {
+  it('loads the design, room, catalogue and recent colours, with retired placed items still drawable', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', RETIRED, 1000, 1000)] }, 'v1', [RETIRED]);
+    const store = await loadedStore();
+
+    expect(store.room()?.name).toBe('Lounge');
+    expect(store.projectName()).toBe('Flat');
+    expect(store.recentColours()).toEqual(['#FFFFFF']);
+    expect(store.scene()?.items).toHaveLength(1);
+    expect(store.catalogueById().get('c-old')?.isActive).toBe(false);
+    expect(store.problems()).toEqual([]);
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('says when the design does not exist (or is not yours)', async () => {
+    api.getDesign.mockRejectedValueOnce(new ApiError(404, 'design_not_found', 'Not found', null, {}));
+    const store = await loadedStore();
+    expect(store.notFound()).toBe(true);
+    expect(store.scene()).toBeNull();
+  });
+
+  it('adds an item against a wall, selects it and saves it automatically with the loaded version', async () => {
+    const store = await loadedStore();
+    vi.useFakeTimers();
+
+    const id = store.add('c-sofa', { x: 2000, y: 2500 });
+    const item = findItem(store.scene() as SceneDocument, id as string);
+    // Back face within 150 mm of the top wall (y = 3000): snapped flat against it.
+    expect(item?.position).toEqual({ x: 2000, y: 2550, elevationMm: 0 });
+    expect(item?.variant).toBe('Sage');
+    expect(store.selectedId()).toBe(id);
+    expect(store.dirty()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS - 100);
+    expect(api.saveScene).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(api.saveScene).toHaveBeenCalledTimes(1);
+    expect(api.saveScene.mock.calls[0][2]).toBe('v1');
+    expect(store.dirty()).toBe(false);
+    expect(store.design()?.version).toBe('v2');
+  });
+
+  it('merges a drag into one undo step and saves only after it ends', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', LAMP, 1000, 1000)] });
+    const store = await loadedStore();
+    vi.useFakeTimers();
+
+    store.dragTo('i1', { x: 1200, y: 1000 }, 'move');
+    store.dragTo('i1', { x: 1400, y: 1100 }, 'move');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 2);
+    expect(api.saveScene).not.toHaveBeenCalled();
+
+    store.dragTo('i1', { x: 1500, y: 1200 }, 'end');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(api.saveScene).toHaveBeenCalledTimes(1);
+
+    store.undo();
+    expect(findItem(store.scene() as SceneDocument, 'i1')?.position).toMatchObject({ x: 1000, y: 1000 });
+    store.redo();
+    expect(findItem(store.scene() as SceneDocument, 'i1')?.position).toMatchObject({ x: 1500, y: 1200 });
+  });
+
+  it('turns with the handle in 15 degree steps, or freely', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', LAMP, 1000, 1000)] });
+    const store = await loadedStore();
+    store.rotateTo('i1', 37, 'move');
+    expect(findItem(store.scene() as SceneDocument, 'i1')?.rotationDeg).toBe(30);
+    store.rotateTo('i1', 37, 'end', true);
+    expect(findItem(store.scene() as SceneDocument, 'i1')?.rotationDeg).toBe(37);
+    store.undo();
+    expect(findItem(store.scene() as SceneDocument, 'i1')?.rotationDeg).toBe(0);
+  });
+
+  it('keeps locked items in place and undoes a delete', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', LAMP, 1000, 1000, { locked: true })] });
+    const store = await loadedStore();
+    store.select('i1');
+
+    store.dragTo('i1', { x: 2000, y: 2000 }, 'end');
+    store.remove('i1');
+    store.nudge('i1', 100, 0);
+    expect(store.scene()?.items[0].position).toMatchObject({ x: 1000, y: 1000 });
+    expect(store.dirty()).toBe(false);
+
+    store.toggleLock('i1');
+    store.remove('i1');
+    expect(store.scene()?.items).toHaveLength(0);
+    expect(store.selectedId()).toBeNull();
+    store.undo();
+    expect(store.scene()?.items).toHaveLength(1);
+  });
+
+  it('puts pressed items on free floor instead of stacking them in the middle', async () => {
+    const store = await loadedStore();
+    store.add('c-sofa');
+    store.add('c-sofa');
+    store.add('c-lamp');
+    expect(store.scene()?.items).toHaveLength(3);
+    expect(store.warnings()).toEqual([]);
+  });
+
+  it('clears the selection when undo removes the selected item', async () => {
+    const store = await loadedStore();
+    store.add('c-lamp');
+    expect(store.selectedItem()).not.toBeNull();
+    store.undo();
+    expect(store.selectedId()).toBeNull();
+  });
+
+  it('warns about overlaps but not about a rug under furniture', async () => {
+    initial = design({
+      ...emptyScene(),
+      items: [placed('rug', RUG, 2000, 1500), placed('a', SOFA, 2000, 1500), placed('b', LAMP, 2500, 1500)],
+    });
+    const store = await loadedStore();
+    expect([...store.warnedIds()].sort()).toEqual(['a', 'b']);
+  });
+
+  it('remembers paint colours for the project and saves them after a pause', async () => {
+    const store = await loadedStore();
+    vi.useFakeTimers();
+    store.paintWall(null, { kind: 'paint', colour: '#7a8f7b', sheen: 'satin' });
+    store.paintWall('w1', { kind: 'paint', colour: '#c46f4e', sheen: 'matte' });
+
+    expect(store.scene()?.finishes.wallDefault).toEqual({ kind: 'paint', colour: '#7A8F7B', sheen: 'satin' });
+    expect(store.recentColours()).toEqual(['#C46F4E', '#7A8F7B', '#FFFFFF']);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(api.saveRecentColours).toHaveBeenCalledTimes(1);
+    expect(api.saveRecentColours).toHaveBeenCalledWith('p1', ['#C46F4E', '#7A8F7B', '#FFFFFF']);
+  });
+
+  it('stops on a conflict until the user picks a version', async () => {
+    const store = await loadedStore();
+    api.saveScene.mockRejectedValueOnce(new ApiError(412, 'precondition_failed', 'Stale', null, {}));
+    store.add('c-lamp');
+    expect(await store.save()).toBe(false);
+    expect(store.conflict()).toBe(true);
+
+    vi.useFakeTimers();
+    store.setLighting('evening');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 2);
+    expect(api.saveScene).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+
+    // Keep mine: saves over the newer version.
+    api.getDesign.mockResolvedValueOnce(design(emptyScene(), 'v9'));
+    expect(await store.overwrite()).toBe(true);
+    expect(api.saveScene.mock.calls[1][2]).toBe('v9');
+    expect(store.conflict()).toBe(false);
+    expect(store.scene()?.lighting.mode).toBe('evening');
+  });
+
+  it('loads the other version when the user discards theirs', async () => {
+    const store = await loadedStore();
+    api.saveScene.mockRejectedValueOnce(new ApiError(412, 'precondition_failed', 'Stale', null, {}));
+    store.add('c-lamp');
+    await store.save();
+    initial = design({ ...emptyScene(), lighting: { mode: 'evening' } }, 'v5');
+    await store.discardAndReload();
+    expect(store.conflict()).toBe(false);
+    expect(store.scene()?.items).toHaveLength(0);
+    expect(store.scene()?.lighting.mode).toBe('evening');
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('keeps edits made while a save is in flight and saves them next', async () => {
+    const store = await loadedStore();
+    let release!: () => void;
+    api.saveScene.mockImplementationOnce(
+      (_id: string, scene: SceneDocument) =>
+        new Promise((resolve) => (release = () => resolve(design(scene, 'v2')))),
+    );
+    store.add('c-lamp');
+    const first = store.save();
+    store.setLighting('evening');
+    release();
+    expect(await first).toBe(true);
+    expect(store.dirty()).toBe(true);
+    expect(await store.flush()).toBe(true);
+    expect(api.saveScene).toHaveBeenCalledTimes(2);
+    expect(api.saveScene.mock.calls[1][2]).toBe('v2');
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('does not save a scene the server would refuse, and says why', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', SOFA, 1000, 1000)] });
+    api.listWholeCatalogue.mockResolvedValueOnce([]);
+    const store = await loadedStore();
+    store.setLighting('evening');
+    expect(store.problems().length).toBeGreaterThan(0);
+    expect(await store.save()).toBe(false);
+    expect(await store.flush()).toBe(false);
+    expect(api.saveScene).not.toHaveBeenCalled();
+  });
+
+  it('shows the server message when a save fails for another reason', async () => {
+    const store = await loadedStore();
+    api.saveScene.mockRejectedValueOnce(
+      new ApiError(400, 'validation_failed', 'Invalid', null, { items: ['Too many items.'] }),
+    );
+    store.add('c-lamp');
+    expect(await store.save()).toBe(false);
+    expect(store.error()).toBe('Too many items.');
+    expect(store.dirty()).toBe(true);
+  });
+
+  it('resizes within the catalogue limits and changes the variant', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', SOFA, 2000, 1500)] });
+    const store = await loadedStore();
+    store.resize('i1', { w: 9000 });
+    expect(store.scene()?.items[0].dimensionsMm.w).toBe(3000);
+    store.resetSize('i1');
+    expect(store.scene()?.items[0].dimensionsMm.w).toBe(2000);
+    store.setVariant('i1', 'Navy');
+    expect(store.scene()?.items[0].variant).toBe('Navy');
+  });
+});
+
+describe('unsavedDesignGuard', () => {
+  it('saves before leaving and only asks when that fails', async () => {
+    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
+    const run = (ok: boolean) =>
+      TestBed.runInInjectionContext(() =>
+        unsavedDesignGuard({ flush: async () => ok }, null as never, null as never, null as never),
+      );
+    expect(await run(true)).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(await run(false)).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
+  });
+});
+
+describe('CataloguePanel', () => {
+  let fixture: ComponentFixture<CataloguePanel>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const names = () =>
+    [...el().querySelectorAll('.name')].map((n) => n.textContent?.trim().replace(/^Add /, ''));
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(CataloguePanel);
+    fixture.componentRef.setInput('items', [SOFA, LAMP, RUG, RETIRED]);
+    await fixture.whenStable();
+  });
+
+  it('lists active items and filters by search, category and size', async () => {
+    expect(names()).toEqual(['Floor lamp', 'Round rug', 'Sofa']);
+
+    const search = el().querySelector<HTMLInputElement>('input[type=search]') as HTMLInputElement;
+    search.value = 'LAMP';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(names()).toEqual(['Floor lamp']);
+
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    const living = [...el().querySelectorAll<HTMLButtonElement>('.chip')].find(
+      (b) => b.textContent?.trim() === 'Living',
+    );
+    living?.click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Sofa']);
+
+    (el().querySelector('.chip') as HTMLButtonElement).click();
+    const size = el().querySelector('select') as HTMLSelectElement;
+    size.value = 'small';
+    size.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(names()).toEqual(['Floor lamp']);
+  });
+
+  it('adds on press and offers the item id on drag', async () => {
+    const added: string[] = [];
+    fixture.componentInstance.added.subscribe((id) => added.push(id));
+    const card = el().querySelector<HTMLButtonElement>('.card') as HTMLButtonElement;
+    expect(card.textContent).toContain('Add Floor lamp');
+    card.click();
+    expect(added).toEqual(['c-lamp']);
+
+    const data = new Map<string, string>();
+    const event = new Event('dragstart') as Event & { dataTransfer: unknown };
+    event.dataTransfer = { setData: (t: string, v: string) => data.set(t, v), effectAllowed: '' };
+    card.dispatchEvent(event);
+    expect(data.get(CATALOGUE_DRAG_TYPE)).toBe('c-lamp');
+  });
+});
+
+describe('FinishesPanel', () => {
+  let fixture: ComponentFixture<FinishesPanel>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  let painted: { wallId: string | null; colour: string; sheen: string; kind: string }[];
+
+  beforeEach(async () => {
+    painted = [];
+    fixture = TestBed.createComponent(FinishesPanel);
+    fixture.componentRef.setInput('tab', 'paint');
+    fixture.componentRef.setInput('scene', emptyScene());
+    fixture.componentRef.setInput('walls', [
+      { id: 'w1', label: 'Wall 1' },
+      { id: 'w2', label: 'Wall 2' },
+    ]);
+    fixture.componentRef.setInput('recent', ['#123456']);
+    fixture.componentInstance.painted.subscribe((p) => painted.push({ wallId: p.wallId, ...p.finish }));
+    await fixture.whenStable();
+  });
+
+  it('paints all walls or one wall from palettes, recent colours and typed hex codes', async () => {
+    (el().querySelector('[aria-label="#123456"]') as HTMLButtonElement).click();
+    expect(painted.at(-1)).toEqual({ wallId: null, kind: 'paint', colour: '#123456', sheen: 'matte' });
+
+    const target = el().querySelector('select') as HTMLSelectElement;
+    target.value = 'w2';
+    target.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    (el().querySelector('[aria-label="#C46F4E"]') as HTMLButtonElement).click();
+    expect(painted.at(-1)).toMatchObject({ wallId: 'w2', colour: '#C46F4E' });
+
+    const hex = el().querySelector<HTMLInputElement>('.hex') as HTMLInputElement;
+    hex.value = 'zzz';
+    hex.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    expect(el().querySelector('[role=alert]')?.textContent).toContain('six hex digits');
+    hex.value = 'a1b2c3';
+    hex.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    expect(painted.at(-1)).toMatchObject({ wallId: 'w2', colour: '#A1B2C3' });
+    expect(el().querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('changes the sheen and only offers the photo when a wall has one', async () => {
+    expect(el().querySelector('input[type=checkbox]')).toBeNull();
+    fixture.componentRef.setInput('photoWalls', new Set(['w1']));
+    await fixture.whenStable();
+    expect(el().querySelector('input[type=checkbox]')).not.toBeNull();
+
+    const gloss = [...el().querySelectorAll<HTMLButtonElement>('[role=radio]')].find(
+      (b) => b.textContent?.trim() === 'Gloss',
+    );
+    gloss?.click();
+    expect(painted.at(-1)).toMatchObject({ wallId: null, sheen: 'gloss' });
+  });
+
+  it('picks a floor and its direction', async () => {
+    const floors: { materialId: string; rotationDeg?: number }[] = [];
+    fixture.componentInstance.floorChanged.subscribe((f) => floors.push(f));
+    fixture.componentRef.setInput('tab', 'floor');
+    await fixture.whenStable();
+    const materials = [...el().querySelectorAll<HTMLButtonElement>('.material')];
+    expect(materials.length).toBeGreaterThanOrEqual(8);
+    expect(materials[0].getAttribute('aria-pressed')).toBe('true');
+    materials.find((m) => m.textContent?.includes('concrete'))?.click();
+    expect(floors.at(-1)).toEqual({ materialId: 'concrete' });
+    [...el().querySelectorAll<HTMLButtonElement>('[role=radio]')][1].click();
+    expect(floors.at(-1)).toEqual({ materialId: 'oak', rotationDeg: 90 });
+  });
+});
+
+describe('ItemInspector', () => {
+  it('shows the item, disables changes while locked and still allows unlocking', async () => {
+    const fixture = TestBed.createComponent(ItemInspector);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('item', placed('i1', SOFA, 1000, 1000, { locked: true }));
+    fixture.componentRef.setInput('catalogue', SOFA);
+    fixture.componentRef.setInput('warning', 'It overlaps the floor lamp.');
+    await fixture.whenStable();
+
+    const button = (text: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes(text));
+    expect(el.querySelector('h2')?.textContent).toContain('Sofa');
+    expect(el.querySelector('[role=status]')?.textContent).toContain('overlaps');
+    expect(button('Delete')?.disabled).toBe(true);
+    expect(button('Sage')?.disabled).toBe(true);
+    expect(button('Unlock')?.disabled).toBe(false);
+
+    fixture.componentRef.setInput('item', placed('i1', SOFA, 1000, 1000));
+    await fixture.whenStable();
+    const variants: string[] = [];
+    fixture.componentInstance.variant.subscribe((v) => variants.push(v));
+    button('Navy')?.click();
+    expect(variants).toEqual(['Navy']);
+    expect(button('Delete')?.disabled).toBe(false);
+  });
+});
+
+describe('DesignPlanView', () => {
+  it('draws walls with lengths, items as buttons and the selected item with its clearances', async () => {
+    const fixture = TestBed.createComponent(DesignPlanView);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('geometry', geometry());
+    fixture.componentRef.setInput('scene', {
+      ...emptyScene(),
+      items: [placed('a', SOFA, 2000, 1000), placed('rug', RUG, 2000, 1500)],
+    });
+    fixture.componentRef.setInput('catalogue', new Map([SOFA, RUG].map((c) => [c.id, c])));
+    fixture.componentRef.setInput('warnedIds', new Set(['a']));
+    await fixture.whenStable();
+
+    expect([...el.querySelectorAll('.dim')].map((d) => d.textContent?.trim())).toEqual(
+      expect.arrayContaining(['4.00 m', '3.00 m']),
+    );
+    const items = [...el.querySelectorAll<SVGGElement>('g.item')];
+    // Rugs draw first, under the furniture.
+    expect(items.map((i) => i.getAttribute('aria-label'))).toEqual(['Round rug', 'Sofa, needs attention']);
+    expect(el.querySelector('.clearance')).toBeNull();
+
+    const selected: (string | null)[] = [];
+    fixture.componentInstance.selected.subscribe((id) => selected.push(id));
+    items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(selected).toEqual(['a']);
+
+    fixture.componentRef.setInput('selectedId', 'a');
+    await fixture.whenStable();
+    expect(el.querySelectorAll('.clearance').length).toBe(4);
+    expect(el.querySelector('.handle')).not.toBeNull();
+  });
+});
+
+@Component({
+  imports: [DesignPlanner],
+  providers: [DesignPlannerStore],
+  template: `<sc-design-planner [designId]="id()" />`,
+})
+class PlannerHost {
+  readonly id = signal('d1');
+}
+
+describe('DesignPlanner', () => {
+  let fixture: ComponentFixture<PlannerHost>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const store = () => fixture.debugElement.children[0].injector.get(DesignPlannerStore);
+  const key = (k: string, init: KeyboardEventInit = {}) =>
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...init }));
+
+  beforeEach(async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', LAMP, 1000, 1000)] });
+    fixture = TestBed.createComponent(PlannerHost);
+    await fixture.whenStable();
+    await settle();
+    await fixture.whenStable();
+  });
+
+  it('shows the toolbar, catalogue and a fallback when 3D is unavailable', async () => {
+    expect(el().querySelector('[role=toolbar]')).not.toBeNull();
+    expect(el().querySelectorAll('.card').length).toBe(3);
+    await settle();
+    await fixture.whenStable();
+    expect(el().textContent).toContain("can't show the 3D view");
+  });
+
+  it('adds from the catalogue and edits the selection with the keyboard', async () => {
+    (el().querySelector('.card') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(store().scene()?.items).toHaveLength(2);
+    expect(el().querySelector('sc-item-inspector h2')?.textContent).toContain('Floor lamp');
+
+    key('q');
+    expect(store().selectedItem()?.rotationDeg).toBe(15);
+    key('ArrowRight', { shiftKey: true });
+    const x = store().selectedItem()?.position.x ?? 0;
+    key('Delete');
+    await fixture.whenStable();
+    expect(store().scene()?.items).toHaveLength(1);
+    expect(x).toBeGreaterThan(0);
+
+    key('z', { ctrlKey: true });
+    await fixture.whenStable();
+    expect(store().scene()?.items).toHaveLength(2);
+    key('Escape');
+    await fixture.whenStable();
+    expect(el().querySelector('sc-item-inspector')).toBeNull();
+  });
+
+  it('switches to the plan view and toggles evening light', async () => {
+    const radio = (label: string) =>
+      [...el().querySelectorAll<HTMLButtonElement>('[role=radio]')].find((b) =>
+        b.textContent?.includes(label),
+      );
+    radio('Plan')?.click();
+    await fixture.whenStable();
+    expect(el().querySelector('sc-design-plan-view')).not.toBeNull();
+    expect(el().querySelector('sc-design-view-3d')).toBeNull();
+
+    const light = [...el().querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      b.textContent?.includes('Day'),
+    );
+    light?.click();
+    await fixture.whenStable();
+    expect(store().scene()?.lighting.mode).toBe('evening');
+    expect(el().querySelector('[data-testid=save-state]')?.textContent).toContain('Unsaved');
+  });
+
+  it('opens the paint tab and paints every wall', async () => {
+    const paintTab = [...el().querySelectorAll<HTMLButtonElement>('[role=tab]')].find((b) =>
+      b.textContent?.includes('Paint'),
+    );
+    paintTab?.click();
+    await fixture.whenStable();
+    (el().querySelector('[aria-label="#8A9E8B"]') as HTMLButtonElement).click();
+    expect(store().scene()?.finishes.wallDefault).toMatchObject({ kind: 'paint', colour: '#8A9E8B' });
+  });
+});

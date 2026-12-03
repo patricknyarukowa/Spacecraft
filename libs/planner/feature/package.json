@@ -1,0 +1,5 @@
+{
+  "name": "@spacecraft/planner-feature",
+  "private": true,
+  "sideEffects": false
+}

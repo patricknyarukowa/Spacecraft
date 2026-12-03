@@ -29,6 +29,7 @@
       "@spacecraft/planner/engine": ["./libs/planner/engine/src/index.ts"],
       "@spacecraft/planner/three": ["./libs/planner/three/src/index.ts"],
       "@spacecraft/planner/floorplan": ["./libs/planner/floorplan/src/index.ts"],
+      "@spacecraft/planner/feature": ["./libs/planner/feature/src/index.ts"],
       "@spacecraft/projects/state": ["./libs/projects/state/src/index.ts"]
     }
   },

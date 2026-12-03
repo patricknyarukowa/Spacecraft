@@ -1,0 +1,291 @@
+// Plain media queries: the library's tests don't get the app's Sass include paths. 1100px: three columns fit.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.loading {
+  padding-block: var(--sc-space-8);
+  text-align: center;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-color-surface);
+
+  &__group {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-1);
+  }
+
+  &__select {
+    min-height: 2.75rem;
+    padding: 0 var(--sc-space-2);
+    border: var(--sc-border-width) solid var(--sc-color-border);
+    border-radius: var(--sc-radius-md);
+    background: var(--sc-color-surface);
+    color: var(--sc-color-text);
+    font: inherit;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--sc-focus-ring);
+    }
+  }
+
+  &__save {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-2);
+    margin-inline-start: auto;
+  }
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.select-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+  min-height: 2.75rem;
+  padding: 0 var(--sc-space-3);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-text);
+  font: inherit;
+  cursor: pointer;
+
+  & + & {
+    border-inline-start: none;
+  }
+
+  &:first-child {
+    border-radius: var(--sc-radius-md) 0 0 var(--sc-radius-md);
+  }
+
+  &:last-child {
+    border-radius: 0 var(--sc-radius-md) var(--sc-radius-md) 0;
+  }
+
+  &[aria-checked='true'] {
+    background: var(--sc-color-text);
+    color: var(--sc-color-text-inverse);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--sc-focus-ring);
+  }
+}
+
+.save-state {
+  font-size: var(--sc-text-sm, 0.875rem);
+}
+
+.alert-actions {
+  display: inline-flex;
+  gap: var(--sc-space-2);
+  margin-inline-start: var(--sc-space-2);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 20rem minmax(0, 1fr);
+  grid-template-areas: 'tools canvas';
+  gap: var(--sc-space-3);
+
+  &--selected {
+    grid-template-columns: 20rem minmax(0, 1fr) 18rem;
+    grid-template-areas: 'tools canvas inspector';
+  }
+
+  // Phones and small tablets: the canvas takes the width; tools and properties are sheets over its bottom edge.
+  &--narrow,
+  &--narrow.workspace--selected {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'canvas';
+  }
+}
+
+.canvas {
+  grid-area: canvas;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
+.stage {
+  height: calc(100dvh - 15rem);
+  min-height: 480px;
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-lg);
+  overflow: hidden;
+
+  .workspace--narrow & {
+    height: calc(100dvh - 12rem);
+    min-height: 420px;
+  }
+}
+
+.badge {
+  margin: 0;
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-color-warning-soft);
+  font-size: var(--sc-text-sm, 0.875rem);
+}
+
+.problems {
+  padding: var(--sc-space-3);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-color-danger-soft, var(--sc-color-warning-soft));
+  font-size: var(--sc-text-sm, 0.875rem);
+
+  &__title {
+    margin: 0 0 var(--sc-space-1);
+    font-weight: 600;
+  }
+
+  ul {
+    margin: 0;
+    padding-inline-start: var(--sc-space-5);
+  }
+}
+
+.tools,
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-height: 0;
+  max-height: calc(100dvh - 15rem);
+  padding: var(--sc-space-4);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-color-surface);
+  overflow-y: auto;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.tools {
+  grid-area: tools;
+  // The tabs stay in view; only the panel below them scrolls.
+  overflow: hidden;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-2);
+  }
+
+  &__panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    // Room for focus rings inside the scroll area.
+    padding: 2px;
+    margin: -2px;
+  }
+}
+
+.inspector {
+  grid-area: inspector;
+  position: relative;
+
+  &__close {
+    position: absolute;
+    inset-block-start: var(--sc-space-2);
+    inset-inline-end: var(--sc-space-2);
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+}
+
+.workspace--narrow {
+  .tools,
+  .inspector {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 2;
+    max-height: 60%;
+    padding: var(--sc-space-3);
+    border-radius: var(--sc-radius-lg) var(--sc-radius-lg) 0 0;
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12);
+    animation: sc-sheet-in 200ms ease-out;
+  }
+
+  .tools:not(.tools--open) {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@keyframes sc-sheet-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace--narrow .tools,
+  .workspace--narrow .inspector {
+    animation: none;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: var(--sc-space-1);
+  overflow-x: auto;
+  border-bottom: var(--sc-border-width) solid var(--sc-color-border);
+}
+
+.tab {
+  min-height: 2.75rem;
+  padding: 0 var(--sc-space-2);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--sc-color-text-muted);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &[aria-selected='true'] {
+    border-bottom-color: var(--sc-color-text);
+    color: var(--sc-color-text);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--sc-focus-ring);
+  }
+}

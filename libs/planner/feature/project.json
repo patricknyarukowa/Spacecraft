@@ -1,0 +1,9 @@
+{
+  "name": "planner-feature",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/planner/feature/src",
+  "prefix": "sc",
+  "projectType": "library",
+  "tags": ["type:feature", "scope:shared"],
+  "targets": {}
+}
