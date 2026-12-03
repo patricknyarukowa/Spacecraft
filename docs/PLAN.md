@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 6 (Planner), complete; awaiting approval.** Written 2026-11-30, updated 2026-12-03. Plan approved 2026-12-01.
+> Status: **Phase 7 (Designs & export), in progress.** Written 2026-11-30, updated 2026-12-03. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -321,6 +321,7 @@ erDiagram
   ROOM_TEMPLATE |o--o{ ROOM : "created from"
   REFRESH_TOKEN |o--o| REFRESH_TOKEN : "replaced by"
   DESIGN |o--o{ DESIGN : "duplicated from"
+  DESIGN ||--o| DESIGN_THUMBNAIL : "rendered as"
 
   USER {
     uuid Id PK
@@ -417,11 +418,18 @@ erDiagram
     bool IsCurrentState "unique per room (filtered index)"
     string SceneJson "SceneDocument v1"
     int SceneSchemaVersion
-    string ThumbnailKey "nullable"
-    uuid DuplicatedFromId FK "nullable"
+    uuid DuplicatedFromId "nullable, no FK (ADR-096)"
     datetimeoffset CreatedAt
     datetimeoffset UpdatedAt
     rowversion RowVersion
+  }
+  DESIGN_THUMBNAIL {
+    uuid DesignId PK, FK
+    uuid OwnerId "denormalised"
+    string StorageKey "hash-named, in the design's prefix"
+    int Width
+    int Height
+    datetimeoffset RenderedAt
   }
   CATALOGUE_ITEM {
     uuid Id PK
@@ -614,12 +622,12 @@ Conventions:
 | `GET /rooms/{roomId}/wall-textures` · `DELETE /wall-textures/{id}` | Owner | |
 | `GET /media/{**key}?v=&exp=&sig=` | Signed (Anon) | Local storage only. |
 | **Designs** | | |
-| `GET /rooms/{roomId}/designs` · `POST …` | Owner | GET (Phase 6) lists summaries. POST (Phase 7) `{name, from: "blank"\|"current"\|designId}` |
+| `GET /rooms/{roomId}/designs` · `POST …` | Owner | GET lists summaries (item count, render URL, where a copy came from). POST `{name}` creates a blank proposal; at most 20 designs per room, 409 `design_limit_reached` (ADR-096). |
 | `GET /designs/{id}` | Owner | The scene, an `ETag`, and the catalogue entries the scene places, retired ones included (ADR-089). |
-| `PATCH / DELETE /designs/{id}` | Owner | The current-state design can't be deleted. |
+| `PATCH / DELETE /designs/{id}` | Owner | PATCH `{name}` renames, optional `If-Match` (412). The current-state design can't be deleted (409); deleting a proposal removes its renders. |
 | `PUT /designs/{id}/scene` | Owner | `If-Match` required (428/412); validated against `SceneDocument` v1 and the placed items' size limits (autosave target, ADR-092). |
-| `POST /designs/{id}/duplicate` | Owner | |
-| `PUT /designs/{id}/thumbnail` | Owner, RL | PNG/WebP render through the image pipeline. |
+| `POST /designs/{id}/duplicate` | Owner | `{name}`: a copy of the design's scene, same limit as POST (ADR-096). |
+| `PUT /designs/{id}/thumbnail` | Owner, RL | Multipart PNG/WebP render (≤ 4 MB) through the image pipeline, stored as 512 px WebP; doesn't change the design's version (ADR-095). |
 | **Catalogue (read)** | | |
 | `GET /catalogue/items` | User | `category`, `search`, `maxWidthMm`, `maxDepthMm`, paging |
 | `GET /catalogue/items/{id}` | User | |
@@ -966,7 +974,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Found while verifying: the web initial bundle was already 412 kB at the end of Phase 4 (over the 400 kB warning budget) because `@lucide/angular` was eagerly imported; now 338 kB with a CI check (ADR-085). The Android app lacked the shared primitive styles that the floorplan library uses (ADR-086).
   - [x] Tests: 509 server (Domain 96.9%, Application 96.9% coverage), 89 engine, 6 three, 17 floorplan, 21 projects-state, 18 admin-state, 52 data-access, 32 util, 20 UI, 56 web, 28 mobile, 59 Playwright E2E (two consecutive green runs). Android debug build; phone-sized check of the Android preview (plan, save, 3D, dialog).
   - [ ] Gaps: the Android preview check is a manual script, not CI. Wall textures are shown in the 3D view only (the plan stays schematic).
-- [x] **Phase 6: Planner.** (awaiting approval) Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
+- [x] **Phase 6: Planner.** (approved 2026-12-03) Asset pipeline and seeded catalogue (ASSETS.md), SceneDocument v1, command stack, placement, move/rotate/resize/duplicate/delete/lock, snapping and collision warnings, measurements, paint/floors/ceiling, recent colours, orbit + walkthrough + plan views, lighting toggle, touch gestures, autosave with ETags, performance budget checks.
   - [x] Catalogue: 71 CC0 Kenney models sized to real dimensions with colour variants, thumbnails and mounting heights, built by a checked script and seeded at startup through the upload pipeline (ADR-087). Eight CC0 floor materials as WebP (ADR-088).
   - [x] `SceneDocument` v1 in C# and TS with shared fixtures; designs keep retired items, and responses carry the catalogue entries they place (ADR-089). `PUT /designs/{id}/scene` with `If-Match`; recent colours per project (ADR-090).
   - [x] Engine: editing operations, snapshot history with merged gestures, wall and corner snapping, 15° turns, overlap and outside-the-walls warnings with height ranges and floor coverings, wall clearances, free-spot placement (ADR-093).

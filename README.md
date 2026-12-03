@@ -12,7 +12,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 | Security controls and tests | [docs/SECURITY.md](docs/SECURITY.md) |
 | Asset licences | [ASSETS.md](ASSETS.md) |
 
-**Status:** Phase 4 (Projects, rooms & photos) built and awaiting review. Accounts and sessions (Phase 2), the admin console (Phase 3), and now projects (single rooms or houses), rooms by floor, and room photos uploaded from the web (drag and drop) or the Android app (camera and gallery). Room modelling arrives in Phase 5.
+**Status:** Phase 7 (Designs & export) built and awaiting review. Accounts and sessions, the admin console, projects with rooms by floor and room photos, photo-assisted floor plans, and the 3D planner (furniture, paint, floors, lighting, autosave) are in place. Phase 7 adds proposals next to each room's current state, a side-by-side compare view, PNG export, and room cards that show each design's latest render. Phase 8 is hardening and release preparation.
 
 ---
 
@@ -133,12 +133,14 @@ The emulator reaches the host API at `http://10.0.2.2:5180`. Plain HTTP is allow
 
 Room photos come from the system camera or the Android Photo Picker (`@capacitor/camera`). Neither needs an app permission, and nothing is saved to the gallery. In the browser preview, a file picker is shown instead.
 
+Exported images open the Android share sheet (`@capacitor/filesystem` and `@capacitor/share`): the image is written to the app's cache and the user picks where it goes. No storage permission is needed. In the browser preview the image downloads instead.
+
 `npx nx serve mobile` previews the app in a browser at http://localhost:8100 against the dev API. Off-device the refresh token is kept in memory (never in web storage), so a reload signs you out. On a device it lives in the Android Keystore. Confirmation and reset links in emails open the web app.
 
 ## Repository layout
 
 ```
-apps/web              Angular web app (landing, auth, account, projects and photos, floor plans, planner, admin console)
+apps/web              Angular web app (landing, auth, account, projects and photos, floor plans, planner, designs and compare, admin console)
 apps/web-e2e          Playwright E2E (production-like, API-hosted build)
 apps/mobile           Ionic + Capacitor Android app (android/ is the native project)
 libs/shared/ui        Design tokens, base styles, Ionic theme map, UI primitives (dialog, pagination, tables)
@@ -146,11 +148,11 @@ libs/shared/models    Generated API types (do not edit by hand)
 libs/shared/util      Pure helpers (unit conversion); testing/ holds test-only helpers (dialog shim)
 libs/shared/data-access  API config, HTTP services, auth, the paged-list store feature
 libs/admin/state      Admin API client and SignalStores, temporary passwords
-libs/projects/state   Projects, rooms and photos client, SignalStores and the photo upload queue (web and Android)
+libs/projects/state   Projects, rooms, photos and designs client, SignalStores and the photo upload queue (web and Android)
 libs/planner/engine   Pure TS: RoomGeometry rules, editing, snapping, units, undo history
-libs/planner/three    Three.js room builder and scene host (import dynamically only)
+libs/planner/three    Three.js room builder, design stage, planner and compare views, image export (import dynamically only)
 libs/planner/floorplan  Floor-plan editor, photo reference panel, wall textures, 3D preview (web and Android)
-libs/planner/feature  The design planner: store, 3D and plan views, catalogue, paint, floors, inspector (web and Android)
+libs/planner/feature  The design planner (store, 3D and plan views, catalogue, paint, floors, inspector), compare and image export (web and Android)
 assets/catalogue      Seed furniture: GLBs, thumbnails and manifest, built by scripts/catalogue (committed)
 fixtures/             Shared validator cases read by both the C# and TS tests
 server/               .NET 10 solution: Api, Application, Domain, Infrastructure + tests

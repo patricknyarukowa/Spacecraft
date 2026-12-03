@@ -596,3 +596,49 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - Load timing uses `performance.mark`s (`sc:planner-design`, `sc:planner-models`) from navigation start. E2E asserts the design is on screen within 2 s for a 30-item room and guards model loading at 8 s. CI renders with software WebGL, which takes several seconds to draw the first frames, so the 3 s device target (CLAUDE.md section 5) is checked on a phone in the Phase 8 performance pass, using the same marks over remote debugging.
   - Planner E2E tests in one file run one at a time per browser project: several software-WebGL pages at once starved the browser until timers stalled.
 - **Consequences:** CI measures loading honestly; frame rate needs a device.
+
+### ADR-095: Design renders live in their own table
+- **Decision:**
+  - The planner renders the design (WebP, 960×600, camera framed on the room) and uploads it to `PUT /designs/{id}/thumbnail`. The server re-encodes it through the photo pipeline (ADR-010) to 512 px wide WebP and stores it under a key named after the image's SHA-256 inside the design's storage prefix. The replaced render goes to the storage-deletion outbox.
+  - The render is a `DesignThumbnail` row (one per design), not a column on `Design`, so storing one never changes the design's `RowVersion`: the planner uploads renders while it is open, and its next autosave must not look like a conflicting save.
+  - It shares the upload rate limit and has a 4 MB cap; SVG, truncated files and decompression bombs are refused like photos.
+  - Room and project covers prefer a design render and fall back to a photo.
+- **Consequences:** Renders are user content and follow every photo rule (re-encoding, signed URLs, deletion with the design, room, project or account, and the orphan sweep).
+
+### ADR-096: Creating and duplicating designs are separate endpoints
+- **Decision:**
+  - `POST /rooms/{roomId}/designs {name}` creates a blank proposal (the room as it is: default finishes, no furniture). `POST /designs/{id}/duplicate {name}` copies a design's scene. PLAN first proposed one POST with `from: "blank"|"current"|designId`; two endpoints keep each request's validation and authorisation simple, since duplicate authorises on the source design.
+  - `PATCH /designs/{id} {name}` renames, with optional `If-Match` (412 on a stale version). The current state can be renamed but not deleted (409).
+  - `DuplicatedFromId` records where a copy came from, without a foreign key, so deleting the source neither cascades nor fails. Responses show it as null once the source is gone.
+  - A room has at most 20 designs, current state included. The count and insert run under an application lock (`sp_getapplock`, as for photo quotas), and a test shows that 12 parallel creates on 19 designs give exactly one success. Removing the lock makes that test fail.
+- **Consequences:** The client offers "Start from: a copy of any design, or the empty room" and calls whichever endpoint fits.
+
+### ADR-097: One WebGL context for the planner and the compare view
+- **Decision:**
+  - `DesignStage` holds what one design looks like (room shell with finishes, furniture, lighting) in its own Three.js `Scene`, without a camera or input. The planner draws one stage. `CompareView` draws two with one renderer, one camera and one set of orbit controls, using scissor viewports: side by side when landscape, stacked when portrait, or one at a time.
+  - Both stages share the asset cache, so a model or texture loads once.
+- **Consequences:** Comparing costs one WebGL context, not two: mobile browsers limit contexts and drop the oldest. The cameras can't drift apart because there is only one.
+
+### ADR-098: Image export is done in the browser
+- **Decision:**
+  - 3D export redraws the current view into the preserved drawing buffer at 2× (capped at 4096 px on the long side) and reads it with `canvas.toBlob`, restoring the canvas in the same task. Plan export serialises the on-screen SVG with its computed styles copied as SVG presentation attributes (inline `style` attributes are blocked by the CSP, ADR-042), then draws it onto a canvas. Compare exports put the two images side by side or stacked.
+  - Exports and renders show the design, not the editor: the selection outline, rotate handle, wall clearances and warning outlines are left out for that one draw.
+  - File names are the room and design names reduced to letters, digits and hyphens (at most 80 characters).
+  - An `IMAGE_SAVER` token chooses how the file is saved: a download on the web, and on Android a write to the app's cache directory (emptied before each export) followed by the share sheet, through the existing FileProvider (`@capacitor/filesystem` 8.1.6, `@capacitor/share` 8.0.3, the newest releases for Capacitor 8). No storage permission is needed and nothing reaches shared storage unless the user picks a destination.
+- **Consequences:** No server endpoint renders images, so there is no new server-side attack surface and no server GPU. The CSP needs no relaxation.
+
+### ADR-099: When the planner captures a render
+- **Decision:** After a successful save, once every model has loaded, at most every 30 seconds, and once more when the user leaves the planner if the last render predates the last save. Capture runs in the background: it never blocks navigation or reports errors to the user (a failed render keeps the previous one).
+- **Consequences:** A typical session uploads a handful of small images. Room cards show what the room looks like now, not a placeholder.
+
+### ADR-100: Compare page
+- **Decision:**
+  - `/compare?a=&b=` (web under `/app`) with pickers for either design, swap, 3D or plan, side by side or one at a time, and a "What differs" table: furniture (a summary, and whether the same items are in different places), walls, floor, ceiling and light, with differing rows marked in text as well as colour.
+  - A "photo" wall finish is described by what it shows: its paint in rooms without wall photos.
+  - Without WebGL the page opens in plan mode. The plan view gained a read-only mode (`interactive=false`): an image with a label, no item buttons or handlers.
+  - The room page links to compare the newest proposal with the current state, and each proposal links to compare itself with it.
+- **Consequences:** The comparison is useful on any device, including screen readers, which get the table and labelled images.
+
+### ADR-101: Capacitor stays on 8.x for Phase 7
+- **Decision:** Capacitor 9 has been released, and the newest `@capacitor/filesystem` and `@capacitor/share` need it. The new plugins are pinned to their newest 8.x releases instead of upgrading the platform mid-phase.
+- **Consequences:** The Capacitor 9 upgrade (core, CLI, Android platform, plugins and the secure-storage plugin) is a Phase 8 dependency-audit item, tested on its own.

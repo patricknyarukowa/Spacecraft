@@ -10,7 +10,7 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 | OWASP 2025 | Area | Status |
 |---|---|---|
-| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15–§2.17) | **Implemented (P1–P6)** |
+| A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15–§2.18) | **Implemented (P1–P7)** |
 | A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs | **Implemented (P1)** |
 | A03 Software Supply Chain Failures | Exact pins, lock files, locked restores, NuGetAudit, npm audit, Dependabot, SHA-pinned actions, gitleaks | **Implemented (P1)** |
 | A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens | **Implemented (P1–P2)** |
@@ -24,7 +24,7 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 
 ---
 
-## 2. Implemented controls (Phases 1–6)
+## 2. Implemented controls (Phases 1–7)
 
 ### 2.1 Access control: deny by default
 - **Fallback authorization policy** requires an authenticated user on every endpoint that does not call `.AllowAnonymous()` (`server/src/Spacecraft.Api/Security/AuthenticationSetup.cs`).
@@ -115,6 +115,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - The WebView CSP comes from a meta tag. Scripts are `'self'` only. `style-src 'unsafe-inline'` is required by Ionic's web components. `connect-src` is restricted to the API origin per build configuration.
 - The mobile app never uses cookies and calls the API cross-origin with bearer tokens only. The refresh token is kept in the Android Keystore (§2.12).
 - Capacitor is pinned at 8.6.3 or later for GHSA-rvm3-566m-v7fv (ADR-058).
+- **Image export (Phase 7).** Exports are written to the app's private cache (`exports/`, emptied before each export) and handed to the share sheet through the app's `FileProvider` (not exported; access only by per-URI grant). The receiving app gets a one-off read grant for that file. The provider's path list is Capacitor's default, which also names the external storage root (`external-path .`); narrowing it to the cache and the camera's folder is a Phase 8 review item. No storage permission is requested; file names contain only letters, digits and hyphens, so they can't leave the folder (ADR-098).
 
 ### 2.12 Authentication and sessions (Phase 2)
 - **Identity** on `AddIdentityCore<AppUser>` (`server/src/Spacecraft.Infrastructure`), used through `UserManager` only (ADR-050). PBKDF2-HMAC-SHA512 with 210,000 iterations (`Auth:PasswordHashIterations`). Unique email. Email confirmation is required before sign-in.
@@ -184,7 +185,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 
 ### 2.15 Projects, rooms and photos (Phase 4)
 - **Ownership (A01).** Projects, rooms and photos carry `OwnerId`, and `AppDbContext` applies a named `Owner` query filter fed by `ICurrentUser` (ADR-070). Without a signed-in user the filter matches nothing. Opting out is explicit (`IgnoreQueryFilters`) and appears only in maintenance jobs and the "recently deleted" view (which drops only the `SoftDelete` filter). Another user's ids get **404, never 403**. Children are created only after loading the parent through the filtered set, so a foreign `projectId` or `roomId` is a 404. Reordering refuses any room id that isn't in the caller's project.
-- **IDOR matrix.** `OwnershipMatrixTests` discovers every route under `/projects`, `/rooms` and `/photos` and calls each one as a second user with the owner's ids and a body that passes validation (so the 404 comes from the ownership check, not a validation shortcut). It then compares a snapshot of the owner's rows, row versions, outbox entries and files. Anonymous calls must get 401. A new route without a known body fails the test.
+- **IDOR matrix.** `OwnershipMatrixTests` discovers every route under `/projects`, `/rooms`, `/photos` and (from Phase 6) `/designs` and calls each one as a second user with the owner's ids and a body that passes validation (so the 404 comes from the ownership check, not a validation shortcut). It then compares a snapshot of the owner's rows, row versions, outbox entries and files. Anonymous calls must get 401. A new route without a known body fails the test.
 - **Quotas (A06).** 100 projects per user, 50 rooms per house, 60 photos per room. They're enforced inside a transaction holding an `sp_getapplock` on the parent, so parallel requests can't exceed them (ADR-072). The tests were run with the lock removed to prove they detect the race.
 - **Photo consent (POPIA).** Uploads need the current photo-notice version recorded (403 `photo_consent_required` otherwise, checked after ownership). Consent is an atomic update plus an audit entry. Both apps ask before any capture or upload and link to the privacy notice (ADR-078).
 - **Photo pipeline.** Same as §2.14: magic bytes, the 15 MB limit, an IHDR size check for PNG before decoding, explicit coder, re-encode to WebP with all metadata stripped, thumbnails, malware hook, rate limit. Keys are built from GUIDs only (ADR-071). Original filenames are kept for display only, sanitised (last path segment, NFC, controls, bidi overrides, reserved and unassigned characters removed, 100 characters) and never used in a path.
@@ -208,14 +209,20 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Seeded assets (A08).** The seed catalogue is built from downloads checked by SHA-256 and committed. At startup each file still goes through the normal GLB inspection and image re-encoding, and creation is audited (ADR-087). No asset is fetched at build or run time.
 - **Output.** Item names, colours and dimensions reach the page only through Angular bindings (interpolation, attribute and style bindings, which Angular sanitises); nothing bypasses sanitisation. Models load from same-origin `/media`; decoders are self-hosted under `/planner/`.
 
+### 2.18 Design proposals, renders and export (Phase 7)
+- **Ownership (A01).** Create, duplicate, rename, delete and thumbnail routes join the route-discovered IDOR matrix with real bodies; the snapshot covers proposals, renders and the outbox, so another user's ids return 404 and change nothing. Duplicate authorises on the source design, and the copy belongs to the source's room and owner.
+- **Quotas under concurrency.** At most 20 designs per room, counted and inserted under an application lock; a test fires 12 parallel creates and duplicates at a room with 19 designs and gets exactly one success (ADR-096).
+- **Render uploads.** `PUT /designs/{id}/thumbnail` is a multipart upload with a 4 MB cap, the upload rate limit and the photo pipeline: magic bytes, explicit coder, size checks before decoding, re-encode to 512 px WebP with metadata stripped. SVG, decompression bombs and truncated files are refused. Keys are hash-named inside the design's GUID prefix; the replaced render and a deleted design's files go through the storage-deletion outbox, and the orphan sweep checks the render table (ADR-095). Renders are served by signed URL only, like photos.
+- **Names (A05).** Design names are validated server-side (required, at most 100 characters, the same unsafe-character rules as project names) and reach the page only through bindings.
+- **Export.** Images are made in the browser from what is on screen; the server has no rendering endpoint. Plan exports carry their styles as SVG presentation attributes, so the CSP needs no `'unsafe-inline'` for style attributes; the SVG is drawn into a canvas from a same-document blob and never inserted into the page (ADR-098).
+
 ---
 
 ## 3. Planned controls (by phase)
 
 | Phase | Control |
 |---|---|
-| P7 | Creating, duplicating, renaming and deleting designs join the IDOR matrix; design thumbnails go through the image pipeline |
-| P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review; signed release build; optional admin TOTP 2FA |
+| P8 | Full re-audit against this document and ASVS L2; header and CSP review; dependency review (including the Capacitor 9 upgrade, ADR-101); narrow the Android `FileProvider` paths; signed release build; optional admin TOTP 2FA |
 
 ---
 
@@ -245,7 +252,7 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `TokenValidationTests` | Tokens for unknown users, with a forged security stamp or with a foreign scope are refused |
 | `PasswordTests` | Resend and forgot answer the same for unknown addresses; tampered confirmation tokens refused; reset works once and ends every session; change needs the current password and signs out other sessions; forced change issues only a scoped token |
 | `AccountTests` | Profile, photo-consent version (recorded atomically and audited), sign-out everywhere, deletion with password erases everything, parallel wrong passwords on deletion all counted (one lockout), last-admin protection, deactivation revokes outstanding access tokens, authentication required |
-| `OwnershipMatrixTests` | Every discovered project, room, photo and wall-texture route answers another user with 404 and changes nothing (rows, versions, outbox, files); anonymous callers get 401; another user's room id can't be reordered into your project; queries without a signed-in user see no rows |
+| `OwnershipMatrixTests` | Every discovered project, room, photo, wall-texture and design route (scenes, proposals, renders) answers another user with 404 and changes nothing (rows, versions, outbox, files); anonymous callers get 401; another user's room id can't be reordered into your project; queries without a signed-in user see no rows |
 | `ProjectTests` | CRUD, search, filters and sort; `If-Match` (412 when stale); unsafe names refused; single-room rules; templates; reorder; soft delete, restore and the 30-day window; parallel creates can't exceed the project or room limits |
 | `PhotoTests` | Consent required; uploads re-encoded with EXIF and comments stripped and served by signed URL only; hostile filenames sanitised; SVG, MVG, decompression bomb, truncated and empty files refused, polyglot neutralised; oversized requests refused; wall tags validated against the room; delete through the outbox; parallel uploads can't exceed the limit; account deletion erases every photo file |
 | `RoomModellingTests` | Geometry saves need `If-Match` (428) and a current version (412); plans are validated with every message, normalised and stamped as manual; oversized bodies refused; removed walls clear photo tags and textures; textures keep the wall's proportions, are stripped WebP served by signed URL only, and load cross-origin for the app without credentials; bad corners and foreign walls refused; textures removed with their photo or room |
@@ -257,6 +264,9 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `CatalogueSeedTests` | The shipped catalogue is seeded with fixed ids through the upload pipeline (every category, CC0, models served as `model/gltf-binary`); re-seeding keeps an admin's edits and only re-uploads a missing file |
 | `libs/planner/feature` specs | Planner store (autosave with the loaded version, gestures as one step, conflicts, edits during a save, refusing invalid scenes, locked items, recent colours); panels; plan view; keyboard |
 | E2E `planner.spec.ts` | Place, recolour, paint, floor, reload the same design; plan drag, turn, lock, delete and undo; a save from another tab is a conflict; WCAG 2.2 AA on the planner UI; load budget; no CSP violations or console errors |
+| `DesignProposalTests` | Blank and copied proposals; rename with and without `If-Match` (412 when stale); invalid names refused; the current state can't be deleted (409); deleting a proposal queues its files; a copy's source shown as null once deleted; parallel creates can't exceed 20 per room; renders re-encoded to 512 px WebP without changing the design's version, preferred as room and project covers, the old render queued for deletion; SVG, bomb, truncated and oversized renders refused |
+| `libs/planner/three` and `libs/planner/feature` specs (Phase 7) | Viewports, export sizes, exports and renders drawn without selection or warnings (3D and plan), styles copied as presentation attributes, file names, render timing, compare differences |
+| E2E `designs.spec.ts` | Copy, repaint, compare (3D, plan, one at a time) and export PNGs from the planner and compare page under the production CSP; the render appears on the room page; rename and delete, no delete for the current state; WCAG 2.2 AA on the room designs and compare pages |
 | `MaintenanceJobTests` | Purge after 30 days (not 29); token cleanup; audit IP retention; orphan sweep keeps young and referenced files (wall textures included); safety stop deletes nothing; every storage-key column is checked; a job locked elsewhere is skipped |
 | `AdminSeedingAndRateLimitTests` | Admin seeded from configuration with forced change, idempotent, never promotes an existing account; login rate-limited per IP and per email across IPs |
 | `AdminAuthorizationMatrixTests` | Every discovered admin route refuses anonymous callers, ordinary users and the scoped password-change token; admin responses never cached |

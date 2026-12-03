@@ -74,7 +74,7 @@ Spacecraft helps people **see a space before they change it**. A user photograph
   /shared/data-access   typed API client, auth, interceptors, state
   /shared/models        TypeScript DTO interfaces
   /planner/engine       room geometry, snapping, units, undo history, placement rules (no Angular, no Three.js)
-  /planner/three        Three.js scene: room builder, scene host (imported dynamically only, ADR-083)
+  /planner/three        Three.js scene: room builder, scene host, compare view, image export (imported dynamically only, ADR-083)
   /planner/floorplan    2D floor-plan editor, photo reference panel, wall textures, 3D preview
   /planner/feature      planner UI (toolbars, panels, catalogue)
 /server
