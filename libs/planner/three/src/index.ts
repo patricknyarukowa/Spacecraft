@@ -1,4 +1,10 @@
 // Three.js rendering for the planner. Import this entry point dynamically (`await import(...)`) so Three.js stays
 // out of the landing, auth and dashboard bundles (CLAUDE.md section 5, performance).
+export * from './lib/assets';
+export * from './lib/finishes';
+export * from './lib/furniture';
+export * from './lib/lighting';
+export * from './lib/planner-view';
 export * from './lib/room-builder';
 export * from './lib/scene-host';
+export * from './lib/walkthrough';

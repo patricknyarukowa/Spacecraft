@@ -159,7 +159,7 @@ export function roomBounds(geometry: RoomGeometry): { centre: Vector3; size: Vec
 /** Disposes every geometry, material and texture under `root`. Textures shared across rooms are the caller's. */
 export function disposeObject(
   root: { traverse(callback: (object: unknown) => void): void },
-  keep?: ReadonlySet<Texture>,
+  keep?: { has(texture: Texture): boolean },
 ): void {
   root.traverse((object) => {
     if (!(object instanceof Mesh)) return;

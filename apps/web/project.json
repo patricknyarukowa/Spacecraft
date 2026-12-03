@@ -22,6 +22,21 @@
           {
             "glob": "**/*",
             "input": "apps/web/public"
+          },
+          {
+            "glob": "**/*",
+            "input": "libs/planner/three/src/assets",
+            "output": "planner"
+          },
+          {
+            "glob": "draco_*",
+            "input": "node_modules/three/examples/jsm/libs/draco/gltf",
+            "output": "planner/draco"
+          },
+          {
+            "glob": "basis_transcoder.*",
+            "input": "node_modules/three/examples/jsm/libs/basis",
+            "output": "planner/basis"
           }
         ],
         "styles": [

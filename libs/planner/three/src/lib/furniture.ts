@@ -1,0 +1,255 @@
+import type { SceneItem } from '@spacecraft/shared/models';
+import {
+  BoxGeometry,
+  Color,
+  EdgesGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  type Material,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  RingGeometry,
+  MeshBasicMaterial,
+  DoubleSide,
+} from 'three';
+import { type AssetCache, materials, type ModelTemplate } from './assets';
+import { MM } from './room-builder';
+
+/** What the furniture layer needs to know about a catalogue item. */
+export interface FurnitureModel {
+  readonly modelUrl: string | null;
+  /** Variant name to colour, for tinting upholstery (materials named `fabric*`). */
+  readonly variants: ReadonlyMap<string, string>;
+}
+
+export type FurnitureLookup = (catalogueItemId: string) => FurnitureModel | undefined;
+
+/** Object names, so picking and tests can find items without holding references. */
+export const FURNITURE_PART = {
+  item: (id: string) => `item:${id}`,
+  rotateHandle: 'rotate-handle',
+} as const;
+
+const ACCENT = '#7a8f7b';
+const WARNING = '#c0503a';
+const TINTABLE = /^fabric/i;
+
+interface Placed {
+  readonly holder: Group;
+  modelKey: string | null;
+  /** The model clone or placeholder box under the holder. */
+  body: Object3D | null;
+  outline: LineSegments | null;
+}
+
+/**
+ * The placed furniture of one design. {@link sync} reconciles the scene graph with the design's items: it adds,
+ * updates and removes holders, loads each catalogue model once and scales copies to their item's size (footprint
+ * centred, base on the floor), tints upholstery for the chosen variant and shows a neutral box while a model loads
+ * or when it has none. Geometries are shared with the cached template, so placing many copies stays cheap.
+ */
+export class FurnitureLayer {
+  readonly group = new Group();
+  private readonly placed = new Map<string, Placed>();
+  private readonly tinted = new Map<string, Material>();
+  private readonly boxGeometry = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  private readonly boxMaterial = new MeshStandardMaterial({
+    color: new Color('#d9d2c6'),
+    roughness: 0.9,
+    metalness: 0,
+  });
+  private readonly edges = new EdgesGeometry(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
+  private readonly selectedLine = new LineBasicMaterial({ color: ACCENT });
+  private readonly warningLine = new LineBasicMaterial({ color: WARNING });
+  private readonly handleMaterial = new MeshBasicMaterial({
+    color: ACCENT,
+    transparent: true,
+    opacity: 0.85,
+    side: DoubleSide,
+  });
+  private handle: Mesh | null = null;
+
+  constructor(
+    private readonly assets: AssetCache,
+    private readonly onChange: () => void,
+  ) {
+    this.group.name = 'furniture';
+  }
+
+  sync(
+    items: readonly SceneItem[],
+    lookup: FurnitureLookup,
+    selectedId: string | null,
+    warned: ReadonlySet<string>,
+  ): void {
+    const keep = new Set(items.map((i) => i.id));
+    for (const [id, placed] of this.placed) {
+      if (!keep.has(id)) {
+        this.group.remove(placed.holder);
+        this.placed.delete(id);
+      }
+    }
+
+    for (const item of items) {
+      let placed = this.placed.get(item.id);
+      if (!placed) {
+        const holder = new Group();
+        holder.name = FURNITURE_PART.item(item.id);
+        holder.userData['itemId'] = item.id;
+        this.group.add(holder);
+        placed = { holder, modelKey: null, body: null, outline: null };
+        this.placed.set(item.id, placed);
+      }
+      const { holder } = placed;
+      holder.position.set(item.position.x * MM, item.position.elevationMm * MM, -item.position.y * MM);
+      holder.rotation.set(0, (item.rotationDeg * Math.PI) / 180, 0);
+
+      const model = lookup(item.catalogueItemId);
+      const key = `${model?.modelUrl ?? 'box'}|${item.variant ?? ''}|${item.dimensionsMm.w}x${item.dimensionsMm.d}x${item.dimensionsMm.h}`;
+      if (placed.modelKey !== key) {
+        placed.modelKey = key;
+        this.setBody(placed, this.box(item));
+        if (model?.modelUrl) {
+          const target = placed;
+          void this.assets
+            .model(model.modelUrl)
+            .then((template) => {
+              // Ignore a load that finishes after the item changed again or was removed.
+              if (target.modelKey !== key || this.placed.get(item.id) !== target) return;
+              this.setBody(target, this.instance(template, item, model));
+              this.onChange();
+            })
+            .catch(() => {
+              // Keep the placeholder box: the model link expired or the file is unreadable.
+            });
+        }
+      }
+
+      const outlined = item.id === selectedId || warned.has(item.id);
+      if (outlined) {
+        placed.outline ??= new LineSegments(this.edges, this.selectedLine);
+        placed.outline.material = warned.has(item.id) ? this.warningLine : this.selectedLine;
+        placed.outline.scale.set(
+          item.dimensionsMm.w * MM,
+          item.dimensionsMm.h * MM,
+          item.dimensionsMm.d * MM,
+        );
+        placed.outline.name = 'outline';
+        if (!placed.outline.parent) holder.add(placed.outline);
+      } else if (placed.outline) {
+        holder.remove(placed.outline);
+        placed.outline = null;
+      }
+    }
+
+    this.syncHandle(items.find((i) => i.id === selectedId && !i.locked) ?? null);
+    this.onChange();
+  }
+
+  /** The item id under a ray hit, walking up from the mesh that was hit. */
+  static itemIdOf(object: Object3D | null): string | null {
+    for (let o: Object3D | null = object; o; o = o.parent) {
+      const id = o.userData['itemId'];
+      if (typeof id === 'string') return id;
+    }
+    return null;
+  }
+
+  dispose(): void {
+    this.group.clear();
+    this.placed.clear();
+    for (const material of this.tinted.values()) material.dispose();
+    this.tinted.clear();
+    this.boxGeometry.dispose();
+    this.boxMaterial.dispose();
+    this.edges.dispose();
+    this.selectedLine.dispose();
+    this.warningLine.dispose();
+    this.handleMaterial.dispose();
+    this.handle?.geometry.dispose();
+  }
+
+  private setBody(placed: Placed, body: Object3D): void {
+    if (placed.body) placed.holder.remove(placed.body);
+    placed.body = body;
+    placed.holder.add(body);
+  }
+
+  private box(item: SceneItem): Mesh {
+    const box = new Mesh(this.boxGeometry, this.boxMaterial);
+    box.scale.set(item.dimensionsMm.w * MM, item.dimensionsMm.h * MM, item.dimensionsMm.d * MM);
+    box.castShadow = true;
+    box.receiveShadow = true;
+    box.name = 'placeholder';
+    return box;
+  }
+
+  private instance(template: ModelTemplate, item: SceneItem, model: FurnitureModel): Object3D {
+    const copy = template.root.clone(true);
+    const sx = (item.dimensionsMm.w * MM) / template.size.x;
+    const sy = (item.dimensionsMm.h * MM) / template.size.y;
+    const sz = (item.dimensionsMm.d * MM) / template.size.z;
+    copy.scale.set(sx, sy, sz);
+    copy.position.set(-template.base.x * sx, -template.base.y * sy, -template.base.z * sz);
+    const colour = item.variant ? model.variants.get(item.variant) : undefined;
+    if (colour) {
+      copy.traverse((object) => {
+        if (object instanceof Mesh) {
+          const list = materials(object).map((m) => (TINTABLE.test(m.name) ? this.tint(m, colour) : m));
+          object.material = Array.isArray(object.material) ? list : list[0];
+        }
+      });
+    }
+    const wrapper = new Group();
+    wrapper.name = 'model';
+    wrapper.add(copy);
+    return wrapper;
+  }
+
+  /** One tinted copy per (material, colour), shared by every item using it. */
+  private tint(material: Material, colour: string): Material {
+    const key = `${material.uuid}|${colour}`;
+    let tinted = this.tinted.get(key);
+    if (!tinted) {
+      const copy = (material as MeshStandardMaterial).clone();
+      const target = new Color(colour);
+      // Darker upholstery parts (piping, cushions) keep their relative shade.
+      if (/dark/i.test(material.name)) target.multiplyScalar(0.72);
+      copy.color = target;
+      tinted = copy;
+      this.tinted.set(key, tinted);
+    }
+    return tinted;
+  }
+
+  private syncHandle(item: SceneItem | null): void {
+    if (!item) {
+      if (this.handle) this.handle.visible = false;
+      return;
+    }
+    const radius = (Math.hypot(item.dimensionsMm.w, item.dimensionsMm.d) / 2) * MM + 0.15;
+    if (!this.handle || this.handle.userData['radius'] !== radius) {
+      this.handle?.geometry.dispose();
+      const geometry = new RingGeometry(radius, radius + 0.06, 64).rotateX(-Math.PI / 2);
+      if (this.handle) {
+        this.handle.geometry = geometry;
+      } else {
+        this.handle = new Mesh(geometry, this.handleMaterial);
+        this.handle.name = FURNITURE_PART.rotateHandle;
+        this.handle.renderOrder = 2;
+        this.group.add(this.handle);
+      }
+      this.handle.userData['radius'] = radius;
+    }
+    this.handle.userData['itemId'] = undefined;
+    this.handle.userData['rotateItemId'] = item.id;
+    this.handle.visible = true;
+    this.handle.position.set(
+      item.position.x * MM,
+      item.position.elevationMm * MM + 0.01,
+      -item.position.y * MM,
+    );
+  }
+}
