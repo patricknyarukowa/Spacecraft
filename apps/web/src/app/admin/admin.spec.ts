@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { AdminApi, buildGeometry } from '@spacecraft/admin/state';
+import { AdminApi } from '@spacecraft/admin/state';
+import { buildGeometry } from '@spacecraft/planner/engine';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type {
   AdminUserSummary,
@@ -351,7 +352,8 @@ describe('AdminTemplateEdit', () => {
 
     expect((root.querySelector('input[type=radio][value=rectangle]') as HTMLInputElement).checked).toBe(true);
     expect(root.querySelector('svg.preview path')?.getAttribute('d')).toBe(
-      'M0 0 L4000 0 L4000 3000 L0 3000 Z',
+      // North-up: plan y is flipped for SVG (Phase 5).
+      'M0 3000 L4000 3000 L4000 0 L0 0 Z',
     );
     expect(root.querySelector('svg.preview')?.getAttribute('aria-label')).toContain('4.00 m by 3.00 m');
   });

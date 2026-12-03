@@ -1,0 +1,5326 @@
+{
+  "$comment": "Shared RoomGeometry v1 cases (ADR-018). Both validators must accept every valid case (returning 'normalised') and reject every invalid one with exactly 'error' as the first message. Tests: libs/planner/engine geometry spec and Spacecraft.Domain.Tests RoomGeometryFixtureTests.",
+  "valid": [
+    {
+      "name": "the PLAN example (already counter-clockwise)",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      }
+    },
+    {
+      "name": "a clockwise room is reversed; offsets re-measured and hinges flipped",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 0,
+            "y": 4100
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 3620,
+            "y": 0
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c4",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c2",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w4",
+            "from": "c1",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c4",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c3",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w1",
+            "from": "c2",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 2880,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "right",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1520,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      }
+    },
+    {
+      "name": "an L-shape with a passage",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 6000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 6000,
+            "y": 3500
+          },
+          {
+            "id": "c4",
+            "x": 4000,
+            "y": 3500
+          },
+          {
+            "id": "c5",
+            "x": 4000,
+            "y": 5000
+          },
+          {
+            "id": "c6",
+            "x": 0,
+            "y": 5000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c5",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w5",
+            "from": "c5",
+            "to": "c6",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w6",
+            "from": "c6",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w4",
+            "type": "passage",
+            "offsetMm": 500,
+            "widthMm": 900,
+            "heightMm": 2100,
+            "sillMm": 0
+          },
+          {
+            "id": "o2",
+            "wallId": "w6",
+            "type": "door",
+            "offsetMm": 300,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "right",
+              "swing": "out"
+            }
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 6000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 6000,
+            "y": 3500
+          },
+          {
+            "id": "c4",
+            "x": 4000,
+            "y": 3500
+          },
+          {
+            "id": "c5",
+            "x": 4000,
+            "y": 5000
+          },
+          {
+            "id": "c6",
+            "x": 0,
+            "y": 5000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c5",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w5",
+            "from": "c5",
+            "to": "c6",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w6",
+            "from": "c6",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w4",
+            "type": "passage",
+            "offsetMm": 500,
+            "widthMm": 900,
+            "heightMm": 2100,
+            "sillMm": 0
+          },
+          {
+            "id": "o2",
+            "wallId": "w6",
+            "type": "door",
+            "offsetMm": 300,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "right",
+              "swing": "out"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a triangle (the fewest corners)",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 4000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 4000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      }
+    },
+    {
+      "name": "openings may meet end to end",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900
+          },
+          {
+            "id": "o2",
+            "wallId": "w1",
+            "type": "window",
+            "offsetMm": 1000,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900
+          },
+          {
+            "id": "o2",
+            "wallId": "w1",
+            "type": "window",
+            "offsetMm": 1000,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      }
+    },
+    {
+      "name": "a window may reach the ceiling exactly",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 500,
+            "widthMm": 1000,
+            "heightMm": 1800,
+            "sillMm": 900
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 500,
+            "widthMm": 1000,
+            "heightMm": 1800,
+            "sillMm": 900
+          }
+        ]
+      }
+    },
+    {
+      "name": "a diagonal wall",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 4000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 4000,
+            "y": 3000
+          },
+          {
+            "id": "c4",
+            "x": 1000,
+            "y": 4000
+          },
+          {
+            "id": "c5",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c5",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w5",
+            "from": "c5",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w3",
+            "type": "window",
+            "offsetMm": 300,
+            "widthMm": 1200,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 4000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 4000,
+            "y": 3000
+          },
+          {
+            "id": "c4",
+            "x": 1000,
+            "y": 4000
+          },
+          {
+            "id": "c5",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c5",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w5",
+            "from": "c5",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w3",
+            "type": "window",
+            "offsetMm": 300,
+            "widthMm": 1200,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "an unknown schema version",
+      "geometry": {
+        "schemaVersion": 2,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "schemaVersion must be 1."
+    },
+    {
+      "name": "an unknown provider",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "magic",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "source.provider must be a known provider with providerVersion 1 or later."
+    },
+    {
+      "name": "provider version 0",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 0
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "source.provider must be a known provider with providerVersion 1 or later."
+    },
+    {
+      "name": "a ceiling below 1.8 m",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 1700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "ceilingHeightMm must be between 1800 and 6000."
+    },
+    {
+      "name": "a ceiling above 6 m",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 6001,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "ceilingHeightMm must be between 1800 and 6000."
+    },
+    {
+      "name": "two corners",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3000,
+            "y": 0
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "error": "A room needs between 3 and 64 corners."
+    },
+    {
+      "name": "65 corners",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 20000,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 19907,
+            "y": 1930
+          },
+          {
+            "id": "c3",
+            "x": 19627,
+            "y": 3843
+          },
+          {
+            "id": "c4",
+            "x": 19165,
+            "y": 5719
+          },
+          {
+            "id": "c5",
+            "x": 18523,
+            "y": 7542
+          },
+          {
+            "id": "c6",
+            "x": 17709,
+            "y": 9294
+          },
+          {
+            "id": "c7",
+            "x": 16729,
+            "y": 10960
+          },
+          {
+            "id": "c8",
+            "x": 15593,
+            "y": 12524
+          },
+          {
+            "id": "c9",
+            "x": 14312,
+            "y": 13970
+          },
+          {
+            "id": "c10",
+            "x": 12897,
+            "y": 15286
+          },
+          {
+            "id": "c11",
+            "x": 11361,
+            "y": 16460
+          },
+          {
+            "id": "c12",
+            "x": 9720,
+            "y": 17479
+          },
+          {
+            "id": "c13",
+            "x": 7987,
+            "y": 18336
+          },
+          {
+            "id": "c14",
+            "x": 6180,
+            "y": 19021
+          },
+          {
+            "id": "c15",
+            "x": 4316,
+            "y": 19529
+          },
+          {
+            "id": "c16",
+            "x": 2411,
+            "y": 19854
+          },
+          {
+            "id": "c17",
+            "x": 483,
+            "y": 19994
+          },
+          {
+            "id": "c18",
+            "x": -1449,
+            "y": 19947
+          },
+          {
+            "id": "c19",
+            "x": -3367,
+            "y": 19715
+          },
+          {
+            "id": "c20",
+            "x": -5254,
+            "y": 19298
+          },
+          {
+            "id": "c21",
+            "x": -7092,
+            "y": 18700
+          },
+          {
+            "id": "c22",
+            "x": -8864,
+            "y": 17929
+          },
+          {
+            "id": "c23",
+            "x": -10553,
+            "y": 16989
+          },
+          {
+            "id": "c24",
+            "x": -12143,
+            "y": 15892
+          },
+          {
+            "id": "c25",
+            "x": -13620,
+            "y": 14645
+          },
+          {
+            "id": "c26",
+            "x": -14970,
+            "y": 13262
+          },
+          {
+            "id": "c27",
+            "x": -16180,
+            "y": 11756
+          },
+          {
+            "id": "c28",
+            "x": -17239,
+            "y": 10139
+          },
+          {
+            "id": "c29",
+            "x": -18137,
+            "y": 8428
+          },
+          {
+            "id": "c30",
+            "x": -18866,
+            "y": 6638
+          },
+          {
+            "id": "c31",
+            "x": -19419,
+            "y": 4786
+          },
+          {
+            "id": "c32",
+            "x": -19790,
+            "y": 2890
+          },
+          {
+            "id": "c33",
+            "x": -19977,
+            "y": 966
+          },
+          {
+            "id": "c34",
+            "x": -19977,
+            "y": -966
+          },
+          {
+            "id": "c35",
+            "x": -19790,
+            "y": -2890
+          },
+          {
+            "id": "c36",
+            "x": -19419,
+            "y": -4786
+          },
+          {
+            "id": "c37",
+            "x": -18866,
+            "y": -6638
+          },
+          {
+            "id": "c38",
+            "x": -18137,
+            "y": -8428
+          },
+          {
+            "id": "c39",
+            "x": -17239,
+            "y": -10139
+          },
+          {
+            "id": "c40",
+            "x": -16180,
+            "y": -11756
+          },
+          {
+            "id": "c41",
+            "x": -14970,
+            "y": -13262
+          },
+          {
+            "id": "c42",
+            "x": -13620,
+            "y": -14645
+          },
+          {
+            "id": "c43",
+            "x": -12143,
+            "y": -15892
+          },
+          {
+            "id": "c44",
+            "x": -10553,
+            "y": -16989
+          },
+          {
+            "id": "c45",
+            "x": -8864,
+            "y": -17929
+          },
+          {
+            "id": "c46",
+            "x": -7092,
+            "y": -18700
+          },
+          {
+            "id": "c47",
+            "x": -5254,
+            "y": -19298
+          },
+          {
+            "id": "c48",
+            "x": -3367,
+            "y": -19715
+          },
+          {
+            "id": "c49",
+            "x": -1449,
+            "y": -19947
+          },
+          {
+            "id": "c50",
+            "x": 483,
+            "y": -19994
+          },
+          {
+            "id": "c51",
+            "x": 2411,
+            "y": -19854
+          },
+          {
+            "id": "c52",
+            "x": 4316,
+            "y": -19529
+          },
+          {
+            "id": "c53",
+            "x": 6180,
+            "y": -19021
+          },
+          {
+            "id": "c54",
+            "x": 7987,
+            "y": -18336
+          },
+          {
+            "id": "c55",
+            "x": 9720,
+            "y": -17479
+          },
+          {
+            "id": "c56",
+            "x": 11361,
+            "y": -16460
+          },
+          {
+            "id": "c57",
+            "x": 12897,
+            "y": -15286
+          },
+          {
+            "id": "c58",
+            "x": 14312,
+            "y": -13970
+          },
+          {
+            "id": "c59",
+            "x": 15593,
+            "y": -12524
+          },
+          {
+            "id": "c60",
+            "x": 16729,
+            "y": -10960
+          },
+          {
+            "id": "c61",
+            "x": 17709,
+            "y": -9294
+          },
+          {
+            "id": "c62",
+            "x": 18523,
+            "y": -7542
+          },
+          {
+            "id": "c63",
+            "x": 19165,
+            "y": -5719
+          },
+          {
+            "id": "c64",
+            "x": 19627,
+            "y": -3843
+          },
+          {
+            "id": "c65",
+            "x": 19907,
+            "y": -1930
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c5",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w5",
+            "from": "c5",
+            "to": "c6",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w6",
+            "from": "c6",
+            "to": "c7",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w7",
+            "from": "c7",
+            "to": "c8",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w8",
+            "from": "c8",
+            "to": "c9",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w9",
+            "from": "c9",
+            "to": "c10",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w10",
+            "from": "c10",
+            "to": "c11",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w11",
+            "from": "c11",
+            "to": "c12",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w12",
+            "from": "c12",
+            "to": "c13",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w13",
+            "from": "c13",
+            "to": "c14",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w14",
+            "from": "c14",
+            "to": "c15",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w15",
+            "from": "c15",
+            "to": "c16",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w16",
+            "from": "c16",
+            "to": "c17",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w17",
+            "from": "c17",
+            "to": "c18",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w18",
+            "from": "c18",
+            "to": "c19",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w19",
+            "from": "c19",
+            "to": "c20",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w20",
+            "from": "c20",
+            "to": "c21",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w21",
+            "from": "c21",
+            "to": "c22",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w22",
+            "from": "c22",
+            "to": "c23",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w23",
+            "from": "c23",
+            "to": "c24",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w24",
+            "from": "c24",
+            "to": "c25",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w25",
+            "from": "c25",
+            "to": "c26",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w26",
+            "from": "c26",
+            "to": "c27",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w27",
+            "from": "c27",
+            "to": "c28",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w28",
+            "from": "c28",
+            "to": "c29",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w29",
+            "from": "c29",
+            "to": "c30",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w30",
+            "from": "c30",
+            "to": "c31",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w31",
+            "from": "c31",
+            "to": "c32",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w32",
+            "from": "c32",
+            "to": "c33",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w33",
+            "from": "c33",
+            "to": "c34",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w34",
+            "from": "c34",
+            "to": "c35",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w35",
+            "from": "c35",
+            "to": "c36",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w36",
+            "from": "c36",
+            "to": "c37",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w37",
+            "from": "c37",
+            "to": "c38",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w38",
+            "from": "c38",
+            "to": "c39",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w39",
+            "from": "c39",
+            "to": "c40",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w40",
+            "from": "c40",
+            "to": "c41",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w41",
+            "from": "c41",
+            "to": "c42",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w42",
+            "from": "c42",
+            "to": "c43",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w43",
+            "from": "c43",
+            "to": "c44",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w44",
+            "from": "c44",
+            "to": "c45",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w45",
+            "from": "c45",
+            "to": "c46",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w46",
+            "from": "c46",
+            "to": "c47",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w47",
+            "from": "c47",
+            "to": "c48",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w48",
+            "from": "c48",
+            "to": "c49",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w49",
+            "from": "c49",
+            "to": "c50",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w50",
+            "from": "c50",
+            "to": "c51",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w51",
+            "from": "c51",
+            "to": "c52",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w52",
+            "from": "c52",
+            "to": "c53",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w53",
+            "from": "c53",
+            "to": "c54",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w54",
+            "from": "c54",
+            "to": "c55",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w55",
+            "from": "c55",
+            "to": "c56",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w56",
+            "from": "c56",
+            "to": "c57",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w57",
+            "from": "c57",
+            "to": "c58",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w58",
+            "from": "c58",
+            "to": "c59",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w59",
+            "from": "c59",
+            "to": "c60",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w60",
+            "from": "c60",
+            "to": "c61",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w61",
+            "from": "c61",
+            "to": "c62",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w62",
+            "from": "c62",
+            "to": "c63",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w63",
+            "from": "c63",
+            "to": "c64",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w64",
+            "from": "c64",
+            "to": "c65",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w65",
+            "from": "c65",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "error": "A room needs between 3 and 64 corners."
+    },
+    {
+      "name": "129 openings",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o0",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o1",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o3",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o4",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o5",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o6",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o7",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o8",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o9",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o10",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o11",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o12",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o13",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o14",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o15",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o16",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o17",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o18",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o19",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o20",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o21",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o22",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o23",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o24",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o25",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o26",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o27",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o28",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o29",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o30",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o31",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o32",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o33",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o34",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o35",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o36",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o37",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o38",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o39",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o40",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o41",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o42",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o43",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o44",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o45",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o46",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o47",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o48",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o49",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o50",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o51",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o52",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o53",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o54",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o55",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o56",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o57",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o58",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o59",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o60",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o61",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o62",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o63",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o64",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o65",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o66",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o67",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o68",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o69",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o70",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o71",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o72",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o73",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o74",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o75",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o76",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o77",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o78",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o79",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o80",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o81",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o82",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o83",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o84",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o85",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o86",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o87",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o88",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o89",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o90",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o91",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o92",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o93",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o94",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o95",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o96",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o97",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o98",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o99",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o100",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o101",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o102",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o103",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o104",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o105",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o106",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o107",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o108",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o109",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o110",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o111",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o112",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o113",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o114",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o115",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o116",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o117",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o118",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o119",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o120",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o121",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o122",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o123",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o124",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o125",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o126",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o127",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          },
+          {
+            "id": "o128",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 0,
+            "widthMm": 100,
+            "heightMm": 100,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "A room can have at most 128 openings."
+    },
+    {
+      "name": "an upper-case id",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "C1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "C1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "C1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Ids must be 1 to 16 lowercase letters or digits."
+    },
+    {
+      "name": "a 17-character id",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "ooooooooooooooooo",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Ids must be 1 to 16 lowercase letters or digits."
+    },
+    {
+      "name": "an id shared by a wall and an opening",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "w1",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "The id 'w1' is used more than once."
+    },
+    {
+      "name": "a corner beyond 100 m",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 100001,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 100001,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Corner c2 is more than 100 m from the origin."
+    },
+    {
+      "name": "a missing wall",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "There must be exactly one wall per corner, closing the room in order."
+    },
+    {
+      "name": "a wall out of order",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Wall w2 must run from corner c2 to corner c3."
+    },
+    {
+      "name": "a wall thinner than 50 mm",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 40
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Wall w1 must be between 50 and 1000 mm thick."
+    },
+    {
+      "name": "walls shorter than 100 mm",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 50,
+            "y": 3000
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "error": "Wall w1 is shorter than 100 mm."
+    },
+    {
+      "name": "a bow tie (walls cross)",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3000,
+            "y": 3000
+          },
+          {
+            "id": "c3",
+            "x": 3000,
+            "y": 0
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "error": "The walls cross or touch each other; the floor plan must be a simple closed shape."
+    },
+    {
+      "name": "a corner touching another wall",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3000,
+            "y": 3000
+          },
+          {
+            "id": "c4",
+            "x": 1500,
+            "y": 0
+          },
+          {
+            "id": "c5",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c5",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w5",
+            "from": "c5",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "error": "The walls cross or touch each other; the floor plan must be a simple closed shape."
+    },
+    {
+      "name": "walls folding back on themselves",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 1000,
+            "y": 0
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "error": "The walls at corner c1 fold back on themselves."
+    },
+    {
+      "name": "an unknown opening type",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "skylight",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Opening o1 must be a door, a window or a passage."
+    },
+    {
+      "name": "an opening on a missing wall",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w9",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Opening o1 is on a wall that does not exist."
+    },
+    {
+      "name": "a door without hinge and swing",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Door o1 needs a hinge (left or right) and a swing (in or out)."
+    },
+    {
+      "name": "a door with an unknown swing",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "sideways"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Door o1 needs a hinge (left or right) and a swing (in or out)."
+    },
+    {
+      "name": "a door above the floor",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 100,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Door o1 must start at floor level (sillMm 0)."
+    },
+    {
+      "name": "a window with door properties",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          }
+        ]
+      },
+      "error": "Window o2 cannot have door properties."
+    },
+    {
+      "name": "a passage above the floor",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o3",
+            "wallId": "w3",
+            "type": "passage",
+            "offsetMm": 500,
+            "widthMm": 900,
+            "heightMm": 2100,
+            "sillMm": 100
+          }
+        ]
+      },
+      "error": "Passage o3 must start at floor level (sillMm 0)."
+    },
+    {
+      "name": "an opening narrower than 100 mm",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 50,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Opening o1 must be at least 100 mm wide and high."
+    },
+    {
+      "name": "an opening past the end of its wall",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 3000,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Opening o1 does not fit within wall w1."
+    },
+    {
+      "name": "a negative offset",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": -1,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Opening o1 does not fit within wall w1."
+    },
+    {
+      "name": "a window through the ceiling",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1900,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Opening o2 reaches above the ceiling."
+    },
+    {
+      "name": "overlapping openings",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          },
+          {
+            "id": "o3",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 2000,
+            "widthMm": 500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Openings o2 and o3 overlap on wall w2."
+    }
+  ]
+}

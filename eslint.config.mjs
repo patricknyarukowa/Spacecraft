@@ -60,7 +60,10 @@ const eslintConfig = [
               onlyDependOnLibsWithTags: ['type:data-access', 'type:models', 'type:util'],
             },
             { sourceTag: 'type:data-access', onlyDependOnLibsWithTags: ['type:models', 'type:util'] },
-            { sourceTag: 'type:engine', onlyDependOnLibsWithTags: ['type:models', 'type:util'] },
+            {
+              sourceTag: 'type:engine',
+              onlyDependOnLibsWithTags: ['type:engine', 'type:models', 'type:util'],
+            },
             { sourceTag: 'type:ui', onlyDependOnLibsWithTags: ['type:util'] },
             { sourceTag: 'type:models', onlyDependOnLibsWithTags: [] },
             { sourceTag: 'type:util', onlyDependOnLibsWithTags: [] },

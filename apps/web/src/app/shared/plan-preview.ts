@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { planOutline } from '@spacecraft/admin/state';
+import { planOutline } from '@spacecraft/planner/engine';
 import type { RoomGeometry } from '@spacecraft/shared/models';
 
 /**

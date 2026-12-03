@@ -77,9 +77,10 @@ public static partial class RoomGeometryValidator
     }
 
     /// <summary>
-    /// Returns the same room with corners in counter-clockwise order (positive signed area). Reversing the walk
-    /// swaps each wall's ends, so opening offsets are re-measured from the new start and door hinges flip side.
-    /// Call only on a valid geometry.
+    /// Returns the same room with corners in counter-clockwise order (positive signed area). The first corner stays
+    /// first and the rest are reversed, so wall i still runs from corner i to corner i+1. Reversing the walk swaps each
+    /// wall's ends, so opening offsets are re-measured from the new start and door hinges flip side. The result passes
+    /// <see cref="Validate"/> again. Call only on a valid geometry.
     /// </summary>
     public static RoomGeometry NormaliseCounterClockwise(RoomGeometry geometry)
     {
@@ -89,7 +90,7 @@ public static partial class RoomGeometryValidator
             return geometry;
         }
 
-        var corners = geometry.Corners.Reverse().ToList();
+        var corners = geometry.Corners.Take(1).Concat(geometry.Corners.Skip(1).Reverse()).ToList();
         var wallsById = geometry.Walls.ToDictionary(w => w.Id, StringComparer.Ordinal);
         var walls = geometry.Walls.Reverse().Select(w => w with { From = w.To, To = w.From }).ToList();
         var cornersById = geometry.Corners.ToDictionary(c => c.Id, StringComparer.Ordinal);
@@ -220,7 +221,7 @@ public static partial class RoomGeometryValidator
         {
             if (!RoomGeometryLimits.OpeningTypes.Contains(opening.Type ?? string.Empty))
             {
-                errors.Add($"Opening {opening.Id} must be a door or a window.");
+                errors.Add($"Opening {opening.Id} must be a door, a window or a passage.");
                 continue;
             }
 
@@ -237,15 +238,16 @@ public static partial class RoomGeometryValidator
                 {
                     errors.Add($"Door {opening.Id} needs a hinge (left or right) and a swing (in or out).");
                 }
-
-                if (opening.SillMm != 0)
-                {
-                    errors.Add($"Door {opening.Id} must start at floor level (sillMm 0).");
-                }
             }
             else if (opening.Door is not null)
             {
-                errors.Add($"Window {opening.Id} cannot have door properties.");
+                errors.Add($"{Capitalised(opening.Type)} {opening.Id} cannot have door properties.");
+            }
+
+            // Doors and passages start at the floor; only windows have a sill.
+            if (opening.Type != "window" && opening.SillMm != 0)
+            {
+                errors.Add($"{Capitalised(opening.Type)} {opening.Id} must start at floor level (sillMm 0).");
             }
 
             var wallLength = Length(cornersById[wall.From], cornersById[wall.To]);
@@ -282,6 +284,10 @@ public static partial class RoomGeometryValidator
             }
         }
     }
+
+    /// <summary>"window" becomes "Window". Only called for known opening types, which are never empty.</summary>
+    private static string Capitalised(string? type) =>
+        string.IsNullOrEmpty(type) ? string.Empty : string.Concat(type[..1].ToUpperInvariant(), type[1..]);
 
     private static double Length(GeometryCorner a, GeometryCorner b)
     {

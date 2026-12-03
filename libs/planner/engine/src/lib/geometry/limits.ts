@@ -1,0 +1,37 @@
+/**
+ * RoomGeometry v1 limits. Mirrors the server's `RoomGeometryLimits` (PLAN section 5.2); the shared fixture cases
+ * keep the two validators in step, and the server still validates every save.
+ */
+export const GEOMETRY_LIMITS = {
+  schemaVersion: 1,
+  minCorners: 3,
+  maxCorners: 64,
+  maxOpenings: 128,
+  minWallLengthMm: 100,
+  minCeilingHeightMm: 1800,
+  maxCeilingHeightMm: 6000,
+  minWallThicknessMm: 50,
+  maxWallThicknessMm: 1000,
+  minOpeningSizeMm: 100,
+  /** Plan coordinates stay within +/-100 m. */
+  maxCoordinateMm: 100_000,
+  maxIdLength: 16,
+  /** Defaults for new geometry (server `RoomShapes`). */
+  wallThicknessMm: 100,
+  defaultCeilingMm: 2500,
+} as const;
+
+export const GEOMETRY_PROVIDERS: readonly string[] = ['manual'];
+export const OPENING_TYPES = ['door', 'window', 'passage'] as const;
+export type OpeningType = (typeof OPENING_TYPES)[number];
+export const DOOR_HINGES = ['left', 'right'] as const;
+export const DOOR_SWINGS = ['in', 'out'] as const;
+
+/** Sizes for a newly added opening; the editor shrinks them to fit the wall and ceiling. */
+export const OPENING_DEFAULTS: Readonly<
+  Record<OpeningType, { widthMm: number; heightMm: number; sillMm: number }>
+> = {
+  door: { widthMm: 820, heightMm: 2040, sillMm: 0 },
+  window: { widthMm: 1200, heightMm: 1200, sillMm: 900 },
+  passage: { widthMm: 900, heightMm: 2100, sillMm: 0 },
+};

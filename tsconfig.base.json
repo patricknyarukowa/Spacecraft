@@ -26,6 +26,9 @@
       "@spacecraft/shared/util/testing": ["./libs/shared/util/src/testing/index.ts"],
       "@spacecraft/shared/data-access": ["./libs/shared/data-access/src/index.ts"],
       "@spacecraft/admin/state": ["./libs/admin/state/src/index.ts"],
+      "@spacecraft/planner/engine": ["./libs/planner/engine/src/index.ts"],
+      "@spacecraft/planner/three": ["./libs/planner/three/src/index.ts"],
+      "@spacecraft/planner/floorplan": ["./libs/planner/floorplan/src/index.ts"],
       "@spacecraft/projects/state": ["./libs/projects/state/src/index.ts"]
     }
   },

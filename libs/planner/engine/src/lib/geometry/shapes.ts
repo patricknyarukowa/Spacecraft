@@ -1,16 +1,7 @@
 import type { GeometryOpening, RoomGeometry } from '@spacecraft/shared/models';
+import { GEOMETRY_LIMITS } from './limits';
 
-/** Mirrors server RoomGeometryLimits and RoomShapes (ADR-061); the server still validates everything. */
-export const GEOMETRY_LIMITS = {
-  schemaVersion: 1,
-  minWallLengthMm: 100,
-  minCeilingHeightMm: 1800,
-  maxCeilingHeightMm: 6000,
-  maxCoordinateMm: 100_000,
-  minOpeningSizeMm: 100,
-  wallThicknessMm: 100,
-  defaultCeilingMm: 2500,
-} as const;
+// Parametric shapes, mirroring the server's RoomShapes (ADR-061). Moved here from admin-state in Phase 5.
 
 export type TemplateShape =
   | { readonly kind: 'rectangle'; readonly widthMm: number; readonly depthMm: number }
@@ -225,7 +216,9 @@ export function planOutline(geometry: RoomGeometry): PlanOutline | null {
   const widthMm = Math.max(...xs) - minX;
   const depthMm = Math.max(...ys) - minY;
   const margin = Math.max(widthMm, depthMm) * 0.08;
-  const path = `${geometry.corners.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x - minX} ${c.y - minY}`).join(' ')} Z`;
+  const maxY = minY + depthMm;
+  // SVG's y axis points down; plan y points north. Flip so north is up, as in the editor and the 3D view.
+  const path = `${geometry.corners.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x - minX} ${maxY - c.y}`).join(' ')} Z`;
   const openings = geometry.openings.flatMap((o): PlanSegment[] => {
     const wall = geometry.walls.find((w) => w.id === o.wallId);
     const from = wall ? byId.get(wall.from) : undefined;
@@ -244,9 +237,9 @@ export function planOutline(geometry: RoomGeometry): PlanOutline | null {
         id: o.id,
         type: o.type,
         x1: from.x - minX + ux * o.offsetMm,
-        y1: from.y - minY + uy * o.offsetMm,
+        y1: maxY - (from.y + uy * o.offsetMm),
         x2: from.x - minX + ux * (o.offsetMm + o.widthMm),
-        y2: from.y - minY + uy * (o.offsetMm + o.widthMm),
+        y2: maxY - (from.y + uy * (o.offsetMm + o.widthMm)),
       },
     ];
   });

@@ -12,8 +12,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideCopy, LucidePlus, LucideTrash2 } from '@lucide/angular';
+import { AdminApi } from '@spacecraft/admin/state';
 import {
-  AdminApi,
   GEOMETRY_LIMITS,
   buildGeometry,
   parametricShape,
@@ -21,7 +21,7 @@ import {
   shapeProblem,
   wallLengthMm,
   type TemplateShape,
-} from '@spacecraft/admin/state';
+} from '@spacecraft/planner/engine';
 import { ApiError } from '@spacecraft/shared/data-access';
 import type { GeometryOpening, RoomGeometry, RoomTemplateResponse } from '@spacecraft/shared/models';
 import {

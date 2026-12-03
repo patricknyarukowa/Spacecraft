@@ -54,7 +54,7 @@ public static class RoomGeometryLimits
     public const int MaxIdLength = 16;
 
     public static readonly IReadOnlySet<string> Providers = new HashSet<string>(StringComparer.Ordinal) { "manual" };
-    public static readonly IReadOnlySet<string> OpeningTypes = new HashSet<string>(StringComparer.Ordinal) { "door", "window" };
+    public static readonly IReadOnlySet<string> OpeningTypes = new HashSet<string>(StringComparer.Ordinal) { "door", "window", "passage" };
     public static readonly IReadOnlySet<string> Hinges = new HashSet<string>(StringComparer.Ordinal) { "left", "right" };
     public static readonly IReadOnlySet<string> Swings = new HashSet<string>(StringComparer.Ordinal) { "in", "out" };
 }

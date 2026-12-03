@@ -35,6 +35,11 @@ public sealed class RoomGeometryTests
         var moved = normalised.Openings.Single();
         moved.OffsetMm.Should().Be(3000 - 300 - 800); // w1 is 3 m long: measured from the other end now
         moved.Door!.Hinge.Should().Be("right");
+
+        // The normalised document is what gets stored, so it must pass validation itself (a Phase 5 regression).
+        normalised.Corners.Select(c => c.Id).Should().Equal("c1", "c4", "c3", "c2");
+        RoomGeometryValidator.Validate(normalised).Should().BeEmpty();
+        RoomGeometryJson.Parse(result.CanonicalJson).IsValid.Should().BeTrue();
     }
 
     [Fact]
@@ -102,7 +107,7 @@ public sealed class RoomGeometryTests
         Errors(Rect(new GeometryOpening("d1", "w1", "door", 100, 800, 2000, 0))).Should().Contain(e => e.Contains("needs a hinge"));
         Errors(Rect(RoomShapes.Door("d1", "w1", 100) with { SillMm = 100 })).Should().Contain(e => e.Contains("floor level"));
         Errors(Rect(RoomShapes.Window("n1", "w1", 100) with { Door = new DoorProperties("left", "in") })).Should().Contain(e => e.Contains("cannot have door"));
-        Errors(Rect(new GeometryOpening("x1", "w1", "skylight", 100, 800, 800, 900))).Should().Contain(e => e.Contains("door or a window"));
+        Errors(Rect(new GeometryOpening("x1", "w1", "skylight", 100, 800, 800, 900))).Should().Contain(e => e.Contains("a door, a window or a passage"));
     }
 
     [Fact]
