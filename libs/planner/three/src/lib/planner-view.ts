@@ -41,6 +41,8 @@ export interface PlannerViewEvents {
   drag(itemId: string, centre: Point, phase: GesturePhase): void;
   /** The rotate handle is being dragged; `rotationDeg` is unsnapped. `free` when Shift is held. */
   rotate(itemId: string, rotationDeg: number, phase: GesturePhase, free: boolean): void;
+  /** How many furniture models are still loading (0: every item shows its model, or its placeholder box). */
+  modelsPending?(count: number): void;
 }
 
 export interface PlannerViewOptions {
@@ -126,7 +128,11 @@ export class PlannerView {
 
     this.assets = new AssetCache(this.renderer, options.assetBase ?? '/planner/');
     this.lighting = new LightingRig(this.scene, this.renderer, options.lowPower ? 1024 : 2048);
-    this.furniture = new FurnitureLayer(this.assets, () => this.requestRender());
+    this.furniture = new FurnitureLayer(
+      this.assets,
+      () => this.requestRender(),
+      (count) => this.options.events.modelsPending?.(count),
+    );
     this.scene.add(this.furniture.group);
 
     this.controls = new OrbitControls(this.camera, this.canvas);
@@ -185,7 +191,7 @@ export class PlannerView {
     this.lighting.fit({ centreX: centre.x, centreZ: centre.z, width: size.x, depth: size.z, height: size.y });
     this.finishes = null;
     if (this.design) this.applyDesign();
-    if (first) this.frameRoom();
+    if (first) this.enterMode();
     this.updateWallVisibility();
     this.requestRender();
   }
@@ -203,20 +209,52 @@ export class PlannerView {
     this.applyDesign(warnedIds);
   }
 
+  /** Before the room has loaded, the mode is remembered and applied when it arrives. */
   setCameraMode(mode: CameraMode): void {
-    if (mode === this.mode || !this.geometry) return;
+    if (mode === this.mode) return;
     this.mode = mode;
     this.cancelGesture();
-    this.controls.enabled = mode === 'orbit';
-    this.walk.setEnabled(mode === 'walk');
-    if (mode === 'walk') {
-      const centre = roomCentre(this.geometry);
-      this.walk.place(centre.x * MM, -centre.y * MM, 0);
+    if (!this.geometry) return;
+    this.enterMode();
+    this.updateWallVisibility();
+    this.requestRender();
+  }
+
+  private enterMode(): void {
+    if (!this.geometry) return;
+    this.controls.enabled = this.mode === 'orbit';
+    this.walk.setEnabled(this.mode === 'walk');
+    if (this.mode === 'walk') {
+      this.placeWalker(this.geometry);
     } else {
       this.frameRoom();
     }
-    this.updateWallVisibility();
-    this.requestRender();
+  }
+
+  /**
+   * Starts the walkthrough near one end of the room looking down its longer side, so the first view shows the room
+   * rather than a wall at arm's length. Moves closer to the middle until the spot is inside the room.
+   */
+  private placeWalker(geometry: RoomGeometry): void {
+    const centre = roomCentre(geometry);
+    const xs = this.polygon.map((p) => p.x);
+    const ys = this.polygon.map((p) => p.y);
+    const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
+    const depth = ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
+    // Plan direction the viewer faces: north (+y, yaw 0) along a deep room, east (+x, yaw -90 degrees) along a wide one.
+    const alongY = depth >= width;
+    const dir = alongY ? { x: 0, y: 1 } : { x: 1, y: 0 };
+    const yaw = alongY ? 0 : -Math.PI / 2;
+    const extent = alongY ? depth : width;
+    for (const share of [0.38, 0.3, 0.2, 0.1, 0]) {
+      const x = (centre.x - dir.x * extent * share) * MM;
+      const z = -(centre.y - dir.y * extent * share) * MM;
+      if (share === 0 || this.canStandAt(x, z)) {
+        // A little below the horizon: furniture and floor rather than ceiling.
+        this.walk.place(x, z, yaw, -0.2);
+        return;
+      }
+    }
   }
 
   get cameraMode(): CameraMode {
@@ -239,10 +277,16 @@ export class PlannerView {
   frameRoom(): void {
     if (!this.geometry) return;
     const { centre, size } = roomBounds(this.geometry);
-    const radius = Math.max(size.x, size.z, size.y) * 1.2 + 1;
+    // Fit the room's bounding sphere into the narrower field of view, looking down from a corner.
+    const radius = 0.5 * Math.hypot(size.x, size.y, size.z);
+    const vertical = (this.camera.fov * Math.PI) / 180;
+    const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
+    const distance = (radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.02;
     this.controls.target.copy(centre).setY(size.y * 0.3);
-    this.camera.position.set(centre.x + radius * 0.7, size.y + radius * 0.95, centre.z + radius * 0.8);
-    this.camera.far = radius * 20;
+    this.camera.position
+      .copy(this.controls.target)
+      .addScaledVector(new Vector3(0.55, 0.8, 0.62).normalize(), distance);
+    this.camera.far = Math.max(50, distance * 20);
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.requestRender();

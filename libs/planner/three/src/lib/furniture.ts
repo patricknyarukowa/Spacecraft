@@ -70,10 +70,12 @@ export class FurnitureLayer {
     side: DoubleSide,
   });
   private handle: Mesh | null = null;
+  private pending = 0;
 
   constructor(
     private readonly assets: AssetCache,
     private readonly onChange: () => void,
+    private readonly onPending: (count: number) => void = () => undefined,
   ) {
     this.group.name = 'furniture';
   }
@@ -113,6 +115,7 @@ export class FurnitureLayer {
         this.setBody(placed, this.box(item));
         if (model?.modelUrl) {
           const target = placed;
+          this.onPending(++this.pending);
           void this.assets
             .model(model.modelUrl)
             .then((template) => {
@@ -123,7 +126,8 @@ export class FurnitureLayer {
             })
             .catch(() => {
               // Keep the placeholder box: the model link expired or the file is unreadable.
-            });
+            })
+            .finally(() => this.onPending(--this.pending));
         }
       }
 

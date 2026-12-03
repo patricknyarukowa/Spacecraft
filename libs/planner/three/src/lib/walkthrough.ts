@@ -33,10 +33,10 @@ export class WalkControls {
     private readonly onChange: () => void,
   ) {}
 
-  /** Puts the viewer at (x, z) looking along `yaw` (radians, 0 = north). */
-  place(x: number, z: number, yaw: number): void {
+  /** Puts the viewer at (x, z) looking along `yaw` (radians, 0 = north), tilted by `pitch` (negative = down). */
+  place(x: number, z: number, yaw: number, pitch = 0): void {
     this.yaw = yaw;
-    this.pitch = 0;
+    this.pitch = pitch;
     this.camera.position.set(x, EYE_HEIGHT, z);
     this.apply();
   }
