@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideCamera, LucidePaintRoller, LucideRuler } from '@lucide/angular';
 import { Button } from '@spacecraft/shared/ui';
 import { HeroIllustration } from './hero-illustration';
+import { StepIcon } from './step-icon';
 
 interface Step {
   readonly number: string;
@@ -18,7 +18,7 @@ interface Persona {
 
 @Component({
   selector: 'sc-landing',
-  imports: [RouterLink, Button, HeroIllustration, LucideCamera, LucideRuler, LucidePaintRoller],
+  imports: [RouterLink, Button, HeroIllustration, StepIcon],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

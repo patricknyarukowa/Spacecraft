@@ -27,13 +27,7 @@
       @for (step of steps; track step.number) {
       <li class="step">
         <span class="step__icon" aria-hidden="true">
-          @switch (step.icon) { @case ('camera') {
-          <svg lucideCamera></svg>
-          } @case ('ruler') {
-          <svg lucideRuler></svg>
-          } @case ('roller') {
-          <svg lucidePaintRoller></svg>
-          } }
+          <sc-step-icon [icon]="step.icon" />
         </span>
         <span class="step__number" aria-hidden="true">{{ step.number }}</span>
         <h3>{{ step.title }}</h3>
