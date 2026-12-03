@@ -1,0 +1,192 @@
+import type { RoomGeometry, SceneDocument, SceneFinishes } from '@spacecraft/shared/models';
+import { roomPolygon, type Point } from '@spacecraft/planner/engine';
+import { Mesh, Scene, type Group, type Texture, type Vector3, type WebGLRenderer } from 'three';
+import type { AssetCache, FloorTextures } from './assets';
+import { applyFinishes } from './finishes';
+import { FurnitureLayer, type FurnitureLookup } from './furniture';
+import { LightingRig } from './lighting';
+import { buildRoom, disposeObject, PART, roomBounds } from './room-builder';
+import { wallsFacingCamera } from './view-helpers';
+
+export interface DesignStageOptions {
+  readonly renderer: WebGLRenderer;
+  /** Shared between stages drawn by the same renderer, so a model or texture loads once. */
+  readonly assets: AssetCache;
+  readonly shadowMapSize: number;
+  /** Something changed that needs a new frame (a model or texture arrived). */
+  readonly requestRender: () => void;
+  readonly modelsPending?: (count: number) => void;
+}
+
+/**
+ * What one design looks like in 3D, without a camera or input: the room shell with the design's finishes, its
+ * furniture and its lighting, in a scene of its own. The planner draws one stage; the compare view draws two with
+ * one renderer and one camera. {@link dispose} releases the stage's GPU resources (not the shared asset cache).
+ */
+export class DesignStage {
+  readonly scene = new Scene();
+  private readonly lighting: LightingRig;
+  private readonly furniture: FurnitureLayer;
+  private room: Group | null = null;
+  private wallTextures = new Map<string, Texture>();
+  private floor: { id: string; maps: FloorTextures | null } | null = null;
+  private finishes: SceneFinishes | null = null;
+  private lookup: FurnitureLookup = () => undefined;
+  private selectedId: string | null = null;
+  private disposed = false;
+  private _geometry: RoomGeometry | null = null;
+  private _polygon: Point[] = [];
+  private _design: SceneDocument | null = null;
+
+  constructor(private readonly options: DesignStageOptions) {
+    this.lighting = new LightingRig(this.scene, options.renderer, options.shadowMapSize);
+    this.furniture = new FurnitureLayer(options.assets, options.requestRender, (count) =>
+      options.modelsPending?.(count),
+    );
+    this.scene.add(this.furniture.group);
+  }
+
+  get geometry(): RoomGeometry | null {
+    return this._geometry;
+  }
+
+  /** The room outline in plan millimetres (empty before the room arrives). */
+  get polygon(): readonly Point[] {
+    return this._polygon;
+  }
+
+  get design(): SceneDocument | null {
+    return this._design;
+  }
+
+  /** The placed furniture, for picking. */
+  get furnitureGroup(): Group {
+    return this.furniture.group;
+  }
+
+  /**
+   * Builds the room shell. `wallTextureUrls` maps wall ids to signed photo-texture URLs (cached by URL); an expired
+   * or unreadable texture falls back to the wall's paint. Resolves false if the stage was disposed meanwhile.
+   */
+  async setRoom(
+    geometry: RoomGeometry,
+    wallTextureUrls: ReadonlyMap<string, string> = new Map(),
+  ): Promise<boolean> {
+    const textures = new Map<string, Texture>();
+    await Promise.all(
+      [...wallTextureUrls].map(async ([wallId, url]) => {
+        try {
+          textures.set(wallId, await this.options.assets.texture(url));
+        } catch {
+          // Paint instead.
+        }
+      }),
+    );
+    if (this.disposed) return false;
+
+    this.clearRoom();
+    this._geometry = geometry;
+    this._polygon = roomPolygon(geometry);
+    this.wallTextures = textures;
+    this.room = buildRoom(geometry);
+    this.room.traverse((o) => {
+      if (o instanceof Mesh) o.receiveShadow = true;
+    });
+    this.scene.add(this.room);
+    const { centre, size } = roomBounds(geometry);
+    this.lighting.fit({ centreX: centre.x, centreZ: centre.z, width: size.x, depth: size.z, height: size.y });
+    this.finishes = null;
+    this.applyDesign();
+    return true;
+  }
+
+  /** Shows a design: finishes, furniture and lighting. Cheap to call on every edit. */
+  setDesign(
+    scene: SceneDocument,
+    lookup: FurnitureLookup,
+    selectedId: string | null = null,
+    warnedIds: ReadonlySet<string> = new Set(),
+  ): void {
+    this._design = scene;
+    this.lookup = lookup;
+    this.selectedId = selectedId;
+    this.applyDesign(warnedIds);
+  }
+
+  /**
+   * Seen from orbit at `cameraPosition`, hides the walls between the camera and the room and the ceiling, so you
+   * can see in. In the walkthrough (`orbit` false) every wall and the ceiling show.
+   */
+  showFrom(cameraPosition: Vector3, orbit: boolean): void {
+    const geometry = this._geometry;
+    const room = this.room;
+    if (!room || !geometry) return;
+    const hidden = orbit ? wallsFacingCamera(geometry, cameraPosition) : new Set<string>();
+    for (const wall of geometry.walls) {
+      const show = !hidden.has(wall.id);
+      for (const name of [PART.wall(wall.id), PART.wallFace(wall.id)]) {
+        const part = room.getObjectByName(name);
+        if (part) part.visible = show;
+      }
+    }
+    for (const opening of geometry.openings) {
+      const glass = room.getObjectByName(PART.glass(opening.id));
+      if (glass) glass.visible = !hidden.has(opening.wallId);
+    }
+    const ceiling = room.getObjectByName(PART.ceiling);
+    if (ceiling) ceiling.visible = !orbit;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.clearRoom();
+    this.furniture.dispose();
+    this.lighting.dispose();
+  }
+
+  private applyDesign(warnedIds: ReadonlySet<string> = new Set()): void {
+    const design = this._design;
+    if (!design) return;
+    if (design.lighting.mode !== this.lighting.current) {
+      this.lighting.setMode(design.lighting.mode === 'evening' ? 'evening' : 'day');
+    }
+    if (this.room && this._geometry && design.finishes !== this.finishes) {
+      this.finishes = design.finishes;
+      this.applyFinishes();
+    }
+    this.furniture.sync(design.items, this.lookup, this.selectedId, warnedIds);
+    this.options.requestRender();
+  }
+
+  private applyFinishes(): void {
+    const finishes = this.finishes;
+    if (!finishes || !this.room || !this._geometry) return;
+    const materialId = finishes.floor.materialId;
+    if (this.floor?.id !== materialId) {
+      this.floor = { id: materialId, maps: null };
+      void this.options.assets
+        .floor(materialId)
+        .then((maps) => {
+          if (this.floor?.id !== materialId || this.disposed) return;
+          this.floor = { id: materialId, maps };
+          this.applyFinishes();
+          this.options.requestRender();
+        })
+        .catch(() => {
+          // Keep the plain floor tone if the textures can't be fetched.
+        });
+    }
+    applyFinishes(this.room, this._geometry, finishes, {
+      walls: this.wallTextures,
+      floor: this.floor?.maps ?? null,
+    });
+  }
+
+  private clearRoom(): void {
+    if (!this.room) return;
+    this.scene.remove(this.room);
+    disposeObject(this.room, { has: (texture) => this.options.assets.isOwned(texture) });
+    this.room = null;
+  }
+}

@@ -149,6 +149,8 @@ export class FurnitureLayer {
     }
 
     this.syncHandle(items.find((i) => i.id === selectedId && !i.locked) ?? null);
+    // Also when nothing is loading (an empty design): the view can tell its models are all shown.
+    this.onPending(this.pending);
     this.onChange();
   }
 

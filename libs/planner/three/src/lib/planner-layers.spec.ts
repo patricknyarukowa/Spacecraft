@@ -117,6 +117,23 @@ describe('FurnitureLayer', () => {
     expect(assets.model).toHaveBeenCalledTimes(1);
   });
 
+  it('reports how many models are loading, including none for an empty design', async () => {
+    let resolve: (t: ModelTemplate) => void = () => undefined;
+    const pending = new Promise<ModelTemplate>((r) => (resolve = r));
+    const assets = { model: vi.fn(() => pending) } as unknown as AssetCache;
+    const counts: number[] = [];
+    const layer = new FurnitureLayer(assets, vi.fn(), (count) => counts.push(count));
+
+    layer.sync([], lookup, null, new Set());
+    expect(counts).toEqual([0]);
+
+    layer.sync([sofa()], lookup, null, new Set());
+    expect(counts.at(-1)).toBe(1);
+    resolve(template());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(counts.at(-1)).toBe(0);
+  });
+
   it('outlines the selected item, shows the rotate handle for unlocked items and removes deleted ones', () => {
     const { layer } = setup();
     layer.sync([sofa(), sofa({ id: 'i2', locked: true })], lookup, 'i1', new Set(['i2']));

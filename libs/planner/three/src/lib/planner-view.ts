@@ -1,34 +1,21 @@
-import type { RoomGeometry, SceneDocument, SceneFinishes } from '@spacecraft/shared/models';
+import type { RoomGeometry, SceneDocument } from '@spacecraft/shared/models';
+import { footprint, insideRoom, type Point, roomCentre } from '@spacecraft/planner/engine';
 import {
-  footprint,
-  insideRoom,
-  type Point,
-  roomCentre,
-  roomPolygon,
-  roomWalls,
-} from '@spacecraft/planner/engine';
-import {
-  ACESFilmicToneMapping,
   Mesh,
-  PCFSoftShadowMap,
   PerspectiveCamera,
   Plane,
   Raycaster,
-  SRGBColorSpace,
-  Scene,
-  type Texture,
   Vector2,
   Vector3,
-  WebGLRenderer,
-  type Group,
   type Object3D,
+  type WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { AssetCache, type FloorTextures } from './assets';
-import { applyFinishes } from './finishes';
+import { AssetCache } from './assets';
+import { DesignStage } from './design-stage';
 import { FURNITURE_PART, FurnitureLayer, type FurnitureLookup } from './furniture';
-import { LightingRig } from './lighting';
-import { buildRoom, disposeObject, MM, PART, roomBounds } from './room-builder';
+import { MM } from './room-builder';
+import { canvasToBlob, createRenderer, exportPixelRatio, frameCamera, frameRoomView } from './view-helpers';
 import { WalkControls } from './walkthrough';
 
 export type CameraMode = 'orbit' | 'walk';
@@ -52,6 +39,9 @@ export interface PlannerViewOptions {
   /** Phones: smaller shadow maps and pixel ratio for the 30 fps target. */
   readonly lowPower?: boolean;
 }
+
+/** Thumbnail renders: a fixed framed view, whatever the user is looking at. The server scales them to 512 px. */
+export const THUMBNAIL_SIZE = { width: 960, height: 600 } as const;
 
 /** How far a pointer may travel before a tap becomes a drag, in CSS pixels. */
 const TAP_SLOP = 6;
@@ -78,24 +68,14 @@ interface Gesture {
 export class PlannerView {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
-  private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(55, 1, 0.05, 200);
   private readonly controls: OrbitControls;
   private readonly walk: WalkControls;
   private readonly assets: AssetCache;
-  private readonly lighting: LightingRig;
-  private readonly furniture: FurnitureLayer;
+  private readonly stage: DesignStage;
   private readonly raycaster = new Raycaster();
   private readonly resize: ResizeObserver;
-  private geometry: RoomGeometry | null = null;
-  private polygon: Point[] = [];
-  private room: Group | null = null;
-  private wallTextures = new Map<string, Texture>();
-  private floor: { id: string; maps: FloorTextures | null } | null = null;
-  private finishes: SceneFinishes | null = null;
-  private design: SceneDocument | null = null;
-  private lookup: FurnitureLookup = () => undefined;
-  private selectedId: string | null = null;
+  private roomShown = false;
   private mode: CameraMode = 'orbit';
   private gesture: Gesture | null = null;
   private readonly activePointers = new Set<number>();
@@ -107,33 +87,18 @@ export class PlannerView {
     private readonly container: HTMLElement,
     private readonly options: PlannerViewOptions,
   ) {
-    this.renderer = new WebGLRenderer({
-      antialias: !options.lowPower,
-      alpha: false,
-      preserveDrawingBuffer: true,
-    });
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, options.lowPower ? 1.5 : 2));
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer = createRenderer(!!options.lowPower);
     this.canvas = this.renderer.domElement;
-    Object.assign(this.canvas.style, {
-      display: 'block',
-      width: '100%',
-      height: '100%',
-      touchAction: 'none',
-    });
     container.appendChild(this.canvas);
 
     this.assets = new AssetCache(this.renderer, options.assetBase ?? '/planner/');
-    this.lighting = new LightingRig(this.scene, this.renderer, options.lowPower ? 1024 : 2048);
-    this.furniture = new FurnitureLayer(
-      this.assets,
-      () => this.requestRender(),
-      (count) => this.options.events.modelsPending?.(count),
-    );
-    this.scene.add(this.furniture.group);
+    this.stage = new DesignStage({
+      renderer: this.renderer,
+      assets: this.assets,
+      shadowMapSize: options.lowPower ? 1024 : 2048,
+      requestRender: () => this.requestRender(),
+      modelsPending: (count) => this.options.events.modelsPending?.(count),
+    });
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = false;
@@ -165,32 +130,9 @@ export class PlannerView {
     geometry: RoomGeometry,
     wallTextureUrls: ReadonlyMap<string, string> = new Map(),
   ): Promise<void> {
-    const textures = new Map<string, Texture>();
-    await Promise.all(
-      [...wallTextureUrls].map(async ([wallId, url]) => {
-        try {
-          textures.set(wallId, await this.assets.texture(url));
-        } catch {
-          // An expired or unreadable texture falls back to the wall's paint.
-        }
-      }),
-    );
-    if (this.disposed) return;
-
-    const first = this.geometry === null;
-    this.clearRoom();
-    this.geometry = geometry;
-    this.polygon = roomPolygon(geometry);
-    this.wallTextures = textures;
-    this.room = buildRoom(geometry);
-    this.room.traverse((o) => {
-      if (o instanceof Mesh) o.receiveShadow = true;
-    });
-    this.scene.add(this.room);
-    const { centre, size } = roomBounds(geometry);
-    this.lighting.fit({ centreX: centre.x, centreZ: centre.z, width: size.x, depth: size.z, height: size.y });
-    this.finishes = null;
-    if (this.design) this.applyDesign();
+    if (!(await this.stage.setRoom(geometry, wallTextureUrls)) || this.disposed) return;
+    const first = !this.roomShown;
+    this.roomShown = true;
     if (first) this.enterMode();
     this.updateWallVisibility();
     this.requestRender();
@@ -203,10 +145,7 @@ export class PlannerView {
     selectedId: string | null,
     warnedIds: ReadonlySet<string> = new Set(),
   ): void {
-    this.design = scene;
-    this.lookup = lookup;
-    this.selectedId = selectedId;
-    this.applyDesign(warnedIds);
+    this.stage.setDesign(scene, lookup, selectedId, warnedIds);
   }
 
   /** Before the room has loaded, the mode is remembered and applied when it arrives. */
@@ -218,6 +157,14 @@ export class PlannerView {
     this.enterMode();
     this.updateWallVisibility();
     this.requestRender();
+  }
+
+  private get geometry(): RoomGeometry | null {
+    return this.stage.geometry;
+  }
+
+  private get design(): SceneDocument | null {
+    return this.stage.design;
   }
 
   private enterMode(): void {
@@ -237,8 +184,8 @@ export class PlannerView {
    */
   private placeWalker(geometry: RoomGeometry): void {
     const centre = roomCentre(geometry);
-    const xs = this.polygon.map((p) => p.x);
-    const ys = this.polygon.map((p) => p.y);
+    const xs = this.stage.polygon.map((p) => p.x);
+    const ys = this.stage.polygon.map((p) => p.y);
     const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
     const depth = ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
     // Plan direction the viewer faces: north (+y, yaw 0) along a deep room, east (+x, yaw -90 degrees) along a wide one.
@@ -276,17 +223,10 @@ export class PlannerView {
   /** Looks at the whole room from above one corner. */
   frameRoom(): void {
     if (!this.geometry) return;
-    const { centre, size } = roomBounds(this.geometry);
-    // Fit the room's bounding sphere into the narrower field of view, looking down from a corner.
-    const radius = 0.5 * Math.hypot(size.x, size.y, size.z);
-    const vertical = (this.camera.fov * Math.PI) / 180;
-    const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
-    const distance = (radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.02;
-    this.controls.target.copy(centre).setY(size.y * 0.3);
-    this.camera.position
-      .copy(this.controls.target)
-      .addScaledVector(new Vector3(0.55, 0.8, 0.62).normalize(), distance);
-    this.camera.far = Math.max(50, distance * 20);
+    const view = frameRoomView(this.geometry, this.camera.fov, this.camera.aspect);
+    this.controls.target.copy(view.target);
+    this.camera.position.copy(view.position);
+    this.camera.far = view.far;
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.requestRender();
@@ -294,8 +234,55 @@ export class PlannerView {
 
   /** The current view as a PNG data URL. */
   snapshot(): string {
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.stage.scene, this.camera);
     return this.canvas.toDataURL('image/png');
+  }
+
+  /**
+   * The current view as a PNG at `scale` times its on-screen size (capped at 4096 px on the longer side). Renders
+   * once at the higher resolution and restores the canvas in the same task, so nothing flickers.
+   */
+  exportImage(scale = 2): Promise<Blob> {
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    const ratio = this.renderer.getPixelRatio();
+    try {
+      this.renderer.setPixelRatio(exportPixelRatio(width, height, scale));
+      this.renderer.setSize(width, height, false);
+      this.renderer.render(this.stage.scene, this.camera);
+      return canvasToBlob(this.canvas, 'image/png');
+    } finally {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(width, height, false);
+      this.requestRender();
+    }
+  }
+
+  /**
+   * The design from the default corner view at {@link THUMBNAIL_SIZE}, whatever the user is looking at (WebP where
+   * the browser can encode it, else PNG). Null before the room has loaded. The canvas is restored in the same task.
+   */
+  renderThumbnail(): Promise<Blob> | null {
+    const geometry = this.geometry;
+    if (!geometry) return null;
+    const { width, height } = THUMBNAIL_SIZE;
+    const camera = new PerspectiveCamera(50, width / height, 0.05, 200);
+    frameCamera(camera, geometry);
+    const cssWidth = Math.max(1, this.container.clientWidth);
+    const cssHeight = Math.max(1, this.container.clientHeight);
+    const ratio = this.renderer.getPixelRatio();
+    try {
+      this.stage.showFrom(camera.position, true);
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(width, height, false);
+      this.renderer.render(this.stage.scene, camera);
+      return canvasToBlob(this.canvas, 'image/webp', 0.85);
+    } finally {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(cssWidth, cssHeight, false);
+      this.updateWallVisibility();
+      this.requestRender();
+    }
   }
 
   requestRender(): void {
@@ -305,7 +292,7 @@ export class PlannerView {
       const seconds = this.lastFrame ? (now - this.lastFrame) / 1000 : 0;
       this.lastFrame = now;
       if (this.walk.update(seconds)) this.updateWallVisibility();
-      this.renderer.render(this.scene, this.camera);
+      this.renderer.render(this.stage.scene, this.camera);
       if (this.walk.moving) {
         this.requestRender();
       } else {
@@ -326,80 +313,16 @@ export class PlannerView {
     globalThis.removeEventListener('keydown', this.onKey);
     globalThis.removeEventListener('keyup', this.onKey);
     this.controls.dispose();
-    this.clearRoom();
-    this.furniture.dispose();
-    this.lighting.dispose();
+    this.stage.dispose();
     this.assets.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();
   }
 
-  private applyDesign(warnedIds: ReadonlySet<string> = new Set()): void {
-    const design = this.design;
-    if (!design) return;
-    if (design.lighting.mode !== this.lighting.current) {
-      this.lighting.setMode(design.lighting.mode === 'evening' ? 'evening' : 'day');
-    }
-    if (this.room && this.geometry && design.finishes !== this.finishes) {
-      this.finishes = design.finishes;
-      this.applyFinishes();
-    }
-    this.furniture.sync(design.items, this.lookup, this.selectedId, warnedIds);
-    this.requestRender();
-  }
-
-  private applyFinishes(): void {
-    const finishes = this.finishes;
-    if (!finishes || !this.room || !this.geometry) return;
-    const materialId = finishes.floor.materialId;
-    if (this.floor?.id !== materialId) {
-      this.floor = { id: materialId, maps: null };
-      void this.assets
-        .floor(materialId)
-        .then((maps) => {
-          if (this.floor?.id !== materialId || this.disposed) return;
-          this.floor = { id: materialId, maps };
-          this.applyFinishes();
-          this.requestRender();
-        })
-        .catch(() => {
-          // Keep the plain floor tone if the textures can't be fetched.
-        });
-    }
-    applyFinishes(this.room, this.geometry, finishes, {
-      walls: this.wallTextures,
-      floor: this.floor?.maps ?? null,
-    });
-  }
-
   /** In orbit view, hides the walls between the camera and the room so you can see in. */
   private updateWallVisibility(): void {
-    if (!this.room || !this.geometry) return;
-    const orbit = this.mode === 'orbit';
-    const camera = { x: this.camera.position.x / MM, y: -this.camera.position.z / MM };
-    const hidden = new Set<string>();
-    if (orbit) {
-      for (const wall of roomWalls(this.geometry)) {
-        const mid = { x: (wall.a.x + wall.b.x) / 2, y: (wall.a.y + wall.b.y) / 2 };
-        if ((camera.x - mid.x) * wall.outward.x + (camera.y - mid.y) * wall.outward.y > 0)
-          hidden.add(wall.id);
-      }
-    }
-    const openingWall = new Map(this.geometry.openings.map((o) => [o.id, o.wallId]));
-    for (const wall of this.geometry.walls) {
-      const show = !hidden.has(wall.id);
-      for (const name of [PART.wall(wall.id), PART.wallFace(wall.id)]) {
-        const part = this.room.getObjectByName(name);
-        if (part) part.visible = show;
-      }
-    }
-    for (const [openingId, wallId] of openingWall) {
-      const glass = this.room.getObjectByName(PART.glass(openingId));
-      if (glass) glass.visible = !hidden.has(wallId);
-    }
-    const ceiling = this.room.getObjectByName(PART.ceiling);
-    if (ceiling) ceiling.visible = !orbit;
+    this.stage.showFrom(this.camera.position, this.mode === 'orbit');
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
@@ -546,7 +469,7 @@ export class PlannerView {
     this.pointerRay(event.clientX, event.clientY);
     return (
       this.raycaster
-        .intersectObject(this.furniture.group, true)
+        .intersectObject(this.stage.furnitureGroup, true)
         .find((h) => accept(h.object) && visibleChain(h.object)) ?? null
     );
   }
@@ -572,15 +495,9 @@ export class PlannerView {
 
   private canStandAt(x: number, z: number): boolean {
     return (
-      this.polygon.length < 3 || insideRoom(footprint({ x: x / MM, y: -z / MM }, 0, 400, 400), this.polygon)
+      this.stage.polygon.length < 3 ||
+      insideRoom(footprint({ x: x / MM, y: -z / MM }, 0, 400, 400), this.stage.polygon)
     );
-  }
-
-  private clearRoom(): void {
-    if (!this.room) return;
-    this.scene.remove(this.room);
-    disposeObject(this.room, { has: (texture) => this.assets.isOwned(texture) });
-    this.room = null;
   }
 
   private fit(): void {
