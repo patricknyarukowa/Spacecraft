@@ -18,10 +18,11 @@ import {
   IonModal,
   IonSelect,
   IonSelectOption,
+  IonThumbnail,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
-import { ProjectDetailStore, floorLabel } from '@spacecraft/projects/state';
+import { ProjectDetailStore, ProjectsApi, floorLabel } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
 import type { RoomResponse } from '@spacecraft/shared/models';
 import { Alert, controlError } from '@spacecraft/shared/ui';
@@ -52,6 +53,7 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
     IonModal,
     IonSelect,
     IonSelectOption,
+    IonThumbnail,
     Alert,
   ],
   providers: [ProjectDetailStore],
@@ -100,11 +102,25 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
             }
             @for (room of floor.rooms; track room.id; let first = $first; let last = $last) {
               <ion-item>
+                <ion-thumbnail slot="start" class="room-thumb" aria-hidden="true">
+                  @if (thumbnail(room); as src) {
+                    <img
+                      [src]="src"
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      (error)="thumbnailFailed(room.id)"
+                    />
+                  }
+                </ion-thumbnail>
                 <ion-label>
                   <h2>
                     <a class="room-link" [routerLink]="['/rooms', room.id]">{{ room.name }}</a>
                   </h2>
-                  <p>{{ room.photoCount }} {{ room.photoCount === 1 ? 'photo' : 'photos' }}</p>
+                  <p>
+                    {{ room.photoCount }} {{ room.photoCount === 1 ? 'photo' : 'photos' }} ·
+                    {{ room.designCount }} {{ room.designCount === 1 ? 'design' : 'designs' }}
+                  </p>
                 </ion-label>
                 <ion-button
                   slot="end"
@@ -199,11 +215,14 @@ export class ProjectPage {
   readonly id = input.required<string>();
 
   protected readonly store = inject(ProjectDetailStore);
+  private readonly api = inject(ProjectsApi);
   private readonly router = inject(Router);
+  private readonly brokenThumbnails = signal<ReadonlySet<string>>(new Set());
   private readonly actionSheets = inject(ActionSheetController);
   private readonly alerts = inject(AlertController);
 
   protected readonly floorOptions = FLOOR_OPTIONS;
+
   protected readonly roomSheet = signal(false);
   protected readonly editing = signal<RoomResponse | null>(null);
   protected readonly busy = signal(false);
@@ -247,6 +266,15 @@ export class ProjectPage {
     await sheet.present();
     const { data } = await sheet.onDidDismiss<string>();
     if (data === 'delete') await this.deleteProject();
+  }
+
+  /** The room's latest design render, else its latest photo. */
+  protected thumbnail(room: RoomResponse): string | null {
+    return this.brokenThumbnails().has(room.id) ? null : this.api.mediaUrl(room.coverThumbnailUrl);
+  }
+
+  protected thumbnailFailed(id: string): void {
+    this.brokenThumbnails.update((set) => new Set(set).add(id));
   }
 
   protected async roomActions(room: RoomResponse, first: boolean, last: boolean): Promise<void> {

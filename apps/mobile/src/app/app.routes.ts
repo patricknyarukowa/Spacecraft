@@ -37,6 +37,11 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./projects/design-plan.page').then((m) => m.DesignPlanPage),
   },
   {
+    path: 'compare',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/compare.page').then((m) => m.ComparePage),
+  },
+  {
     path: 'account',
     canActivate: [authGuard],
     loadComponent: () => import('./auth/account.page').then((m) => m.AccountPage),

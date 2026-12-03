@@ -4,11 +4,27 @@ import { Router, provideRouter } from '@angular/router';
 import { ActionSheetController, AlertController, provideIonicAngular } from '@ionic/angular';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, AuthService } from '@spacecraft/shared/data-access';
-import type { PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
+import { downloadImage } from '@spacecraft/planner/feature';
+import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
 import { of } from 'rxjs';
+import { createImageShare, isCancelled, toBase64 } from './image-share';
 import { PhotoCapture, extensionFor, isLocalWebPath } from './photo-capture';
 import { ProjectPage } from './project.page';
+import { RoomDesignsSection } from './room-designs.section';
 import { RoomPage } from './room.page';
+
+const design = (id: string, name: string): DesignSummary => ({
+  id,
+  roomId: 'r1',
+  name,
+  isCurrentState: id === 'd1',
+  itemCount: 1,
+  duplicatedFromId: null,
+  thumbnailUrl: null,
+  createdAt: `2026-12-03T10:00:0${id.length}Z`,
+  updatedAt: '2026-12-03T10:00:00Z',
+  version: `v-${id}`,
+});
 
 type ApiStub = Partial<Record<keyof ProjectsApi, ReturnType<typeof vi.fn>>>;
 
@@ -87,7 +103,7 @@ function setup(
     consent?: number | null;
     capture?: Partial<PhotoCapture>;
     sheet?: { data?: unknown; role?: string };
-    alert?: { role?: string };
+    alert?: { role?: string; data?: unknown };
   } = {},
 ) {
   const actionSheets = overlay(options.sheet ?? {});
@@ -193,6 +209,96 @@ describe('mobile ProjectPage', () => {
   });
 });
 
+describe('mobile RoomDesignsSection', () => {
+  function create(api: ApiStub, options: Parameters<typeof setup>[1] = {}) {
+    const handles = setup(
+      {
+        listDesigns: vi.fn().mockResolvedValue([design('d1', 'Current state'), design('d22', 'Proposal A')]),
+        ...api,
+      },
+      options,
+    );
+    const fixture = TestBed.createComponent(RoomDesignsSection);
+    fixture.componentRef.setInput('room', room('r1'));
+    return { fixture, ...handles };
+  }
+
+  it('offers only safe actions for the current state, and copies it under a typed name', async () => {
+    const duplicateDesign = vi.fn().mockResolvedValue(design('d333', 'Proposal B'));
+    const { fixture, actionSheets, navigate } = create(
+      { duplicateDesign },
+      { sheet: { data: 'copy' }, alert: { role: 'confirm', data: { values: { name: ' Proposal B ' } } } },
+    );
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect([...root.querySelectorAll('.room-link')].map((a) => a.textContent?.trim())).toEqual([
+      'Current state',
+      'Proposal A',
+    ]);
+
+    await (fixture.componentInstance as Handle).actions(design('d1', 'Current state'));
+    await settle(fixture);
+
+    const buttons = actionSheets.create.mock.calls[0][0].buttons.map((b: { text: string }) => b.text);
+    expect(buttons).toEqual(['Open', 'Rename', 'Make a copy', 'Cancel']);
+    expect(duplicateDesign).toHaveBeenCalledWith('d1', 'Proposal B');
+    expect(navigate).toHaveBeenCalledWith(['/designs', 'd333']);
+  });
+
+  it('compares a proposal with the current state and deletes it only when confirmed', async () => {
+    const deleteDesign = vi.fn().mockResolvedValue(undefined);
+    const { fixture, actionSheets } = create(
+      { deleteDesign },
+      { sheet: { data: 'delete' }, alert: { role: 'destructive' } },
+    );
+    await settle(fixture);
+
+    await (fixture.componentInstance as Handle).actions(design('d22', 'Proposal A'));
+    await settle(fixture);
+
+    const buttons = actionSheets.create.mock.calls[0][0].buttons.map((b: { text: string }) => b.text);
+    expect(buttons).toEqual([
+      'Open',
+      'Rename',
+      'Make a copy',
+      'Compare with Current state',
+      'Delete',
+      'Cancel',
+    ]);
+    expect(deleteDesign).toHaveBeenCalledWith('d22');
+    expect(
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('.room-link')].map((a) =>
+        a.textContent?.trim(),
+      ),
+    ).toEqual(['Current state']);
+  });
+
+  it('starts a new design from the empty room', async () => {
+    const createDesign = vi.fn().mockResolvedValue(design('d4444', 'Proposal B'));
+    const { fixture } = create(
+      { createDesign },
+      { sheet: { data: '' }, alert: { role: 'confirm', data: { values: { name: 'Proposal B' } } } },
+    );
+    await settle(fixture);
+
+    await (fixture.componentInstance as Handle).newDesign();
+
+    expect(createDesign).toHaveBeenCalledWith('r1', 'Proposal B');
+  });
+});
+
+describe('mobile image sharing', () => {
+  it('downloads in a browser, and reads images as plain base64', async () => {
+    expect(createImageShare(false)).toBe(downloadImage);
+    expect(await toBase64(new Blob(['hello'], { type: 'image/png' }))).toBe(btoa('hello'));
+  });
+
+  it('treats closing the share sheet as a choice, not a failure', () => {
+    expect(isCancelled(new Error('Share canceled'))).toBe(true);
+    expect(isCancelled(new Error('Unable to write file'))).toBe(false);
+  });
+});
+
 describe('mobile RoomPage', () => {
   function create(api: ApiStub, options: Parameters<typeof setup>[1] = {}) {
     setup(
@@ -200,6 +306,7 @@ describe('mobile RoomPage', () => {
         getRoom: vi.fn().mockResolvedValue(room('r1')),
         listPhotos: vi.fn().mockResolvedValue([]),
         getProject: vi.fn().mockResolvedValue(project()),
+        listDesigns: vi.fn().mockResolvedValue([design('d1', 'Current state')]),
         ...api,
       },
       options,

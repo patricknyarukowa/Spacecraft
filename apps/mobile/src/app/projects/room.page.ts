@@ -44,6 +44,7 @@ import { addIcons } from 'ionicons';
 import { camera, close, images, refresh, trashOutline } from 'ionicons/icons';
 import { PhotoCapture } from './photo-capture';
 import { PhotoConsentSheet } from './photo-consent.sheet';
+import { RoomDesignsSection } from './room-designs.section';
 
 const REFRESH_COOLDOWN_MS = 30_000;
 
@@ -69,6 +70,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
     IonSelectOption,
     Alert,
     PhotoConsentSheet,
+    RoomDesignsSection,
   ],
   providers: [RoomPhotosStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,7 +96,8 @@ const REFRESH_COOLDOWN_MS = 30_000;
           <p class="eyebrow">{{ floor() }}</p>
           <h1>{{ room.name }}</h1>
           <p class="muted">
-            Photograph each wall and corner. {{ store.photos().length }} of {{ maxPhotos }} photos.
+            Photograph each wall and corner, model the room, then furnish it in designs.
+            {{ store.photos().length }} of {{ maxPhotos }} photos.
           </p>
           <ion-button expand="block" fill="outline" [routerLink]="['/rooms', room.id, 'plan']"
             >Model the room</ion-button
@@ -105,6 +108,8 @@ const REFRESH_COOLDOWN_MS = 30_000;
             >
           }
         </header>
+
+        <sc-room-designs [room]="room" />
 
         @if (store.error() || problem(); as error) {
           <sc-alert tone="danger">{{ error }}</sc-alert>
@@ -285,6 +290,7 @@ export class RoomPage {
     return room ? floorLabel(room.floorLevel) : '';
   });
   private readonly consentSheet = viewChild.required(PhotoConsentSheet);
+  private readonly designs = viewChild(RoomDesignsSection);
   private lastRefresh = 0;
 
   constructor() {
@@ -293,6 +299,11 @@ export class RoomPage {
       const id = this.id();
       untracked(() => void this.store.load(id));
     });
+  }
+
+  /** Back from the planner: design names, item counts and renders may have changed. */
+  ionViewWillEnter(): void {
+    this.designs()?.reload();
   }
 
   protected media(path: string): string | null {

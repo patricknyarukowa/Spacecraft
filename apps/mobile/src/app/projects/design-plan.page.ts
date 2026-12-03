@@ -1,12 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject, input, viewChild } from '@angular/core';
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular';
-import { DesignPlanner, DesignPlannerStore, type FlushesChanges } from '@spacecraft/planner/feature';
+import {
+  DesignPlanner,
+  DesignPlannerStore,
+  IMAGE_SAVER,
+  type FlushesChanges,
+} from '@spacecraft/planner/feature';
+import { createImageShare } from './image-share';
 
 /** `designs/:id`: the shared planner inside an Ionic page. */
 @Component({
   selector: 'sc-design-plan-page',
   imports: [IonHeader, IonToolbar, IonButtons, IonBackButton, IonTitle, IonContent, DesignPlanner],
-  providers: [DesignPlannerStore],
+  // Export image opens the share sheet on the device.
+  providers: [DesignPlannerStore, { provide: IMAGE_SAVER, useFactory: () => createImageShare() }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .missing {

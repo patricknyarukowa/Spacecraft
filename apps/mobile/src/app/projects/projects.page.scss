@@ -149,3 +149,29 @@ ion-list {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+// Room covers: the latest design render, else the latest photo; a sunken tile when there is neither.
+.room-thumb {
+  --size: 3.5rem;
+  --border-radius: var(--sc-radius-md);
+  overflow: hidden;
+  background: var(--sc-color-surface-sunken);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.design-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  margin-block: var(--sc-space-2) var(--sc-space-4);
+
+  ion-button {
+    flex: 1 1 9rem;
+    margin: 0;
+  }
+}
