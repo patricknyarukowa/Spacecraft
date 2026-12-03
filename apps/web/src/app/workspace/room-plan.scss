@@ -1,0 +1,13 @@
+.plan-page {
+  // The planner wants the room: use the wide container.
+  max-width: var(--sc-container-wide);
+  display: grid;
+  gap: var(--sc-space-4);
+  padding-block: var(--sc-space-6);
+
+  &__title {
+    margin: 0;
+    font-size: var(--sc-text-h2);
+    line-height: var(--sc-leading-h2);
+  }
+}

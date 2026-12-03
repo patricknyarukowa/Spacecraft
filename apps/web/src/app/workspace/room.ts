@@ -79,6 +79,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
               Photograph each wall and corner. The photos guide you when you build the room's model.
             </p>
           </div>
+          <a scButton [routerLink]="['/app/rooms', room.id, 'plan']">Model the room</a>
         </header>
 
         @if (store.error() || problem(); as error) {

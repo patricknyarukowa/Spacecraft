@@ -1,0 +1,5 @@
+{
+  "name": "@spacecraft/planner-floorplan",
+  "private": true,
+  "sideEffects": false
+}

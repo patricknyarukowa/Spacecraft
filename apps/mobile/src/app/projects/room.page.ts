@@ -9,6 +9,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   AlertController,
   IonBackButton,
@@ -50,6 +51,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
 @Component({
   selector: 'sc-room-page',
   imports: [
+    RouterLink,
     IonHeader,
     IonToolbar,
     IonButtons,
@@ -94,6 +96,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
           <p class="muted">
             Photograph each wall and corner. {{ store.photos().length }} of {{ maxPhotos }} photos.
           </p>
+          <ion-button expand="block" [routerLink]="['/rooms', room.id, 'plan']">Model the room</ion-button>
         </header>
 
         @if (store.error() || problem(); as error) {

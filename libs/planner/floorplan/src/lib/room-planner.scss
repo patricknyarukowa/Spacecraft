@@ -1,0 +1,173 @@
+// Plain media queries: the library's tests don't get the app's Sass include paths. 900px = 'md' (PLAN section 7.4).
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-color-surface);
+
+  &__group {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-1);
+  }
+
+  &__select {
+    min-height: 2.75rem;
+    padding: 0 var(--sc-space-2);
+    border: var(--sc-border-width) solid var(--sc-color-border);
+    border-radius: var(--sc-radius-md);
+    background: var(--sc-color-surface);
+    color: var(--sc-color-text);
+    font: inherit;
+  }
+
+  &__save {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-2);
+    margin-inline-start: auto;
+  }
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+  min-height: 2.75rem;
+  padding: 0 var(--sc-space-3);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-text);
+  font: inherit;
+  cursor: pointer;
+
+  &:first-child {
+    border-radius: var(--sc-radius-md) 0 0 var(--sc-radius-md);
+  }
+
+  &:last-child {
+    border-radius: 0 var(--sc-radius-md) var(--sc-radius-md) 0;
+  }
+
+  &[aria-checked='true'] {
+    background: var(--sc-color-text);
+    color: var(--sc-color-text-inverse);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--sc-focus-ring);
+  }
+}
+
+.save-state {
+  font-size: var(--sc-text-sm, 0.875rem);
+}
+
+.alert-actions {
+  display: inline-flex;
+  gap: var(--sc-space-2);
+  margin-inline-start: var(--sc-space-2);
+}
+
+.workspace {
+  display: grid;
+  gap: var(--sc-space-3);
+
+  @media (min-width: 900px) {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+.canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
+.editor {
+  height: 60vh;
+  min-height: 320px;
+
+  @media (min-width: 900px) {
+    height: calc(100dvh - 16rem);
+    min-height: 480px;
+  }
+}
+
+.problems {
+  padding: var(--sc-space-3);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-color-warning-soft);
+  font-size: var(--sc-text-sm, 0.875rem);
+
+  &__title {
+    margin: 0 0 var(--sc-space-1);
+    font-weight: 600;
+  }
+
+  ul {
+    margin: 0;
+    padding-inline-start: var(--sc-space-5);
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-4);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-color-surface);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--sc-space-1);
+  border-bottom: var(--sc-border-width) solid var(--sc-color-border);
+}
+
+.tab {
+  min-height: 2.75rem;
+  padding: 0 var(--sc-space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--sc-color-text-muted);
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-selected='true'] {
+    color: var(--sc-color-text);
+    border-bottom-color: var(--sc-color-accent-strong);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--sc-focus-ring);
+  }
+}

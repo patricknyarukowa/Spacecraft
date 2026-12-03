@@ -1,26 +1,40 @@
 import { Route } from '@angular/router';
+import { provideIcons } from '../icons';
+import { unsavedPlanGuard } from '@spacecraft/planner/floorplan';
 
 /** Lazy `/app/*` routes; the parent route applies `authGuard`. */
 export const workspaceRoutes: Route[] = [
-  { path: '', pathMatch: 'full', redirectTo: 'projects' },
   {
-    path: 'projects',
-    loadComponent: () => import('./projects').then((m) => m.Projects),
-    title: 'Your projects · Spacecraft',
-  },
-  {
-    path: 'projects/:id',
-    loadComponent: () => import('./project').then((m) => m.Project),
-    title: 'Project · Spacecraft',
-  },
-  {
-    path: 'rooms/:id',
-    loadComponent: () => import('./room').then((m) => m.Room),
-    title: 'Room · Spacecraft',
-  },
-  {
-    path: 'account',
-    loadComponent: () => import('./account').then((m) => m.Account),
-    title: 'Your account · Spacecraft',
+    path: '',
+    providers: [provideIcons()],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'projects' },
+      {
+        path: 'projects',
+        loadComponent: () => import('./projects').then((m) => m.Projects),
+        title: 'Your projects · Spacecraft',
+      },
+      {
+        path: 'projects/:id',
+        loadComponent: () => import('./project').then((m) => m.Project),
+        title: 'Project · Spacecraft',
+      },
+      {
+        path: 'rooms/:id',
+        loadComponent: () => import('./room').then((m) => m.Room),
+        title: 'Room · Spacecraft',
+      },
+      {
+        path: 'rooms/:id/plan',
+        loadComponent: () => import('./room-plan').then((m) => m.RoomPlan),
+        canDeactivate: [unsavedPlanGuard],
+        title: 'Floor plan · Spacecraft',
+      },
+      {
+        path: 'account',
+        loadComponent: () => import('./account').then((m) => m.Account),
+        title: 'Your account · Spacecraft',
+      },
+    ],
   },
 ];

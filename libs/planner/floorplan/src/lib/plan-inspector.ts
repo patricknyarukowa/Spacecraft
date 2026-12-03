@@ -1,0 +1,355 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  LucideDoorOpen,
+  LucideScissors,
+  LucideSquareDashed,
+  LucideTrash2,
+  LucideAppWindow,
+} from '@lucide/angular';
+import {
+  GEOMETRY_LIMITS,
+  addOpening,
+  area,
+  formatArea,
+  formatLength,
+  removeCorner,
+  removeOpening,
+  setCeilingHeight,
+  setWallLength,
+  setWallThickness,
+  splitWall,
+  updateOpening,
+  wallFrame,
+  type LengthUnits,
+  type OpeningType,
+} from '@spacecraft/planner/engine';
+import type { RoomGeometry, WallTextureResponse } from '@spacecraft/shared/models';
+import { Button, FormField, Input } from '@spacecraft/shared/ui';
+import type { GeometryEdit } from './geometry-editor';
+import { LengthField } from './length-field';
+import type { PlanSelection } from './room-plan.store';
+
+const L = GEOMETRY_LIMITS;
+
+/**
+ * Properties of the selection, edited with typed values: the room (ceiling height, wall thickness, area), a wall
+ * (length, thickness, add an opening, split), a corner, or an opening (size, position, door hinge and swing).
+ * Everything the pointer can do on the plan can be done here with the keyboard.
+ */
+@Component({
+  selector: 'sc-plan-inspector',
+  imports: [
+    Button,
+    FormField,
+    Input,
+    LengthField,
+    LucideAppWindow,
+    LucideDoorOpen,
+    LucideScissors,
+    LucideSquareDashed,
+    LucideTrash2,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './plan-inspector.scss',
+  template: `
+    @switch (view().kind) {
+      @case ('wall') {
+        @if (wall(); as w) {
+          <h3>{{ wallLabel() }}</h3>
+          <sc-length-field
+            label="Length"
+            [valueMm]="w.lengthMm"
+            [units]="units()"
+            [minMm]="minWall"
+            [maxMm]="maxCoordinate"
+            (committed)="emit(setWallLength(geometry(), w.id, $event))"
+          />
+          <sc-length-field
+            label="Thickness"
+            [valueMm]="w.thicknessMm"
+            [units]="units()"
+            [minMm]="minThickness"
+            [maxMm]="maxThickness"
+            (committed)="emit(setWallThickness(geometry(), w.id, $event))"
+          />
+          @if (texture(); as t) {
+            <p class="sc-muted small">This wall has a photo texture.</p>
+          }
+          <div class="actions" role="group" aria-label="Add to this wall">
+            <button scButton="secondary" size="sm" type="button" (click)="add(w.id, 'door')">
+              <svg lucideDoorOpen aria-hidden="true"></svg> Door
+            </button>
+            <button scButton="secondary" size="sm" type="button" (click)="add(w.id, 'window')">
+              <svg lucideAppWindow aria-hidden="true"></svg> Window
+            </button>
+            <button scButton="secondary" size="sm" type="button" (click)="add(w.id, 'passage')">
+              <svg lucideSquareDashed aria-hidden="true"></svg> Opening
+            </button>
+          </div>
+          <button scButton="ghost" size="sm" type="button" (click)="split(w.id)">
+            <svg lucideScissors aria-hidden="true"></svg> Split wall (add a corner)
+          </button>
+          @if (message(); as m) {
+            <p class="sc-muted small" role="status">{{ m }}</p>
+          }
+        }
+      }
+      @case ('corner') {
+        @if (corner(); as c) {
+          <h3>{{ cornerLabel() }}</h3>
+          <p class="sc-muted">
+            {{ format(c.x) }} east, {{ format(c.y) }} north. Drag it on the plan, or focus it and use the
+            arrow keys.
+          </p>
+          <button
+            scButton="danger"
+            size="sm"
+            type="button"
+            [disabled]="geometry().corners.length <= minCorners"
+            (click)="removeCorner(c.id)"
+          >
+            <svg lucideTrash2 aria-hidden="true"></svg> Remove corner
+          </button>
+          @if (geometry().corners.length <= minCorners) {
+            <p class="sc-muted small">A room needs at least three corners.</p>
+          }
+        }
+      }
+      @case ('opening') {
+        @if (opening(); as o) {
+          <h3>{{ openingName() }}</h3>
+          <sc-length-field
+            label="Width"
+            [valueMm]="o.widthMm"
+            [units]="units()"
+            [minMm]="minOpening"
+            [maxMm]="openingMaxWidth()"
+            (committed)="patch(o.id, { widthMm: $event })"
+          />
+          <sc-length-field
+            label="Height"
+            [valueMm]="o.heightMm"
+            [units]="units()"
+            [minMm]="minOpening"
+            [maxMm]="geometry().ceilingHeightMm - o.sillMm"
+            (committed)="patch(o.id, { heightMm: $event })"
+          />
+          @if (o.type === 'window') {
+            <sc-length-field
+              label="Height above the floor (sill)"
+              [valueMm]="o.sillMm"
+              [units]="units()"
+              [minMm]="0"
+              [maxMm]="geometry().ceilingHeightMm - o.heightMm"
+              (committed)="patch(o.id, { sillMm: $event })"
+            />
+          }
+          <sc-length-field
+            label="Distance from the wall's start"
+            [valueMm]="o.offsetMm"
+            [units]="units()"
+            [minMm]="0"
+            [maxMm]="openingMaxOffset()"
+            (committed)="patch(o.id, { offsetMm: $event })"
+          />
+          @if (o.type === 'door' && o.door; as door) {
+            <sc-form-field label="Hinge side">
+              <select
+                scInput
+                [value]="door.hinge"
+                (change)="patch(o.id, { door: { hinge: value($event), swing: door.swing } })"
+              >
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </sc-form-field>
+            <sc-form-field label="Opens">
+              <select
+                scInput
+                [value]="door.swing"
+                (change)="patch(o.id, { door: { hinge: door.hinge, swing: value($event) } })"
+              >
+                <option value="in">Into the room</option>
+                <option value="out">Out of the room</option>
+              </select>
+            </sc-form-field>
+          }
+          @if (message(); as m) {
+            <p class="sc-muted small" role="status">{{ m }}</p>
+          }
+          <button scButton="danger" size="sm" type="button" (click)="removeOpening(o.id)">
+            <svg lucideTrash2 aria-hidden="true"></svg> Remove {{ o.type === 'passage' ? 'opening' : o.type }}
+          </button>
+        }
+      }
+      @default {
+        <h3>Room</h3>
+        <dl class="facts">
+          <div>
+            <dt>Floor area</dt>
+            <dd>{{ areaText() }}</dd>
+          </div>
+          <div>
+            <dt>Walls</dt>
+            <dd>{{ geometry().walls.length }}</dd>
+          </div>
+        </dl>
+        <sc-length-field
+          label="Ceiling height"
+          [valueMm]="geometry().ceilingHeightMm"
+          [units]="units()"
+          [minMm]="minCeiling"
+          [maxMm]="maxCeiling"
+          (committed)="emit(setCeilingHeight(geometry(), $event))"
+        />
+        <sc-length-field
+          label="Thickness of every wall"
+          [valueMm]="geometry().walls[0]?.thicknessMm ?? defaultThickness"
+          [units]="units()"
+          [minMm]="minThickness"
+          [maxMm]="maxThickness"
+          (committed)="emit(setWallThickness(geometry(), null, $event))"
+        />
+        <p class="sc-muted small">Select a wall, corner, door or window on the plan to change it.</p>
+      }
+    }
+  `,
+})
+export class PlanInspector {
+  readonly geometry = input.required<RoomGeometry>();
+  readonly selection = input<PlanSelection>(null);
+  readonly units = input<LengthUnits>('metric');
+  readonly wallLabels = input<ReadonlyMap<string, string>>(new Map());
+  readonly textures = input<ReadonlyMap<string, WallTextureResponse>>(new Map());
+  /** Feedback from the last action (e.g. "There is no room for a door on this wall."). */
+  readonly message = input<string | null>(null);
+
+  readonly edited = output<GeometryEdit>();
+  readonly selected = output<PlanSelection>();
+  readonly said = output<string | null>();
+
+  protected readonly setWallLength = setWallLength;
+  protected readonly setWallThickness = setWallThickness;
+  protected readonly setCeilingHeight = setCeilingHeight;
+  protected readonly minWall = L.minWallLengthMm;
+  protected readonly maxCoordinate = L.maxCoordinateMm;
+  protected readonly minThickness = L.minWallThicknessMm;
+  protected readonly maxThickness = L.maxWallThicknessMm;
+  protected readonly defaultThickness = L.wallThicknessMm;
+  protected readonly minCeiling = L.minCeilingHeightMm;
+  protected readonly maxCeiling = L.maxCeilingHeightMm;
+  protected readonly minOpening = L.minOpeningSizeMm;
+  protected readonly minCorners = L.minCorners;
+
+  /** Falls back to the room view when the selection no longer exists (after undo, say). */
+  protected readonly view = computed((): { kind: 'room' | 'wall' | 'corner' | 'opening' } => {
+    const s = this.selection();
+    const g = this.geometry();
+    if (s?.kind === 'wall' && g.walls.some((w) => w.id === s.id)) return { kind: 'wall' };
+    if (s?.kind === 'corner' && g.corners.some((c) => c.id === s.id)) return { kind: 'corner' };
+    if (s?.kind === 'opening' && g.openings.some((o) => o.id === s.id)) return { kind: 'opening' };
+    return { kind: 'room' };
+  });
+
+  protected readonly wall = computed(() => {
+    const s = this.selection();
+    if (s?.kind !== 'wall') return null;
+    const frame = wallFrame(this.geometry(), s.id);
+    return frame
+      ? { id: s.id, lengthMm: Math.round(frame.length), thicknessMm: frame.wall.thicknessMm }
+      : null;
+  });
+
+  protected readonly wallLabel = computed(() => this.wallLabels().get(this.wall()?.id ?? '') ?? 'Wall');
+
+  protected readonly texture = computed(() => this.textures().get(this.wall()?.id ?? '') ?? null);
+
+  protected readonly corner = computed(() => {
+    const s = this.selection();
+    return s?.kind === 'corner' ? (this.geometry().corners.find((c) => c.id === s.id) ?? null) : null;
+  });
+
+  protected readonly cornerLabel = computed(() => {
+    const id = this.corner()?.id;
+    return `Corner ${this.geometry().corners.findIndex((c) => c.id === id) + 1}`;
+  });
+
+  protected readonly opening = computed(() => {
+    const s = this.selection();
+    return s?.kind === 'opening' ? (this.geometry().openings.find((o) => o.id === s.id) ?? null) : null;
+  });
+
+  protected readonly openingName = computed(() => {
+    const o = this.opening();
+    if (!o) return '';
+    const kind = o.type === 'door' ? 'Door' : o.type === 'window' ? 'Window' : 'Opening';
+    return `${kind} in ${this.wallLabels().get(o.wallId) ?? 'wall'}`;
+  });
+
+  private readonly openingWallLength = computed(() => {
+    const o = this.opening();
+    const frame = o ? wallFrame(this.geometry(), o.wallId) : undefined;
+    return frame ? Math.floor(frame.length) : 0;
+  });
+
+  protected readonly openingMaxWidth = computed(
+    () => this.openingWallLength() - (this.opening()?.offsetMm ?? 0),
+  );
+  protected readonly openingMaxOffset = computed(
+    () => this.openingWallLength() - (this.opening()?.widthMm ?? 0),
+  );
+
+  protected readonly areaText = computed(() =>
+    formatArea(Math.abs(area(this.geometry().corners)), this.units()),
+  );
+
+  protected format(mm: number): string {
+    return formatLength(mm, this.units());
+  }
+
+  protected emit(geometry: RoomGeometry): void {
+    this.said.emit(null);
+    this.edited.emit({ geometry, mergeKey: null });
+  }
+
+  protected add(wallId: string, type: OpeningType): void {
+    const result = addOpening(this.geometry(), wallId, type);
+    if (!result) {
+      this.said.emit(`There is no room for ${type === 'passage' ? 'an opening' : `a ${type}`} on this wall.`);
+      return;
+    }
+    this.emit(result.geometry);
+    this.selected.emit({ kind: 'opening', id: result.openingId });
+  }
+
+  protected split(wallId: string): void {
+    const result = splitWall(this.geometry(), wallId);
+    if (!result) {
+      this.said.emit('This wall is too short to split.');
+      return;
+    }
+    this.emit(result.geometry);
+    this.selected.emit({ kind: 'corner', id: result.cornerId });
+  }
+
+  protected removeCorner(id: string): void {
+    const next = removeCorner(this.geometry(), id);
+    if (next) {
+      this.emit(next);
+      this.selected.emit(null);
+    }
+  }
+
+  protected removeOpening(id: string): void {
+    this.emit(removeOpening(this.geometry(), id));
+    this.selected.emit(null);
+  }
+
+  protected patch(id: string, patch: Parameters<typeof updateOpening>[2]): void {
+    this.emit(updateOpening(this.geometry(), id, patch));
+  }
+
+  protected value(event: Event): never {
+    return (event.target as HTMLSelectElement).value as never;
+  }
+}

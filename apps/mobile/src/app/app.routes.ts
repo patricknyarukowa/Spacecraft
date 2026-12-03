@@ -1,4 +1,5 @@
 import { Route } from '@angular/router';
+import { unsavedPlanGuard } from '@spacecraft/planner/floorplan';
 import { authGuard, guestGuard, passwordChangeGuard } from '@spacecraft/shared/data-access';
 
 /**
@@ -21,6 +22,12 @@ export const appRoutes: Route[] = [
     path: 'rooms/:id',
     canActivate: [authGuard],
     loadComponent: () => import('./projects/room.page').then((m) => m.RoomPage),
+  },
+  {
+    path: 'rooms/:id/plan',
+    canActivate: [authGuard],
+    canDeactivate: [unsavedPlanGuard],
+    loadComponent: () => import('./projects/room-plan.page').then((m) => m.RoomPlanPage),
   },
   {
     path: 'account',

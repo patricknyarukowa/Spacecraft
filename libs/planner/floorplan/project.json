@@ -1,0 +1,9 @@
+{
+  "name": "planner-floorplan",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/planner/floorplan/src",
+  "prefix": "sc",
+  "projectType": "library",
+  "tags": ["type:feature", "scope:shared"],
+  "targets": {}
+}
