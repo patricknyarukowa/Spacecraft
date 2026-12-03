@@ -96,8 +96,9 @@ test.describe('Phase 5 room modelling', () => {
     await openPlan(page);
     await page.getByRole('button', { name: 'Draw outline' }).click();
     const plan = page.locator('svg.plan');
-    const box = await plan.boundingBox();
-    if (!box) throw new Error('The plan has no size.');
+    const sized = await plan.boundingBox();
+    expect(sized, 'the plan has a size').not.toBeNull();
+    const box = sized as NonNullable<typeof sized>;
     const at = (fx: number, fy: number) => ({ x: box.width * fx, y: box.height * fy });
     await plan.click({ position: at(0.3, 0.3) });
     await plan.click({ position: at(0.7, 0.3) });
