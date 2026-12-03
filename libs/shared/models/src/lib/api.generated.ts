@@ -4171,6 +4171,10 @@ export interface components {
     DeleteAccountRequest: {
       password: string;
     };
+    /**
+     * @description A design with its scene. IReadOnlyList&lt;CatalogueItemResponse&gt; DesignResponse.Catalogue lists every catalogue item the scene places, retired ones
+     *     included (the public catalogue hides those), so the planner can draw and check the whole design.
+     */
     DesignResponse: {
       /** Format: uuid */
       id: string;
@@ -4181,6 +4185,7 @@ export interface components {
       name: string;
       isCurrentState: boolean;
       scene: components['schemas']['SceneDocument'];
+      catalogue: components['schemas']['CatalogueItemResponse'][];
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */

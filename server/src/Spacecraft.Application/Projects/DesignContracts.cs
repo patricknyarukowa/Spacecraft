@@ -1,3 +1,4 @@
+using Spacecraft.Application.Catalogue;
 using Spacecraft.Domain.Scenes;
 
 namespace Spacecraft.Application.Projects;
@@ -15,6 +16,10 @@ public sealed record DesignSummary(
     DateTimeOffset UpdatedAt,
     string Version);
 
+/// <summary>
+/// A design with its scene. <see cref="Catalogue"/> lists every catalogue item the scene places, retired ones
+/// included (the public catalogue hides those), so the planner can draw and check the whole design.
+/// </summary>
 public sealed record DesignResponse(
     Guid Id,
     Guid RoomId,
@@ -22,6 +27,7 @@ public sealed record DesignResponse(
     string Name,
     bool IsCurrentState,
     SceneDocument Scene,
+    IReadOnlyList<CatalogueItemResponse> Catalogue,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     string Version);

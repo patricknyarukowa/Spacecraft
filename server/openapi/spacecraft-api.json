@@ -4481,6 +4481,7 @@
           "name",
           "isCurrentState",
           "scene",
+          "catalogue",
           "createdAt",
           "updatedAt",
           "version"
@@ -4508,6 +4509,12 @@
           "scene": {
             "$ref": "#/components/schemas/SceneDocument"
           },
+          "catalogue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueItemResponse"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4519,7 +4526,8 @@
           "version": {
             "type": "string"
           }
-        }
+        },
+        "description": "A design with its scene. IReadOnlyList&lt;CatalogueItemResponse&gt; DesignResponse.Catalogue lists every catalogue item the scene places, retired ones\r\nincluded (the public catalogue hides those), so the planner can draw and check the whole design."
       },
       "DesignSummary": {
         "required": [

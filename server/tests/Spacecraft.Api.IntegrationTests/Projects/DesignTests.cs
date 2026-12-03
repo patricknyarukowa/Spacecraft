@@ -113,6 +113,32 @@ public sealed class DesignTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task A_design_carries_the_catalogue_items_it_places_even_after_they_are_retired()
+    {
+        var (user, design) = await DesignAsync();
+        design.Catalogue.Should().BeEmpty();
+        var item = await CatalogueItemAsync();
+        var scene = SceneLimits.Empty() with
+        {
+            Items = [new SceneItem("i1", item.Id, null, new ScenePosition(1000, 1000, 0), 0, new SceneDimensions(2000, 900, 800), false)],
+        };
+        using (var saved = await user.SendWithIfMatch(HttpMethod.Put, $"/api/v1/designs/{design.Id}/scene", scene, design.Version))
+        {
+            (await saved.ReadAsync<DesignResponse>()).Catalogue.Should().ContainSingle().Which.Id.Should().Be(item.Id);
+        }
+
+        var admin = await AdminTestHelpers.SignInAsync(Factory, admin: true);
+        (await admin.Send(HttpMethod.Post, $"{AdminItems}/{item.Id}/retire")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // The public catalogue hides it, but the design still shows it and can still be saved.
+        (await user.Send(HttpMethod.Get, $"/api/v1/catalogue/items/{item.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var reloaded = await user.GetAsync<DesignResponse>($"/api/v1/designs/{design.Id}");
+        reloaded.Catalogue.Should().ContainSingle().Which.IsActive.Should().BeFalse();
+        using var resaved = await user.SendWithIfMatch(HttpMethod.Put, $"/api/v1/designs/{design.Id}/scene", scene, reloaded.Version);
+        resaved.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Malformed_or_oversized_scenes_are_refused()
     {
         // TestServer doesn't enforce Kestrel's body limit, so check the limit is declared (as for floor plans).

@@ -67,6 +67,20 @@ public sealed partial class CatalogueService(
         return new PagedResponse<CatalogueItemResponse>([.. rows.Select(ToResponse)], page, pageSize, total);
     }
 
+    /// <summary>The items with these ids, retired ones included: for designs that already place them.</summary>
+    public async Task<IReadOnlyList<CatalogueItemResponse>> ByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await db.CatalogueItems.AsNoTracking().Where(i => ids.Contains(i.Id)).OrderBy(i => i.Name).ThenBy(i => i.Id)
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(ToResponse)];
+    }
+
     public async Task<Result<CatalogueItemResponse>> GetAsync(Guid id, bool isAdmin, CancellationToken cancellationToken)
     {
         var item = await db.CatalogueItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, cancellationToken);

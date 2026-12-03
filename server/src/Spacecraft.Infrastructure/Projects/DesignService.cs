@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
+using Spacecraft.Infrastructure.Catalogue;
 using Spacecraft.Infrastructure.Persistence;
 
 namespace Spacecraft.Infrastructure.Projects;
@@ -12,7 +14,7 @@ namespace Spacecraft.Infrastructure.Projects;
 /// Designs of a room (PLAN section 6). Reads go through the Owner and SoftDelete filters, so another user's ids and
 /// designs of deleted projects are "not found". Saving a scene requires the version the planner loaded (If-Match).
 /// </summary>
-public sealed partial class DesignService(AppDbContext db, TimeProvider time, ILogger<DesignService> logger)
+public sealed partial class DesignService(AppDbContext db, CatalogueService catalogue, TimeProvider time, ILogger<DesignService> logger)
 {
     private static AppError RoomNotFound => AppError.NotFound("room_not_found", "The room was not found.");
 
@@ -41,7 +43,14 @@ public sealed partial class DesignService(AppDbContext db, TimeProvider time, IL
             .Where(d => d.Id == id)
             .Select(d => new { Design = d, ProjectId = db.Rooms.Where(r => r.Id == d.RoomId).Select(r => r.ProjectId).First() })
             .FirstOrDefaultAsync(cancellationToken);
-        return row is null ? DesignNotFound : ToResponse(row.Design, row.ProjectId);
+        if (row is null)
+        {
+            return DesignNotFound;
+        }
+
+        var scene = row.Design.Scene();
+        var placed = await catalogue.ByIdsAsync([.. scene.Items.Select(i => i.CatalogueItemId).Distinct()], cancellationToken);
+        return ToResponse(row.Design, scene, placed, row.ProjectId);
     }
 
     /// <summary>
@@ -66,8 +75,8 @@ public sealed partial class DesignService(AppDbContext db, TimeProvider time, IL
             return Stale;
         }
 
-        var catalogue = await CatalogueBoundsAsync(scene, cancellationToken);
-        var validated = SceneDocumentJson.Validate(scene, catalogueId => catalogue.GetValueOrDefault(catalogueId));
+        var bounds = await CatalogueBoundsAsync(scene, cancellationToken);
+        var validated = SceneDocumentJson.Validate(scene, catalogueId => bounds.GetValueOrDefault(catalogueId));
         if (!validated.IsValid)
         {
             return AppError.Validation(new Dictionary<string, string[]> { ["scene"] = [.. validated.Errors] }, "The design is not valid.");
@@ -115,13 +124,14 @@ public sealed partial class DesignService(AppDbContext db, TimeProvider time, IL
         d.UpdatedAt,
         Convert.ToBase64String(d.RowVersion));
 
-    private static DesignResponse ToResponse(Design d, Guid projectId) => new(
+    private static DesignResponse ToResponse(Design d, SceneDocument scene, IReadOnlyList<CatalogueItemResponse> placed, Guid projectId) => new(
         d.Id,
         d.RoomId,
         projectId,
         d.Name,
         d.IsCurrentState,
-        d.Scene(),
+        scene,
+        placed,
         d.CreatedAt,
         d.UpdatedAt,
         Convert.ToBase64String(d.RowVersion));
