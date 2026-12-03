@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Spacecraft.Application.Common;
@@ -92,6 +93,32 @@ public sealed class LocalFileStorage : IFileStorage
         var count = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Count();
         Directory.Delete(directory, recursive: true);
         return Task.FromResult(count);
+    }
+
+    public async IAsyncEnumerable<StoredObjectInfo> ListAsync(string prefix, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (!StorageKeys.IsValidPrefix(prefix))
+        {
+            throw new ArgumentException("Not a valid storage prefix.", nameof(prefix));
+        }
+
+        var directory = Resolve(prefix[..^1]);
+        if (!Directory.Exists(directory))
+        {
+            yield break;
+        }
+
+        foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var key = Path.GetRelativePath(_root, path).Replace(Path.DirectorySeparatorChar, '/');
+            if (StorageKeys.IsValid(key))
+            {
+                yield return new StoredObjectInfo(key, File.GetLastWriteTimeUtc(path));
+            }
+        }
+
+        await Task.CompletedTask;
     }
 
     public Task<string> GetReadUrlAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken) =>

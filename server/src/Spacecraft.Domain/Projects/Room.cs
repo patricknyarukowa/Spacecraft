@@ -1,0 +1,104 @@
+using Spacecraft.Domain.Common;
+using Spacecraft.Domain.Geometry;
+
+namespace Spacecraft.Domain.Projects;
+
+public static class RoomRules
+{
+    public const int NameMaxLength = 100;
+    public const int MinFloorLevel = -5;
+    public const int MaxFloorLevel = 100;
+
+    /// <summary>A new room without a template: 3 m × 4 m, the default ceiling (PLAN section 6).</summary>
+    public static RoomGeometry DefaultGeometry() => RoomShapes.Rectangle(3000, 4000);
+}
+
+/// <summary>
+/// A room in a project. <see cref="OwnerId"/> is copied from the project when the room is created (PLAN section 4.4),
+/// so ownership filters need no join. Geometry is stored as canonical RoomGeometry v1 JSON; the floor-plan editor
+/// (Phase 5) replaces it through the reconstruction provider.
+/// </summary>
+public sealed class Room : IOwned
+{
+    private Room() { }
+
+    public Guid Id { get; private set; }
+
+    public Guid ProjectId { get; private set; }
+
+    public Guid OwnerId { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public int FloorLevel { get; private set; }
+
+    public int SortOrder { get; private set; }
+
+    public string GeometryJson { get; private set; } = string.Empty;
+
+    public int GeometrySchemaVersion { get; private set; }
+
+    public Guid? TemplateId { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = [];
+
+    public static Room Create(Project project, string name, int floorLevel, int sortOrder, RoomGeometryResult geometry, Guid? templateId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(geometry);
+        if (project.IsDeleted)
+        {
+            throw new InvalidOperationException("Rooms cannot be added to a deleted project.");
+        }
+
+        if (!geometry.IsValid)
+        {
+            throw new ArgumentException("Only validated geometry can be stored.", nameof(geometry));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(sortOrder);
+        var room = new Room
+        {
+            Id = Ids.New(now),
+            ProjectId = project.Id,
+            OwnerId = project.OwnerId,
+            SortOrder = sortOrder,
+            GeometryJson = geometry.CanonicalJson!,
+            GeometrySchemaVersion = geometry.Geometry!.SchemaVersion,
+            TemplateId = templateId,
+            CreatedAt = now,
+        };
+        room.Rename(name, floorLevel, now);
+        return room;
+    }
+
+    public void Rename(string name, int floorLevel, DateTimeOffset now)
+    {
+        Name = TextRules.RequireName(name, RoomRules.NameMaxLength, nameof(name));
+        ArgumentOutOfRangeException.ThrowIfLessThan(floorLevel, RoomRules.MinFloorLevel);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(floorLevel, RoomRules.MaxFloorLevel);
+        FloorLevel = floorLevel;
+        UpdatedAt = now;
+    }
+
+    public void MoveTo(int sortOrder, DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(sortOrder);
+        if (SortOrder != sortOrder)
+        {
+            SortOrder = sortOrder;
+            UpdatedAt = now;
+        }
+    }
+
+    /// <summary>The stored geometry. It was validated on the way in, so a parse failure here means corrupt data.</summary>
+    public RoomGeometry Geometry() =>
+        RoomGeometryJson.Parse(GeometryJson).Geometry ?? throw new InvalidOperationException($"Room {Id} has invalid stored geometry.");
+
+    /// <summary>True when <paramref name="wallId"/> names a wall in the current geometry.</summary>
+    public bool HasWall(string wallId) => Geometry().Walls.Any(w => string.Equals(w.Id, wallId, StringComparison.Ordinal));
+}

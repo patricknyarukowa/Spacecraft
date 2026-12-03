@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
@@ -15,7 +16,9 @@ using Spacecraft.Infrastructure.Configuration;
 using Spacecraft.Infrastructure.Email;
 using Spacecraft.Infrastructure.Identity;
 using Spacecraft.Infrastructure.Imaging;
+using Spacecraft.Infrastructure.Maintenance;
 using Spacecraft.Infrastructure.Persistence;
+using Spacecraft.Infrastructure.Projects;
 using Spacecraft.Infrastructure.Storage;
 
 namespace Spacecraft.Infrastructure;
@@ -45,6 +48,8 @@ public static class DependencyInjection
             });
         });
 
+        // Hosts with requests (the API) register their own ICurrentUser first; everything else has no user.
+        services.TryAddSingleton<ICurrentUser>(NoCurrentUser.Instance);
         services.AddSingleton(TimeProvider.System);
         services.AddMemoryCache();
         services.AddHealthChecks()
@@ -56,6 +61,9 @@ public static class DependencyInjection
         AddEmail(services);
         AddStorage(services, configuration);
         AddAdmin(services);
+        services.AddScoped<ProjectService>();
+        services.AddScoped<PhotoService>();
+        AddMaintenance(services);
         return services;
     }
 
@@ -70,6 +78,7 @@ public static class DependencyInjection
         services.AddOptions<SeedAdminSettings>().Bind(configuration.GetSection(SeedAdminSettings.Section));
         services.AddOptions<StorageSettings>().Bind(configuration.GetSection(StorageSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<StorageSettings>, StorageSettingsValidator>();
+        services.AddOptions<MaintenanceSettings>().Bind(configuration.GetSection(MaintenanceSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimitSettings>().Bind(configuration.GetSection(RateLimitSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
     }
 
@@ -120,6 +129,7 @@ public static class DependencyInjection
         services.AddSingleton<CommonPasswordList>();
         services.AddScoped<AuditWriter>();
         services.AddScoped<RefreshTokenService>();
+        services.AddScoped<FailedPasswordCounter>();
         services.AddScoped<AuthService>();
         services.AddScoped<AccountService>();
 
@@ -159,6 +169,16 @@ public static class DependencyInjection
         services.AddScoped<AuditLogQueryService>();
         services.AddScoped<CatalogueService>();
         services.AddScoped<RoomTemplateService>();
+    }
+
+    private static void AddMaintenance(IServiceCollection services)
+    {
+        services.AddScoped<MaintenanceRunner>();
+        services.AddScoped<SoftDeletePurgeJob>();
+        services.AddScoped<TokenCleanupJob>();
+        services.AddScoped<AuditRetentionJob>();
+        services.AddScoped<OrphanBlobSweepJob>();
+        services.AddHostedService<MaintenanceWorker>();
     }
 
     private static void AddEmail(IServiceCollection services)

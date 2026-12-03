@@ -15,6 +15,7 @@ using Spacecraft.Api.Features.Auth;
 using Spacecraft.Api.Features.Catalogue;
 using Spacecraft.Api.Features.Health;
 using Spacecraft.Api.Features.Media;
+using Spacecraft.Api.Features.Projects;
 using Spacecraft.Api.Logging;
 using Spacecraft.Api.Security;
 using Spacecraft.Api.Spa;
@@ -34,6 +35,7 @@ if (Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
         ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
         ["Storage:MediaSigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
         ["Storage:DeletionWorkerIntervalSeconds"] = "0", // no background database work while generating the document
+        ["Maintenance:IntervalMinutes"] = "0",
         ["App:PublicBaseUrl"] = "https://localhost",
         ["Email:Host"] = "localhost",
         ["Email:FromAddress"] = "openapi@localhost.test",
@@ -107,7 +109,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     }
 });
 
-// ---- Application layers.
+// ---- Application layers. The current user (for ownership query filters) comes from the validated access token.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Spacecraft.Application.Common.ICurrentUser, HttpCurrentUser>();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 builder.Services.AddOpenApi();
@@ -140,6 +144,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuthEndpoints();
 api.MapAccountEndpoints();
 api.MapCatalogueEndpoints();
+api.MapProjectEndpoints();
 api.MapAdminEndpoints();
 app.MapMediaEndpoints();
 

@@ -106,7 +106,7 @@ public sealed partial class CatalogueService(
 
         if (ifMatch is not null)
         {
-            if (!TryParseVersion(ifMatch, out var expected) || !expected.AsSpan().SequenceEqual(item.RowVersion))
+            if (!Versions.TryParse(ifMatch, out var expected) || !expected.AsSpan().SequenceEqual(item.RowVersion))
             {
                 return Stale;
             }
@@ -276,31 +276,6 @@ public sealed partial class CatalogueService(
 
     private static AppError FileError(string code, string message) =>
         new(ErrorKind.Validation, code, message) { FieldErrors = new Dictionary<string, string[]> { ["file"] = [message] } };
-
-    private static bool TryParseVersion(string value, out byte[] version)
-    {
-        var trimmed = value.Trim().Trim('"');
-        if (trimmed.StartsWith("W/", StringComparison.Ordinal))
-        {
-            trimmed = trimmed[2..].Trim('"');
-        }
-
-        version = [];
-        if (trimmed.Length is 0 or > 24)
-        {
-            return false;
-        }
-
-        try
-        {
-            version = Convert.FromBase64String(trimmed);
-            return version.Length == 8;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-    }
 
     private static CatalogueItemSpec ToSpec(CatalogueItemRequest r) => new(
         r.Name.Trim(),

@@ -1,23 +1,43 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Spacecraft.Application.Common;
 using Spacecraft.Domain.Audit;
 using Spacecraft.Domain.Auth;
 using Spacecraft.Domain.Catalogue;
+using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Storage;
 using Spacecraft.Domain.Templates;
 using Spacecraft.Infrastructure.Identity;
 
 namespace Spacecraft.Infrastructure.Persistence;
 
+/// <summary>Names of the EF Core named query filters (PLAN section 4.4). Opting out is explicit and easy to grep for.</summary>
+public static class QueryFilterNames
+{
+    /// <summary>User-owned rows are visible only to their owner. Admin and job code must opt out explicitly.</summary>
+    public const string Owner = "Owner";
+
+    /// <summary>Soft-deleted projects, and their rooms and photos, are hidden.</summary>
+    public const string SoftDelete = "SoftDelete";
+}
+
 /// <summary>
-/// The single EF Core context: Identity schema, sessions, audit log, the storage-deletion outbox and (from Phase 3) product entities.
+/// The single EF Core context: Identity schema, sessions, audit log, the storage-deletion outbox and product entities.
 /// All queries are parameterised by EF Core; raw SQL must use parameters and be justified in a comment.
+/// <para>
+/// User-owned entities (projects, rooms, photos) carry two named query filters: <see cref="QueryFilterNames.Owner"/>
+/// (rows of the current request's user only; no user means no rows) and <see cref="QueryFilterNames.SoftDelete"/>.
+/// So a handler that forgets an ownership check still cannot read another user's data (deny by default).
+/// </para>
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser currentUser)
     : IdentityDbContext<AppUser, AppRole, Guid, IdentityUserClaim<Guid>, IdentityUserRole<Guid>,
         IdentityUserLogin<Guid>, IdentityRoleClaim<Guid>, IdentityUserToken<Guid>>(options)
 {
+    /// <summary>Read by the Owner filter on every query (EF parameterises context members per instance).</summary>
+    private Guid CurrentUserId => currentUser.UserId ?? Guid.Empty;
+
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -28,10 +48,23 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<RoomTemplate> RoomTemplates => Set<RoomTemplate>();
 
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<Room> Rooms => Set<Room>();
+
+    public DbSet<Photo> Photos => Set<Photo>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        builder.Entity<Project>().HasQueryFilter(QueryFilterNames.Owner, p => p.OwnerId == CurrentUserId);
+        builder.Entity<Project>().HasQueryFilter(QueryFilterNames.SoftDelete, p => p.DeletedAt == null);
+        builder.Entity<Room>().HasQueryFilter(QueryFilterNames.Owner, r => r.OwnerId == CurrentUserId);
+        builder.Entity<Room>().HasQueryFilter(QueryFilterNames.SoftDelete, r => Projects.Any(p => p.Id == r.ProjectId));
+        builder.Entity<Photo>().HasQueryFilter(QueryFilterNames.Owner, p => p.OwnerId == CurrentUserId);
+        builder.Entity<Photo>().HasQueryFilter(QueryFilterNames.SoftDelete, p => Rooms.Any(r => r.Id == p.RoomId));
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -39,4 +72,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         // Explicit lengths everywhere; never nvarchar(max) by accident.
         configurationBuilder.Properties<string>().HaveMaxLength(256);
     }
+}
+
+/// <summary>No signed-in user (tooling, background jobs): the Owner filter matches no rows.</summary>
+public sealed class NoCurrentUser : ICurrentUser
+{
+    public static NoCurrentUser Instance { get; } = new();
+
+    public Guid? UserId => null;
 }

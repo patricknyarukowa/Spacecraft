@@ -1,0 +1,148 @@
+using Microsoft.AspNetCore.Mvc;
+using Spacecraft.Api.Common;
+using Spacecraft.Api.Features.Auth;
+using Spacecraft.Application.Common;
+using Spacecraft.Application.Projects;
+using Spacecraft.Infrastructure.Imaging;
+using Spacecraft.Infrastructure.Projects;
+
+namespace Spacecraft.Api.Features.Projects;
+
+/// <summary>
+/// Projects, rooms and photos (PLAN section 6). Every route needs a full session (the fallback policy), and every id is
+/// resolved through the ownership query filters, so other users' resources are 404. Responses carry personal data and
+/// signed photo URLs, so they are never cached.
+/// </summary>
+public static class ProjectEndpoints
+{
+    public static RouteGroupBuilder MapProjectEndpoints(this RouteGroupBuilder api)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        RouteGroupBuilder Owned(string prefix, string tag) =>
+            api.MapGroup(prefix).WithTags(tag).AddEndpointFilter(AuthEndpoints.NoStore).ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        var projects = Owned("/projects", "Projects");
+        projects.MapGet("/", ListProjects).Validate<ProjectQuery>().Produces<PagedResponse<ProjectResponse>>();
+        projects.MapPost("/", CreateProject).Validate<CreateProjectRequest>().Produces<ProjectResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        projects.MapGet("/{id:guid}", GetProject).Produces<ProjectResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        projects.MapPut("/{id:guid}", UpdateProject).Validate<UpdateProjectRequest>().Produces<ProjectResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed);
+        projects.MapDelete("/{id:guid}", DeleteProject).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+        projects.MapPost("/{id:guid}/restore", RestoreProject).Produces<ProjectResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        projects.MapGet("/{projectId:guid}/rooms", ListRooms).WithTags("Rooms").Produces<IReadOnlyList<RoomResponse>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        projects.MapPost("/{projectId:guid}/rooms", CreateRoom).WithTags("Rooms").Validate<CreateRoomRequest>()
+            .Produces<RoomResponse>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        projects.MapPut("/{projectId:guid}/rooms/order", ReorderRooms).WithTags("Rooms").Validate<ReorderRoomsRequest>()
+            .Produces<IReadOnlyList<RoomResponse>>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        var rooms = Owned("/rooms", "Rooms");
+        rooms.MapGet("/{id:guid}", GetRoom).Produces<RoomResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        rooms.MapPatch("/{id:guid}", UpdateRoom).Validate<UpdateRoomRequest>().Produces<RoomResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed);
+        rooms.MapDelete("/{id:guid}", DeleteRoom).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+
+        rooms.MapGet("/{roomId:guid}/photos", ListPhotos).WithTags("Photos").Produces<IReadOnlyList<PhotoResponse>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        rooms.MapPost("/{roomId:guid}/photos", UploadPhoto).WithTags("Photos").AsUpload(MagickImageProcessor.MaxInputBytes)
+            .Produces<PhotoResponse>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        var photos = Owned("/photos", "Photos");
+        photos.MapGet("/{id:guid}", GetPhoto).Produces<PhotoResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        photos.MapPatch("/{id:guid}", UpdatePhoto).Validate<UpdatePhotoRequest>().Produces<PhotoResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        photos.MapDelete("/{id:guid}", DeletePhoto).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+        return projects;
+    }
+
+    // ---- Projects ----
+
+    private static async Task<IResult> ListProjects([AsParameters] ProjectQuery query, ProjectService service, CancellationToken ct) =>
+        TypedResults.Ok(await service.ListAsync(query, ct));
+
+    private static async Task<IResult> CreateProject(CreateProjectRequest request, HttpContext http, ProjectService service, CancellationToken ct) =>
+        (await service.CreateAsync(request, ct)).ToHttp(p =>
+        {
+            http.Response.Headers.ETag = ETag(p.Version);
+            return TypedResults.Created($"/api/v1/projects/{p.Id:D}", p);
+        });
+
+    private static async Task<IResult> GetProject(Guid id, HttpContext http, ProjectService service, CancellationToken ct) =>
+        (await service.GetAsync(id, ct)).ToHttp(p => WithETag(http, p.Version, p));
+
+    private static async Task<IResult> UpdateProject(
+        Guid id,
+        UpdateProjectRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        ProjectService service,
+        CancellationToken ct) =>
+        (await service.UpdateAsync(id, request, ifMatch, ct)).ToHttp(p => WithETag(http, p.Version, p));
+
+    private static async Task<IResult> DeleteProject(Guid id, ProjectService service, CancellationToken ct) =>
+        (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
+
+    private static async Task<IResult> RestoreProject(Guid id, HttpContext http, ProjectService service, CancellationToken ct) =>
+        (await service.RestoreAsync(id, ct)).ToHttp(p => WithETag(http, p.Version, p));
+
+    // ---- Rooms ----
+
+    private static async Task<IResult> ListRooms(Guid projectId, ProjectService service, CancellationToken ct) =>
+        (await service.ListRoomsAsync(projectId, ct)).ToHttp(r => TypedResults.Ok(r));
+
+    private static async Task<IResult> CreateRoom(Guid projectId, CreateRoomRequest request, HttpContext http, ProjectService service, CancellationToken ct) =>
+        (await service.CreateRoomAsync(projectId, request, ct)).ToHttp(r =>
+        {
+            http.Response.Headers.ETag = ETag(r.Version);
+            return TypedResults.Created($"/api/v1/rooms/{r.Id:D}", r);
+        });
+
+    private static async Task<IResult> ReorderRooms(Guid projectId, ReorderRoomsRequest request, ProjectService service, CancellationToken ct) =>
+        (await service.ReorderRoomsAsync(projectId, request, ct)).ToHttp(r => TypedResults.Ok(r));
+
+    private static async Task<IResult> GetRoom(Guid id, HttpContext http, ProjectService service, CancellationToken ct) =>
+        (await service.GetRoomAsync(id, ct)).ToHttp(r => WithETag(http, r.Version, r));
+
+    private static async Task<IResult> UpdateRoom(
+        Guid id,
+        UpdateRoomRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        ProjectService service,
+        CancellationToken ct) =>
+        (await service.UpdateRoomAsync(id, request, ifMatch, ct)).ToHttp(r => WithETag(http, r.Version, r));
+
+    private static async Task<IResult> DeleteRoom(Guid id, ProjectService service, CancellationToken ct) =>
+        (await service.DeleteRoomAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
+
+    // ---- Photos ----
+
+    private static async Task<IResult> ListPhotos(Guid roomId, PhotoService service, CancellationToken ct) =>
+        (await service.ListAsync(roomId, ct)).ToHttp(p => TypedResults.Ok(p));
+
+    private static async Task<IResult> UploadPhoto(Guid roomId, IFormFile file, PhotoService service, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return (await service.UploadAsync(roomId, stream, file.FileName, ct)).ToHttp(p => TypedResults.Created($"/api/v1/photos/{p.Id:D}", p));
+    }
+
+    private static async Task<IResult> GetPhoto(Guid id, PhotoService service, CancellationToken ct) =>
+        (await service.GetAsync(id, ct)).ToHttp(p => TypedResults.Ok(p));
+
+    private static async Task<IResult> UpdatePhoto(Guid id, UpdatePhotoRequest request, PhotoService service, CancellationToken ct) =>
+        (await service.UpdateAsync(id, request, ct)).ToHttp(p => TypedResults.Ok(p));
+
+    private static async Task<IResult> DeletePhoto(Guid id, PhotoService service, CancellationToken ct) =>
+        (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
+
+    private static string ETag(string version) => $"\"{version}\"";
+
+    private static Microsoft.AspNetCore.Http.HttpResults.Ok<T> WithETag<T>(HttpContext http, string version, T body)
+    {
+        http.Response.Headers.ETag = ETag(version);
+        return TypedResults.Ok(body);
+    }
+}

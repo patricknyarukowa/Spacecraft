@@ -19,3 +19,13 @@ public sealed record RequestContext(string? IpAddress, string? UserAgent)
 {
     public static RequestContext None { get; } = new(null, null);
 }
+
+/// <summary>
+/// The signed-in user for the current request, read by the ownership query filters (PLAN section 4.4). Null outside a
+/// request (background jobs, tooling): the filters then match nothing, so code without a user must opt out of them
+/// explicitly with <c>IgnoreQueryFilters</c>.
+/// </summary>
+public interface ICurrentUser
+{
+    Guid? UserId { get; }
+}

@@ -39,6 +39,21 @@ public static partial class StorageKeys
 
     public static string TemplateThumbnail(Guid templateId, string sha256Hex) => $"templates/{templateId:D}/thumb-{Short(sha256Hex)}.webp";
 
+    /// <summary>
+    /// Everything a user stores sits under <c>users/{ownerId}/</c> (account erasure deletes that prefix), nested by
+    /// project, room and photo, so deleting any of them is one prefix delete (PLAN section 4.5). Private: served only
+    /// through signed URLs.
+    /// </summary>
+    public static string ProjectPrefix(Guid ownerId, Guid projectId) => $"users/{ownerId:D}/projects/{projectId:D}/";
+
+    public static string RoomPrefix(Guid ownerId, Guid projectId, Guid roomId) => $"{ProjectPrefix(ownerId, projectId)}rooms/{roomId:D}/";
+
+    public static string PhotoPrefix(Guid ownerId, Guid projectId, Guid roomId, Guid photoId) => $"{RoomPrefix(ownerId, projectId, roomId)}photos/{photoId:D}/";
+
+    public static string PhotoMain(Guid ownerId, Guid projectId, Guid roomId, Guid photoId) => PhotoPrefix(ownerId, projectId, roomId, photoId) + "main.webp";
+
+    public static string PhotoThumbnail(Guid ownerId, Guid projectId, Guid roomId, Guid photoId) => PhotoPrefix(ownerId, projectId, roomId, photoId) + "thumb.webp";
+
     private static string Short(string sha256Hex)
     {
         if (sha256Hex is not { Length: 64 } || !sha256Hex.All(Uri.IsHexDigit))

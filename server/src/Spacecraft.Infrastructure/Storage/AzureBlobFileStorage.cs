@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Azure;
 using Azure.Identity;
 using Azure.Storage.Blobs;
@@ -78,6 +79,23 @@ public sealed class AzureBlobFileStorage : IFileStorage, IDisposable
         }
 
         return count;
+    }
+
+    public async IAsyncEnumerable<StoredObjectInfo> ListAsync(string prefix, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (!StorageKeys.IsValidPrefix(prefix))
+        {
+            throw new ArgumentException("Not a valid storage prefix.", nameof(prefix));
+        }
+
+        await EnsureContainersAsync(cancellationToken);
+        await foreach (var item in ContainerFor(prefix).GetBlobsAsync(new GetBlobsOptions { Prefix = prefix }, cancellationToken))
+        {
+            if (StorageKeys.IsValid(item.Name))
+            {
+                yield return new StoredObjectInfo(item.Name, item.Properties.LastModified ?? item.Properties.CreatedOn ?? DateTimeOffset.MinValue);
+            }
+        }
     }
 
     public async Task<string> GetReadUrlAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)

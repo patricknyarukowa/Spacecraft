@@ -1,0 +1,76 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Spacecraft.Domain.Geometry;
+using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Storage;
+using Spacecraft.Domain.Templates;
+using Spacecraft.Infrastructure.Identity;
+
+namespace Spacecraft.Infrastructure.Persistence.Configurations;
+
+// Cascades (PLAN section 5.1): user -> projects -> rooms -> photos. OwnerId on rooms and photos is denormalised for the
+// ownership filter and deliberately has no foreign key: SQL Server allows only one cascade path per table.
+
+internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
+{
+    public void Configure(EntityTypeBuilder<Project> builder)
+    {
+        builder.ToTable("Projects");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Name).HasMaxLength(ProjectRules.NameMaxLength).IsRequired();
+        builder.Property(p => p.Type).HasConversion<string>().HasMaxLength(10);
+        builder.Property(p => p.Description).HasMaxLength(ProjectRules.DescriptionMaxLength);
+        builder.Property(p => p.RowVersion).IsRowVersion();
+        builder.Ignore(p => p.IsDeleted);
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => new { p.OwnerId, p.DeletedAt, p.UpdatedAt }).IsDescending(false, false, true);
+    }
+}
+
+internal sealed class RoomConfiguration : IEntityTypeConfiguration<Room>
+{
+    public void Configure(EntityTypeBuilder<Room> builder)
+    {
+        builder.ToTable("Rooms");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Name).HasMaxLength(RoomRules.NameMaxLength).IsRequired();
+
+        // Bounded in code (RoomGeometryLimits.MaxJsonBytes), as for templates.
+        builder.Property(r => r.GeometryJson).HasMaxLength(RoomGeometryLimits.MaxJsonBytes).IsRequired();
+        builder.Property(r => r.RowVersion).IsRowVersion();
+
+        builder.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
+
+        // Templates are never hard-deleted (they are retired), so the reference can stay a plain foreign key.
+        builder.HasOne<RoomTemplate>().WithMany().HasForeignKey(r => r.TemplateId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(r => new { r.ProjectId, r.SortOrder });
+        builder.HasIndex(r => r.OwnerId);
+    }
+}
+
+internal sealed class PhotoConfiguration : IEntityTypeConfiguration<Photo>
+{
+    public void Configure(EntityTypeBuilder<Photo> builder)
+    {
+        builder.ToTable("Photos");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.StorageKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
+        builder.Property(p => p.ThumbnailKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
+        builder.Property(p => p.OriginalFileName).HasMaxLength(Domain.Common.FileNames.MaxLength).IsRequired();
+        builder.Property(p => p.ContentType).HasMaxLength(50).IsRequired();
+        builder.Property(p => p.WallTag).HasMaxLength(PhotoRules.WallTagMaxLength);
+        builder.Property(p => p.Sha256).HasMaxLength(64).IsFixedLength().IsUnicode(false).IsRequired();
+        builder.Ignore(p => p.StoragePrefix);
+
+        builder.HasOne<Room>().WithMany().HasForeignKey(p => p.RoomId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => new { p.RoomId, p.UploadedAt });
+        builder.HasIndex(p => p.OwnerId);
+
+        // The orphan sweeper looks blobs up by key.
+        builder.HasIndex(p => p.StorageKey);
+    }
+}

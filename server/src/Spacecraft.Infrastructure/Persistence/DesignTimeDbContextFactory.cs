@@ -19,6 +19,6 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<A
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(string.IsNullOrWhiteSpace(connectionString) ? Placeholder : connectionString)
             .Options;
-        return new AppDbContext(options);
+        return new AppDbContext(options, NoCurrentUser.Instance);
     }
 }
