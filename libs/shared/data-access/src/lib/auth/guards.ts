@@ -57,6 +57,12 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
   return auth.isAdmin() || router.parseUrl(routes.home);
 };
 
+/** The second sign-in step needs the challenge from the password step. */
+export const twoFactorGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.twoFactorPending() || inject(Router).parseUrl(inject(AUTH_ROUTES).login);
+};
+
 /** The change-password page needs either a forced-change challenge or a full session. */
 export const passwordChangeGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);

@@ -228,6 +228,17 @@ const SEARCH_DEBOUNCE_MS = 300;
                         >
                           Set temporary password
                         </button>
+                        @if (user.twoFactorEnabled) {
+                          <button
+                            scButton="ghost"
+                            size="sm"
+                            type="button"
+                            [disabled]="store.busyUserId() === user.id"
+                            (click)="disableTwoFactor(user)"
+                          >
+                            Turn off two-step verification
+                          </button>
+                        }
                       } @else {
                         <button
                           scButton="secondary"
@@ -286,6 +297,19 @@ const SEARCH_DEBOUNCE_MS = 300;
     <sc-confirm-dialog #confirmActivate heading="Activate this account?" confirmLabel="Activate">
       <p>
         <strong>{{ target()?.email }}</strong> will be able to sign in again.
+      </p>
+    </sc-confirm-dialog>
+
+    <sc-confirm-dialog
+      #confirmTwoFactor
+      heading="Turn off two-step verification?"
+      confirmLabel="Turn off"
+      tone="danger"
+    >
+      <p>
+        Only for someone who has lost their phone and their recovery codes. Confirm who is asking another way
+        first. <strong>{{ target()?.email }}</strong> will be signed out everywhere and emailed, and can set
+        it up again from their account.
       </p>
     </sc-confirm-dialog>
 
@@ -369,6 +393,7 @@ export class AdminUsers implements OnInit {
   private readonly confirmDeactivate = viewChild.required<ConfirmDialog>('confirmDeactivate');
   private readonly confirmActivate = viewChild.required<ConfirmDialog>('confirmActivate');
   private readonly confirmReset = viewChild.required<ConfirmDialog>('confirmReset');
+  private readonly confirmTwoFactor = viewChild.required<ConfirmDialog>('confirmTwoFactor');
   private readonly temporaryDialog = viewChild.required<ElementRef<HTMLDialogElement>>('temporaryDialog');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -434,6 +459,16 @@ export class AdminUsers implements OnInit {
     this.target.set(user);
     if (await this.confirmActivate().ask()) {
       await this.run(() => this.store.activate(user.id), `${user.email} can sign in again.`);
+    }
+  }
+
+  protected async disableTwoFactor(user: AdminUserSummary): Promise<void> {
+    this.target.set(user);
+    if (await this.confirmTwoFactor().ask()) {
+      await this.run(
+        () => this.store.disableTwoFactor(user.id),
+        `Two-step verification is off for ${user.email}, who has been signed out everywhere.`,
+      );
     }
   }
 

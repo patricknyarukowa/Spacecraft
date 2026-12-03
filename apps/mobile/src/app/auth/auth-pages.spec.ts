@@ -10,6 +10,7 @@ import { LoginPage } from './login.page';
 import { PrivacyUpdate } from './privacy-update';
 import { RegisterPage } from './register.page';
 import { createSecureStorage, memoryStorage } from './secure-storage';
+import { TwoFactorPage } from './two-factor.page';
 
 type Stub = Record<string, unknown>;
 
@@ -44,6 +45,53 @@ function page<T>(type: Type<T>): {
 function apiError(status: number, code: string, fieldErrors: Record<string, string[]> = {}): ApiError {
   return new ApiError(status, code, 'Request failed', 'Something went wrong.', fieldErrors);
 }
+
+describe('mobile TwoFactorPage', () => {
+  it('goes from the password step to the code page, then signs in with a code', async () => {
+    const login = vi.fn().mockResolvedValue('two-factor');
+    const completeTwoFactor = vi.fn().mockResolvedValue('signed-in');
+    const { navigate, navigateByUrl } = setup({ login, completeTwoFactor });
+    const { fixture: loginFixture, c: loginPage } = page(LoginPage);
+    loginFixture.componentRef.setInput('returnUrl', '/projects/1');
+    loginPage.form.setValue({ email: 'admin@example.com', password: 'quiet maple lantern' });
+    await loginPage.submit();
+    expect(navigate).toHaveBeenCalledWith(['/two-factor'], { queryParams: { returnUrl: '/projects/1' } });
+
+    const { fixture, c } = page(TwoFactorPage);
+    fixture.componentRef.setInput('returnUrl', '/projects/1');
+    await c.submit();
+    expect(completeTwoFactor).not.toHaveBeenCalled();
+    c.form.setValue({ code: ' 123456 ' });
+    await c.submit();
+
+    expect(completeTwoFactor).toHaveBeenCalledWith('123456');
+    expect(navigateByUrl).toHaveBeenCalledWith('/projects/1', { replaceUrl: true });
+  });
+
+  it('shows a wrong code in the alert and returns to sign in when the challenge expired', async () => {
+    const completeTwoFactor = vi
+      .fn()
+      .mockRejectedValueOnce(apiError(400, 'validation', { code: ["That code didn't work."] }))
+      .mockRejectedValueOnce(apiError(401, 'challenge_expired'));
+    const { navigate } = setup({ completeTwoFactor });
+    const { fixture, c } = page(TwoFactorPage);
+
+    c.form.setValue({ code: '000000' });
+    await c.submit();
+    expect(c.error()).toBe("That code didn't work.");
+    expect(c.form.controls.code.value).toBe('');
+
+    c.toggleRecovery();
+    fixture.detectChanges(); // swaps in the recovery-code input (and its longer maxlength validator)
+    expect(c.recovery()).toBe(true);
+    c.form.setValue({ code: 'abcd-efgh-ijkl-mnop' });
+    await c.submit();
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { reason: 'expired' },
+      replaceUrl: true,
+    });
+  });
+});
 
 describe('mobile LoginPage', () => {
   it('does not call the API with an invalid form', async () => {

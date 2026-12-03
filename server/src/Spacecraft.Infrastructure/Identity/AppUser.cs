@@ -36,6 +36,19 @@ public sealed class AppUser : IdentityUser<Guid>
 
     public DateTimeOffset? PrivacyNoticeAcceptedAt { get; set; }
 
+    /// <summary>The authenticator secret, encrypted (TotpSecretProtector, ADR-105). Set while two-step verification is on.</summary>
+    public string? TotpSecret { get; set; }
+
+    /// <summary>A secret being set up but not yet confirmed with a code; replaced by each new setup.</summary>
+    public string? TotpPendingSecret { get; set; }
+
+    public DateTimeOffset? TotpPendingAt { get; set; }
+
+    public DateTimeOffset? TotpEnabledAt { get; set; }
+
+    /// <summary>The last time step a code was accepted for, so a code can't be used twice (ASVS 2.8.4).</summary>
+    public long? TotpLastTimeStep { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset? LastLoginAt { get; set; }

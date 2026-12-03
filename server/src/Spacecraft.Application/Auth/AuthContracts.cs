@@ -30,7 +30,8 @@ public sealed record AccountResponse(
     string DisplayName,
     IReadOnlyList<string> Roles,
     int? PhotoConsentVersion,
-    int? PrivacyNoticeVersion);
+    int? PrivacyNoticeVersion,
+    bool TwoFactorEnabled);
 
 /// <summary>A signed-in session. <see cref="RefreshToken"/> is only present for mobile clients.</summary>
 public sealed record AuthSession(string AccessToken, int ExpiresIn, AccountResponse User)
@@ -42,8 +43,31 @@ public sealed record AuthSession(string AccessToken, int ExpiresIn, AccountRespo
 /// <summary>Returned instead of a session when the user must set a new password first.</summary>
 public sealed record PasswordChangeChallenge(string ChangeToken, int ExpiresIn);
 
-/// <summary>Exactly one of <see cref="Session"/> and <see cref="PasswordChange"/> is set.</summary>
-public sealed record LoginResponse(AuthSession? Session, PasswordChangeChallenge? PasswordChange);
+/// <summary>Returned instead of a session when the password was right and an authenticator code is needed next (ADR-105).</summary>
+public sealed record TwoFactorChallenge(string ChallengeToken, int ExpiresIn);
+
+/// <summary>Exactly one of <see cref="Session"/>, <see cref="PasswordChange"/> and <see cref="TwoFactor"/> is set.</summary>
+public sealed record LoginResponse(AuthSession? Session, PasswordChangeChallenge? PasswordChange, TwoFactorChallenge? TwoFactor = null);
+
+/// <summary>The second sign-in step: a 6-digit authenticator code or a recovery code, sent with the challenge token.</summary>
+public sealed record TwoFactorLoginRequest(string Code, ClientType Client);
+
+/// <summary><see cref="SessionVerified"/> says whether this session passed two-step verification.</summary>
+public sealed record TwoFactorStatusResponse(bool Enabled, int RecoveryCodesLeft, bool Required, bool SessionVerified);
+
+/// <summary>The new secret, for the QR code and for typing in by hand. Shown during setup only.</summary>
+public sealed record TwoFactorSetupResponse(string SharedKey, string AuthenticatorUri);
+
+public sealed record EnableTwoFactorRequest(string Code, ClientType Client);
+
+/// <summary>The recovery codes are shown once. <see cref="Session"/> replaces the caller's session; others are ended.</summary>
+public sealed record TwoFactorEnabledResponse(IReadOnlyList<string> RecoveryCodes, AuthSession Session);
+
+public sealed record DisableTwoFactorRequest(string Password, string Code);
+
+public sealed record TwoFactorCodeRequest(string Code);
+
+public sealed record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
 
 public sealed record UpdateProfileRequest(string DisplayName);
 

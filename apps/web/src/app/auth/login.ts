@@ -117,6 +117,8 @@ export class Login {
       const result = await this.auth.login(email.trim(), password);
       if (result === 'password-change') {
         await this.router.navigateByUrl('/auth/change-password');
+      } else if (result === 'two-factor') {
+        await this.router.navigate(['/auth/two-factor'], { queryParams: { returnUrl: this.returnUrl() } });
       } else {
         await this.router.navigateByUrl(safeReturnUrl(this.returnUrl(), '/app'));
       }

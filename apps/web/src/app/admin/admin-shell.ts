@@ -1,14 +1,22 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideLayoutTemplate, LucideScrollText, LucideSofa, LucideUsers } from '@lucide/angular';
+import { TwoFactorService } from '@spacecraft/shared/data-access';
+import { Alert, Button } from '@spacecraft/shared/ui';
 
-/** Admin console frame: section navigation beside (desktop) or above (mobile) the current page. */
+/**
+ * Admin console frame: section navigation beside (desktop) or above (mobile) the current page. When the server
+ * requires two-step verification and this session hasn't passed it, it points to the setup instead (the API
+ * refuses the admin endpoints either way; this only explains why).
+ */
 @Component({
   selector: 'sc-admin-shell',
   imports: [
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
+    Alert,
+    Button,
     LucideUsers,
     LucideScrollText,
     LucideSofa,
@@ -33,7 +41,20 @@ import { LucideLayoutTemplate, LucideScrollText, LucideSofa, LucideUsers } from 
         </a>
       </nav>
       <div class="admin__content">
-        <router-outlet />
+        @if (needsTwoFactor()) {
+          <section class="admin__gate" aria-labelledby="gate-title">
+            <h1 id="gate-title">Two-step verification needed</h1>
+            <sc-alert tone="info">
+              The admin console needs two-step verification. Set it up in your account, using an authenticator
+              app on your phone.
+            </sc-alert>
+            <div>
+              <a scButton routerLink="/app/account" fragment="two-factor">Set up two-step verification</a>
+            </div>
+          </section>
+        } @else {
+          <router-outlet />
+        }
       </div>
     </div>
   `,
@@ -102,6 +123,15 @@ import { LucideLayoutTemplate, LucideScrollText, LucideSofa, LucideUsers } from 
         }
       }
     }
+    .admin__gate {
+      display: grid;
+      gap: var(--sc-space-5);
+      max-width: 40rem;
+
+      h1 {
+        margin: 0;
+      }
+    }
     .admin__nav-title {
       display: none;
 
@@ -113,4 +143,17 @@ import { LucideLayoutTemplate, LucideScrollText, LucideSofa, LucideUsers } from 
     }
   `,
 })
-export class AdminShell {}
+export class AdminShell implements OnInit {
+  private readonly twoFactor = inject(TwoFactorService);
+
+  protected readonly needsTwoFactor = signal(false);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const status = await this.twoFactor.status();
+      this.needsTwoFactor.set(status.required && !status.sessionVerified);
+    } catch {
+      // The pages report their own errors; the server enforces the requirement regardless.
+    }
+  }
+}

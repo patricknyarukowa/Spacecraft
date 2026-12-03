@@ -53,6 +53,10 @@ if (-not (Get-UserSecret 'Storage:MediaSigningKey')) {
     Set-UserSecret 'Storage:MediaSigningKey' (New-Base64Key 32)
     Write-Ok 'Generated a 256-bit media URL signing key in user-secrets'
 }
+if (-not (Get-UserSecret 'TwoFactor:EncryptionKey')) {
+    Set-UserSecret 'TwoFactor:EncryptionKey' (New-Base64Key 32)
+    Write-Ok 'Generated a 256-bit two-step verification encryption key in user-secrets'
+}
 
 Write-Step 'Starting Docker services (SQL Server, Mailpit)'
 Invoke-Compose up -d --wait sqlserver mailpit

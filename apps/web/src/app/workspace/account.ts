@@ -14,11 +14,21 @@ import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-a
 import { Alert, Button, FormField, Input, RevealPassword, controlError } from '@spacecraft/shared/ui';
 import { hasPhotoConsent } from '@spacecraft/projects/state';
 import { readNotice } from './projects';
+import { TwoFactorSettings } from './two-factor-settings';
 
 /** Profile, security and account deletion (POPIA right to erasure). */
 @Component({
   selector: 'sc-account',
-  imports: [ReactiveFormsModule, RouterLink, Alert, Button, FormField, Input, RevealPassword],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Alert,
+    Button,
+    FormField,
+    Input,
+    RevealPassword,
+    TwoFactorSettings,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workspace-page.scss',
   template: `
@@ -69,6 +79,10 @@ import { readNotice } from './projects';
           </button>
         </div>
       </section>
+
+      @if (auth.isAdmin()) {
+        <sc-two-factor-settings />
+      }
 
       <section class="section" aria-labelledby="photos-title">
         <h2 id="photos-title">Room photos</h2>

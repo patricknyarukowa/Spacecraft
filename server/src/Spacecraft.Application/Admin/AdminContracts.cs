@@ -30,7 +30,8 @@ public sealed record AdminUserSummary(
     bool MustChangePassword,
     bool IsLockedOut,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? LastLoginAt);
+    DateTimeOffset? LastLoginAt,
+    bool TwoFactorEnabled);
 
 public sealed record AdminUserDetail(
     AdminUserSummary User,

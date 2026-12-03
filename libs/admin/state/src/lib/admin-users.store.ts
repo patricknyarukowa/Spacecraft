@@ -32,6 +32,7 @@ export const AdminUsersStore = signalStore(
     return {
       deactivate: (id: string) => act(id, () => api.deactivateUser(id)),
       activate: (id: string) => act(id, () => api.activateUser(id)),
+      disableTwoFactor: (id: string) => act(id, () => api.disableTwoFactor(id)),
       // The 202 body is a message, not the account: nothing in the row changes.
       sendPasswordReset: (id: string) =>
         act(id, async () => {

@@ -19,6 +19,7 @@ const user = (overrides: Partial<AccountResponse> = {}): AccountResponse => ({
   roles: ['User'],
   photoConsentVersion: 1,
   privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+  twoFactorEnabled: false,
   ...overrides,
 });
 
@@ -42,7 +43,10 @@ function setup(current: AccountResponse, legal?: Partial<LegalService>) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: '**', children: [] }]),
-      { provide: AuthService, useValue: { user: account, status: signal('authenticated') } },
+      {
+        provide: AuthService,
+        useValue: { user: account, status: signal('authenticated'), isAdmin: () => false },
+      },
       { provide: AccountService, useValue: accounts },
       { provide: LegalService, useValue: legal ?? { privacyContacts: () => Promise.resolve(contacts) } },
     ],

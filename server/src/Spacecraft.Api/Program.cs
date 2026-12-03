@@ -37,6 +37,7 @@ if (generatingOpenApiDocument)
     {
         ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
         ["Storage:MediaSigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+        ["TwoFactor:EncryptionKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
         ["Storage:DeletionWorkerIntervalSeconds"] = "0", // no background database work while generating the document
         ["Maintenance:IntervalMinutes"] = "0",
         ["Seed:Catalogue:Enabled"] = "false",
@@ -151,6 +152,7 @@ app.MapHealthEndpoints();
 var api = app.MapGroup("/api/v1");
 api.MapAuthEndpoints();
 api.MapAccountEndpoints();
+api.MapTwoFactorEndpoints();
 api.MapLegalEndpoints();
 api.MapCatalogueEndpoints();
 api.MapProjectEndpoints();

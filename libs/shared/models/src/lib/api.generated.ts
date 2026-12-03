@@ -279,6 +279,63 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/login/two-factor': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['TwoFactorLoginRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['LoginResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/auth/refresh': {
     parameters: {
       query?: never;
@@ -744,6 +801,272 @@ export interface paths {
             [name: string]: unknown;
           };
           content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/two-factor': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['TwoFactorStatusResponse'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/two-factor/setup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['TwoFactorSetupResponse'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/two-factor/enable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['EnableTwoFactorRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['TwoFactorEnabledResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/two-factor/disable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['DisableTwoFactorRequest'];
+        };
+      };
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/two-factor/recovery-codes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['TwoFactorCodeRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['RecoveryCodesResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
         };
       };
     };
@@ -3186,6 +3509,79 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/admin/users/{id}/two-factor/disable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AdminUserDetail'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/admin/users/{id}/temporary-password': {
     parameters: {
       query?: never;
@@ -4452,6 +4848,7 @@ export interface components {
       photoConsentVersion: null | number;
       /** Format: int32 */
       privacyNoticeVersion: null | number;
+      twoFactorEnabled: boolean;
     };
     AdminUserDetail: {
       user: components['schemas']['AdminUserSummary'];
@@ -4480,6 +4877,7 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       lastLoginAt: null | string;
+      twoFactorEnabled: boolean;
     };
     AuditLogEntry: {
       /** Format: uuid */
@@ -4661,6 +5059,10 @@ export interface components {
       updatedAt: string;
       version: string;
     };
+    DisableTwoFactorRequest: {
+      password: string;
+      code: string;
+    };
     DoorProperties: {
       hinge: string;
       swing: string;
@@ -4672,6 +5074,10 @@ export interface components {
     /** @description Body of resend-confirmation and forgot-password. */
     EmailRequest: {
       email: string;
+    };
+    EnableTwoFactorRequest: {
+      code: string;
+      client: components['schemas']['ClientType'];
     };
     FloorFinish: {
       materialId: string;
@@ -4738,10 +5144,11 @@ export interface components {
       password: string;
       client: components['schemas']['ClientType'];
     };
-    /** @description Exactly one of AuthSession? LoginResponse.Session and PasswordChangeChallenge? LoginResponse.PasswordChange is set. */
+    /** @description Exactly one of AuthSession? LoginResponse.Session, PasswordChangeChallenge? LoginResponse.PasswordChange and TwoFactorChallenge? LoginResponse.TwoFactor is set. */
     LoginResponse: {
       session: null | components['schemas']['AuthSession'];
       passwordChange: null | components['schemas']['PasswordChangeChallenge'];
+      twoFactor?: null | components['schemas']['TwoFactorChallenge'];
     };
     /** @description List envelope used by every paged endpoint (PLAN section 6). */
     PagedResponseOfAdminUserSummary: {
@@ -4861,6 +5268,9 @@ export interface components {
     };
     RecentColoursResponse: {
       colours: string[];
+    };
+    RecoveryCodesResponse: {
+      recoveryCodes: string[];
     };
     /** @description Mobile sends its refresh token in the body; web sends nothing (the cookie is the credential). */
     RefreshRequest: {
@@ -5011,6 +5421,38 @@ export interface components {
       /** Format: double */
       y: number;
     };
+    /** @description Returned instead of a session when the password was right and an authenticator code is needed next (ADR-105). */
+    TwoFactorChallenge: {
+      challengeToken: string;
+      /** Format: int32 */
+      expiresIn: number;
+    };
+    TwoFactorCodeRequest: {
+      code: string;
+    };
+    /** @description The recovery codes are shown once. AuthSession TwoFactorEnabledResponse.Session replaces the caller's session; others are ended. */
+    TwoFactorEnabledResponse: {
+      recoveryCodes: string[];
+      session: components['schemas']['AuthSession'];
+    };
+    /** @description The second sign-in step: a 6-digit authenticator code or a recovery code, sent with the challenge token. */
+    TwoFactorLoginRequest: {
+      code: string;
+      client: components['schemas']['ClientType'];
+    };
+    /** @description The new secret, for the QR code and for typing in by hand. Shown during setup only. */
+    TwoFactorSetupResponse: {
+      sharedKey: string;
+      authenticatorUri: string;
+    };
+    /** @description bool TwoFactorStatusResponse.SessionVerified says whether this session passed two-step verification. */
+    TwoFactorStatusResponse: {
+      enabled: boolean;
+      /** Format: int32 */
+      recoveryCodesLeft: number;
+      required: boolean;
+      sessionVerified: boolean;
+    };
     /** @description Renames a design. Honours `If-Match` when sent (412 when stale). */
     UpdateDesignRequest: {
       name: string;
@@ -5097,9 +5539,11 @@ export type CreateWallTextureRequest = components['schemas']['CreateWallTextureR
 export type DeleteAccountRequest = components['schemas']['DeleteAccountRequest'];
 export type DesignResponse = components['schemas']['DesignResponse'];
 export type DesignSummary = components['schemas']['DesignSummary'];
+export type DisableTwoFactorRequest = components['schemas']['DisableTwoFactorRequest'];
 export type DoorProperties = components['schemas']['DoorProperties'];
 export type DuplicateDesignRequest = components['schemas']['DuplicateDesignRequest'];
 export type EmailRequest = components['schemas']['EmailRequest'];
+export type EnableTwoFactorRequest = components['schemas']['EnableTwoFactorRequest'];
 export type FloorFinish = components['schemas']['FloorFinish'];
 export type GeometryCorner = components['schemas']['GeometryCorner'];
 export type GeometryOpening = components['schemas']['GeometryOpening'];
@@ -5126,6 +5570,7 @@ export type ProjectResponse = components['schemas']['ProjectResponse'];
 export type ProjectType = components['schemas']['ProjectType'];
 export type RecentColoursRequest = components['schemas']['RecentColoursRequest'];
 export type RecentColoursResponse = components['schemas']['RecentColoursResponse'];
+export type RecoveryCodesResponse = components['schemas']['RecoveryCodesResponse'];
 export type RefreshRequest = components['schemas']['RefreshRequest'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type ReorderRoomsRequest = components['schemas']['ReorderRoomsRequest'];
@@ -5142,6 +5587,12 @@ export type SceneLighting = components['schemas']['SceneLighting'];
 export type ScenePosition = components['schemas']['ScenePosition'];
 export type TemporaryPasswordRequest = components['schemas']['TemporaryPasswordRequest'];
 export type TexturePoint = components['schemas']['TexturePoint'];
+export type TwoFactorChallenge = components['schemas']['TwoFactorChallenge'];
+export type TwoFactorCodeRequest = components['schemas']['TwoFactorCodeRequest'];
+export type TwoFactorEnabledResponse = components['schemas']['TwoFactorEnabledResponse'];
+export type TwoFactorLoginRequest = components['schemas']['TwoFactorLoginRequest'];
+export type TwoFactorSetupResponse = components['schemas']['TwoFactorSetupResponse'];
+export type TwoFactorStatusResponse = components['schemas']['TwoFactorStatusResponse'];
 export type UpdateDesignRequest = components['schemas']['UpdateDesignRequest'];
 export type UpdatePhotoRequest = components['schemas']['UpdatePhotoRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];

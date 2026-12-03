@@ -12,6 +12,7 @@ import { authInterceptors } from './interceptors';
 import { PRIVACY_NOTICE_VERSION, needsPrivacyNotice } from './privacy';
 import { provideMobileAuth } from './provide-auth';
 import { TokenStore, type SecureStorage } from './token-store';
+import { TwoFactorService } from './two-factor.service';
 
 const user: AccountResponse = {
   id: '0193a4f0-0000-7000-8000-000000000001',
@@ -20,6 +21,7 @@ const user: AccountResponse = {
   roles: ['User'],
   photoConsentVersion: null,
   privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+  twoFactorEnabled: false,
 };
 
 function session(
@@ -160,6 +162,110 @@ describe('AuthService (mobile token store)', () => {
       code: 'change_expired',
     });
     expect(auth.passwordChangePending()).toBe(false);
+  });
+
+  describe('two-step verification', () => {
+    async function passwordStep(expiresIn = 300) {
+      const result = auth.login('admin@example.com', 'correct horse battery staple');
+      http.expectOne('https://api.example.com/api/v1/auth/login').flush({
+        session: null,
+        passwordChange: null,
+        twoFactor: { challengeToken: '2fa-token', expiresIn },
+      });
+      expect(await result).toBe('two-factor');
+    }
+
+    it('sends the code with the challenge token, then holds a session', async () => {
+      setup();
+      await passwordStep();
+      expect(auth.twoFactorPending()).toBe(true);
+      expect(auth.isAuthenticated()).toBe(false);
+
+      const second = auth.completeTwoFactor('123456');
+      const request = http.expectOne('https://api.example.com/api/v1/auth/login/two-factor');
+      expect(request.request.headers.get('Authorization')).toBe('Bearer 2fa-token');
+      expect(request.request.body).toEqual({ code: '123456', client: 'mobile' });
+      request.flush({ session: session('at-mfa', 'rt-mfa', ['User', 'Admin']), passwordChange: null });
+
+      expect(await second).toBe('signed-in');
+      expect(auth.twoFactorPending()).toBe(false);
+      expect(auth.accessToken()).toBe('at-mfa');
+      expect(storage.values.get('refresh-token')).toBe('rt-mfa');
+    });
+
+    it('keeps the challenge after a wrong code and drops it when the server says it is dead', async () => {
+      setup();
+      await passwordStep();
+
+      const wrong = auth.completeTwoFactor('000000');
+      http
+        .expectOne('https://api.example.com/api/v1/auth/login/two-factor')
+        .flush({ errors: { code: ['That code did not work.'] } }, { status: 400, statusText: 'Bad Request' });
+      await expect(wrong).rejects.toBeInstanceOf(ApiError);
+      expect(auth.twoFactorPending()).toBe(true);
+
+      const stale = auth.completeTwoFactor('123456');
+      http
+        .expectOne('https://api.example.com/api/v1/auth/login/two-factor')
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+      await expect(stale).rejects.toMatchObject({ status: 401 });
+      expect(auth.twoFactorPending()).toBe(false);
+    });
+
+    it('moves on to a forced password change after the code', async () => {
+      setup();
+      await passwordStep();
+
+      const second = auth.completeTwoFactor('ABCD-EFGH-IJKL-MNOP');
+      http
+        .expectOne('https://api.example.com/api/v1/auth/login/two-factor')
+        .flush({ session: null, passwordChange: { changeToken: 'pwd-token', expiresIn: 300 } });
+
+      expect(await second).toBe('password-change');
+      expect(auth.passwordChangePending()).toBe(true);
+    });
+
+    it('refuses an expired challenge locally', async () => {
+      setup();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      await passwordStep(300);
+      vi.setSystemTime(Date.now() + 301_000);
+
+      await expect(auth.completeTwoFactor('123456')).rejects.toMatchObject({ code: 'challenge_expired' });
+      expect(auth.twoFactorPending()).toBe(false);
+    });
+
+    it('turning it on replaces the session with the verified one the server returns', async () => {
+      setup();
+      const login = auth.login('admin@example.com', 'pw');
+      http
+        .expectOne('https://api.example.com/api/v1/auth/login')
+        .flush({ session: session('at-1', 'rt-1', ['User', 'Admin']), passwordChange: null });
+      await login;
+      const twoFactor = TestBed.inject(TwoFactorService);
+
+      const enable = twoFactor.enable('123456');
+      const request = http.expectOne('https://api.example.com/api/v1/account/two-factor/enable');
+      expect(request.request.headers.get('Authorization')).toBe('Bearer at-1');
+      expect(request.request.body).toEqual({ code: '123456', client: 'mobile' });
+      const verified = session('at-mfa', 'rt-mfa', ['User', 'Admin']);
+      request.flush({
+        recoveryCodes: ['AAAA-BBBB-CCCC-DDDD'],
+        session: { ...verified, user: { ...verified.user, twoFactorEnabled: true } },
+      });
+
+      expect(await enable).toEqual(['AAAA-BBBB-CCCC-DDDD']);
+      expect(auth.accessToken()).toBe('at-mfa');
+      expect(auth.user()?.twoFactorEnabled).toBe(true);
+      expect(storage.values.get('refresh-token')).toBe('rt-mfa');
+
+      const disable = twoFactor.disable('pw', '654321');
+      const off = http.expectOne('https://api.example.com/api/v1/account/two-factor/disable');
+      expect(off.request.body).toEqual({ password: 'pw', code: '654321' });
+      off.flush(null, { status: 204, statusText: 'No Content' });
+      await disable;
+      expect(auth.user()?.twoFactorEnabled).toBe(false);
+    });
   });
 
   it('refreshes once for concurrent callers', async () => {

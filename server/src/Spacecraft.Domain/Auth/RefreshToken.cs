@@ -21,6 +21,7 @@ public enum RefreshTokenRevocationReason
     AccountDeleted = 7,
     Expired = 8,
     AdminPasswordReset = 9,
+    TwoFactorChanged = 10,
 }
 
 /// <summary>
@@ -60,6 +61,9 @@ public sealed class RefreshToken
 
     public Guid? ReplacedById { get; private set; }
 
+    /// <summary>The sign-in that started this family passed two-step verification; carried through rotation (ADR-105).</summary>
+    public bool MultiFactor { get; private set; }
+
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt && now < FamilyExpiresAt;
 
     /// <summary>Starts a new family (a fresh sign-in).</summary>
@@ -70,7 +74,8 @@ public sealed class RefreshToken
         string? deviceInfo,
         DateTimeOffset now,
         TimeSpan slidingLifetime,
-        TimeSpan absoluteLifetime)
+        TimeSpan absoluteLifetime,
+        bool multiFactor = false)
     {
         ValidateHash(tokenHash);
         if (absoluteLifetime < slidingLifetime)
@@ -90,6 +95,7 @@ public sealed class RefreshToken
             CreatedAt = now,
             ExpiresAt = now + slidingLifetime,
             FamilyExpiresAt = familyExpiresAt,
+            MultiFactor = multiFactor,
         };
     }
 
@@ -117,6 +123,7 @@ public sealed class RefreshToken
             CreatedAt = now,
             ExpiresAt = sliding < FamilyExpiresAt ? sliding : FamilyExpiresAt,
             FamilyExpiresAt = FamilyExpiresAt,
+            MultiFactor = MultiFactor,
         };
     }
 

@@ -40,6 +40,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     public byte[] MediaSigningKey { get; } = RandomNumberGenerator.GetBytes(32);
 
+    /// <summary>Per factory, so derived factories (WithSettings) decrypt the same authenticator secrets.</summary>
+    public byte[] TwoFactorKey { get; } = RandomNumberGenerator.GetBytes(32);
+
     public FakeEmailSender Emails { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -70,6 +73,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["Storage:Provider"] = "Local",
             ["Storage:LocalRoot"] = StorageRoot,
             ["Storage:MediaSigningKey"] = Convert.ToBase64String(MediaSigningKey),
+            ["TwoFactor:EncryptionKey"] = Convert.ToBase64String(TwoFactorKey),
             ["Storage:DeletionWorkerIntervalSeconds"] = "0", // tests drive StorageDeletionProcessor directly
             ["Maintenance:IntervalMinutes"] = "0", // tests run maintenance jobs directly
             ["Spa:Enabled"] = "true",

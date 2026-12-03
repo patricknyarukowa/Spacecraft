@@ -15,7 +15,7 @@ const isCI = !!process.env['CI'];
  * a running dev API and the developer's data are never touched.
  *
  * Prerequisites: Docker services running (./scripts/dev-up.ps1 -ServicesOnly: SQL Server and Mailpit) or, in CI,
- * SQL Server and Mailpit containers plus ConnectionStrings__Default / Jwt__SigningKey / Storage__MediaSigningKey environment variables.
+ * SQL Server and Mailpit containers plus ConnectionStrings__Default / Jwt__SigningKey / Storage__MediaSigningKey / TwoFactor__EncryptionKey environment variables.
  */
 const baseURL = process.env['BASE_URL'] ?? 'https://localhost:7190';
 

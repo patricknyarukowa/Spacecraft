@@ -19,8 +19,8 @@ namespace Spacecraft.Infrastructure.Auth;
 /// <summary>A new or refreshed session, including the plaintext refresh token the API hands to the client once.</summary>
 public sealed record IssuedSession(AuthSession Session, IssuedRefreshToken RefreshToken, ClientType Client);
 
-/// <summary>Exactly one of the two is set.</summary>
-public sealed record LoginOutcome(IssuedSession? Session, PasswordChangeChallenge? PasswordChange);
+/// <summary>Exactly one of the three is set.</summary>
+public sealed record LoginOutcome(IssuedSession? Session, PasswordChangeChallenge? PasswordChange, TwoFactorChallenge? TwoFactor = null);
 
 /// <summary>
 /// Authentication use cases (PLAN section 4.3). They live in Infrastructure because they are built on
@@ -32,6 +32,8 @@ public sealed partial class AuthService(
     AppDbContext db,
     JwtTokenService jwt,
     RefreshTokenService refreshTokens,
+    SessionIssuer sessionIssuer,
+    TwoFactorService twoFactor,
     UserSessionCache sessions,
     IEmailSender email,
     EmailTemplates templates,
@@ -40,6 +42,7 @@ public sealed partial class AuthService(
     FailedPasswordCounter failedPasswords,
     TimeProvider time,
     IOptions<AuthSettings> settings,
+    IOptions<TwoFactorSettings> twoFactorSettings,
     ILogger<AuthService> logger)
 {
     private static readonly ConcurrentDictionary<int, string> DummyHashes = new();
@@ -93,6 +96,46 @@ public sealed partial class AuthService(
             return AppError.Forbidden("account_deactivated", "This account has been deactivated.");
         }
 
+        if (user.TotpEnabledAt is not null)
+        {
+            // Half-way: the failure count is not reset, so wrong passwords and wrong codes add up to one lockout (ADR-105).
+            var (challenge, challengeExpiresIn) = jwt.CreateTwoFactorChallengeToken(
+                user, TimeSpan.FromMinutes(twoFactorSettings.Value.ChallengeMinutes));
+            return new LoginOutcome(null, null, new TwoFactorChallenge(challenge, challengeExpiresIn));
+        }
+
+        return await CompleteSignInAsync(user, request.Client, multiFactor: false, context, cancellationToken);
+    }
+
+    /// <summary>The second sign-in step: the challenge token proved the password; this checks the code.</summary>
+    public async Task<Result<LoginOutcome>> CompleteTwoFactorAsync(
+        Guid userId, TwoFactorLoginRequest request, RequestContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is not { Status: UserStatus.Active, EmailConfirmed: true } || user.TotpEnabledAt is null)
+        {
+            return SessionEnded;
+        }
+
+        if (await users.IsLockedOutAsync(user))
+        {
+            LogLoginFailed(logger, EmailMasker.Mask(user.Email!), "locked_out");
+            return AppError.TooManyRequests();
+        }
+
+        if (await twoFactor.VerifyAsync(user, request.Code, context, cancellationToken) == CodeCheck.Wrong)
+        {
+            LogLoginFailed(logger, EmailMasker.Mask(user.Email!), "wrong_code");
+            return AppError.Validation("code", "That code didn't work. Check the time on your phone and try again.");
+        }
+
+        return await CompleteSignInAsync(user, request.Client, multiFactor: true, context, cancellationToken);
+    }
+
+    private async Task<Result<LoginOutcome>> CompleteSignInAsync(
+        AppUser user, ClientType client, bool multiFactor, RequestContext context, CancellationToken cancellationToken)
+    {
         // One atomic statement rather than UserManager.UpdateAsync: overlapping sign-ins to the same account
         // otherwise race on Identity's concurrency stamp, and the losing request's still-dirty user entity
         // failed the refresh-token insert below with a 500.
@@ -102,15 +145,15 @@ public sealed partial class AuthService(
                 .SetProperty(u => u.LastLoginAt, time.GetUtcNow())
                 .SetProperty(u => u.ConsecutiveLockouts, 0)
                 .SetProperty(u => u.AccessFailedCount, 0), cancellationToken);
-        LogLoginSucceeded(logger, user.Id, request.Client);
+        LogLoginSucceeded(logger, user.Id, client);
 
         if (user.MustChangePassword)
         {
-            var (changeToken, expiresIn) = jwt.CreatePasswordChangeToken(user);
+            var (changeToken, expiresIn) = jwt.CreatePasswordChangeToken(user, multiFactor);
             return new LoginOutcome(null, new PasswordChangeChallenge(changeToken, expiresIn));
         }
 
-        return new LoginOutcome(await IssueSessionAsync(user, request.Client, context, cancellationToken), null);
+        return new LoginOutcome(await sessionIssuer.IssueAsync(user, client, context, multiFactor, cancellationToken), null);
     }
 
     public async Task<Result<IssuedSession>> RefreshAsync(
@@ -147,7 +190,7 @@ public sealed partial class AuthService(
         }
 
         var roles = await users.GetRolesAsync(user);
-        var (accessToken, expiresIn) = jwt.CreateAccessToken(user, roles, next.FamilyId);
+        var (accessToken, expiresIn) = jwt.CreateAccessToken(user, roles, next.FamilyId, current.MultiFactor);
         return new IssuedSession(new AuthSession(accessToken, expiresIn, ToAccount(user, roles)), next, current.ClientType);
     }
 
@@ -295,9 +338,14 @@ public sealed partial class AuthService(
         return Result.Success();
     }
 
+    /// <summary>
+    /// Changes the password with the current one, or with a forced-change token. The caller gets a fresh session that keeps
+    /// whether its sign-in passed two-step verification (the session's or the change token's <c>amr</c> claim).
+    /// </summary>
     public async Task<Result<IssuedSession>> ChangePasswordAsync(
         Guid userId,
         bool viaPasswordChangeToken,
+        bool multiFactor,
         ChangePasswordRequest request,
         RequestContext context,
         CancellationToken cancellationToken)
@@ -357,25 +405,18 @@ public sealed partial class AuthService(
         await SendAsync(templates.PasswordChanged(user.Email!, user.DisplayName), cancellationToken);
 
         // The caller keeps a fresh session; every other session is gone.
-        return await IssueSessionAsync(user, request.Client, context, cancellationToken);
+        return await sessionIssuer.IssueAsync(user, request.Client, context, multiFactor, cancellationToken);
     }
 
     internal static AccountResponse ToAccount(AppUser user, IEnumerable<string> roles) =>
-        new(user.Id, user.Email!, user.DisplayName, roles.Order(StringComparer.Ordinal).ToList(), user.PhotoConsentVersion, user.PrivacyNoticeVersion);
+        new(user.Id, user.Email!, user.DisplayName, roles.Order(StringComparer.Ordinal).ToList(), user.PhotoConsentVersion, user.PrivacyNoticeVersion,
+            user.TotpEnabledAt is not null);
 
     internal static AppError ToValidation(string field, IdentityResult result) =>
         AppError.Validation(new Dictionary<string, string[]>
         {
             [field] = result.Errors.Select(e => e.Description).Distinct().ToArray(),
         });
-
-    private async Task<IssuedSession> IssueSessionAsync(AppUser user, ClientType client, RequestContext context, CancellationToken cancellationToken)
-    {
-        var refresh = await refreshTokens.StartFamilyAsync(user.Id, client, context, cancellationToken);
-        var roles = await users.GetRolesAsync(user);
-        var (accessToken, expiresIn) = jwt.CreateAccessToken(user, roles, refresh.FamilyId);
-        return new IssuedSession(new AuthSession(accessToken, expiresIn, ToAccount(user, roles)), refresh, client);
-    }
 
     /// <summary>Revokes every refresh family, rotates the security stamp (killing access tokens) and audits.</summary>
     private async Task EndAllSessionsAsync(

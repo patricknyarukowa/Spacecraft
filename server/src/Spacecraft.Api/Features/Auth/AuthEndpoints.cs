@@ -128,6 +128,9 @@ public static class AuthEndpoints
         auth.MapPost("/login", Login).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Login)
             .Validate<LoginRequest>().Produces<LoginResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
+        auth.MapPost("/login/two-factor", LoginTwoFactor).RequireAuthorization(AuthorizationPolicies.TwoFactorChallenge)
+            .RequireRateLimiting(RateLimitPolicies.Login).Validate<TwoFactorLoginRequest>().Produces<LoginResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status429TooManyRequests);
         // The body is optional (web sends none) and read by hand: [FromBody] or Accepts() metadata adds a content-type
         // route constraint, and a body-less POST would then miss the endpoint and fall through to the SPA fallback.
         // WithOptionalJsonBody documents the body in OpenAPI without adding routing metadata.
@@ -178,13 +181,16 @@ public static class AuthEndpoints
     private static async Task<IResult> ResendConfirmation(EmailRequest request, AuthService auth, CancellationToken ct) =>
         (await auth.ResendConfirmationAsync(request, ct)).ToHttp(() => Accepted(AuthMessages.ConfirmationResent));
 
-    private static async Task<IResult> Login(LoginRequest request, HttpContext http, AuthService auth, CancellationToken ct)
-    {
-        var result = await auth.LoginAsync(request, http.ToRequestContext(), ct);
-        return result.ToHttp(outcome => outcome.Session is { } session
+    private static async Task<IResult> Login(LoginRequest request, HttpContext http, AuthService auth, CancellationToken ct) =>
+        ToLoginResponse(http, await auth.LoginAsync(request, http.ToRequestContext(), ct));
+
+    private static async Task<IResult> LoginTwoFactor(TwoFactorLoginRequest request, HttpContext http, AuthService auth, CancellationToken ct) =>
+        ToLoginResponse(http, await auth.CompleteTwoFactorAsync(http.UserId(), request, http.ToRequestContext(), ct));
+
+    private static IResult ToLoginResponse(HttpContext http, Result<LoginOutcome> result) =>
+        result.ToHttp(outcome => outcome.Session is { } session
             ? TypedResults.Ok(new LoginResponse(ToClientSession(http, session), null))
-            : TypedResults.Ok(new LoginResponse(null, outcome.PasswordChange)));
-    }
+            : TypedResults.Ok(new LoginResponse(null, outcome.PasswordChange, outcome.TwoFactor)));
 
     /// <summary>Web: the cookie is the credential and must pass the CSRF guard. Mobile: the token is in the body.</summary>
     private static async Task<IResult> Refresh(
@@ -257,7 +263,8 @@ public static class AuthEndpoints
     private static async Task<IResult> ChangePassword(ChangePasswordRequest request, HttpContext http, AuthService auth, CancellationToken ct)
     {
         var viaChangeToken = http.User.HasClaim(SpacecraftClaims.Scope, SpacecraftClaims.PasswordChangeScope);
-        var result = await auth.ChangePasswordAsync(http.UserId(), viaChangeToken, request, http.ToRequestContext(), ct);
+        var multiFactor = http.User.HasClaim(SpacecraftClaims.AuthenticationMethods, SpacecraftClaims.MultiFactor);
+        var result = await auth.ChangePasswordAsync(http.UserId(), viaChangeToken, multiFactor, request, http.ToRequestContext(), ct);
         return result.ToHttp(session => TypedResults.Ok(ToClientSession(http, session)));
     }
 

@@ -72,6 +72,30 @@ public sealed class EmailTemplates(IOptions<AppSettings> app)
             "If you did not ask for this, contact your administrator, or reset your password yourself using \"Forgot password\" on the sign-in page.");
     }
 
+    public EmailMessage TwoFactorEnabled(string to, string displayName) => Build(
+        to,
+        "Two-step verification is on",
+        displayName,
+        "Two-step verification was just turned on for your Spacecraft account. Signing in now needs a code from your authenticator app, and you have been signed out on your other devices.",
+        ("Your account", $"{_baseUrl}/app/account"),
+        "If you did not do this, reset your password straight away using \"Forgot password\" on the sign-in page, and contact your administrator.");
+
+    public EmailMessage TwoFactorDisabled(string to, string displayName) => Build(
+        to,
+        "Two-step verification is off",
+        displayName,
+        "Two-step verification was just turned off for your Spacecraft account. Signing in now needs only your password.",
+        ("Your account", $"{_baseUrl}/app/account"),
+        "If you did not do this, reset your password straight away using \"Forgot password\" on the sign-in page, and contact your administrator.");
+
+    public EmailMessage RecoveryCodeUsed(string to, string displayName, int left) => Build(
+        to,
+        "A recovery code was used to sign in",
+        displayName,
+        $"A recovery code was just used to sign in to your Spacecraft account. You have {left} left. If you have lost your phone, set up two-step verification again from your account page.",
+        ("Your account", $"{_baseUrl}/app/account"),
+        "If this wasn't you, reset your password straight away using \"Forgot password\" on the sign-in page, and contact your administrator.");
+
     private static EmailMessage Build(string to, string subject, string displayName, string body, (string Label, string Url) action, string footer)
     {
         var name = string.IsNullOrWhiteSpace(displayName) ? "there" : displayName;

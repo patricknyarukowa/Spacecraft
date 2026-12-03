@@ -119,6 +119,10 @@ export class LoginPage {
     try {
       const { email, password } = this.form.getRawValue();
       const result = await this.auth.login(email.trim(), password);
+      if (result === 'two-factor') {
+        await this.router.navigate(['/two-factor'], { queryParams: { returnUrl: this.returnUrl() } });
+        return;
+      }
       await this.router.navigateByUrl(
         result === 'password-change' ? '/change-password' : safeReturnUrl(this.returnUrl(), '/'),
         { replaceUrl: true },

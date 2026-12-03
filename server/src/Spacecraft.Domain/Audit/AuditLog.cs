@@ -19,6 +19,10 @@ public static class AuditActions
     public const string PhotoConsentGranted = "User.PhotoConsent.Grant";
     public const string PhotoConsentWithdrawn = "User.PhotoConsent.Withdraw";
     public const string PrivacyNoticeAccepted = "User.PrivacyNotice.Accept";
+    public const string TwoFactorEnabled = "User.TwoFactor.Enable";
+    public const string TwoFactorDisabled = "User.TwoFactor.Disable";
+    public const string TwoFactorRecoveryCodesRegenerated = "User.TwoFactor.RegenerateRecoveryCodes";
+    public const string TwoFactorRecoveryCodeUsed = "User.TwoFactor.UseRecoveryCode";
     public const string RefreshTokenReuse = "Security.RefreshToken.Reuse";
     public const string AdminSeeded = "System.Admin.Seed";
 
@@ -26,6 +30,7 @@ public static class AuditActions
     public const string AdminUserActivated = "Admin.User.Activate";
     public const string AdminPasswordResetEmail = "Admin.User.PasswordResetEmail";
     public const string AdminTemporaryPassword = "Admin.User.TemporaryPassword";
+    public const string AdminTwoFactorDisabled = "Admin.User.TwoFactorDisable";
 
     public const string AdminCatalogueCreated = "Admin.Catalogue.Create";
     public const string AdminCatalogueUpdated = "Admin.Catalogue.Update";
@@ -44,8 +49,9 @@ public static class AuditActions
     public static readonly IReadOnlyList<string> All =
     [
         PasswordChanged, PasswordReset, LogoutEverywhere, AccountDeleted, PhotoConsentGranted, PhotoConsentWithdrawn,
-        PrivacyNoticeAccepted, RefreshTokenReuse, AdminSeeded,
-        AdminUserDeactivated, AdminUserActivated, AdminPasswordResetEmail, AdminTemporaryPassword,
+        PrivacyNoticeAccepted, TwoFactorEnabled, TwoFactorDisabled, TwoFactorRecoveryCodesRegenerated, TwoFactorRecoveryCodeUsed,
+        RefreshTokenReuse, AdminSeeded,
+        AdminUserDeactivated, AdminUserActivated, AdminPasswordResetEmail, AdminTemporaryPassword, AdminTwoFactorDisabled,
         AdminCatalogueCreated, AdminCatalogueUpdated, AdminCatalogueModelUploaded, AdminCatalogueThumbnailUploaded,
         AdminCatalogueRetired, AdminCatalogueRestored,
         AdminTemplateCreated, AdminTemplateUpdated, AdminTemplateThumbnailUploaded, AdminTemplateRetired, AdminTemplateRestored,

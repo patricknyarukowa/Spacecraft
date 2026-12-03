@@ -44,6 +44,8 @@ public static class AdminEndpoints
         users.MapPost("/{id:guid}/password-reset-email", SendPasswordReset).RequireRateLimiting(RateLimitPolicies.AdminPasswordActions)
             .Produces<AcceptedResponse>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        users.MapPost("/{id:guid}/two-factor/disable", DisableTwoFactor).RequireRateLimiting(RateLimitPolicies.AdminPasswordActions)
+            .Produces<AdminUserDetail>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         users.MapPost("/{id:guid}/temporary-password", SetTemporaryPassword).RequireRateLimiting(RateLimitPolicies.AdminPasswordActions)
             .Validate<TemporaryPasswordRequest>().Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
@@ -99,6 +101,9 @@ public static class AdminEndpoints
     private static async Task<IResult> SendPasswordReset(Guid id, HttpContext http, AdminUserService service, CancellationToken ct) =>
         (await service.SendPasswordResetAsync(http.UserId(), id, http.ToRequestContext(), ct))
             .ToHttp(() => TypedResults.Accepted((string?)null, new AcceptedResponse("A password reset link has been emailed to the user.")));
+
+    private static async Task<IResult> DisableTwoFactor(Guid id, HttpContext http, AdminUserService service, CancellationToken ct) =>
+        (await service.DisableTwoFactorAsync(http.UserId(), id, http.ToRequestContext(), ct)).ToHttp(u => TypedResults.Ok(u));
 
     private static async Task<IResult> SetTemporaryPassword(Guid id, TemporaryPasswordRequest request, HttpContext http, AdminUserService service, CancellationToken ct) =>
         (await service.SetTemporaryPasswordAsync(http.UserId(), id, request, http.ToRequestContext(), ct)).ToHttp(() => TypedResults.NoContent());

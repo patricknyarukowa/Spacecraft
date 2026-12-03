@@ -123,6 +123,7 @@ public sealed class AdminUserTests(SqlServerFixture db)
             ($"/api/v1/admin/users/{id}/activate", null),
             ($"/api/v1/admin/users/{id}/password-reset-email", null),
             ($"/api/v1/admin/users/{id}/temporary-password", new TemporaryPasswordRequest(TempPassword)),
+            ($"/api/v1/admin/users/{id}/two-factor/disable", null),
         })
         {
             using var response = await admin.Send(HttpMethod.Post, path, body);
@@ -133,7 +134,7 @@ public sealed class AdminUserTests(SqlServerFixture db)
         await using var scope = Factory.Services.CreateAsyncScope();
         var denied = await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditLogs
             .Where(a => a.ActorUserId == id && a.Outcome == AuditOutcome.Denied).CountAsync(_ct);
-        denied.Should().Be(4);
+        denied.Should().Be(5);
     }
 
     [Fact]

@@ -6,6 +6,7 @@ import type {
   AuthSession,
   LoginResponse,
   RefreshRequest,
+  TwoFactorLoginRequest,
 } from '@spacecraft/shared/models';
 import { Subject, firstValueFrom } from 'rxjs';
 import { API_CONFIG, apiUrl } from '../api-config';
@@ -20,7 +21,7 @@ export const SKIP_REFRESH = new HttpContextToken<boolean>(() => false);
 
 export type AuthStatus = 'unknown' | 'authenticated' | 'anonymous';
 export type SessionEndReason = 'expired' | 'signed-out';
-export type LoginResult = 'signed-in' | 'password-change';
+export type LoginResult = 'signed-in' | 'password-change' | 'two-factor';
 
 export const ADMIN_ROLE = 'Admin';
 
@@ -34,7 +35,8 @@ interface ActiveSession {
   readonly user: AccountResponse;
 }
 
-interface ChangeChallenge {
+/** A short-lived token from sign-in: for a forced password change, or for the second sign-in step. */
+interface Challenge {
   readonly token: string;
   readonly expiresAt: number;
 }
@@ -51,7 +53,8 @@ export class AuthService {
   private readonly store = inject(TokenStore);
 
   private readonly session = signal<ActiveSession | null>(null);
-  private readonly challenge = signal<ChangeChallenge | null>(null);
+  private readonly challenge = signal<Challenge | null>(null);
+  private readonly twoFactorChallenge = signal<Challenge | null>(null);
   private readonly state = signal<AuthStatus>('unknown');
   private readonly ended = new Subject<SessionEndReason>();
 
@@ -64,6 +67,8 @@ export class AuthService {
   readonly isAuthenticated = computed(() => this.state() === 'authenticated');
   readonly isAdmin = computed(() => this.user()?.roles.includes(ADMIN_ROLE) ?? false);
   readonly passwordChangePending = computed(() => this.challenge() !== null);
+  /** The password was right and a code from the authenticator app (or a recovery code) is needed (ADR-105). */
+  readonly twoFactorPending = computed(() => this.twoFactorChallenge() !== null);
   /** Emits when an authenticated session ends (sign-out, expiry, revocation elsewhere). */
   readonly sessionEnded = this.ended.asObservable();
 
@@ -90,23 +95,48 @@ export class AuthService {
   }
 
   async login(email: string, password: string): Promise<LoginResult> {
+    this.twoFactorChallenge.set(null);
     const response = await this.post<LoginResponse>('/api/v1/auth/login', {
       email,
       password,
       client: this.store.client,
     });
-    if (response.session) {
-      await this.applySession(response.session);
-      return 'signed-in';
+    return this.handleLogin(response);
+  }
+
+  /** The second sign-in step, with a six-digit code or a recovery code. */
+  async completeTwoFactor(code: string): Promise<LoginResult> {
+    const challenge = this.twoFactorChallenge();
+    if (!challenge || challenge.expiresAt <= Date.now()) {
+      this.twoFactorChallenge.set(null);
+      throw new ApiError(401, 'challenge_expired', 'Your sign-in expired. Please sign in again.', null, {});
     }
-    if (response.passwordChange) {
-      this.challenge.set({
-        token: response.passwordChange.changeToken,
-        expiresAt: Date.now() + response.passwordChange.expiresIn * 1000,
-      });
-      return 'password-change';
+    const body: TwoFactorLoginRequest = { code, client: this.store.client };
+    try {
+      const response = await this.post<LoginResponse>(
+        '/api/v1/auth/login/two-factor',
+        body,
+        new HttpHeaders({ Authorization: `Bearer ${challenge.token}` }),
+      );
+      this.twoFactorChallenge.set(null);
+      return await this.handleLogin(response);
+    } catch (error) {
+      const apiError = ApiError.from(error);
+      if (apiError.status === 401) {
+        this.twoFactorChallenge.set(null);
+      }
+      throw apiError;
     }
-    throw new ApiError(500, null, 'Unexpected sign-in response.', null, {});
+  }
+
+  /** Abandons a half-finished sign-in. */
+  cancelTwoFactor(): void {
+    this.twoFactorChallenge.set(null);
+  }
+
+  /** Takes over a session the server issued outside sign-in (turning on two-step verification ends the old one). */
+  adoptSession(session: AuthSession): Promise<void> {
+    return this.applySession(session);
   }
 
   register(email: string, password: string, displayName: string): Promise<AcceptedResponse> {
@@ -181,6 +211,7 @@ export class AuthService {
     this.clearTimer();
     this.session.set(null);
     this.challenge.set(null);
+    this.twoFactorChallenge.set(null);
     this.state.set('anonymous');
     await this.store.write(null);
     if (wasAuthenticated) {
@@ -219,6 +250,24 @@ export class AuthService {
     }
   }
 
+  private async handleLogin(response: LoginResponse): Promise<LoginResult> {
+    if (response.session) {
+      await this.applySession(response.session);
+      return 'signed-in';
+    }
+    if (response.passwordChange) {
+      this.challenge.set(toChallenge(response.passwordChange.changeToken, response.passwordChange.expiresIn));
+      return 'password-change';
+    }
+    if (response.twoFactor) {
+      this.twoFactorChallenge.set(
+        toChallenge(response.twoFactor.challengeToken, response.twoFactor.expiresIn),
+      );
+      return 'two-factor';
+    }
+    throw new ApiError(500, null, 'Unexpected sign-in response.', null, {});
+  }
+
   private refreshBody(refreshToken: string | null): RefreshRequest | null {
     return this.store.client === 'mobile' ? { refreshToken } : null;
   }
@@ -254,4 +303,8 @@ export class AuthService {
       throw ApiError.from(error);
     }
   }
+}
+
+function toChallenge(token: string, expiresIn: number): Challenge {
+  return { token, expiresAt: Date.now() + expiresIn * 1000 };
 }

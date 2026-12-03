@@ -114,6 +114,13 @@ export class AdminApi {
     );
   }
 
+  /** For an admin who lost their phone and recovery codes: turns off two-step verification and ends their sessions. */
+  disableTwoFactor(id: string): Promise<AdminUserDetail> {
+    return this.call(
+      this.http.post<AdminUserDetail>(this.url(`/users/${encodeURIComponent(id)}/two-factor/disable`), null),
+    );
+  }
+
   /** The password goes only in this request body; it is never returned or stored client-side. */
   setTemporaryPassword(id: string, temporaryPassword: string): Promise<void> {
     return this.call(

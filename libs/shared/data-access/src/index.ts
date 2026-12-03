@@ -7,5 +7,6 @@ export * from './lib/auth/interceptors';
 export * from './lib/auth/privacy';
 export * from './lib/auth/provide-auth';
 export * from './lib/auth/token-store';
+export * from './lib/auth/two-factor.service';
 export * from './lib/health.service';
 export * from './lib/paged-list';

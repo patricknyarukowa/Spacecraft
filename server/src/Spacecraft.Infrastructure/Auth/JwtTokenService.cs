@@ -18,8 +18,16 @@ public static class SpacecraftClaims
     public const string SessionId = "sid";
     public const string Scope = "scope";
 
-    /// <summary>The only scope we issue: a short-lived token accepted solely by change-password.</summary>
+    /// <summary>A short-lived token accepted solely by change-password.</summary>
     public const string PasswordChangeScope = "pwd-change";
+
+    /// <summary>A short-lived token accepted solely by the second sign-in step (ADR-105).</summary>
+    public const string TwoFactorScope = "2fa";
+
+    /// <summary>Authentication methods (RFC 8176). <see cref="MultiFactor"/> marks a session that passed two-step verification.</summary>
+    public const string AuthenticationMethods = "amr";
+
+    public const string MultiFactor = "mfa";
 }
 
 /// <summary>Signs access tokens with HS256 (ADR-012). Validation lives in the API's JwtBearer setup and uses <see cref="SigningKey"/>.</summary>
@@ -49,21 +57,41 @@ public sealed class JwtTokenService
     }
 
     /// <returns>The token and its lifetime in seconds.</returns>
-    public (string Token, int ExpiresIn) CreateAccessToken(AppUser user, IEnumerable<string> roles, Guid sessionId)
+    public (string Token, int ExpiresIn) CreateAccessToken(AppUser user, IEnumerable<string> roles, Guid sessionId, bool multiFactor = false)
     {
         ArgumentNullException.ThrowIfNull(user);
         var claims = BaseClaims(user);
         claims.Add(new Claim(SpacecraftClaims.SessionId, sessionId.ToString("D")));
+        AddMultiFactor(claims, multiFactor);
         claims.AddRange(roles.Select(r => new Claim(SpacecraftClaims.Role, r)));
         return Create(claims, _auth.AccessTokenLifetime);
     }
 
-    public (string Token, int ExpiresIn) CreatePasswordChangeToken(AppUser user)
+    /// <summary>A token good only for change-password. Marked when the sign-in already passed two-step verification.</summary>
+    public (string Token, int ExpiresIn) CreatePasswordChangeToken(AppUser user, bool multiFactor = false)
     {
         ArgumentNullException.ThrowIfNull(user);
         var claims = BaseClaims(user);
         claims.Add(new Claim(SpacecraftClaims.Scope, SpacecraftClaims.PasswordChangeScope));
+        AddMultiFactor(claims, multiFactor);
         return Create(claims, _auth.PasswordChangeTokenLifetime);
+    }
+
+    /// <summary>Proves the password was right; good only for the second sign-in step, for a few minutes.</summary>
+    public (string Token, int ExpiresIn) CreateTwoFactorChallengeToken(AppUser user, TimeSpan lifetime)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var claims = BaseClaims(user);
+        claims.Add(new Claim(SpacecraftClaims.Scope, SpacecraftClaims.TwoFactorScope));
+        return Create(claims, lifetime);
+    }
+
+    private static void AddMultiFactor(List<Claim> claims, bool multiFactor)
+    {
+        if (multiFactor)
+        {
+            claims.Add(new Claim(SpacecraftClaims.AuthenticationMethods, SpacecraftClaims.MultiFactor));
+        }
     }
 
     private static List<Claim> BaseClaims(AppUser user) =>

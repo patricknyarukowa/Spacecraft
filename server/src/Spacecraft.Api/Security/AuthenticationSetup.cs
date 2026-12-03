@@ -18,7 +18,17 @@ public static class AuthorizationPolicies
     /// <summary>A full session or a password-change token; used only by change-password.</summary>
     public const string PasswordChange = "PasswordChange";
 
+    /// <summary>
+    /// The admin console. With <c>TwoFactor:RequiredForAdmins</c> the session must also have passed two-step
+    /// verification. Admins who turned it on always have such sessions: turning it on ends every other session.
+    /// </summary>
     public const string Admin = "Admin";
+
+    /// <summary>An admin's own two-step verification settings: a full session and the Admin role, without the second step.</summary>
+    public const string AdminAccount = "AdminAccount";
+
+    /// <summary>Only the challenge token from a password sign-in; used only by the second sign-in step (ADR-105).</summary>
+    public const string TwoFactorChallenge = "TwoFactorChallenge";
 }
 
 public static class AuthenticationSetup
@@ -71,9 +81,24 @@ public static class AuthenticationSetup
                 .RequireAssertion(ctx =>
                     !ctx.User.HasClaim(c => c.Type == SpacecraftClaims.Scope)
                     || ctx.User.HasClaim(SpacecraftClaims.Scope, SpacecraftClaims.PasswordChangeScope)))
-            .AddPolicy(AuthorizationPolicies.Admin, policy => policy
+            .AddPolicy(AuthorizationPolicies.AdminAccount, policy => policy
                 .Combine(fullSession)
-                .RequireRole(RoleNames.Admin));
+                .RequireRole(RoleNames.Admin))
+            .AddPolicy(AuthorizationPolicies.TwoFactorChallenge, policy => policy
+                .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(SpacecraftClaims.Scope, SpacecraftClaims.TwoFactorScope));
+
+        // Built from configuration, so the second-step requirement can be switched on per environment.
+        services.AddOptions<AuthorizationOptions>().Configure<IOptions<TwoFactorSettings>>((options, twoFactor) =>
+            options.AddPolicy(AuthorizationPolicies.Admin, policy =>
+            {
+                policy.Combine(fullSession).RequireRole(RoleNames.Admin);
+                if (twoFactor.Value.RequiredForAdmins)
+                {
+                    policy.RequireClaim(SpacecraftClaims.AuthenticationMethods, SpacecraftClaims.MultiFactor);
+                }
+            }));
 
         return services;
     }
@@ -91,11 +116,19 @@ public static class AuthenticationSetup
         var state = await services.GetRequiredService<UserSessionCache>()
             .GetAsync(userId, services.GetRequiredService<AppDbContext>(), context.HttpContext.RequestAborted);
 
-        var isPasswordChangeToken = principal.HasClaim(SpacecraftClaims.Scope, SpacecraftClaims.PasswordChangeScope);
+        // A forced password change comes after the second step, so a challenge token is valid either way.
+        var scope = principal.FindFirst(SpacecraftClaims.Scope)?.Value;
         var valid = state is not null
             && state.Status == UserStatus.Active
             && SecurityStampHash.Matches(principal.FindFirst(SpacecraftClaims.SecurityStamp)?.Value, state.SecurityStamp)
-            && (isPasswordChangeToken ? state.MustChangePassword : !state.MustChangePassword);
+            && scope switch
+            {
+                SpacecraftClaims.PasswordChangeScope => state.MustChangePassword,
+                SpacecraftClaims.TwoFactorScope => true,
+
+                // Normal sessions; any other scope is refused by the policies, which accept only known scopes.
+                _ => !state.MustChangePassword,
+            };
 
         if (!valid)
         {

@@ -295,6 +295,62 @@ internal sealed class StorageSettingsValidator : IValidateOptions<StorageSetting
     }
 }
 
+/// <summary>Two-step verification (ADR-105). The encryption key comes from user-secrets (dev) or Key Vault (prod).</summary>
+public sealed class TwoFactorSettings
+{
+    public const string Section = "TwoFactor";
+
+    /// <summary>Base64 AES-256 key that encrypts authenticator secrets at rest.</summary>
+    [Required]
+    public string EncryptionKey { get; init; } = string.Empty;
+
+    /// <summary>When true, admins must have two-step verification on (and have used it this session) to use the admin console.</summary>
+    public bool RequiredForAdmins { get; init; }
+
+    /// <summary>The name authenticator apps show next to the code.</summary>
+    [Required]
+    [StringLength(40)]
+    public string Issuer { get; init; } = "Spacecraft";
+
+    [Range(1, 15)]
+    public int ChallengeMinutes { get; init; } = 5;
+
+    [Range(5, 60)]
+    public int SetupMinutes { get; init; } = 15;
+
+    public byte[] EncryptionKeyBytes() => Convert.FromBase64String(EncryptionKey);
+}
+
+internal sealed class TwoFactorSettingsValidator : IValidateOptions<TwoFactorSettings>
+{
+    public ValidateOptionsResult Validate(string? name, TwoFactorSettings options)
+    {
+        if (string.IsNullOrWhiteSpace(options.EncryptionKey))
+        {
+            return ValidateOptionsResult.Fail("TwoFactor:EncryptionKey is missing. Run scripts/dev-up.ps1 (dev) or configure Key Vault (prod).");
+        }
+
+        byte[] key;
+        try
+        {
+            key = options.EncryptionKeyBytes();
+        }
+        catch (FormatException)
+        {
+            return ValidateOptionsResult.Fail("TwoFactor:EncryptionKey must be base64.");
+        }
+
+        if (key.Length != 32)
+        {
+            return ValidateOptionsResult.Fail("TwoFactor:EncryptionKey must be exactly 256 bits (32 bytes).");
+        }
+
+        return KeyMaterial.LooksRandom(key)
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail("TwoFactor:EncryptionKey is not random. Generate it with scripts/dev-up.ps1.");
+    }
+}
+
 internal static class KeyMaterial
 {
     /// <summary>

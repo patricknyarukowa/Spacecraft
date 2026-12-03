@@ -1,7 +1,7 @@
 import { Route } from '@angular/router';
 import { unsavedDesignGuard } from '@spacecraft/planner/feature';
 import { unsavedPlanGuard } from '@spacecraft/planner/floorplan';
-import { authGuard, guestGuard, passwordChangeGuard } from '@spacecraft/shared/data-access';
+import { authGuard, guestGuard, passwordChangeGuard, twoFactorGuard } from '@spacecraft/shared/data-access';
 
 /**
  * Email-link pages (confirm email, reset password) live on the web app: links open in the browser, then the user
@@ -55,6 +55,11 @@ export const appRoutes: Route[] = [
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('./auth/login.page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'two-factor',
+    canActivate: [twoFactorGuard],
+    loadComponent: () => import('./auth/two-factor.page').then((m) => m.TwoFactorPage),
   },
   {
     path: 'register',

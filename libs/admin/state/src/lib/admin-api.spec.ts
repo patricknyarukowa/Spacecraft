@@ -22,6 +22,7 @@ function user(overrides: Partial<AdminUserSummary> = {}): AdminUserSummary {
     isLockedOut: false,
     createdAt: '2026-12-01T10:00:00Z',
     lastLoginAt: null,
+    twoFactorEnabled: false,
     ...overrides,
   };
 }

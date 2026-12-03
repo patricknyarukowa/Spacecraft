@@ -1,6 +1,6 @@
 import { Route } from '@angular/router';
 import { provideIcons } from '../icons';
-import { guestGuard, passwordChangeGuard } from '@spacecraft/shared/data-access';
+import { guestGuard, passwordChangeGuard, twoFactorGuard } from '@spacecraft/shared/data-access';
 
 /** Lazy `/auth/*` routes. Confirm and reset stay reachable while signed in (links open from email). */
 export const authRoutes: Route[] = [
@@ -14,6 +14,12 @@ export const authRoutes: Route[] = [
         canActivate: [guestGuard],
         loadComponent: () => import('./login').then((m) => m.Login),
         title: 'Sign in · Spacecraft',
+      },
+      {
+        path: 'two-factor',
+        canActivate: [twoFactorGuard],
+        loadComponent: () => import('./two-factor').then((m) => m.TwoFactor),
+        title: 'Two-step verification · Spacecraft',
       },
       {
         path: 'register',

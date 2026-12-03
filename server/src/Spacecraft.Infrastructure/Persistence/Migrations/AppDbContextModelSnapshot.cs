@@ -209,6 +209,9 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("FamilyId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("MultiFactor")
+                        .HasColumnType("bit");
+
                     b.Property<Guid?>("ReplacedById")
                         .HasColumnType("uniqueidentifier");
 
@@ -236,6 +239,34 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "FamilyId");
 
                     b.ToTable("RefreshTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Auth.TwoFactorRecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CodeHash")
+                        .IsUnique();
+
+                    b.ToTable("TwoFactorRecoveryCodes", (string)null);
                 });
 
             modelBuilder.Entity("Spacecraft.Domain.Catalogue.CatalogueItem", b =>
@@ -894,6 +925,23 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTimeOffset?>("TotpEnabledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("TotpLastTimeStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("TotpPendingAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TotpPendingSecret")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("TotpSecret")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
 
@@ -972,6 +1020,15 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Spacecraft.Domain.Auth.RefreshToken", b =>
+                {
+                    b.HasOne("Spacecraft.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Auth.TwoFactorRecoveryCode", b =>
                 {
                     b.HasOne("Spacecraft.Infrastructure.Identity.AppUser", null)
                         .WithMany()

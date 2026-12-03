@@ -40,13 +40,14 @@ public sealed partial class RefreshTokenService(
         Guid userId,
         ClientType client,
         RequestContext request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool multiFactor = false)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (token, hash) = RefreshTokenCodec.Generate();
         var entity = RefreshToken.StartFamily(
             userId, hash, client, request.UserAgent, time.GetUtcNow(),
-            _settings.RefreshSlidingLifetime, _settings.RefreshAbsoluteLifetime);
+            _settings.RefreshSlidingLifetime, _settings.RefreshAbsoluteLifetime, multiFactor);
 
         db.RefreshTokens.Add(entity);
         await db.SaveChangesAsync(cancellationToken);

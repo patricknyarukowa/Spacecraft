@@ -224,6 +224,53 @@
         }
       }
     },
+    "/api/v1/auth/login/two-factor": {
+      "post": {
+        "tags": ["Auth"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": ["Auth"],
@@ -565,6 +612,204 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/account/two-factor": {
+      "get": {
+        "tags": ["Account"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/two-factor/setup": {
+      "post": {
+        "tags": ["Account"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorSetupResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/two-factor/enable": {
+      "post": {
+        "tags": ["Account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnableTwoFactorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorEnabledResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/two-factor/disable": {
+      "post": {
+        "tags": ["Account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisableTwoFactorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/two-factor/recovery-codes": {
+      "post": {
+        "tags": ["Account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -3116,6 +3361,74 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}/two-factor/disable": {
+      "post": {
+        "tags": ["Admin: users"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users/{id}/temporary-password": {
       "post": {
         "tags": ["Admin: users"],
@@ -4449,7 +4762,15 @@
         "description": "Generic acknowledgement used where the outcome must not reveal whether an account exists."
       },
       "AccountResponse": {
-        "required": ["id", "email", "displayName", "roles", "photoConsentVersion", "privacyNoticeVersion"],
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "roles",
+          "photoConsentVersion",
+          "privacyNoticeVersion",
+          "twoFactorEnabled"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -4475,6 +4796,9 @@
           "privacyNoticeVersion": {
             "type": ["null", "integer"],
             "format": "int32"
+          },
+          "twoFactorEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -4525,7 +4849,8 @@
           "mustChangePassword",
           "isLockedOut",
           "createdAt",
-          "lastLoginAt"
+          "lastLoginAt",
+          "twoFactorEnabled"
         ],
         "type": "object",
         "properties": {
@@ -4564,6 +4889,9 @@
           "lastLoginAt": {
             "type": ["null", "string"],
             "format": "date-time"
+          },
+          "twoFactorEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -5061,6 +5389,18 @@
         },
         "description": "string? DesignSummary.ThumbnailUrl is a signed, short-lived link to the latest render (null until the planner has made\r\n        one). Guid? DesignSummary.DuplicatedFromId names the design this one was copied from, if it still exists."
       },
+      "DisableTwoFactorRequest": {
+        "required": ["password", "code"],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
       "DoorProperties": {
         "required": ["hinge", "swing"],
         "type": "object",
@@ -5092,6 +5432,18 @@
           }
         },
         "description": "Body of resend-confirmation and forgot-password."
+      },
+      "EnableTwoFactorRequest": {
+        "required": ["code", "client"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/ClientType"
+          }
+        }
       },
       "FloorFinish": {
         "required": ["materialId", "rotationDeg"],
@@ -5293,9 +5645,19 @@
                 "$ref": "#/components/schemas/PasswordChangeChallenge"
               }
             ]
+          },
+          "twoFactor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TwoFactorChallenge"
+              }
+            ]
           }
         },
-        "description": "Exactly one of AuthSession? LoginResponse.Session and PasswordChangeChallenge? LoginResponse.PasswordChange is set."
+        "description": "Exactly one of AuthSession? LoginResponse.Session, PasswordChangeChallenge? LoginResponse.PasswordChange and TwoFactorChallenge? LoginResponse.TwoFactor is set."
       },
       "PagedResponseOfAdminUserSummary": {
         "required": ["items", "page", "pageSize", "totalCount"],
@@ -5616,6 +5978,18 @@
         "type": "object",
         "properties": {
           "colours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecoveryCodesResponse": {
+        "required": ["recoveryCodes"],
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
             "type": "array",
             "items": {
               "type": "string"
@@ -6000,6 +6374,91 @@
             "format": "double"
           }
         }
+      },
+      "TwoFactorChallenge": {
+        "required": ["challengeToken", "expiresIn"],
+        "type": "object",
+        "properties": {
+          "challengeToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Returned instead of a session when the password was right and an authenticator code is needed next (ADR-105)."
+      },
+      "TwoFactorCodeRequest": {
+        "required": ["code"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "TwoFactorEnabledResponse": {
+        "required": ["recoveryCodes", "session"],
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "session": {
+            "$ref": "#/components/schemas/AuthSession"
+          }
+        },
+        "description": "The recovery codes are shown once. AuthSession TwoFactorEnabledResponse.Session replaces the caller's session; others are ended."
+      },
+      "TwoFactorLoginRequest": {
+        "required": ["code", "client"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/ClientType"
+          }
+        },
+        "description": "The second sign-in step: a 6-digit authenticator code or a recovery code, sent with the challenge token."
+      },
+      "TwoFactorSetupResponse": {
+        "required": ["sharedKey", "authenticatorUri"],
+        "type": "object",
+        "properties": {
+          "sharedKey": {
+            "type": "string"
+          },
+          "authenticatorUri": {
+            "type": "string"
+          }
+        },
+        "description": "The new secret, for the QR code and for typing in by hand. Shown during setup only."
+      },
+      "TwoFactorStatusResponse": {
+        "required": ["enabled", "recoveryCodesLeft", "required", "sessionVerified"],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recoveryCodesLeft": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "sessionVerified": {
+            "type": "boolean"
+          }
+        },
+        "description": "bool TwoFactorStatusResponse.SessionVerified says whether this session passed two-step verification."
       },
       "UpdateDesignRequest": {
         "required": ["name"],

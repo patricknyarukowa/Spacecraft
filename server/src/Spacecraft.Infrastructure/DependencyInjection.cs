@@ -79,6 +79,8 @@ public static class DependencyInjection
         services.AddOptions<JwtSettings>().Bind(configuration.GetSection(JwtSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtSettings>, JwtSettingsValidator>();
         services.AddOptions<AuthSettings>().Bind(configuration.GetSection(AuthSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<TwoFactorSettings>().Bind(configuration.GetSection(TwoFactorSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<TwoFactorSettings>, TwoFactorSettingsValidator>();
         services.AddOptions<AppSettings>().Bind(configuration.GetSection(AppSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<AppSettings>, AppSettingsValidator>();
         services.AddOptions<EmailSettings>().Bind(configuration.GetSection(EmailSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
@@ -140,6 +142,9 @@ public static class DependencyInjection
         services.AddScoped<FailedPasswordCounter>();
         services.AddScoped<AuthService>();
         services.AddScoped<AccountService>();
+        services.AddSingleton<TotpSecretProtector>();
+        services.AddScoped<SessionIssuer>();
+        services.AddScoped<TwoFactorService>();
 
         // Fixed outbound host (A10 SSRF rule); short timeout because registration waits on it.
         services.AddHttpClient<IBreachedPasswordChecker, HibpBreachedPasswordChecker>(client =>

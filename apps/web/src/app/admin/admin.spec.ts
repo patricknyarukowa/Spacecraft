@@ -31,6 +31,7 @@ function user(overrides: Partial<AdminUserSummary> = {}): AdminUserSummary {
     isLockedOut: false,
     createdAt: '2026-12-01T10:00:00Z',
     lastLoginAt: null,
+    twoFactorEnabled: false,
     ...overrides,
   };
 }
@@ -110,6 +111,34 @@ describe('AdminUsers', () => {
     expect(root.querySelector('tbody')?.textContent).toContain('Deactivated');
     expect(root.querySelector('sc-alert[data-tone="success"]')?.textContent).toContain(
       'signed out everywhere',
+    );
+  });
+
+  it('offers to turn off two-step verification only where it is on, after confirmation', async () => {
+    const disableTwoFactor = vi
+      .fn()
+      .mockResolvedValue({ user: user({ id: 'u2', twoFactorEnabled: false }), activeSessions: 0 });
+    setup({
+      listUsers: vi.fn().mockResolvedValue(page([user(), user({ id: 'u2', twoFactorEnabled: true })])),
+      disableTwoFactor,
+    });
+    const fixture = TestBed.createComponent(AdminUsers);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const rows = [...root.querySelectorAll('tbody tr')] as HTMLElement[];
+    expect(rows[0].textContent).not.toContain('Turn off two-step verification');
+
+    buttonByText(root, 'Turn off two-step verification', rows[1]).click();
+    await settle(fixture);
+    const dialog = [...root.querySelectorAll('dialog')].find((d) => d.open) as HTMLDialogElement;
+    expect(dialog.textContent).toContain('lost their phone');
+    buttonByText(root, 'Turn off', dialog).click();
+    await settle(fixture);
+
+    expect(disableTwoFactor).toHaveBeenCalledWith('u2');
+    expect(root.querySelector('tbody')?.textContent).not.toContain('Turn off two-step verification');
+    expect(root.querySelector('sc-alert[data-tone="success"]')?.textContent).toContain(
+      'Two-step verification is off',
     );
   });
 

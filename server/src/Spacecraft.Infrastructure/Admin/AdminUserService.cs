@@ -208,6 +208,54 @@ public sealed partial class AdminUserService(
     }
 
     /// <summary>
+    /// For an admin who lost both their phone and their recovery codes (ADR-105): turns off two-step verification and
+    /// ends every session, so whoever might hold the old sessions is out. The user is told by email.
+    /// </summary>
+    public async Task<Result<AdminUserDetail>> DisableTwoFactorAsync(Guid adminId, Guid userId, RequestContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (adminId == userId)
+        {
+            return await DenyAsync(adminId, AuditActions.AdminTwoFactorDisabled, userId, "self", context,
+                AppError.Conflict("self_action", "Turn off two-step verification on your own account page instead."), cancellationToken);
+        }
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return UserNotFound;
+        }
+
+        if (user.TotpEnabledAt is null)
+        {
+            return await GetAsync(userId, cancellationToken);
+        }
+
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async ct =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            user.TotpSecret = null;
+            user.TotpPendingSecret = null;
+            user.TotpPendingAt = null;
+            user.TotpEnabledAt = null;
+            user.TotpLastTimeStep = null;
+            user.TwoFactorEnabled = false;
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
+            await db.TwoFactorRecoveryCodes.Where(c => c.UserId == user.Id).ExecuteDeleteAsync(ct);
+            await refreshTokens.RevokeAllForUserAsync(user.Id, RefreshTokenRevocationReason.TwoFactorChanged, ct);
+            audit.Add(adminId, AuditActions.AdminTwoFactorDisabled, TargetType, user.Id.ToString("D"), AuditOutcome.Success, context.IpAddress);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }, cancellationToken);
+
+        sessions.Invalidate(userId);
+        await email.SendAsync(templates.TwoFactorDisabled(user.Email!, user.DisplayName), cancellationToken);
+        LogTwoFactorDisabled(logger, adminId, userId);
+        return await GetAsync(userId, cancellationToken);
+    }
+
+    /// <summary>
     /// Option B (ADR-036): sets an admin-chosen temporary password that must be changed at next sign-in, and ends every
     /// session. The password passes the normal policy and breach check, and is never echoed, stored in plain text or logged.
     /// </summary>
@@ -303,7 +351,8 @@ public sealed partial class AdminUserService(
         user.MustChangePassword,
         user.LockoutEnd is { } end && end > now,
         user.CreatedAt,
-        user.LastLoginAt);
+        user.LastLoginAt,
+        user.TotpEnabledAt is not null);
 
     [LoggerMessage(EventId = 2001, EventName = "AdminUserDeactivated", Level = LogLevel.Warning, Message = "Admin {AdminId} deactivated user {UserId}.")]
     private static partial void LogUserDeactivated(ILogger logger, Guid adminId, Guid userId);
@@ -316,6 +365,9 @@ public sealed partial class AdminUserService(
 
     [LoggerMessage(EventId = 2004, EventName = "AdminTemporaryPasswordSet", Level = LogLevel.Warning, Message = "Admin {AdminId} set a temporary password for user {UserId}.")]
     private static partial void LogTemporaryPasswordSet(ILogger logger, Guid adminId, Guid userId);
+
+    [LoggerMessage(EventId = 2006, EventName = "AdminTwoFactorDisabled", Level = LogLevel.Warning, Message = "Admin {AdminId} turned off two-step verification for user {UserId}.")]
+    private static partial void LogTwoFactorDisabled(ILogger logger, Guid adminId, Guid userId);
 
     [LoggerMessage(EventId = 2005, EventName = "AdminActionDenied", Level = LogLevel.Warning, Message = "Admin {AdminId} was refused {Action} on user {UserId}: {Reason}.")]
     private static partial void LogAdminActionDenied(ILogger logger, Guid adminId, string action, Guid userId, string reason);

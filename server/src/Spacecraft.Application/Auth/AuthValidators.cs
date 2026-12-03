@@ -120,6 +120,38 @@ public sealed class PrivacyNoticeRequestValidator : AbstractValidator<PrivacyNot
             .WithMessage("Only the current version of the privacy notice can be acknowledged.");
 }
 
+public sealed class TwoFactorLoginRequestValidator : AbstractValidator<TwoFactorLoginRequest>
+{
+    public TwoFactorLoginRequestValidator()
+    {
+        RuleFor(r => r.Code).NotEmpty().MaximumLength(40);
+        RuleFor(r => r.Client).IsInEnum();
+    }
+}
+
+public sealed class EnableTwoFactorRequestValidator : AbstractValidator<EnableTwoFactorRequest>
+{
+    public EnableTwoFactorRequestValidator()
+    {
+        RuleFor(r => r.Code).NotEmpty().MaximumLength(12);
+        RuleFor(r => r.Client).IsInEnum();
+    }
+}
+
+public sealed class DisableTwoFactorRequestValidator : AbstractValidator<DisableTwoFactorRequest>
+{
+    public DisableTwoFactorRequestValidator()
+    {
+        RuleFor(r => r.Password).NotEmpty().MaximumLength(PasswordRules.MaxLength);
+        RuleFor(r => r.Code).NotEmpty().MaximumLength(40);
+    }
+}
+
+public sealed class TwoFactorCodeRequestValidator : AbstractValidator<TwoFactorCodeRequest>
+{
+    public TwoFactorCodeRequestValidator() => RuleFor(r => r.Code).NotEmpty().MaximumLength(40);
+}
+
 public sealed class DeleteAccountRequestValidator : AbstractValidator<DeleteAccountRequest>
 {
     public DeleteAccountRequestValidator() => RuleFor(r => r.Password).ExistingPassword();
