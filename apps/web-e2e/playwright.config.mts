@@ -26,6 +26,9 @@ process.env['E2E_ADMIN_PASSWORD'] ??= 'e2e temporary admin passphrase';
 // What admin.setup.ts changes it to; random per run so the real breached-password check never rejects it.
 process.env['E2E_ADMIN_NEW_PASSWORD'] ??= `e2e admin ${randomUUID()} passphrase`;
 
+/** Specs that draw with WebGL (the planner, compare view and the room's 3D preview). */
+const WEBGL_SPECS = /(planner|designs|modelling)\.spec\.ts$/;
+
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
   forbidOnly: isCI,
@@ -68,7 +71,35 @@ export default defineConfig({
   projects: [
     // The seeded admin's one-time password change, before anything that signs in as the admin.
     { name: 'setup', testMatch: /.*\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, dependencies: ['setup'] },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, grepInvert: /@desktop-only/, dependencies: ['setup'] },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: WEBGL_SPECS,
+      dependencies: ['setup'],
+    },
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'] },
+      testIgnore: WEBGL_SPECS,
+      grepInvert: /@desktop-only/,
+      dependencies: ['setup'],
+    },
+    // One WebGL page at a time per browser: software rendering (no GPU in CI) starves the browser when several
+    // 3D pages draw at once, until timers and even sign-ins stall (ADR-102).
+    {
+      name: 'desktop-3d',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: WEBGL_SPECS,
+      workers: 1,
+      dependencies: ['setup'],
+    },
+    {
+      name: 'mobile-3d',
+      use: { ...devices['Pixel 7'] },
+      testMatch: WEBGL_SPECS,
+      workers: 1,
+      grepInvert: /@desktop-only/,
+      dependencies: ['setup'],
+    },
   ],
 });

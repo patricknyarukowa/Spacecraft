@@ -103,6 +103,7 @@ dotnet test --solution server/Spacecraft.slnx -- --coverage --coverage-output-fo
 # A setup project changes the seeded admin's password once per run; the other projects depend on it.
 npx nx e2e web-e2e
 npx playwright test -c apps/web-e2e/playwright.config.mts --project=desktop admin   # one file, after a web build
+npx playwright test -c apps/web-e2e/playwright.config.mts --project=desktop-3d planner   # 3D specs run in the *-3d projects
 
 # Regenerate TypeScript API types after changing endpoints (commit the result)
 ./scripts/gen-api-types.ps1

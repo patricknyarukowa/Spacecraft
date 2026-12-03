@@ -642,3 +642,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 ### ADR-101: Capacitor stays on 8.x for Phase 7
 - **Decision:** Capacitor 9 has been released, and the newest `@capacitor/filesystem` and `@capacitor/share` need it. The new plugins are pinned to their newest 8.x releases instead of upgrading the platform mid-phase.
 - **Consequences:** The Capacitor 9 upgrade (core, CLI, Android platform, plugins and the secure-storage plugin) is a Phase 8 dependency-audit item, tested on its own.
+
+### ADR-102: WebGL E2E specs run in their own one-worker projects
+- **Decision:** The planner, designs and modelling specs run in `desktop-3d` and `mobile-3d` Playwright projects limited to one worker each; every other spec stays in the parallel `desktop` and `mobile` projects. ADR-094 serialised the tests inside the planner file, but once a second WebGL file (designs) existed, the files ran side by side: the first Phase 7 full run had seven timeouts, including sign-ins and dialogs in non-3D specs, because software-rendered 3D pages starved the machine.
+- **Consequences:** At most one WebGL page per browser project at any time, the same load as Phase 6. A new spec that draws in 3D must be added to `WEBGL_SPECS` in the Playwright config.
