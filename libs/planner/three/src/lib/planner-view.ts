@@ -249,8 +249,11 @@ export class PlannerView {
     try {
       this.renderer.setPixelRatio(exportPixelRatio(width, height, scale));
       this.renderer.setSize(width, height, false);
-      this.renderer.render(this.stage.scene, this.camera);
-      return canvasToBlob(this.canvas, 'image/png');
+      // The picture of the design, not the editor: no selection or warning outlines.
+      return this.stage.drawClean(() => {
+        this.renderer.render(this.stage.scene, this.camera);
+        return canvasToBlob(this.canvas, 'image/png');
+      });
     } finally {
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(width, height, false);
@@ -275,8 +278,10 @@ export class PlannerView {
       this.stage.showFrom(camera.position, true);
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(width, height, false);
-      this.renderer.render(this.stage.scene, camera);
-      return canvasToBlob(this.canvas, 'image/webp', 0.85);
+      return this.stage.drawClean(() => {
+        this.renderer.render(this.stage.scene, camera);
+        return canvasToBlob(this.canvas, 'image/webp', 0.85);
+      });
     } finally {
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(cssWidth, cssHeight, false);

@@ -33,6 +33,7 @@ export class DesignStage {
   private finishes: SceneFinishes | null = null;
   private lookup: FurnitureLookup = () => undefined;
   private selectedId: string | null = null;
+  private warnedIds: ReadonlySet<string> = new Set();
   private disposed = false;
   private _geometry: RoomGeometry | null = null;
   private _polygon: Point[] = [];
@@ -110,7 +111,23 @@ export class DesignStage {
     this._design = scene;
     this.lookup = lookup;
     this.selectedId = selectedId;
-    this.applyDesign(warnedIds);
+    this.warnedIds = warnedIds;
+    this.applyDesign();
+  }
+
+  /**
+   * Runs `draw` with the design as a picture: no selection outline, rotate handle or warning outlines. Restores
+   * them straight after, in the same task, so the on-screen view never shows the difference.
+   */
+  drawClean<T>(draw: () => T): T {
+    const design = this._design;
+    if (!design) return draw();
+    this.furniture.sync(design.items, this.lookup, null, new Set());
+    try {
+      return draw();
+    } finally {
+      this.furniture.sync(design.items, this.lookup, this.selectedId, this.warnedIds);
+    }
   }
 
   /**
@@ -145,7 +162,7 @@ export class DesignStage {
     this.lighting.dispose();
   }
 
-  private applyDesign(warnedIds: ReadonlySet<string> = new Set()): void {
+  private applyDesign(): void {
     const design = this._design;
     if (!design) return;
     if (design.lighting.mode !== this.lighting.current) {
@@ -155,7 +172,7 @@ export class DesignStage {
       this.finishes = design.finishes;
       this.applyFinishes();
     }
-    this.furniture.sync(design.items, this.lookup, this.selectedId, warnedIds);
+    this.furniture.sync(design.items, this.lookup, this.selectedId, this.warnedIds);
     this.options.requestRender();
   }
 
