@@ -38,7 +38,14 @@ import { readNotice } from '../workspace/projects';
 import { CATEGORY_LABEL, formatBytes } from './catalogue-list';
 
 /** Mirrors server CatalogueRules; the server validates again. */
-const RULES = { minMm: 10, maxMm: 10_000, minScale: 0.25, maxScale: 4, maxVariants: 12, maxElevationMm: 5000 } as const;
+const RULES = {
+  minMm: 10,
+  maxMm: 10_000,
+  minScale: 0.25,
+  maxScale: 4,
+  maxVariants: 12,
+  maxElevationMm: 5000,
+} as const;
 const MODEL_MAX_BYTES = 25 * 1024 * 1024;
 const IMAGE_MAX_BYTES = 15 * 1024 * 1024;
 const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic';
