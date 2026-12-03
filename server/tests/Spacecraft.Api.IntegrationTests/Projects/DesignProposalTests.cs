@@ -172,13 +172,14 @@ public sealed class DesignProposalTests(SqlServerFixture db)
 
         // The room and project covers prefer the latest render to the latest photo.
         var roomCover = (await user.GetAsync<RoomResponse>($"/api/v1/rooms/{room.Id}")).CoverThumbnailUrl;
-        roomCover.Should().NotBeNull().And.NotBe(photoCover);
+        // Signed URLs carry an expiry in seconds, so two reads can differ in their query: compare the media path.
+        MediaPath(roomCover).Should().NotBe(MediaPath(photoCover));
         roomCover!.Should().Contain($"designs/{design.Id:D}/thumb-");
-        (await user.GetAsync<ProjectResponse>($"/api/v1/projects/{room.ProjectId}")).CoverThumbnailUrl.Should().Be(roomCover);
+        MediaPath((await user.GetAsync<ProjectResponse>($"/api/v1/projects/{room.ProjectId}")).CoverThumbnailUrl).Should().Be(MediaPath(roomCover));
 
         // A new render replaces the old one; its file goes to the deletion outbox.
         var second = await user.SetDesignThumbnailAsync(design.Id, TestFiles.Png(320, 200));
-        second.ThumbnailUrl.Should().NotBe(first.ThumbnailUrl);
+        MediaPath(second.ThumbnailUrl).Should().NotBe(MediaPath(first.ThumbnailUrl));
         (await Factory.WithDbAsync(d => d.StorageDeletions.CountAsync(s => s.Key == row.StorageKey && !s.IsPrefix, _ct))).Should().Be(1);
         (await user.GetAsync<DesignResponse>($"/api/v1/designs/{design.Id}")).Version.Should().Be(design.Version);
 
@@ -205,5 +206,11 @@ public sealed class DesignProposalTests(SqlServerFixture db)
         var user = await ProjectTestHelpers.SignInUserAsync(Factory);
         var project = await user.CreateProjectAsync(ProjectType.House);
         return (user, await user.CreateRoomAsync(project.Id));
+    }
+
+    private static string MediaPath(string? signedUrl)
+    {
+        signedUrl.Should().NotBeNull();
+        return signedUrl!.Split('?')[0];
     }
 }
