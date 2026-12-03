@@ -77,7 +77,10 @@ export function shouldCaptureThumbnail(
   return leaving || now - lastCapture.at >= THUMBNAIL_INTERVAL_MS;
 }
 
-/** The presentation properties a plan drawing uses; copied inline so the drawing looks the same as an image. */
+/**
+ * The properties a plan drawing uses. Each is also an SVG presentation attribute, which is how they are copied:
+ * inline `style` attributes would be blocked by the CSP (no 'unsafe-inline' for style-src-attr, ADR-042).
+ */
 const SVG_STYLE_PROPERTIES = [
   'fill',
   'fill-opacity',
@@ -100,8 +103,8 @@ const SVG_STYLE_PROPERTIES = [
 ] as const;
 
 /**
- * A standalone copy of an on-screen SVG: component styles and CSS variables are resolved into inline styles (an
- * SVG drawn as an image sees no page CSS), and its size is fixed to what is on screen.
+ * A standalone copy of an on-screen SVG: component styles and CSS variables are resolved into presentation
+ * attributes (an SVG drawn as an image sees no page CSS), and its size is fixed to what is on screen.
  */
 export function standaloneSvg(svg: SVGSVGElement, width: number, height: number): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -111,11 +114,10 @@ export function standaloneSvg(svg: SVGSVGElement, width: number, height: number)
     const target = targets[i] as SVGElement | undefined;
     if (!target) return;
     const computed = getComputedStyle(source);
-    const inline = SVG_STYLE_PROPERTIES.map((p) => [p, computed.getPropertyValue(p)] as const)
-      .filter(([, v]) => v !== '')
-      .map(([p, v]) => `${p}:${v}`)
-      .join(';');
-    if (inline) target.setAttribute('style', inline);
+    for (const property of SVG_STYLE_PROPERTIES) {
+      const value = computed.getPropertyValue(property);
+      if (value !== '') target.setAttribute(property, value);
+    }
     target.removeAttribute('class');
   });
   // No explicit xmlns: the serialiser writes the SVG namespace itself, and a second one makes the XML invalid.

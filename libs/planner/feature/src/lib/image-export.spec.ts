@@ -31,7 +31,7 @@ describe('shouldCaptureThumbnail', () => {
 });
 
 describe('standaloneSvg', () => {
-  it('inlines the drawing styles, drops classes and fixes the size', () => {
+  it('copies the drawing styles as presentation attributes, drops classes and fixes the size', () => {
     const host = document.createElement('div');
     host.innerHTML =
       '<style>.wall { stroke: rgb(30, 30, 30); stroke-width: 120px; fill: none; }</style>' +
@@ -49,7 +49,11 @@ describe('standaloneSvg', () => {
     expect(doc.querySelector('parsererror')).toBeNull();
     const path = doc.querySelector('path');
     expect(path?.hasAttribute('class')).toBe(false);
-    expect(path?.getAttribute('style')).toContain('stroke:rgb(30, 30, 30)');
+    // Presentation attributes, not a style attribute: the CSP blocks inline styles (style-src-attr).
+    expect(path?.hasAttribute('style')).toBe(false);
+    expect(path?.getAttribute('stroke')).toBe('rgb(30, 30, 30)');
+    expect(path?.getAttribute('stroke-width')).toBe('120px');
+    expect(path?.getAttribute('fill')).toBe('none');
     expect(doc.querySelector('text')?.textContent).toBe('Sofa & "chair"');
     // The on-screen drawing is untouched.
     expect(svg.querySelector('path')?.getAttribute('class')).toBe('wall');
