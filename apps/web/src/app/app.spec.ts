@@ -43,6 +43,21 @@ describe('App shell', () => {
     expect(el.querySelector('footer')).not.toBeNull();
   });
 
+  it('moves focus to the main content without leaving the page when the skip link is used', async () => {
+    const { el } = await render();
+    http.expectOne('/health/ready').flush({ status: 'Healthy' });
+    const link = el.querySelector<HTMLAnchorElement>('a.sc-skip-link');
+    if (!link) throw new Error('skip link missing');
+    document.body.appendChild(el);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    link.dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(el.querySelector('main#main'));
+    el.remove();
+  });
+
   it('shows the live API status in the footer (health wired end to end)', async () => {
     const { fixture, el } = await render();
     const badge = () => el.querySelector('sc-status-badge') as HTMLElement;

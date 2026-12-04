@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -31,6 +32,7 @@ export class App implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   protected readonly year = new Date().getFullYear();
   protected readonly healthLabel = HEALTH_LABEL;
   protected readonly healthTone = HEALTH_TONE;
@@ -48,6 +50,15 @@ export class App implements OnInit {
         });
       }
     });
+  }
+
+  /**
+   * With `<base href="/">` a plain `#main` link resolves to `/#main` and navigates to the landing page, so the skip
+   * link moves focus itself and stays on the current page.
+   */
+  protected skipToContent(event: Event): void {
+    event.preventDefault();
+    this.document.getElementById('main')?.focus();
   }
 
   protected async signOut(): Promise<void> {

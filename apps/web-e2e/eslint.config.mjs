@@ -6,8 +6,13 @@ const eslintConfig = [
   ...baseConfig,
   {
     files: ['**/*.ts', '**/*.js'],
-    // Override or add rules here
-    rules: {},
+    rules: {
+      // Shared helpers that assert (support/axe.ts, accessibility.spec.ts) count as assertions.
+      'playwright/expect-expect': [
+        'warn',
+        { assertFunctionNames: ['expect', 'expectNoAxeViolations', 'expectPageAccessible'] },
+      ],
+    },
   },
 ];
 

@@ -10,6 +10,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 | Architecture, data model, API and phases | [docs/PLAN.md](docs/PLAN.md) |
 | Decision log (ADRs) | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | Security controls and tests | [docs/SECURITY.md](docs/SECURITY.md) |
+| Accessibility checks | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | Asset licences | [ASSETS.md](ASSETS.md) |
 
 **Status:** Phase 7 (Designs & export) built and awaiting review. Accounts and sessions, the admin console, projects with rooms by floor and room photos, photo-assisted floor plans, and the 3D planner (furniture, paint, floors, lighting, autosave) are in place. Phase 7 adds proposals next to each room's current state, a side-by-side compare view, PNG export, and room cards that show each design's latest render. Phase 8 is hardening and release preparation.

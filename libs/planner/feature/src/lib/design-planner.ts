@@ -626,13 +626,17 @@ export class DesignPlanner implements FlushesChanges {
     }
     // The walkthrough uses arrows and WASD to walk.
     if (!selected || this.view() === 'walk') return;
+    // Single-letter shortcuts act only while focus is in the plan or 3D view (WCAG 2.1.4), so speech input or stray
+    // typing elsewhere on the page can't turn or lock the selection. Delete, arrows and Ctrl/⌘ shortcuts are not
+    // character keys and work anywhere outside text fields.
+    const inCanvas = target instanceof Element && target.closest('.canvas') !== null;
     if (key === 'delete' || key === 'backspace') {
       event.preventDefault();
       this.remove(selected.id);
-    } else if (key === 'q' || key === 'e') {
+    } else if ((key === 'q' || key === 'e') && inCanvas) {
       event.preventDefault();
       this.store.rotateBy(selected.id, key === 'q' ? 15 : -15);
-    } else if (key === 'l') {
+    } else if (key === 'l' && inCanvas) {
       this.store.toggleLock(selected.id);
     } else if (key.startsWith('arrow')) {
       event.preventDefault();

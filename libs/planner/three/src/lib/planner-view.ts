@@ -429,8 +429,16 @@ export class PlannerView {
     }
   };
 
+  private hasFocusWithin(target: EventTarget | null): boolean {
+    return target instanceof Node && this.container.contains(target);
+  }
+
   private readonly onKey = (event: KeyboardEvent): void => {
     if (this.mode !== 'walk' || isTyping(event.target)) return;
+    // Letter keys (WASD) walk only while the 3D view has focus (WCAG 2.1.4); arrows work anywhere on the page.
+    // Releases always count, so a key can't stick if focus moves while it is held.
+    if (event.type === 'keydown' && /^Key[A-Z]$/.test(event.code) && !this.hasFocusWithin(event.target))
+      return;
     if (this.walk.key(event.code, event.type === 'keydown')) {
       event.preventDefault();
       this.requestRender();

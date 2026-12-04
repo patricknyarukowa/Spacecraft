@@ -66,6 +66,13 @@ export interface RotateEvent3d {
       position: absolute;
       inset: 0;
     }
+    /* The host clips outer shadows, so the focus ring is drawn inside the view. */
+    .stage:focus-visible {
+      box-shadow:
+        inset 0 0 0 2px var(--sc-color-accent-strong),
+        inset 0 0 0 4px var(--sc-color-bg);
+      border-radius: 0;
+    }
     .note {
       position: absolute;
       inset: 0;
@@ -117,8 +124,10 @@ export interface RotateEvent3d {
       #stage
       class="stage"
       role="img"
+      tabindex="0"
       [attr.aria-label]="label()"
       [attr.data-state]="state()"
+      (pointerdown)="stage.focus({ preventScroll: true })"
       (dragover)="onDragOver($event)"
       (drop)="onDrop($event)"
     ></div>
@@ -140,7 +149,11 @@ export interface RotateEvent3d {
         <span class="pad__knob" [style.transform]="knob()"></span>
       </div>
       <p class="hint">
-        {{ coarse ? 'Drag to look · use the pad to walk' : 'Drag to look · WASD or arrow keys to walk' }}
+        {{
+          coarse
+            ? 'Drag to look · use the pad to walk'
+            : 'Drag to look · arrow keys to walk (WASD once the view has focus)'
+        }}
       </p>
     }
   `,

@@ -672,8 +672,16 @@ describe('DesignPlanner', () => {
     expect(store().scene()?.items).toHaveLength(2);
     expect(el().querySelector('sc-item-inspector h2')?.textContent).toContain('Floor lamp');
 
+    // Letter shortcuts need focus in the view (WCAG 2.1.4); from elsewhere on the page they do nothing.
     key('q');
+    expect(store().selectedItem()?.rotationDeg).toBe(0);
+    const stage = el().querySelector('sc-design-view-3d div.stage') as HTMLElement;
+    expect(stage.tabIndex).toBe(0);
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true }));
     expect(store().selectedItem()?.rotationDeg).toBe(15);
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }));
+    expect(store().selectedItem()?.locked).toBe(true);
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }));
     key('ArrowRight', { shiftKey: true });
     const x = store().selectedItem()?.position.x ?? 0;
     key('Delete');
