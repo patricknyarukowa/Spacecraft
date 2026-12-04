@@ -161,7 +161,7 @@ az webapp deploy --resource-group rg-spacecraft-prod --name <web-app-name> --slo
 az webapp deployment slot swap --resource-group rg-spacecraft-prod --name <web-app-name> --slot staging --target-slot production
 ```
 
-Run the bundle on Linux (a pipeline agent or Cloud Shell) since it's built for `linux-x64`, or build it with `-r win-x64` to run it from Windows. Slot swaps are safe for sessions because the Data Protection key ring and the JWT key are shared by both slots.
+Run the bundle on Linux (a pipeline agent or Cloud Shell) since it's built for `linux-x64`, or build it with `-r win-x64` to run it from Windows. The `-r` restore adds runtime sections to the `packages.lock.json` files; build in a pipeline or a scratch checkout, or discard those changes afterwards (`git checkout -- server/src/*/packages.lock.json`), since CI restores in locked mode. Slot swaps are safe for sessions because the Data Protection key ring and the JWT key are shared by both slots.
 
 ## 6. First deployment and checks after every deployment
 
