@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics;
 using Serilog.Events;
 
 namespace Spacecraft.Api.Logging;
@@ -18,4 +19,12 @@ internal static class RequestLogLevel
             ? LogEventLevel.Error
             : LogEventLevel.Information;
     }
+
+    /// <summary>
+    /// Keeps the exception handler from logging an error for a request the client abandoned. Its own check covers only
+    /// <see cref="OperationCanceledException"/>; SqlClient reports a cancelled command as a <c>SqlException</c>
+    /// ("Operation cancelled by user"), which would otherwise page someone for a closed browser tab.
+    /// </summary>
+    public static bool ClientAbandoned(ExceptionHandlerSuppressDiagnosticsContext context) =>
+        context.HttpContext.RequestAborted.IsCancellationRequested;
 }

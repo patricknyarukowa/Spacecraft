@@ -70,6 +70,7 @@ builder.Services.AddSingleton<IValidateOptions<CspSettings>, CspSettingsValidato
 // ---- Errors: RFC 9457 ProblemDetails everywhere, with a trace id and no stack traces outside Development.
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>
     ctx.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier);
+builder.Services.Configure<ExceptionHandlerOptions>(options => options.SuppressDiagnosticsCallback = RequestLogLevel.ClientAbandoned);
 
 // ---- JSON: enums as camelCase strings ("web", "mobile") in requests, responses and the OpenAPI document.
 builder.Services.ConfigureHttpJsonOptions(options =>

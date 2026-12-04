@@ -107,7 +107,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 ### 2.10 Logging
 - Serilog writes compact JSON (prod) or readable text (dev) to the console, plus rolling files in dev. Request logging records the method, path, status and duration, but **not** query strings or bodies.
 - Never log passwords, tokens, cookies, authorization headers or full email addresses. The `SensitiveDataEnricher` enforces this as a backstop (§2.12).
-- The request log uses **Error** only for server faults (an exception or a 5xx). A request the client abandoned (navigated away, closed the tab) logs at Information, so Error-level alerting is not drowned in client aborts (`RequestLogLevel`).
+- The request log uses **Error** only for server faults (an exception or a 5xx). A request the client abandoned (navigated away, closed the tab) logs at Information, so Error-level alerting is not drowned in client aborts (`RequestLogLevel`). Since Phase 8 the exception handler's own error log is suppressed for abandoned requests too (`SuppressDiagnosticsCallback`): SqlClient reports a cancelled command as a `SqlException`, which the framework's built-in cancellation check doesn't recognise (`RequestLogLevelTests`).
 
 ### 2.11 Mobile (Android)
 - `android:allowBackup="false"` and `fullBackupContent="false"`. `data_extraction_rules.xml` excludes all domains from cloud backup and device transfer.
