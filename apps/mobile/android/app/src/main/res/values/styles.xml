@@ -18,5 +18,7 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ draws the launcher icon on this colour: the app's off-white, as in capacitor.config.ts. -->
+        <item name="windowSplashScreenBackground">#FAF8F5</item>
     </style>
 </resources>

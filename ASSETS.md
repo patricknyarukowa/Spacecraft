@@ -22,7 +22,7 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 |---|---|---|---|
 | Landing hero illustration (`apps/web/src/app/landing/hero-illustration.ts`) | Original work for this project | Project licence | Hand-authored inline SVG. |
 | Favicon / house mark (`apps/*/public/favicon.svg`, header mark) | Original work for this project | Project licence | |
-| Android launcher icons and splash (`apps/mobile/android/app/src/main/res/mipmap-*`, `drawable*`) | Capacitor Android template defaults | MIT (Capacitor) | **Placeholder.** Replace with generated brand icons (`@capacitor/assets`) before release (Phase 8). |
+| Android launcher icons and splash (`apps/mobile/android/app/src/main/res/mipmap-*`, `drawable*`) | Original work: the house mark on the brand colours, rendered by `scripts/make-android-icons.mjs` (Phase 8) | Project licence | Replaced the Capacitor template placeholders. |
 
 ## Data files
 

@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// Release signing and version come from the environment (docs/RELEASE.md). The upload keystore and its passwords are
+// never in the repository (.gitignore refuses *.jks, *.keystore and keystore.properties).
+def signingVariables = ['SPACECRAFT_UPLOAD_KEYSTORE', 'SPACECRAFT_UPLOAD_KEYSTORE_PASSWORD',
+                        'SPACECRAFT_UPLOAD_KEY_ALIAS', 'SPACECRAFT_UPLOAD_KEY_PASSWORD']
+def releaseSigning = signingVariables.every { System.getenv(it) }
+
 android {
     namespace = "dev.spacecraft.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +13,9 @@ android {
         applicationId "dev.spacecraft.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Play needs a higher versionCode for every upload.
+        versionCode((System.getenv('SPACECRAFT_VERSION_CODE') ?: '1').toInteger())
+        versionName(System.getenv('SPACECRAFT_VERSION_NAME') ?: '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,14 +23,36 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseSigning) {
+                storeFile file(System.getenv('SPACECRAFT_UPLOAD_KEYSTORE'))
+                storePassword System.getenv('SPACECRAFT_UPLOAD_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SPACECRAFT_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('SPACECRAFT_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigning) {
+                signingConfig signingConfigs.release
+            }
             // Minified, resource-shrunk release builds (CLAUDE.md §7 Mobile). Verified end to end in Phase 8.
             minifyEnabled true
             shrinkResources true
             debuggable false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+// An unsigned release can't be uploaded or installed, so a release task stops early with the missing names.
+gradle.taskGraph.whenReady { graph ->
+    def releaseTask = graph.allTasks.any { it.project == project && it.name ==~ /(assemble|bundle|package)Release/ }
+    if (releaseTask && !releaseSigning) {
+        def missing = signingVariables.findAll { !System.getenv(it) }
+        throw new GradleException("Release signing needs ${missing.join(', ')} in the environment (docs/RELEASE.md).")
     }
 }
 

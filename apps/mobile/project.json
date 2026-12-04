@@ -135,6 +135,19 @@
         "command": "node apps/mobile/scripts/gradlew.mjs assembleDebug"
       }
     },
+    "mobile-release-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/check-mobile-release.mjs --release"
+      }
+    },
+    "android-release": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["mobile-release-check", "cap-sync"],
+      "options": {
+        "command": "node apps/mobile/scripts/gradlew.mjs bundleRelease assembleRelease"
+      }
+    },
     "cap-open": {
       "executor": "nx:run-commands",
       "options": {
