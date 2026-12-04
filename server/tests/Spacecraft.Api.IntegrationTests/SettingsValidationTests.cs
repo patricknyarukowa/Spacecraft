@@ -1,5 +1,8 @@
 using System.Security.Cryptography;
+using Azure.Core;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Spacecraft.Api.Configuration;
 using Spacecraft.Infrastructure.Configuration;
@@ -145,6 +148,63 @@ public sealed class SettingsValidationTests
             .Succeeded.Should().BeTrue();
         new CspSettingsValidator(Options.Create(new StorageSettings())).Validate(null, new CspSettings())
             .Succeeded.Should().BeTrue("local storage serves media from the API's own origin");
+    }
+
+    private static readonly DataProtectionSettings KeyRing = new()
+    {
+        KeyBlobUri = "https://account.blob.core.windows.net/dataprotection/keys.xml",
+        KeyVaultKeyId = "https://vault.vault.azure.net/keys/dataprotection",
+    };
+
+    private static DataProtectionSettingsValidator DataProtectionValidator(StorageSettings storage) => new(Options.Create(storage));
+
+    [Fact]
+    public void Production_storage_requires_the_data_protection_key_ring_in_blob_and_key_vault()
+    {
+        var production = DataProtectionValidator(new StorageSettings { Provider = StorageProvider.Azure, AzureServiceUri = "https://account.blob.core.windows.net" });
+
+        production.Validate(null, new DataProtectionSettings()).Failed.Should().BeTrue("the local key ring is unencrypted and per slot");
+        production.Validate(null, new DataProtectionSettings { KeyBlobUri = KeyRing.KeyBlobUri }).Failed.Should().BeTrue();
+        production.Validate(null, KeyRing).Succeeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Development_and_azurite_keep_the_local_key_ring()
+    {
+        DataProtectionValidator(new StorageSettings()).Validate(null, new DataProtectionSettings()).Succeeded.Should().BeTrue();
+        DataProtectionValidator(new StorageSettings { Provider = StorageProvider.Azure, AzureConnectionString = "UseDevelopmentStorage=true" })
+            .Validate(null, new DataProtectionSettings()).Succeeded.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("http://account.blob.core.windows.net/dataprotection/keys.xml", "https://vault.vault.azure.net/keys/dataprotection")]
+    [InlineData("https://account.blob.core.windows.net/dataprotection/keys.xml", "vault/keys/dataprotection")]
+    [InlineData("https://account.blob.core.windows.net/", "https://vault.vault.azure.net/keys/dataprotection")]
+    [InlineData("", "https://vault.vault.azure.net/keys/dataprotection")]
+    public void Data_protection_locations_must_be_https_urls_with_a_path(string blob, string key) =>
+        DataProtectionValidator(new StorageSettings()).Validate(null, new DataProtectionSettings { KeyBlobUri = blob, KeyVaultKeyId = key })
+            .Failed.Should().BeTrue();
+
+    [Fact]
+    public void A_configured_key_ring_is_stored_in_blob_and_encrypted_with_key_vault()
+    {
+        static KeyManagementOptions Resolve(DataProtectionSettings settings, TokenCredential? credential)
+        {
+            var services = new ServiceCollection();
+            services.AddDataProtection().UseConfiguredKeyRing(settings, credential);
+            using var provider = services.BuildServiceProvider();
+            return provider.GetRequiredService<IOptions<KeyManagementOptions>>().Value;
+        }
+
+        // Resolving the options builds the clients without calling Azure; the ring is only read on first use.
+        var configured = Resolve(KeyRing, new Azure.Identity.ClientSecretCredential("tenant", "client", "not-a-secret"));
+        configured.XmlRepository?.GetType().Name.Should().Be("AzureBlobXmlRepository");
+        configured.XmlRepository.Should().NotBeNull();
+        configured.XmlEncryptor.Should().NotBeNull();
+
+        var local = Resolve(new DataProtectionSettings(), null);
+        local.XmlRepository.Should().BeNull("the default local key ring is used");
+        local.XmlEncryptor.Should().BeNull();
     }
 
     [Theory]

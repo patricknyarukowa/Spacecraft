@@ -210,6 +210,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** Antiforgery and Identity tokens use Data Protection, and keys must be shared across instances and survive restarts.
 - **Decision:** In prod, call `PersistKeysToAzureBlobStorage` + `ProtectKeysWithAzureKeyVault` through managed identity. In dev, use the default local key ring.
 - **Consequences:** Scale-out works, and keys stay encrypted at rest.
+- **Update (Phase 8):** The re-audit found this wasn't wired up: production would have used the host's local key folder, unencrypted and per slot. Now `DataProtection:KeyBlobUri` and `DataProtection:KeyVaultKeyId` configure it, and start-up fails if they are missing whenever Azure storage is used through managed identity (`DataProtectionSettingsValidator`). Azurite setups (development, tests) keep the local ring.
 
 ### ADR-031: Breached-password check through the HIBP range API, with a bundled fallback
 - **Context:** The brief requires checking against a breached-password list.

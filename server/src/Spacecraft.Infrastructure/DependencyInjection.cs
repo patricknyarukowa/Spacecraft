@@ -57,7 +57,7 @@ public static class DependencyInjection
             .AddDbContextCheck<AppDbContext>(name: "database", tags: [HealthTags.Ready]);
 
         AddSettings(services, configuration);
-        AddIdentity(services);
+        AddIdentity(services, configuration);
         AddAuthServices(services);
         AddEmail(services);
         AddStorage(services, configuration);
@@ -88,13 +88,18 @@ public static class DependencyInjection
         services.AddOptions<SeedCatalogueSettings>().Bind(configuration.GetSection(SeedCatalogueSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageSettings>().Bind(configuration.GetSection(StorageSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<StorageSettings>, StorageSettingsValidator>();
+        services.AddOptions<DataProtectionSettings>().Bind(configuration.GetSection(DataProtectionSettings.Section)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<DataProtectionSettings>, DataProtectionSettingsValidator>();
         services.AddOptions<MaintenanceSettings>().Bind(configuration.GetSection(MaintenanceSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimitSettings>().Bind(configuration.GetSection(RateLimitSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
     }
 
-    private static void AddIdentity(IServiceCollection services)
+    private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDataProtection().SetApplicationName("Spacecraft");
+        // Production keeps the key ring in Blob, encrypted by Key Vault (ADR-030); development uses the local ring.
+        services.AddDataProtection()
+            .SetApplicationName("Spacecraft")
+            .UseConfiguredKeyRing(configuration.GetSection(DataProtectionSettings.Section).Get<DataProtectionSettings>() ?? new());
 
         services.AddIdentityCore<AppUser>(options =>
             {
