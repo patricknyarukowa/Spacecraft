@@ -239,7 +239,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 
 ## 4. Malware scanning hook (production)
 
-Uploads pass through `IMalwareScanner.ScanAsync(stream)` before decoding (admin uploads since Phase 3, room photos since Phase 4). Development uses a no-op scanner. Two production options will be documented in PRODUCTION.md:
+Uploads pass through `IMalwareScanner.ScanAsync(stream)` before decoding (admin uploads since Phase 3, room photos since Phase 4). Every environment currently registers the no-op scanner; PRODUCTION.md §7.4 has the production setup (Defender for Storage on-upload scanning of stored files) and the owner decision on scanning before decoding. The two options:
 
 1. **Defender for Storage on-upload scanning.** Raw uploads are staged to a private quarantine container. A scan-result event triggers processing, and only clean files are decoded.
 2. **Synchronous scanning** through an ICAP or AV service behind the same interface.
