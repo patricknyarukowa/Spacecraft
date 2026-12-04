@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Spacecraft.Api.Configuration;
 using Spacecraft.Infrastructure.Configuration;
 
@@ -109,6 +110,42 @@ public sealed class SettingsValidationTests
         new CorsSettingsValidator()
             .Validate(null, new CorsSettings { AllowedOrigins = ["https://localhost", "capacitor://localhost"] })
             .Succeeded.Should().BeTrue();
+
+    [Theory]
+    [InlineData("*")]
+    [InlineData("https:")]
+    [InlineData("https://*.blob.core.windows.net")]
+    [InlineData("'unsafe-inline'")]
+    [InlineData("http://account.blob.core.windows.net")]
+    [InlineData("https://account.blob.core.windows.net/")]
+    [InlineData("https://account.blob.core.windows.net/user-content")]
+    [InlineData("https://account.blob.core.windows.net; script-src *")]
+    [InlineData("https://user@account.blob.core.windows.net")]
+    public void Csp_sources_must_be_bare_https_origins(string source)
+    {
+        var validator = new CspSettingsValidator(Options.Create(new StorageSettings()));
+
+        validator.Validate(null, new CspSettings { ExtraImgSources = [source] }).Failed.Should().BeTrue();
+        validator.Validate(null, new CspSettings { ExtraConnectSources = [source] }).Failed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void With_azure_storage_both_csp_lists_must_include_the_account_origin()
+    {
+        var storage = Options.Create(new StorageSettings
+        {
+            Provider = StorageProvider.Azure,
+            AzureServiceUri = "https://account.blob.core.windows.net/",
+        });
+        var validator = new CspSettingsValidator(storage);
+        const string origin = "https://account.blob.core.windows.net";
+
+        validator.Validate(null, new CspSettings { ExtraImgSources = [origin] }).Failed.Should().BeTrue();
+        validator.Validate(null, new CspSettings { ExtraImgSources = [origin], ExtraConnectSources = [origin] })
+            .Succeeded.Should().BeTrue();
+        new CspSettingsValidator(Options.Create(new StorageSettings())).Validate(null, new CspSettings())
+            .Succeeded.Should().BeTrue("local storage serves media from the API's own origin");
+    }
 
     [Theory]
     [InlineData("")]

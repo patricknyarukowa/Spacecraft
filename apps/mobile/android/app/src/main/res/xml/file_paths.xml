@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The app's own FileProvider (${applicationId}.fileprovider) shares only exported images: the planner writes
+  them to cache/exports and opens the share sheet (apps/mobile/src/app/projects/image-share.ts). Nothing else
+  in the app's storage can be turned into a content URI through it. The camera plugin's capture flow uses the
+  camera library's own provider (${applicationId}.camera.provider); see docs/SECURITY.md section 2.19.
+-->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <cache-path name="exports" path="exports/" />
 </paths>

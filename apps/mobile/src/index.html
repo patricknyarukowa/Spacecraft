@@ -13,11 +13,15 @@
     <meta name="theme-color" content="#faf8f5" />
     <!--
       The app is served from local files inside the WebView, so its CSP is a meta tag. Ionic's web components
-      inject inline styles, hence style-src 'unsafe-inline'; scripts stay 'self'-only. Production: connect-src is the production API origin only (set before release, Phase 8).
+      inject inline styles, hence style-src 'unsafe-inline'; scripts stay 'self'-only.
+      img-src and connect-src name exactly two remote origins: the API (environment.ts apiBaseUrl) and the Azure
+      Blob account that serves photos, renders and models through short-lived SAS URLs. Both are placeholders
+      (.invalid) until release; scripts/check-mobile-release.mjs keeps them in step with environment.ts, and
+      with --release refuses to build while any placeholder remains (docs/RELEASE.md).
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.spacecraft.invalid; connect-src 'self' blob: https://api.spacecraft.invalid; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.spacecraft.invalid https://media.spacecraft.invalid; connect-src 'self' blob: https://api.spacecraft.invalid https://media.spacecraft.invalid; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   </head>

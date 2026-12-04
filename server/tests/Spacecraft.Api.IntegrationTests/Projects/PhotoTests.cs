@@ -275,6 +275,33 @@ public sealed class PhotoTests(SqlServerFixture db)
         FilesUnder(StorageDeletion.UserPrefix(user.Account.Id)).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Heic_photos_from_phones_are_converted_and_lose_their_location()
+    {
+        var user = await ProjectTestHelpers.SignInUserAsync(Factory);
+        await user.GiveConsentAsync();
+        var project = await user.CreateProjectAsync(ProjectType.Room);
+        var room = await RoomOf(user, project.Id);
+        var heic = TestFiles.Heic();
+        Contains(heic, "Spacecraft test fixture").Should().BeTrue("the fixture carries EXIF to strip");
+
+        // Content type and name as an iPhone or Android gallery sends them; the server goes by the bytes.
+        using var response = await user.UploadPhotoAsync(room.Id, heic, "IMG_0001.HEIC", "image/heic");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(_ct));
+        var photo = await response.ReadAsync<PhotoResponse>();
+        photo.ContentType.Should().Be("image/webp");
+        (photo.Width, photo.Height).Should().Be((640, 480));
+        using var anonymous = Factory.CreateClient();
+        var bytes = await anonymous.GetByteArrayAsync(photo.Url, _ct);
+        using (var image = new MagickImage(bytes, new MagickReadSettings { Format = MagickFormat.WebP }))
+        {
+            image.GetExifProfile().Should().BeNull("HEIC location metadata must be stripped like JPEG's");
+        }
+
+        Contains(bytes, "Spacecraft test fixture").Should().BeFalse();
+    }
+
     private static bool Contains(byte[] haystack, string ascii) => haystack.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(ascii)) >= 0;
 
     private static async Task<RoomResponse> RoomOf(SignedIn user, Guid projectId)

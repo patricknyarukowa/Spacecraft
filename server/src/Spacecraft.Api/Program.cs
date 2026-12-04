@@ -64,7 +64,8 @@ builder.Services.AddOptions<LegalSettings>().Bind(builder.Configuration.GetSecti
 builder.Services.AddSingleton<IValidateOptions<LegalSettings>>(
     new LegalSettingsValidator(allowPlaceholders:
         builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing") || generatingOpenApiDocument));
-builder.Services.AddOptions<CspSettings>().Bind(builder.Configuration.GetSection(CspSettings.Section));
+builder.Services.AddOptions<CspSettings>().Bind(builder.Configuration.GetSection(CspSettings.Section)).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<CspSettings>, CspSettingsValidator>();
 
 // ---- Errors: RFC 9457 ProblemDetails everywhere, with a trace id and no stack traces outside Development.
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>

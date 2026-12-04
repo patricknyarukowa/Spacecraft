@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Spacecraft.Infrastructure.Configuration;
 
 namespace Spacecraft.Api.Configuration;
 
@@ -50,4 +51,45 @@ public sealed class CspSettings
     public string[] ExtraImgSources { get; init; } = [];
 
     public string[] ExtraConnectSources { get; init; } = [];
+}
+
+/// <summary>
+/// The extra sources go verbatim into the Content-Security-Policy header, so each must be a bare https origin: no
+/// wildcards, keywords, paths or separators that could widen or break the policy. With Azure storage the account
+/// origin must be in both lists, or every photo, render and model would be blocked in the browser.
+/// </summary>
+internal sealed class CspSettingsValidator(IOptions<StorageSettings> storage) : IValidateOptions<CspSettings>
+{
+    public ValidateOptionsResult Validate(string? name, CspSettings options)
+    {
+        foreach (var (key, sources) in new[] { ("ExtraImgSources", options.ExtraImgSources), ("ExtraConnectSources", options.ExtraConnectSources) })
+        {
+            foreach (var source in sources)
+            {
+                if (!IsBareHttpsOrigin(source))
+                {
+                    return ValidateOptionsResult.Fail($"Csp:{key} entry '{source}' must be a bare https origin (https://host[:port]).");
+                }
+            }
+        }
+
+        var azure = storage.Value;
+        if (azure.Provider == StorageProvider.Azure && Uri.TryCreate(azure.AzureServiceUri, UriKind.Absolute, out var account))
+        {
+            var origin = account.GetLeftPart(UriPartial.Authority);
+            if (!options.ExtraImgSources.Contains(origin, StringComparer.OrdinalIgnoreCase)
+                || !options.ExtraConnectSources.Contains(origin, StringComparer.OrdinalIgnoreCase))
+            {
+                return ValidateOptionsResult.Fail($"Csp:ExtraImgSources and Csp:ExtraConnectSources must both include the storage origin {origin}.");
+            }
+        }
+
+        return ValidateOptionsResult.Success;
+    }
+
+    private static bool IsBareHttpsOrigin(string source) =>
+        Uri.TryCreate(source, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && string.IsNullOrEmpty(uri.UserInfo)
+        && source.Equals(uri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
 }

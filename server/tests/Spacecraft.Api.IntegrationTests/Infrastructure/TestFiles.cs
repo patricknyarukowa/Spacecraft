@@ -115,6 +115,12 @@ public static class TestFiles
     public static byte[] Mvg() => Encoding.UTF8.GetBytes("push graphic-context\nviewbox 0 0 640 480\nfill 'url(https://example.com/x.jpg\"|ls \"-la)'\npop graphic-context\n");
 
     /// <summary>Starts like a JPEG but is garbage after the magic bytes.</summary>
+    /// <summary>
+    /// A 640x480 HEIC with made-up GPS EXIF and the camera make "Spacecraft test fixture", drawn by
+    /// scripts/fixtures/make-heic-fixture.py (Magick.NET can decode HEIC but not encode it).
+    /// </summary>
+    public static byte[] Heic() => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "room.heic"));
+
     public static byte[] TruncatedJpeg() => [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 2, 3];
 
     public static MultipartFormDataContent Form(byte[] content, string fileName = "upload.bin", string contentType = "application/octet-stream")
