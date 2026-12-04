@@ -11,20 +11,20 @@ To report a vulnerability, contact the repository owner privately. Don't open a 
 | OWASP 2025 | Area | Status |
 |---|---|---|
 | A01 Broken Access Control | Deny-by-default fallback policy, explicit anonymous allow-list, Admin policy with a route-discovered vertical-escalation matrix, admin self-protection and last-admin invariant, scoped password-change token, safe return URLs, owner query filters with a route-discovered IDOR matrix (§2.15–§2.18) | **Implemented (P1–P7)** |
-| A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs | **Implemented (P1)** |
+| A02 Security Misconfiguration | Security headers, nonce CSP, CORS allow-list, ProblemDetails, dev-only API docs; start-up validation of CSP extra sources and forwarded-header trust | **Implemented (P1, P8)** |
 | A03 Software Supply Chain Failures | Exact pins, lock files, locked restores, NuGetAudit, npm audit, Dependabot, SHA-pinned actions, gitleaks | **Implemented (P1)** |
-| A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens | **Implemented (P1–P2)** |
+| A04 Cryptographic Failures | HTTPS + HSTS, JWT (HS256, ≥256-bit key from secrets, pinned algorithm), PBKDF2 210k, SHA-256-hashed refresh tokens; TOTP secrets under AES-256-GCM; Data Protection key ring in Blob wrapped by Key Vault | **Implemented (P1–P2, P8)** |
 | A05 Injection | EF Core parameterised queries; Angular sanitisation guarded by lint; FluentValidation on every request DTO | **Implemented (P1–P2)**, extended per endpoint in later phases |
 | A06 Insecure Design | Threat-driven plan (PLAN.md §4), ADR log, hardened upload pipeline (§2.14) | **Implemented (P0–P4)**; room photos use the same pipeline with consent, quotas and retention jobs (§2.15) |
 | A07 Authentication Failures | Identity, email confirmation, escalating lockout counted atomically (race-proof), rate limits, generic errors with timing equalisation, breached-password check, refresh rotation with reuse detection | **Implemented (P2, P4)** (§2.12; account deletion shares the atomic failure counter since P4); admin TOTP 2FA with recovery codes **Implemented (P8)** (§2.19, ADR-105) |
 | A08 Software or Data Integrity Failures | Lock files, no CDN scripts, self-hosted fonts and decoders | **Implemented (P1)** |
-| A09 Security Logging and Alerting Failures | Serilog structured logs with redaction; request-log levels that reserve Error for server faults; AuditLog table with admin viewer | **Implemented (P1–P3)** |
+| A09 Security Logging and Alerting Failures | Serilog structured logs with redaction; request-log levels that reserve Error for server faults (client aborts included, P8); AuditLog table with admin viewer; audit IPs only from trusted proxies (P8) | **Implemented (P1–P3, P8)** |
 | A10 Mishandling of Exceptional Conditions | Global exception handler → ProblemDetails, no stack traces outside Development, fail-closed options validation | **Implemented (P1)** |
 | SSRF (ASVS V12/V13) | The server never fetches user-supplied URLs; the only outbound host is the fixed HIBP range API | **Implemented (P2)** |
 
 ---
 
-## 2. Implemented controls (Phases 1–7)
+## 2. Implemented controls (Phases 1–8)
 
 ### 2.1 Access control: deny by default
 - **Fallback authorization policy** requires an authenticated user on every endpoint that does not call `.AllowAnonymous()` (`server/src/Spacecraft.Api/Security/AuthenticationSetup.cs`).
@@ -233,7 +233,8 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 
 | Phase | Control |
 |---|---|
-| P8 | Full re-audit against this document and ASVS L2; header and CSP review; signed release build (done so far: dependency review, privacy notice acknowledgement, photo-consent withdrawal, responsible-party configuration, admin TOTP 2FA, CSP source validation, `FileProvider` narrowed, mobile origin check, HEIC test; §2.19) |
+| P8 | **Done.** Re-audit against this document and ASVS L2 with fixes (§2.19): dependency review, privacy notice acknowledgement and consent withdrawal, responsible-party configuration, admin TOTP 2FA, CSP source validation, `FileProvider` narrowed, mobile origin check, HEIC test, Data Protection key ring (ADR-030), forwarded-header trust (ADR-107), quiet client aborts; signed Android release (RELEASE.md); production guide (PRODUCTION.md). |
+| Later | Synchronous malware scanning before decoding (owner decision, PRODUCTION.md §7.4); a durable email outbox if delivery guarantees are needed (ADR-051). |
 
 ---
 
