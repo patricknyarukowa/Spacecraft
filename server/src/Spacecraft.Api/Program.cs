@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using FluentValidation;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
@@ -108,17 +107,11 @@ builder.Services.AddHsts(options =>
     options.MaxAge = TimeSpan.FromDays(365);
     options.IncludeSubDomains = true;
 });
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    // Only proxies explicitly listed in configuration are trusted (prod: App Service front end).
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownIPNetworks.Clear();
-    options.KnownProxies.Clear();
-    foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
-    {
-        options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
-    }
-});
+// Forwarded client addresses only from configured proxies, or from App Service's front end by explicit opt-in
+// (ForwardedHeadersSettings); unconfigured, the headers are ignored.
+builder.Services.AddOptions<ForwardedHeadersSettings>().Bind(builder.Configuration.GetSection(ForwardedHeadersSettings.Section)).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<ForwardedHeadersSettings>, ForwardedHeadersSettingsValidator>();
+builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<ForwardedHeadersSettings>>((options, settings) => settings.Value.Apply(options));
 
 // ---- Application layers. The current user (for ownership query filters) comes from the validated access token.
 builder.Services.AddHttpContextAccessor();

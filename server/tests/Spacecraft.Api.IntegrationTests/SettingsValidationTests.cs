@@ -150,6 +150,22 @@ public sealed class SettingsValidationTests
             .Succeeded.Should().BeTrue("local storage serves media from the API's own origin");
     }
 
+    [Theory]
+    [InlineData(true, "10.0.0.4", "")]
+    [InlineData(false, "not-an-ip", "")]
+    [InlineData(false, "", "10.0.0.0/33")]
+    public void Forwarded_header_trust_must_be_explicit_and_well_formed(bool trustAll, string proxy, string network)
+    {
+        var settings = new ForwardedHeadersSettings
+        {
+            TrustAllProxies = trustAll,
+            KnownProxies = proxy.Length > 0 ? [proxy] : [],
+            KnownNetworks = network.Length > 0 ? [network] : [],
+        };
+
+        new ForwardedHeadersSettingsValidator().Validate(null, settings).Failed.Should().BeTrue();
+    }
+
     private static readonly DataProtectionSettings KeyRing = new()
     {
         KeyBlobUri = "https://account.blob.core.windows.net/dataprotection/keys.xml",

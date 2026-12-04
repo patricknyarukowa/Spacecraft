@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Spacecraft.Infrastructure.Configuration;
 
@@ -92,4 +93,69 @@ internal sealed class CspSettingsValidator(IOptions<StorageSettings> storage) : 
         && uri.Scheme == Uri.UriSchemeHttps
         && string.IsNullOrEmpty(uri.UserInfo)
         && source.Equals(uri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Which senders may set the client address and scheme through <c>X-Forwarded-For</c>/<c>-Proto</c>. Per-IP rate
+/// limits and the audit log depend on it: an untrusted header would let a client pick a new address for every request.
+/// With nothing configured, the headers are ignored.
+/// </summary>
+public sealed class ForwardedHeadersSettings
+{
+    public const string Section = "ForwardedHeaders";
+
+    /// <summary>Reverse proxies by IP address.</summary>
+    public string[] KnownProxies { get; init; } = [];
+
+    /// <summary>Reverse proxy ranges in CIDR notation, for example 10.0.0.0/24.</summary>
+    public string[] KnownNetworks { get; init; } = [];
+
+    /// <summary>
+    /// For platforms whose front end is the only way in and appends the client's address, such as Azure App Service:
+    /// any sender is trusted, and only the last (front end-appended) address is used. Never with a directly reachable app.
+    /// </summary>
+    public bool TrustAllProxies { get; init; }
+
+    public bool Enabled => TrustAllProxies || KnownProxies.Length > 0 || KnownNetworks.Length > 0;
+
+    public void Apply(ForwardedHeadersOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        // Empty lists would mean "trust everyone" to the middleware, so an unconfigured app forwards nothing.
+        options.ForwardedHeaders = Enabled ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto : ForwardedHeaders.None;
+        options.ForwardLimit = 1;
+        foreach (var proxy in KnownProxies)
+        {
+            options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+        }
+
+        foreach (var network in KnownNetworks)
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        }
+    }
+}
+
+internal sealed class ForwardedHeadersSettingsValidator : IValidateOptions<ForwardedHeadersSettings>
+{
+    public ValidateOptionsResult Validate(string? name, ForwardedHeadersSettings options)
+    {
+        if (options.TrustAllProxies && (options.KnownProxies.Length > 0 || options.KnownNetworks.Length > 0))
+        {
+            return ValidateOptionsResult.Fail("ForwardedHeaders:TrustAllProxies can't be combined with KnownProxies or KnownNetworks.");
+        }
+
+        var badProxy = options.KnownProxies.FirstOrDefault(p => !System.Net.IPAddress.TryParse(p, out _));
+        if (badProxy is not null)
+        {
+            return ValidateOptionsResult.Fail($"ForwardedHeaders:KnownProxies entry '{badProxy}' is not an IP address.");
+        }
+
+        var badNetwork = options.KnownNetworks.FirstOrDefault(n => !System.Net.IPNetwork.TryParse(n, out _));
+        return badNetwork is null
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail($"ForwardedHeaders:KnownNetworks entry '{badNetwork}' is not a CIDR range.");
+    }
 }
