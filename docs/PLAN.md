@@ -1007,6 +1007,12 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Release: signing and version from environment variables, `mobile:android-release` (release check, build, sync, AAB + APK), verified with a throwaway key; brand launcher icons and splash; docs/RELEASE.md. Performance targets and the device procedure in docs/PERFORMANCE.md. Production on Azure South Africa North in docs/PRODUCTION.md (EF migration bundle verified).
   - [x] Tests: 654 server (Domain 97.5%, Application 97.5% coverage), 157 engine, 23 three, 42 planner-feature, 17 floorplan, 25 projects-state, 18 admin-state, 59 data-access, 32 util, 20 UI, 2 models, 74 web, 37 mobile, 85 Playwright E2E (two consecutive green runs); every CI step green locally with real exit codes; gitleaks full history clean; Android debug build; 360 px smoke.
   - [ ] Owner actions (can't be done here): the on-device performance pass and share-sheet/camera check (no Android device on the build machine), the TalkBack and NVDA checks, the s18 details and legal review, the final application id, the production deployment.
+- [ ] **Phase 9: Rooms from photos.** (proposed 2026-12-08; design in §15, ADR-108 to ADR-115) Build the room and its furniture from photos on our own server, a photo-taking tutorial for web and Android, and a photo check with advice before building.
+  - [ ] 9a Spike: pipeline on synthetic renders and the owner's measured rooms; native binaries on Windows and Linux; timings and memory; OWLv2 vs RF-DETR-M. **Stop with the accuracy report** and agree the build or the assisted fallback.
+  - [ ] Server: `Reconstruction` jobs (atomic claim, leases, limits, expiry), focal length kept at upload, `IRoomVision` (OpenCvSharp, Depth Anything V2 Small, OWLv2 on ONNX Runtime), photo check with advice codes, outline assembly, openings, furniture matching, `PhotoReconstructionProvider`, endpoints, model manifest with hash checks, privacy notice v3.
+  - [ ] Apps: tutorial (own SVG illustrations, web and Android versions), guided capture on Android, ordering and door marking on the web, measurement, check results with Retake/Replace/Build anyway, progress, review and fix, accept into a design, open in 3D.
+  - [ ] Tests: unit, vision regression on synthetic rooms with accuracy thresholds, integration with IDOR and concurrency, Playwright flow with the real models twice in a row, axe and keyboard checks; full CI gate, audits, gitleaks; Android debug build; 360 px check.
+  - *Exit:* a user can go from photos to an editable 3D room with movable furniture on web and Android; the photo check gives specific advice; accuracy meets §15.2 on the test rooms (or the owner has accepted the fallback); every Definition of Done item holds.
 
 ---
 
@@ -1034,6 +1040,8 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
 | HEIC decoding relies on libheif/libde265 inside Magick.NET native binaries (HEVC patent and LGPL questions) | Server-side SaaS use only, never distributed. Noted for legal review. HEIC can be disabled by configuration without code changes. |
 | Strict refresh rotation (no grace) may log users out after a dropped network response | Accepted as a security trade-off. The client retries with backoff before giving up, and the UI explains "session ended". Revisit with real telemetry. |
 | ImageMagick's history of CVEs | Explicit coder, policy allow-list, resource limits, Dependabot on Magick.NET, and re-encoding before storage. Raw input is never served. |
+| **Phase 9: photos may not give accurate rooms.** Blank walls, clutter, wide-angle lenses and casual photos defeat single-image depth and line detection. | The spike measures accuracy before any product code (§15.7); the photo check and tutorial raise input quality; the review step corrects the rest; the assisted fallback if targets are missed. |
+| Phase 9: CPU cost of the models on App Service | Background jobs, one at a time per instance, fixed input sizes, per-user limits; measured in the spike and sized in PRODUCTION.md. A separate worker (Container Apps job) is the next step if needed. |
 
 ### Decisions taken that you may want to override at review
 
@@ -1051,4 +1059,118 @@ Each is recorded as an ADR with its rationale. Changing any of them now is cheap
 
 ## 14. Future (document only)
 
-Depth-estimation reconstruction (`DepthEstimationProvider`, server-side Depth Anything), ARCore measurement (`ArCoreMeasurementProvider` via a Capacitor plugin), automatic furniture detection in photos, iOS build (Capacitor platform code is already isolated, and `capacitor://localhost` is reserved in CORS), multi-room house-plan stitching, view-only share links for clients, Google sign-in (Identity external logins), role-management UI (the roles table already supports it), furniture shopping links, dark mode (the tokens are ready), static prerendering of the landing page.
+ARCore measurement (`ArCoreMeasurementProvider` via a Capacitor plugin; Phase 9 covers photo-based reconstruction and furniture detection, §15), capturing a room by video, photo-textured cut-outs of real furniture, iOS build (Capacitor platform code is already isolated, and `capacitor://localhost` is reserved in CORS), multi-room house-plan stitching, view-only share links for clients, Google sign-in (Identity external logins), role-management UI (the roles table already supports it), furniture shopping links, dark mode (the tokens are ready), static prerendering of the landing page.
+
+---
+
+## 15. Phase 9 design: rooms from photos (proposed 2026-12-08)
+
+The owner's request after launch prep: build the 3D room automatically from photos of its walls, make the furniture seen in the photos movable, teach people which photos to take, and check the photos before building. The owner's decisions (2026-12-08): detected furniture becomes the **closest catalogue model**; the analysis runs **on our own server** with open-licence models, so photos never go to an outside AI service; real-world size comes from **one measurement** the user types. ADR-108 to ADR-115 record the design.
+
+### 15.1 What the user does
+
+The room page's Photos tab gets **Create 3D room from photos** (web and Android). It opens a short flow:
+
+1. **How to take photos.** A tutorial of illustrated steps (§15.5). It opens by itself the first time and is always one tap away ("How to take photos").
+2. **Photos.** On Android, a guided camera sequence: "Photo 1: the wall in front of you", then "turn right…", until the user is back at the start, then the door and any window not yet fully shown. On the web, the user picks photos (new uploads or ones already in the room) and puts them in order going round the room, by drag or with Move up / Move down buttons (keyboard-operable), and marks the photo that shows the door. Uploads go through the existing pipeline and consent gate (§4.5, §4.10).
+3. **One measurement.** Ceiling height, or the length of one wall (picked from its photo). Skipping it uses a 2.4 m ceiling and the result is labelled "approximate size".
+4. **Photo check** (§15.3). Passes go straight on. Otherwise the user sees specific advice ("Photo 3 is blurry: retake it", "Add a photo of the wall between photo 2 and photo 3") with a **Retake** button that opens the camera on Android and **Replace** / **Add photo** on the web. They can **Build anyway** with a warning, except below the hard minimum.
+5. **Building.** A background job with named steps and a progress bar. The user can leave; the room page shows the status and the result when ready.
+6. **Review and fix.** The proposed floor plan (walls, doors, windows) in the floor-plan editor, low-confidence walls highlighted, and a list of the furniture found: each with a crop of the user's own photo (CSS cropping, no canvas), the catalogue item chosen for it, two alternatives, and Keep / Swap / Remove. Nothing is saved until the user accepts.
+7. **Accept.** The room's geometry is replaced (with `If-Match`, through `IRoomReconstructionProvider`), each photo is tagged with the wall it shows, and the furniture is placed in the **Current state** design if it has no items; otherwise the user chooses between replacing its items and a new design called "From photos" (subject to the 20-design limit). The planner then opens in the 3D view, where orbit, walkthrough and every editing tool work as for any room, because the result is ordinary `RoomGeometry` v1 and `SceneDocument` v1.
+
+If the room already has a drawn floor plan, the accept step warns that it will be replaced; existing designs keep their items and the planner's outside-the-walls warnings flag any that no longer fit.
+
+### 15.2 Pipeline (server)
+
+`PhotoReconstructionProvider` implements `IRoomReconstructionProvider` with a new `PhotoReconstructionInput` (ordered photo ids, door photo, measurement). It stamps `source.provider = "photo"`. Vision work sits behind `IRoomVision` in Infrastructure; Application holds the geometry and matching logic, which is testable without models.
+
+Per photo, working on the stored, already re-encoded WebP (never the upload), downscaled for each model:
+
+1. **Camera.** Field of view from the 35 mm-equivalent focal length kept at upload (ADR-114), otherwise estimated from vanishing points, otherwise 65° horizontal.
+2. **Lines and vanishing points** (OpenCV line detector through OpenCvSharp): the room's three main directions, camera tilt and roll. Rooms are assumed to have right-angled walls (ADR-110).
+3. **Relative depth** (Depth Anything V2 Small, ONNX): depth up to scale and shift, combined with step 2 to fit the floor, ceiling and wall planes and find the floor and ceiling lines and corners.
+4. **Objects** (OWLv2, ONNX, text queries drawn from the catalogue categories plus "door" and "window"): boxes with scores.
+
+Across photos:
+
+5. **Floor plan.** Consecutive photos share a corner, so the walls chain in order; the outline is closed by least squares, snapped to right angles, scaled by the measurement, and checked by `RoomGeometryValidator`. A wall photographed in two overlapping halves is merged.
+6. **Openings.** Door and window boxes become openings on their wall (offset, width, height, sill), clamped to the validation rules.
+7. **Furniture.** A box's footprint comes from where it meets the floor plane; its size from the box and depth, with the depth side from the category's usual proportions. Sightings of the same item in two photos are merged. Each item maps to the active catalogue items of its category and takes the nearest by dimensions within `MinScale`–`MaxScale` (ADR-111), with two alternatives.
+8. **Result.** `RoomGeometry` v1, proposed scene items, a photo-to-wall map, and a confidence per wall, opening and item. Confidence lives in the job's result, not in the geometry document, so the schema stays at version 1.
+
+Accuracy targets, measured in the spike (§15.7) and kept as regression tests on synthetic rooms: for a rectangular room with one measurement, wall lengths within 10 %; at least 80 % of large items (beds, sofas, tables, wardrobes, fridges, baths) found with the right category; positions within 0.5 m. The review step exists because these are estimates.
+
+### 15.3 Photo check
+
+Runs as the first, fast stage of the job (a few seconds) and returns advice as codes; the apps turn each code into a sentence and an action.
+
+| Check | Code (examples) | Kind |
+|---|---|---|
+| Sharpness (variance of the Laplacian on a 1024 px greyscale copy) | `photo_blurry` | per photo |
+| Exposure (mean brightness, clipped shadows and highlights) | `photo_too_dark`, `photo_too_bright` | per photo |
+| Size after re-encoding (long edge ≥ 1600 px) | `photo_too_small` | per photo |
+| Floor line and ceiling line both visible | `floor_line_missing`, `ceiling_line_missing` | per photo |
+| Too close or too tilted (few long lines, steep roll) | `photo_too_close`, `photo_tilted` | per photo |
+| Neighbouring photos share a corner or overlap (feature matching) | `gap_between_photos {a, b}` | set |
+| Enough wall photos to go round the room, the loop closes | `too_few_photos {needed}`, `loop_not_closed` | set |
+| A door is visible somewhere | `door_not_found` | set |
+| Measurement given | `no_measurement` | set |
+
+The verdict is **ready**, **usable with warnings** (Build anyway allowed) or **not enough** (fewer than three usable wall photos: building is blocked, with the advice to add photos). ADR-112.
+
+### 15.4 Jobs, API and data
+
+- **`Reconstruction` table** (owned, `OwnerId`, named query filters, cascades with the room): status (`Queued`, `Checking`, `NeedsAttention`, `Building`, `Proposed`, `Accepted`, `Failed`, `Cancelled`, `Expired`), progress step, input, check result, proposal, error code, timestamps, row version. `Photo` gains a nullable `FocalLength35mm` (ADR-114).
+- **`ReconstructionWorker`** claims jobs with one atomic `UPDATE … OUTPUT` (`READPAST`, `UPDLOCK`) and a lease, so scaled-out instances never take the same job and a crashed job is retried once, then fails. One job runs at a time per instance by default (`Reconstruction:MaxConcurrentJobs`), each model run has a time limit, and the whole job has a deadline.
+- **Limits:** one active job per room, two per user, 20 builds per user per day (rate-limit policy `reconstruction`), photos must belong to the same room and owner (404 otherwise), 4–30 photos per job. Proposals not accepted within 7 days expire and are purged by the maintenance worker.
+- **Endpoints** (all Owner):
+  - `POST /rooms/{roomId}/reconstructions` `{photoIds[], doorPhotoId?, measurement?}` → 202 with the job.
+  - `GET /reconstructions/{id}`: status, progress, check advice, and the proposal when ready (with signed photo URLs for the crops).
+  - `POST /reconstructions/{id}/build` `{acceptWarnings}`: continue after the check.
+  - `POST /reconstructions/{id}/accept` `{roomETag, proposal edits, furnitureTarget: current|new-design|replace-current}`: applies in one transaction.
+  - `POST /reconstructions/{id}/cancel`.
+  - `GET /reconstructions/capabilities`: whether the feature is on (models present), so the apps hide it otherwise.
+- The route-discovered IDOR and escalation matrices pick these up automatically.
+
+### 15.5 Tutorial
+
+Illustrated steps drawn for Spacecraft as SVG line drawings in the design tokens (no third-party images, ADR-115), each with one or two sentences and alt text. The content is shared data in the new library; each app shows it in its own shell (web dialog, Ionic modal), with Back, Next, step dots and keyboard support.
+
+- **Android (taking photos):** lights on and curtains open; hold the phone sideways at chest height and level, normal 1× lens, no zoom; stand with your back to a wall and photograph the wall opposite with the floor line and ceiling line in the picture; turn right and take the next wall, keeping a corner in every photo and a bit of the last photo in the next; long walls in two overlapping photos; go all the way round; then the door and any window; finally measure the ceiling height or one wall.
+- **Web (choosing photos):** good and poor examples side by side: whole walls with floor and ceiling versus close-ups; normal lens versus wide-angle or panorama; no filters; all from the same visit; then put them in order round the room and mark the door.
+- Shown automatically until the user has built one room or ticks "Don't show this again" (a non-sensitive preference in `localStorage` / Capacitor Preferences, added to the storage notice).
+
+### 15.6 Security and privacy
+
+- **No new upload surface.** Jobs take ids of photos the user already uploaded through the hardened pipeline; the vision code reads only stored, re-encoded files. The only change to the upload path is reading one numeric EXIF value before metadata is stripped (ADR-114).
+- **Models are trusted code.** ONNX files are exported once from pinned upstream revisions with a pinned Python toolchain (`tools/model-export/`), recorded with SHA-256 in a committed manifest, stored in a private `models` container in production and fetched by `scripts/fetch-models.ps1` in development (git-ignored). The API verifies every hash before loading and refuses unknown files; models are never user-supplied (ADR-113). Production start-up fails if the feature is on and a hash doesn't match.
+- **Denial of service.** Bounded queue, per-user and per-room limits, model time limits, fixed input sizes, a job deadline, and a separate rate-limit policy.
+- **Privacy.** Processing stays in our region and is used only to build the user's room; nothing is used to train models. Proposals (which describe the inside of a home) are owned data, deleted with the room or account and expired after 7 days. The privacy notice gets a version 3 paragraph on automated analysis, acknowledged through the ADR-104 prompt; this goes into the owner's lawyer review. Logs record timings, counts and outcome codes only.
+- **Licences.** Depth Anything V2 Small and OWLv2 are Apache-2.0; OpenCV and OpenCvSharp are Apache-2.0; ONNX Runtime is MIT. Rejected for licensing: the larger Depth Anything V2 weights (non-commercial), the metric indoor checkpoints (no licence stated), Ultralytics YOLO (AGPL), SegFormer (NVIDIA non-commercial). ASSETS.md gets a models section.
+
+### 15.7 Order of work
+
+1. **Spike, then stop (9a).** A throwaway console tool under `tools/reconstruction-spike/` (not shipped) runs the pipeline on (a) synthetic photos rendered from our own planner, with exact known geometry, and (b) real photos of 3–5 tape-measured rooms from the owner, kept only in a git-ignored folder and deleted afterwards. It also confirms ONNX Runtime and OpenCvSharp native binaries on Windows and Linux, CPU timings and memory, and compares OWLv2 with RF-DETR-M (Apache-2.0) for furniture. **Stop with the accuracy report.** If the targets in §15.2 aren't reachable, the fallback is an assisted mode (a proposed outline and furniture list the user corrects), decided with the owner before building.
+2. **Server:** domain and table, upload focal length, vision behind `IRoomVision`, check, geometry assembly, matching, worker, endpoints, privacy notice v3, configuration and start-up checks, model manifest and fetch script.
+3. **Shared library** `libs/projects/reconstruction`: API store, tutorial content, check-advice texts, review model.
+4. **Web and Android** flows, tutorial, guided capture, review screen, accept.
+5. **Docs:** SECURITY.md (new rows), PRODUCTION.md (App Service size, model container), ASSETS.md, README, ACCESSIBILITY.md.
+
+### 15.8 Testing
+
+- **Unit:** outline assembly from synthetic wall observations (including L-shapes and two-photo walls), scaling, opening mapping, furniture merging, catalogue matching, advice rules, the job state machine.
+- **Vision regression:** synthetic rooms rendered from known geometry with catalogue furniture (CC0, our own renders) as small committed fixtures, run through the real models with accuracy thresholds. Models are fetched and hash-checked by the CI job, with a cache.
+- **Integration (Testcontainers):** every endpoint for happy path, validation, 401/403/404 and IDOR; photo ids from another room or user; limits and the one-active-job rule under concurrent requests (proved to fail without the guard); worker claim with two workers racing; lease expiry; expiry purge; accept with a stale room `ETag` (412). A fake `IRoomVision` is allowed only in Development and Testing (start-up check).
+- **E2E (Playwright, production-like build):** the full flow on synthetic photos with the real models (tutorial → photos → check with advice → replace a photo → build → review → accept → 3D view → move a detected item → reload); Build anyway; axe on the tutorial, check and review screens at both viewports; keyboard-only reordering.
+- **Android:** guided capture in the browser preview; real camera and on-device timing are owner checks, as before.
+
+### 15.9 Pins to confirm in the spike
+
+| Package / model | Version | Licence | Note |
+|---|---|---|---|
+| Microsoft.ML.OnnxRuntime | 1.32.0 | MIT | CPU; native binaries for win-x64 and linux-x64 to be confirmed |
+| OpenCvSharp4 + official runtime packages | latest stable at spike time | Apache-2.0 | line detection, feature matching |
+| Depth Anything V2 Small (`depth-anything/Depth-Anything-V2-Small-hf`) | pinned commit | Apache-2.0 | 24.8M params, relative depth |
+| OWLv2 base patch16 ensemble (`google/owlv2-base-patch16-ensemble`) | pinned commit | Apache-2.0 | about 0.2B params, open-vocabulary detection |
+| RF-DETR-M (comparison only) | pinned | Apache-2.0 | 33.7M params, COCO classes |

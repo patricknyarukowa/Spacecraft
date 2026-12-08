@@ -16,7 +16,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 | Production on Azure (South Africa North) | [docs/PRODUCTION.md](docs/PRODUCTION.md) |
 | Asset licences | [ASSETS.md](ASSETS.md) |
 
-**Status:** All phases (0–8) built and approved; ready for the owner's pre-launch actions (PLAN.md §12). All MVP features are in place: accounts with admin two-step verification, the admin console, projects, rooms and photos, photo-assisted floor plans, the 3D planner, and design proposals with compare and export. Phase 8 re-audited security (with fixes), added an accessibility pass, a signed Android release build, and guides for production on Azure ([PRODUCTION.md](docs/PRODUCTION.md)), releases ([RELEASE.md](docs/RELEASE.md)) and on-device performance ([PERFORMANCE.md](docs/PERFORMANCE.md)).
+**Status:** All phases (0–8) built and approved; ready for the owner's pre-launch actions (PLAN.md §12). Phase 9, rooms built automatically from photos, is planned and awaiting approval (PLAN.md §15). All MVP features are in place: accounts with admin two-step verification, the admin console, projects, rooms and photos, photo-assisted floor plans, the 3D planner, and design proposals with compare and export. Phase 8 re-audited security (with fixes), added an accessibility pass, a signed Android release build, and guides for production on Azure ([PRODUCTION.md](docs/PRODUCTION.md)), releases ([RELEASE.md](docs/RELEASE.md)) and on-device performance ([PERFORMANCE.md](docs/PERFORMANCE.md)).
 
 ---
 
