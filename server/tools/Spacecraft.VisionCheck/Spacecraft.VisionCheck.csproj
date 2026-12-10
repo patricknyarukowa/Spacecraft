@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Developer tool: runs the real rooms-from-photos analysis on local photos (docs/PHASE9-SPIKE.md, scripts/test-vision.ps1). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Spacecraft.VisionCheck</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Spacecraft.Infrastructure\Spacecraft.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

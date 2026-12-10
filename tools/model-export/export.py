@@ -1,10 +1,12 @@
-"""Export the Phase 9 vision models to ONNX from pinned upstream commits (ADR-109, ADR-113).
+"""Export the Phase 9 detection model to ONNX from a pinned upstream commit (ADR-109, ADR-113).
 
-Run from the repo root with the tool's virtual environment:
-    $env:HF_HOME = "$PWD/.data/model-cache"
+Run through scripts/export-models.ps1, which creates the virtual environment from requirements.lock.txt, runs this
+from the repo root and compares the result with the committed models/manifest.json:
     tools/model-export/.venv/Scripts/python.exe -I tools/model-export/export.py .data/models
 
-Writes depth-portrait.onnx, depth-landscape.onnx, owlv2.onnx, owlv2-queries.npy, owlv2-queries.json and manifest.json (SHA-256 of each file).
+Writes owlv2.onnx, owlv2-queries.npy (text-query embeddings, float32 [1, labels, 512]) and manifest.json (labels and
+the SHA-256 of each file). The 9a spike also exported Depth Anything V2 Small; assisted mode doesn't use depth, so
+that export was removed (see git history and docs/PHASE9-SPIKE.md).
 """
 
 import hashlib
@@ -14,15 +16,14 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from transformers import AutoModelForDepthEstimation, Owlv2ForObjectDetection, Owlv2Processor
+from transformers import Owlv2ForObjectDetection, Owlv2Processor
 
-DEPTH_REPO = "depth-anything/Depth-Anything-V2-Small-hf"
-DEPTH_REV = "5426e4f0f36572d16453bbda7a8389317b1bef99"
 OWL_REPO = "google/owlv2-base-patch16-ensemble"
 OWL_REV = "cfd3195ba4ea9592eec887ded089f4c08eff231d"
 OWL_SIZE = 960
 
-# Text queries: catalogue categories plus the room's structure. Label -> prompts (embeddings are averaged).
+# Text queries: furniture labels plus doors and windows. Label -> prompts (embeddings are averaged). The labels and their
+# order must match DetectionLabels.All on the server, which refuses a manifest that differs.
 QUERIES = {
     "bed": ["a bed", "a photo of a bed"],
     "sofa": ["a sofa", "a couch"],
@@ -89,20 +90,6 @@ def main(out_dir: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     torch.set_grad_enabled(False)
 
-    depth = AutoModelForDepthEstimation.from_pretrained(DEPTH_REPO, revision=DEPTH_REV).eval()
-    # The upsampling head bakes the traced size into the graph, so export one fixed size per orientation (3:4 photos;
-    # other aspect ratios are padded). Both are multiples of the 14 px patch size.
-    for name, (h, w) in {"depth-portrait.onnx": (686, 518), "depth-landscape.onnx": (518, 686)}.items():
-        torch.onnx.export(
-            depth,
-            (torch.zeros(1, 3, h, w),),
-            str(out / name),
-            input_names=["pixel_values"],
-            output_names=["predicted_depth"],
-            opset_version=18,
-            dynamo=False,
-        )
-
     owl = Owlv2ForObjectDetection.from_pretrained(OWL_REPO, revision=OWL_REV).eval()
     processor = Owlv2Processor.from_pretrained(OWL_REPO, revision=OWL_REV)
     labels, embeds = [], []
@@ -117,7 +104,6 @@ def main(out_dir: str) -> None:
         embeds.append((m / m.norm()).numpy())
     q = np.stack(embeds).astype(np.float32)[None]
     np.save(out / "owlv2-queries.npy", q)
-    (out / "owlv2-queries.json").write_text(json.dumps(labels, indent=1))
 
     head = OwlImageHead(owl).eval()
     torch.onnx.export(
@@ -131,17 +117,15 @@ def main(out_dir: str) -> None:
         dynamo=False,
     )
 
-    files = sorted(p for p in out.iterdir() if p.name != "manifest.json")
+    files = [out / "owlv2.onnx", out / "owlv2-queries.npy"]
     manifest = {
-        "sources": {
-            "depth-portrait.onnx": {"repo": DEPTH_REPO, "revision": DEPTH_REV, "licence": "Apache-2.0"},
-            "depth-landscape.onnx": {"repo": DEPTH_REPO, "revision": DEPTH_REV, "licence": "Apache-2.0"},
-            "owlv2.onnx": {"repo": OWL_REPO, "revision": OWL_REV, "licence": "Apache-2.0"},
-        },
+        "$comment": "Phase 9 detection model (ADR-113). Written by tools/model-export/export.py; the server checks every hash before loading.",
+        "model": {"repo": OWL_REPO, "revision": OWL_REV, "licence": "Apache-2.0", "inputSize": OWL_SIZE},
+        "labels": labels,
         "files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
     }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    print(json.dumps(manifest["files"], indent=1))
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(manifest["files"], indent=2))
 
 
 if __name__ == "__main__":

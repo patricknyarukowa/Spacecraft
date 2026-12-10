@@ -1,0 +1,53 @@
+{
+  "$comment": "Phase 9 detection model (ADR-113). Written by tools/model-export/export.py; the server checks every hash before loading.",
+  "model": {
+    "repo": "google/owlv2-base-patch16-ensemble",
+    "revision": "cfd3195ba4ea9592eec887ded089f4c08eff231d",
+    "licence": "Apache-2.0",
+    "inputSize": 960
+  },
+  "labels": [
+    "bed",
+    "sofa",
+    "armchair",
+    "chair",
+    "desk",
+    "table",
+    "coffee table",
+    "wardrobe",
+    "cabinet",
+    "bookcase",
+    "television",
+    "monitor",
+    "laptop",
+    "refrigerator",
+    "stove",
+    "microwave",
+    "kitchen counter",
+    "sink",
+    "toilet",
+    "bathtub",
+    "shower",
+    "washbasin",
+    "mirror",
+    "lamp",
+    "fan",
+    "rug",
+    "plant",
+    "clothes rack",
+    "bin",
+    "washing machine",
+    "door",
+    "window"
+  ],
+  "files": {
+    "owlv2.onnx": {
+      "sha256": "24160bfffc2744ab64f5f94fc9f73853f244fbabe2f6930a9dca55e900be52b3",
+      "bytes": 364932333
+    },
+    "owlv2-queries.npy": {
+      "sha256": "06f47f82a92e2dda77bf503dab91360ad580a4d37c66e8afcf0d8ae3c518e209",
+      "bytes": 65664
+    }
+  }
+}

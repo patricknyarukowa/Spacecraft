@@ -10,4 +10,7 @@
     <Project Path="tests/Spacecraft.Application.Tests/Spacecraft.Application.Tests.csproj" />
     <Project Path="tests/Spacecraft.Domain.Tests/Spacecraft.Domain.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Spacecraft.VisionCheck/Spacecraft.VisionCheck.csproj" />
+  </Folder>
 </Solution>
