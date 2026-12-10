@@ -26,8 +26,8 @@ process.env['E2E_ADMIN_PASSWORD'] ??= 'e2e temporary admin passphrase';
 // What admin.setup.ts changes it to; random per run so the real breached-password check never rejects it.
 process.env['E2E_ADMIN_NEW_PASSWORD'] ??= `e2e admin ${randomUUID()} passphrase`;
 
-/** Specs that draw with WebGL (the planner, compare view and the room's 3D preview). */
-const WEBGL_SPECS = /(planner|designs|modelling)\.spec\.ts$/;
+/** Specs that draw with WebGL (the planner, compare view, the room's 3D preview and rooms from photos). */
+const WEBGL_SPECS = /(planner|designs|modelling|photos)\.spec\.ts$/;
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
@@ -66,6 +66,11 @@ export default defineConfig({
       RateLimits__AnonymousAuthPerMinutePerIp: '10000',
       RateLimits__AdminPasswordActionsPerHourPerAdmin: '10000',
       RateLimits__UploadsPerMinutePerUser: '10000',
+      // Rooms from photos with the deterministic fake vision (no model files needed); the real model is checked
+      // with scripts/test-vision.ps1.
+      Reconstruction__Enabled: 'true',
+      Reconstruction__Vision: 'Fake',
+      Reconstruction__PollSeconds: '1',
     },
   },
   projects: [

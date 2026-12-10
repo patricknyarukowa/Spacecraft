@@ -26,6 +26,11 @@ export const workspaceRoutes: Route[] = [
         title: 'Room · Spacecraft',
       },
       {
+        path: 'rooms/:id/from-photos',
+        loadComponent: () => import('./room-from-photos').then((m) => m.RoomFromPhotos),
+        title: '3D room from photos · Spacecraft',
+      },
+      {
         path: 'rooms/:id/plan',
         loadComponent: () => import('./room-plan').then((m) => m.RoomPlan),
         canDeactivate: [unsavedPlanGuard],

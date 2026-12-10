@@ -64,3 +64,32 @@ function pad(bytes: Buffer, fill: number): Buffer {
   const remainder = bytes.length % 4;
   return remainder === 0 ? bytes : Buffer.concat([bytes, Buffer.alloc(4 - remainder, fill)]);
 }
+
+/**
+ * A "room photo" for the photo flow: a 1600 x 1200 checkerboard in one colour, sharp and big enough to pass the photo
+ * check. The E2E API runs the fake vision (Reconstruction:Vision=Fake), which picks objects by the dominant colour:
+ * red finds a bed and a wardrobe, green a sofa and a door. Mirrors TestFiles.RoomPhoto in the integration tests.
+ */
+export function roomPhoto(r: number, g: number, b: number, width = 1600, height = 1200): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const cell = 48;
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 3);
+    for (let x = 0; x < width; x++) {
+      const shade = (Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 1 ? 0.55 : 1;
+      row.set([Math.floor(r * shade), Math.floor(g * shade), Math.floor(b * shade)], 1 + x * 3);
+    }
+    rows.push(row);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(Buffer.concat(rows))),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
