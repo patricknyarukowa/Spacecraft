@@ -24,7 +24,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 
 | Tool | Version | Install |
 |---|---|---|
-| .NET SDK | 10.0.404 (pinned in `global.json`) | `winget install Microsoft.DotNet.SDK.10 --version 10.0.404` |
+| .NET SDK | 10.0.405 (pinned in `global.json`) | `winget install Microsoft.DotNet.SDK.10 --version 10.0.405` |
 | Node.js | 26.14.0 LTS (pinned in `.nvmrc`) | `winget install OpenJS.NodeJS.LTS` |
 | Docker Desktop | current, WSL 2 backend | `winget install Docker.DockerDesktop`, then reboot and start Docker Desktop |
 | JDK | 21 (Temurin) | `winget install EclipseAdoptium.Temurin.21.JDK` (Android only) |

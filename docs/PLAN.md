@@ -890,7 +890,7 @@ flowchart TB
 
 | Area | Package / tool | Version | Note |
 |---|---|---|---|
-| Runtime | .NET SDK / runtime | **10.0.404 / 10.0.15** | LTS. .NET 11.0.0 (STS) is out but not LTS (ADR-002). |
+| Runtime | .NET SDK / runtime | **10.0.405 / 10.0.16** | LTS. .NET 11.0.0 (STS) is out but not LTS (ADR-002). 10.0.16 (2026-12-08) fixes CVE-2026-136581 and CVE-2026-128145 (denial of service). |
 | | Node.js | **26.14.0** | Active LTS "Lithium" (ADR-003, ADR-048). npm 11 bundled. |
 | | JDK | 21 (Temurin) | Required by Capacitor 8 / AGP |
 | Frontend | Angular (core, cli, build, cdk) | **22.3.0** | |
@@ -912,7 +912,7 @@ flowchart TB
 | | eslint / angular-eslint / typescript-eslint / prettier | 10.16.0 / 22.8.0 / 8.74.0 / 3.10.1 | |
 | | openapi-typescript | 7.13.0 | |
 | | @gltf-transform/cli | 4.5.1 | asset pipeline (dev only) |
-| Backend | Microsoft.AspNetCore.* / EF Core (SqlServer, Design) / Identity.EFCore / JwtBearer / OpenApi / Mvc.Testing / ApiDescription.Server / HealthChecks.EFCore | **10.0.15** | aligned to LTS runtime |
+| Backend | Microsoft.AspNetCore.* / EF Core (SqlServer, Design) / Identity.EFCore / JwtBearer / OpenApi / Mvc.Testing / ApiDescription.Server / HealthChecks.EFCore | **10.0.16** | aligned to LTS runtime; transitive pins Microsoft.Bcl.Cryptography 10.0.16 and System.Text.Json 11.0.1 for the same advisories |
 | | Scalar.AspNetCore | 3.4.0 | dev only |
 | | Serilog.AspNetCore / Serilog.Settings.Configuration / Serilog.Sinks.File | 11.0.0 / 11.0.0 / 7.0.0 | 11.x targets net10.0 |
 | | FluentValidation (+ DI extensions) | 12.2.0 | |
