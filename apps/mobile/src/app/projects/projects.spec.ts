@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ActionSheetController, AlertController, provideIonicAngular } from '@ionic/angular';
-import { ProjectsApi } from '@spacecraft/projects/state';
+import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, AuthService } from '@spacecraft/shared/data-access';
 import { downloadImage } from '@spacecraft/planner/feature';
 import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
@@ -118,7 +118,7 @@ function setup(
         useValue: {
           user: signal({
             displayName: 'Ada',
-            photoConsentVersion: options.consent === undefined ? 1 : options.consent,
+            photoConsentVersion: options.consent === undefined ? PHOTO_NOTICE_VERSION : options.consent,
           }),
         },
       },

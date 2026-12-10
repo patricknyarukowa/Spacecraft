@@ -17,7 +17,7 @@ const user = (overrides: Partial<AccountResponse> = {}): AccountResponse => ({
   email: 'ada@example.com',
   displayName: 'Ada',
   roles: ['User'],
-  photoConsentVersion: 1,
+  photoConsentVersion: 2,
   privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
   twoFactorEnabled: false,
   ...overrides,

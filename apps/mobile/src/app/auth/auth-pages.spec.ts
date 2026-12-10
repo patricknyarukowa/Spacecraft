@@ -2,7 +2,7 @@ import { signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
-import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
+import { AccountService, ApiError, AuthService, PRIVACY_NOTICE_VERSION } from '@spacecraft/shared/data-access';
 import { AccountPage } from './account.page';
 import { ChangePasswordPage } from './change-password.page';
 import { ForgotPage } from './forgot.page';
@@ -294,7 +294,7 @@ describe('mobile AccountPage', () => {
   });
 
   it('withdraws photo consent after a second tap and keeps the photos', async () => {
-    const consenting = signal<Record<string, unknown>>({ ...user(), photoConsentVersion: 1 });
+    const consenting = signal<Record<string, unknown>>({ ...user(), photoConsentVersion: 2 });
     const withdrawPhotoConsent = vi.fn(() => {
       consenting.set({ ...consenting(), photoConsentVersion: null });
       return Promise.resolve(consenting());
@@ -371,7 +371,7 @@ describe('mobile PrivacyUpdate', () => {
       privacyNoticeVersion: 1,
     });
     const acceptPrivacyNotice = vi.fn(() => {
-      user.set({ ...user(), privacyNoticeVersion: 2 });
+      user.set({ ...user(), privacyNoticeVersion: PRIVACY_NOTICE_VERSION });
       return Promise.resolve(user());
     });
     setup({ user, status: () => 'authenticated' }, { acceptPrivacyNotice });

@@ -54,6 +54,10 @@ import { environment } from '../../environments/environment';
                 after a few minutes.
               </li>
               <li>We keep them until you delete them, their room or project, or your account.</li>
+              <li>
+                If you ask us to build a 3D room from photos, our own server analyses the ones you choose. They
+                are never sent to an outside AI service.
+              </li>
               <li>We never share your photos or use them to train AI or for advertising.</li>
             </ul>
             <p>

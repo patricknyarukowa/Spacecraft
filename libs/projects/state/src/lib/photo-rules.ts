@@ -13,7 +13,7 @@ export const PHOTO_RULES = {
 } as const;
 
 /** The photo privacy notice version the server currently requires consent to (UserRules.CurrentPhotoNoticeVersion). */
-export const PHOTO_NOTICE_VERSION = 1;
+export const PHOTO_NOTICE_VERSION = 2;
 
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const EXTENSIONS = /\.(jpe?g|png|webp|hei[cf])$/i;

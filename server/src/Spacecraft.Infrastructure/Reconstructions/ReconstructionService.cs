@@ -8,6 +8,7 @@ using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Reconstructions;
 using Spacecraft.Domain.Scenes;
+using Spacecraft.Domain.Users;
 using Spacecraft.Infrastructure.Catalogue;
 using Spacecraft.Infrastructure.Persistence;
 using Spacecraft.Infrastructure.Projects;
@@ -42,8 +43,15 @@ public sealed partial class ReconstructionService(
     private static AppError Expired =>
         AppError.Conflict("reconstruction_expired", "This photo job has expired. Start again with the room as it is now.");
 
+    private static AppError ConsentRequired =>
+        AppError.Forbidden("photo_consent_required", "Please read and accept the photo privacy notice before analysing photos.");
+
     private static AppError Changed =>
         AppError.Conflict("reconstruction_changed", "This photo job changed in the meantime. Reload it and try again.");
+
+    private async Task<bool> HasPhotoConsentAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.PhotoConsentVersion).SingleOrDefaultAsync(cancellationToken)
+            == PrivacyNotice.CurrentPhotoNoticeVersion;
 
     public ReconstructionCapabilities Capabilities() => new(vision.IsAvailable, ReconstructionRules.MaxPhotos);
 
@@ -59,6 +67,12 @@ public sealed partial class ReconstructionService(
         if (room is null)
         {
             return RoomNotFound;
+        }
+
+        // Analysing photos is covered by the photo notice from version 2 (ADR-116); ownership is checked first.
+        if (!await HasPhotoConsentAsync(room.OwnerId, cancellationToken))
+        {
+            return ConsentRequired;
         }
 
         var current = room.Geometry();
@@ -177,6 +191,11 @@ public sealed partial class ReconstructionService(
         if (job.ExpiresAt <= now)
         {
             return Expired; // the daily clean-up hasn't marked it yet
+        }
+
+        if (!await HasPhotoConsentAsync(job.OwnerId, cancellationToken))
+        {
+            return ConsentRequired; // withdrawn since the job started
         }
 
         if (!job.CanBuild)

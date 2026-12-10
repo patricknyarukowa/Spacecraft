@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { ProjectsApi } from '@spacecraft/projects/state';
+import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
 import { Project } from './project';
@@ -101,7 +101,7 @@ function designSummary(id: string, name: string, overrides: Partial<DesignSummar
 
 const paged = (items: ProjectResponse[]) => ({ items, page: 1, pageSize: 24, totalCount: items.length });
 
-function setup(api: ApiStub, consentVersion: number | null = 1, account: Partial<AccountService> = {}) {
+function setup(api: ApiStub, consentVersion: number | null = PHOTO_NOTICE_VERSION, account: Partial<AccountService> = {}) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: '**', children: [] }]),
@@ -320,7 +320,7 @@ describe('Project page', () => {
 });
 
 describe('Room page', () => {
-  function create(api: ApiStub, consent: number | null = 1, account: Partial<AccountService> = {}) {
+  function create(api: ApiStub, consent: number | null = PHOTO_NOTICE_VERSION, account: Partial<AccountService> = {}) {
     setup(
       {
         getRoom: vi.fn().mockResolvedValue(room('r1')),
@@ -397,7 +397,7 @@ describe('Room page', () => {
     buttonByText(root, 'I agree, add photos').click();
     await settle(fixture);
 
-    expect(recordPhotoConsent).toHaveBeenCalledWith(1);
+    expect(recordPhotoConsent).toHaveBeenCalledWith(PHOTO_NOTICE_VERSION);
     expect(uploadPhoto).toHaveBeenCalledWith('r1', expect.any(File), 'b.jpg');
     expect(root.querySelectorAll('.gallery li')).toHaveLength(2);
   });

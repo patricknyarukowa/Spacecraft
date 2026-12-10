@@ -127,6 +127,32 @@ public sealed class ReconstructionTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task Starting_and_building_need_current_photo_consent()
+    {
+        var (user, room, photos) = await UserWithPhotosAsync(Flat, Red);
+        var job = await StartAsync(user, room.Id, Rectangle(photos, 4000, 3000));
+        await RunAsync();
+
+        using var withdraw = await user.Send(HttpMethod.Delete, "/api/v1/account/photo-consent");
+        withdraw.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var build = await user.Send(HttpMethod.Post, $"/api/v1/reconstructions/{job.Id}/build");
+        build.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await build.ReadProblemAsync()).GetProperty("code").GetString().Should().Be("photo_consent_required");
+        using var start = await user.Send(HttpMethod.Post, $"/api/v1/rooms/{room.Id}/reconstructions", Rectangle(photos, 4000, 3000));
+        start.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await start.ReadProblemAsync()).GetProperty("code").GetString().Should().Be("photo_consent_required");
+
+        // Another user's room stays "not found" whatever the consent state.
+        var stranger = await ProjectTestHelpers.SignInUserAsync(Factory);
+        using var foreign = await stranger.Send(HttpMethod.Post, $"/api/v1/rooms/{room.Id}/reconstructions", Rectangle(photos, 4000, 3000));
+        foreign.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await user.GiveConsentAsync();
+        using var again = await user.Send(HttpMethod.Post, $"/api/v1/reconstructions/{job.Id}/build");
+        again.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task No_usable_photo_cannot_be_built()
     {
         var (user, room, photos) = await UserWithPhotosAsync(Flat);
