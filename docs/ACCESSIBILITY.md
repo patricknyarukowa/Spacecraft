@@ -13,11 +13,13 @@ Target: **WCAG 2.2 AA** for all non-3D UI (forms, navigation, dashboards, admin 
 | Workspace | Dashboard (empty and with projects), new-project dialog, project, room with photos, account, delete-account dialog | `accessibility.spec.ts`, `projects.spec.ts`, `privacy.spec.ts` |
 | Admin console | Users, audit log, catalogue list and form, templates list and form, confirm dialogs | `accessibility.spec.ts`, `admin.spec.ts` |
 | Planner (3D pages) | Room plan editor, design planner, compare view | `modelling.spec.ts`, `planner.spec.ts`, `designs.spec.ts` |
+| Rooms from photos (Phase 9) | Photo tutorial dialog, room size and wall choice, photo check advice, review with unticked items | `photos.spec.ts` |
 
 **Keyboard-only E2E** (`accessibility.spec.ts`, both viewports):
 - The first Tab reaches the skip link, which shows a focus ring, moves focus to `<main>`, and stays on the current page.
 - Sign in with the keyboard alone (Tab order, Enter submits).
 - Reach "New project" by Tab, open it with Enter (focus moves into the dialog), close it with Escape (focus returns to the button), and create a project with Enter.
+- The photo tutorial turns pages with the arrow keys as well as Back and Next (`photos.spec.ts`).
 
 Other keyboard E2E: the room plan editor's corners and walls are moved with arrow keys (`modelling.spec.ts`), and furniture is selected, turned, locked, deleted and restored with the keyboard (`planner.spec.ts`).
 
@@ -37,7 +39,7 @@ Other keyboard E2E: the room plan editor's corners and walls are moved with arro
 - Motion is 150–250 ms and turned off under `prefers-reduced-motion` (tokens, dialogs, planner panels, catalogue).
 - Dialogs are native `<dialog>` elements opened with `showModal()`: focus moves in, is trapped, Escape closes, and focus returns to the opener.
 - Field errors and hints are linked to their inputs (`aria-describedby`, `aria-invalid`); form-level errors use `role="alert"`. Status changes (save state, upload progress, layout warnings) use live regions.
-- Targets are at least 24 × 24 CSS px (2.5.8): buttons are 44 px tall (36 px in the small size), planner toolbar buttons 44 px.
+- Targets are at least 24 × 24 CSS px (2.5.8): buttons are 44 px tall (36 px in the small size), planner toolbar buttons 44 px, the photo tutorial's step dots 24 px around a 12 px dot.
 
 ## 4. The 3D views
 
@@ -52,11 +54,12 @@ A WebGL canvas can't be read by a screen reader, so every 3D task has a non-visu
 Automated tools catch about a third of WCAG issues. Repeat these on the release build and record the date and result in the release notes:
 
 1. **Screen reader, web.** NVDA with Firefox or Chrome: register, confirm, sign in, create a project, upload a photo (consent dialog), open the planner, add an item from the catalogue, select it in the plan view, and save. Headings, labels, errors and status messages are read.
-2. **Screen reader, Android.** TalkBack on the mobile app: sign in, the two-step code, the project list, a room, taking or choosing a photo, consent.
-3. **Keyboard, planner.** Without a mouse: switch views, add an item, focus it in the plan view, turn (`Q`/`E`), nudge (arrows), lock (`L`), delete, undo (Ctrl+Z); in the 3D view, Tab to it and walk with WASD.
-4. **Zoom and reflow.** 200% browser zoom and a 320 CSS px wide window: no horizontal scrolling on the non-planner pages, no clipped text (1.4.4, 1.4.10). Text spacing override (1.4.12) on the forms.
-5. **Reduced motion.** With the OS setting on, panels and dialogs appear without animation.
-6. **Windows high-contrast / forced colours.** Focus rings, buttons and form borders stay visible.
+2. **Screen reader, Android.** TalkBack on the mobile app: sign in, the two-step code, the project list, a room, taking or choosing a photo, consent, and creating a room from photos (the tutorial, choosing the wall you face, "Turn right", Retake, the review's checkboxes and model choices).
+3. **Rooms from photos, web.** NVDA: the tutorial's step and the dots are announced; the walls on the plan are also named in the wall lists; progress is announced ("Looking at photo 3 of 8"); each found item reads its number, name, wall and confidence.
+4. **Keyboard, planner.** Without a mouse: switch views, add an item, focus it in the plan view, turn (`Q`/`E`), nudge (arrows), lock (`L`), delete, undo (Ctrl+Z); in the 3D view, Tab to it and walk with WASD.
+5. **Zoom and reflow.** 200% browser zoom and a 320 CSS px wide window: no horizontal scrolling on the non-planner pages, no clipped text (1.4.4, 1.4.10). Text spacing override (1.4.12) on the forms.
+6. **Reduced motion.** With the OS setting on, panels and dialogs appear without animation.
+7. **Windows high-contrast / forced colours.** Focus rings, buttons and form borders stay visible.
 
 ## 6. Known limitations
 

@@ -16,7 +16,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 | Production on Azure (South Africa North) | [docs/PRODUCTION.md](docs/PRODUCTION.md) |
 | Asset licences | [ASSETS.md](ASSETS.md) |
 
-**Status:** All phases (0–8) built and approved; ready for the owner's pre-launch actions (PLAN.md §12). Phase 9, rooms from photos (assisted mode: the furniture, doors and windows in your photos placed in a design), is in progress (PLAN.md §15, spike report in [PHASE9-SPIKE.md](docs/PHASE9-SPIKE.md)). All MVP features are in place: accounts with admin two-step verification, the admin console, projects, rooms and photos, photo-assisted floor plans, the 3D planner, and design proposals with compare and export. Phase 8 re-audited security (with fixes), added an accessibility pass, a signed Android release build, and guides for production on Azure ([PRODUCTION.md](docs/PRODUCTION.md)), releases ([RELEASE.md](docs/RELEASE.md)) and on-device performance ([PERFORMANCE.md](docs/PERFORMANCE.md)).
+**Status:** All phases (0–8) built and approved; ready for the owner's pre-launch actions (PLAN.md §12). Phase 9, rooms from photos, is built and waiting for approval (PLAN.md §15, spike report in [PHASE9-SPIKE.md](docs/PHASE9-SPIKE.md)): enter the room's length and width, assign photos to walls (a guided camera sequence on Android), get advice on photos to add or retake, then review the furniture, doors and windows found by a self-hosted model and open the result in 3D. All MVP features are in place: accounts with admin two-step verification, the admin console, projects, rooms and photos, photo-assisted floor plans, the 3D planner, and design proposals with compare and export. Phase 8 re-audited security (with fixes), added an accessibility pass, a signed Android release build, and guides for production on Azure ([PRODUCTION.md](docs/PRODUCTION.md)), releases ([RELEASE.md](docs/RELEASE.md)) and on-device performance ([PERFORMANCE.md](docs/PERFORMANCE.md)).
 
 ---
 
@@ -58,6 +58,8 @@ npm ci
 | API reference (Scalar, Development only) | https://localhost:7180/scalar |
 | Mailpit (dev email inbox) | http://localhost:8025 |
 | SQL Server | `127.0.0.1,14333` (user `sa`, password in `.env`; use the IP, not `localhost`) |
+
+**Rooms from photos (optional).** The detection model isn't committed. Create it once with `./scripts/export-models.ps1` (needs Python 3.13 and about 5 GB free while it runs; it only downloads). Without the files the API logs "Rooms from photos is unavailable" and the apps hide the feature. To try the flow without the model, start the API with the deterministic stand-in: `$env:Reconstruction__Vision = 'Fake'` (Development only; red, green and blue photos stand for different furniture, see `FakeRoomVision`).
 
 `./scripts/dev-up.ps1 -ServicesOnly` starts only Docker and migrations. `./scripts/dev-down.ps1` stops the services (`-RemoveData` also deletes the volumes). `./scripts/reset-db.ps1` recreates the database.
 
@@ -120,6 +122,11 @@ node scripts/check-spec-types.mjs
 node scripts/catalogue/build-catalogue.mjs C:/Downloads/kenney_furniture-kit.zip
 node scripts/catalogue/build-floors.mjs C:/Downloads/ambientcg
 
+# Rooms from photos: create the model files, or check the real model on your own photos (this machine only;
+# walls of a rectangle are w1 to w4, counter-clockwise seen from above)
+./scripts/export-models.ps1
+./scripts/test-vision.ps1 -Length 4000 -Width 3000 -Photo 'C:/photos/wall1.jpg=w1','C:/photos/wall2.jpg=w2'
+
 # Security checks run in CI
 ./scripts/check-vulnerable-packages.ps1
 npm audit --audit-level=high
@@ -154,12 +161,16 @@ libs/shared/util      Pure helpers (unit conversion); testing/ holds test-only h
 libs/shared/data-access  API config, HTTP services, auth, the paged-list store feature
 libs/admin/state      Admin API client and SignalStores, temporary passwords
 libs/projects/state   Projects, rooms, photos and designs client, SignalStores and the photo upload queue (web and Android)
+libs/projects/reconstruction  Rooms from photos: API store, review model, advice wording, tutorial and its drawings (web and Android)
 libs/planner/engine   Pure TS: RoomGeometry rules, editing, snapping, units, undo history
 libs/planner/three    Three.js room builder, design stage, planner and compare views, image export (import dynamically only)
 libs/planner/floorplan  Floor-plan editor, photo reference panel, wall textures, 3D preview (web and Android)
 libs/planner/feature  The design planner (store, 3D and plan views, catalogue, paint, floors, inspector), compare and image export (web and Android)
 assets/catalogue      Seed furniture: GLBs, thumbnails and manifest, built by scripts/catalogue (committed)
 fixtures/             Shared validator cases read by both the C# and TS tests
+models/               Detection model manifest (pinned revision, labels, SHA-256); the model files aren't committed
+tools/model-export    Locked Python toolchain that exports the detection model (run by scripts/export-models.ps1)
+server/tools          VisionCheck: runs the photo check and placement on local photos (scripts/test-vision.ps1)
 server/               .NET 10 solution: Api, Application, Domain, Infrastructure + tests
 server/openapi        Generated OpenAPI document (committed)
 tools/openapi         Isolated, locked openapi-typescript toolchain

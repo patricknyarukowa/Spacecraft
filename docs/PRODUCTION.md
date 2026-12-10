@@ -26,10 +26,10 @@ flowchart LR
 | Resource | Settings |
 |---|---|
 | Resource group | `rg-spacecraft-prod`, region South Africa North |
-| App Service plan | Linux, P0v3 or larger (enough for slots and Always On) |
+| App Service plan | Linux, P0v3 or larger (enough for slots and Always On). With rooms from photos on, **P1v3 or larger**: the detection model is loaded into memory (a 365 MB file) and each job uses a CPU core for up to a few minutes; watch memory and CPU with the first real jobs (§7.3) |
 | Web app | Runtime **.NET 10 (LTS)**; HTTPS only; minimum TLS 1.2; FTP and basic-auth publishing off; Always On on; ARR affinity off; health check path `/health/ready`; system-assigned identity on; a `staging` deployment slot |
 | Azure SQL | Logical server with **Microsoft Entra-only authentication**; database on General Purpose serverless or S-tier; TDE on (default); public access off with a private endpoint, or "Allow Azure services" plus the deploy runner's IP |
-| Storage account | StorageV2, LRS or ZRS; **shared key access off** (the app only uses Entra ID); public blob access off; minimum TLS 1.2; private containers `user-content`, `catalogue` and `dataprotection` |
+| Storage account | StorageV2, LRS or ZRS; **shared key access off** (the app only uses Entra ID); public blob access off; minimum TLS 1.2; private containers `user-content`, `catalogue` and `dataprotection`, plus `models` (the verified detection model files, read by the deploy pipeline only; §5) |
 | Key Vault | RBAC permission model; soft delete and **purge protection** on; secrets below; an RSA key `dataprotection` |
 | Log Analytics | Workspace in the same region; App Service diagnostic settings send `AppServiceConsoleLogs` and `AppServiceHTTPLogs` |
 | Defender for Cloud | Defender for Storage with **on-upload malware scanning**; Defender for App Service and SQL recommended |
@@ -121,8 +121,11 @@ Set these on the web app (and the staging slot). `@Microsoft.KeyVault(...)` valu
 | `Legal__ResponsibleParty__Name`, `__Address`, `__Email` | the responsible party (POPIA section 18) |
 | `Legal__InformationOfficer__Name`, `__Address`, `__Email` | the Information Officer registered with the Information Regulator |
 | `Seed__Admin__Email`, `Seed__Admin__Password`, `Seed__Admin__DisplayName` | first deployment only (§6) |
+| `Reconstruction__Enabled` | `true` to offer rooms from photos (Phase 9); the model files must be in the package (§5) |
+| `Reconstruction__ModelsPath` | `models` (relative to the content root, where §5 puts the files) |
+| `Reconstruction__MaxConcurrentJobs` | `1` per instance (the default); raise only with more cores |
 
-Start-up **refuses to run** if the JWT or two-step key is missing or weak, the legal details are still placeholders, the Data Protection settings are missing with Azure storage, a CSP source isn't a bare https origin or the storage origin is missing from it, or the forwarded-header trust is contradictory. Read the failure in the log stream; the message names the setting.
+Start-up **refuses to run** if the JWT or two-step key is missing or weak, the legal details are still placeholders, the Data Protection settings are missing with Azure storage, a CSP source isn't a bare https origin or the storage origin is missing from it, or the forwarded-header trust is contradictory, or rooms from photos is enabled and a model file is missing or doesn't match `models/manifest.json` (a fake vision setting is refused too). Read the failure in the log stream; the message names the setting.
 
 `Storage__MediaSigningKey` is for the local provider only and isn't needed. The rate limits (`RateLimits__*`) default to the values in `appsettings.json`.
 
@@ -138,6 +141,12 @@ npx nx build web --configuration=production
 dotnet publish server/src/Spacecraft.Api -c Release -o publish
 New-Item -ItemType Directory -Force publish/wwwroot | Out-Null
 Copy-Item -Recurse dist/apps/web/browser/* publish/wwwroot/
+# 2b. Rooms from photos only: the detection model files, from the private container (Entra sign-in, no account key).
+#     The API checks each file's SHA-256 against the manifest compiled into it and won't start if one differs.
+New-Item -ItemType Directory -Force publish/models | Out-Null
+foreach ($name in 'owlv2.onnx', 'owlv2-queries.npy') {
+  az storage blob download --auth-mode login --account-name <storage-account> --container-name models --name $name --file publish/models/$name
+}
 Compress-Archive -Path publish/* -DestinationPath app.zip -Force
 
 # 3. Migration bundle (self-contained, runs without the SDK). Verified in Phase 8.
@@ -161,6 +170,8 @@ az webapp deploy --resource-group rg-spacecraft-prod --name <web-app-name> --slo
 az webapp deployment slot swap --resource-group rg-spacecraft-prod --name <web-app-name> --slot staging --target-slot production
 ```
 
+The model files ride in the package rather than a storage mount because App Service storage mounts need an account key, and shared key access is off (§2); this also ties each release to the model it was tested with. Upload them to the `models` container once, from the folder `scripts/export-models.ps1` verified (`az storage blob upload --auth-mode login ...`); the deploy identity needs **Storage Blob Data Reader** on that container. A new model is a new manifest in a new release.
+
 Run the bundle on Linux (a pipeline agent or Cloud Shell) since it's built for `linux-x64`, or build it with `-r win-x64` to run it from Windows. The `-r` restore adds runtime sections to the `packages.lock.json` files; build in a pipeline or a scratch checkout, or discard those changes afterwards (`git checkout -- server/src/*/packages.lock.json`), since CI restores in locked mode. Slot swaps are safe for sessions because the Data Protection key ring and the JWT key are shared by both slots.
 
 ## 6. First deployment and checks after every deployment
@@ -176,6 +187,7 @@ Run the bundle on Linux (a pipeline agent or Cloud Shell) since it's built for `
 3. Sign in, open a project, upload a photo: the image shows (SAS URL, Blob CORS) and no CSP errors appear in the browser console.
 4. Forwarded-address check (ADR-107): sign in with a forged header, `curl.exe -H "X-Forwarded-For: 203.0.113.99" ...`, or change your password with it, then open the admin audit log: the entry must show **your real address**, not 203.0.113.99. If it shows the forged one, the front end isn't appending as expected; remove `TrustAllProxies` and investigate before going live.
 5. Request a password reset for a test account: the email arrives and the link works.
+6. With rooms from photos on: the log stream shows "Vision model loaded and verified", and `GET /api/v1/reconstructions/capabilities` (signed in) returns `"enabled": true`. Build a room from two photos of a test room and accept it.
 
 ## 7. Operations
 
@@ -199,7 +211,7 @@ Existing sessions end within 30 seconds (the session cache's lifetime). Record w
 
 ### 7.2 Scaling out
 
-The app runs on several instances without changes: the key ring is shared, and background jobs (storage deletion, maintenance) take a database application lock so only one instance runs each. Two things are **per instance**: rate limits (a client spread across instances gets a little more than the limit), and the 30-second session cache (a deactivated user's access token stops working on every instance within 30 seconds).
+The app runs on several instances without changes: the key ring is shared, and background jobs (storage deletion, maintenance) take a database application lock so only one instance runs each. Photo jobs are claimed atomically from the database, so any instance can run them, each up to `Reconstruction:MaxConcurrentJobs` at a time. Two things are **per instance**: rate limits (a client spread across instances gets a little more than the limit), and the 30-second session cache (a deactivated user's access token stops working on every instance within 30 seconds).
 
 ### 7.3 Monitoring
 
@@ -207,6 +219,7 @@ The app runs on several instances without changes: the key ring is shared, and b
 - Alert on the App Service health check and HTTP 5xx rate.
 - The admin console's audit log covers admin actions and sensitive user actions; logs never contain passwords, tokens or full email addresses.
 - Defender for Storage alerts on malicious uploads (§7.4).
+- Rooms from photos logs each job stage's outcome and duration (`Photo job ... finished as ... in ... ms`) and failures by exception type; alert on repeated `failed` outcomes or `worker_lost`.
 
 ### 7.4 Malware scanning
 
@@ -223,3 +236,4 @@ Uploads pass through `IMalwareScanner` before decoding (SECURITY.md §4). Produc
 - [ ] Final Android application id and production origins (RELEASE.md).
 - [ ] Back up the two-step encryption key and the upload keystore offline.
 - [ ] Blob soft-delete and SQL backup retention stated in the privacy notice (§2.4).
+- [ ] Rooms from photos: decide whether to turn it on at launch (`Reconstruction__Enabled`), size the plan for it (§2), and include privacy notice version 3's automated-analysis paragraph in the lawyer's review (ADR-116).

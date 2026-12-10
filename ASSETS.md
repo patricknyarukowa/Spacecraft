@@ -1,6 +1,6 @@
 # Third-party assets and licences
 
-Every non-code asset shipped in Spacecraft, with its source, licence and required attribution. Only open licences are allowed: MIT, ISC, Apache-2.0, OFL, CC0, or CC-BY with attribution recorded here (CLAUDE.md §0.8). Code dependencies are governed by their package manifests and lock files. This file covers fonts, icons, images, 3D models, textures and HDRIs.
+Every non-code asset shipped in Spacecraft, with its source, licence and required attribution. Only open licences are allowed: MIT, ISC, Apache-2.0, OFL, CC0, or CC-BY with attribution recorded here (CLAUDE.md §0.8). Code dependencies are governed by their package manifests and lock files. This file covers fonts, icons, images, 3D models, textures, HDRIs and machine-learning models.
 
 ## Fonts
 
@@ -23,6 +23,7 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | Landing hero illustration (`apps/web/src/app/landing/hero-illustration.ts`) | Original work for this project | Project licence | Hand-authored inline SVG. |
 | Favicon / house mark (`apps/*/public/favicon.svg`, header mark) | Original work for this project | Project licence | |
 | Android launcher icons and splash (`apps/mobile/android/app/src/main/res/mipmap-*`, `drawable*`) | Original work: the house mark on the brand colours, rendered by `scripts/make-android-icons.mjs` (Phase 8) | Project licence | Replaced the Capacitor template placeholders. |
+| Photo tutorial drawings (`libs/projects/reconstruction/src/lib/tutorial-art.ts`) | Original work for this project (Phase 9, ADR-115) | Project licence | Hand-authored inline SVG line drawings in the design tokens. |
 
 ## Data files
 
@@ -138,3 +139,13 @@ From [ambientCG](https://ambientcg.com), CC0 1.0. Built by `node scripts/catalog
 ## HDRIs
 
 None. Image-based lighting uses three.js's procedural `RoomEnvironment` (MIT, part of the three package).
+
+## Machine-learning models
+
+Used by rooms from photos (Phase 9) on our own server. The files aren't committed (ADR-113); `models/manifest.json` pins the upstream revision, the labels and each file's SHA-256, and `scripts/export-models.ps1` recreates them.
+
+| Model | Source | Licence | Notes |
+|---|---|---|---|
+| OWLv2 base, patch 16, ensemble (`owlv2.onnx`, `owlv2-queries.npy`) | [google/owlv2-base-patch16-ensemble](https://huggingface.co/google/owlv2-base-patch16-ensemble) at revision `cfd3195ba4ea9592eec887ded089f4c08eff231d` | Apache-2.0 | Exported to ONNX (image head only, 960 px input) with the text-query embeddings for the furniture, door and window labels precomputed. Inference only; no training on user photos. |
+
+Rejected for licensing (PLAN.md §15.6): the larger Depth Anything V2 weights (non-commercial), metric indoor depth checkpoints (no licence stated), Ultralytics YOLO (AGPL-3.0) and SegFormer (NVIDIA non-commercial). Depth Anything V2 Small (Apache-2.0) was used in the spike only and isn't shipped.

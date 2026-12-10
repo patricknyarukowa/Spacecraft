@@ -1007,11 +1007,12 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Release: signing and version from environment variables, `mobile:android-release` (release check, build, sync, AAB + APK), verified with a throwaway key; brand launcher icons and splash; docs/RELEASE.md. Performance targets and the device procedure in docs/PERFORMANCE.md. Production on Azure South Africa North in docs/PRODUCTION.md (EF migration bundle verified).
   - [x] Tests: 654 server (Domain 97.5%, Application 97.5% coverage), 157 engine, 23 three, 42 planner-feature, 17 floorplan, 25 projects-state, 18 admin-state, 59 data-access, 32 util, 20 UI, 2 models, 74 web, 37 mobile, 85 Playwright E2E (two consecutive green runs); every CI step green locally with real exit codes; gitleaks full history clean; Android debug build; 360 px smoke.
   - [ ] Owner actions (can't be done here): the on-device performance pass and share-sheet/camera check (no Android device on the build machine), the TalkBack and NVDA checks, the s18 details and legal review, the final application id, the production deployment.
-- [ ] **Phase 9: Rooms from photos.** (proposed 2026-12-08, assisted mode chosen 2026-12-10; design in §15, ADR-108 to ADR-115) The room's furniture, doors and windows found in photos on our own server and placed in a design, a photo-taking tutorial for web and Android, and a photo check with advice before building.
+- [ ] **Phase 9: Rooms from photos.** (proposed 2026-12-08, assisted mode chosen 2026-12-10; design in §15, ADR-108 to ADR-116) The room's furniture, doors and windows found in photos on our own server and placed in a design, a photo-taking tutorial for web and Android, and a photo check with advice before building.
   - [x] 9a Spike: pipeline on synthetic renders and the owner's three rooms; native binaries; timings and memory. Detection and the photo check work; the automatic floor plan does not ([PHASE9-SPIKE.md](PHASE9-SPIKE.md)). The owner chose assisted mode.
-  - [ ] Server: `Reconstruction` jobs (atomic claim, leases, limits, expiry), `IRoomVision` (OWLv2 on ONNX Runtime, OpenCvSharp statistics, fake for Development and Testing), photo check with advice codes, placement by wall, catalogue matching, openings, `PhotoReconstructionProvider`, endpoints, model manifest with hash checks, privacy notice v3.
-  - [ ] Apps: tutorial (own SVG illustrations, web and Android versions), room size, photo-to-wall assignment (guided capture on Android), check results with Retake/Replace/Build anyway, progress, review, accept into a design, open in 3D.
-  - [ ] Tests: unit, real-model test on the spike photos (local), integration with IDOR and concurrency, Playwright flow twice in a row, axe and keyboard checks; full CI gate, audits, gitleaks; Android debug build; 360 px check.
+  - [x] Server: `Reconstruction` jobs (atomic claim, leases, limits, expiry), `IRoomVision` (OWLv2 on ONNX Runtime, OpenCvSharp statistics, fake for Development and Testing), photo check with advice codes, placement by wall with noise rules (ADR-111), catalogue matching, openings, `PhotoReconstructionProvider`, endpoints, model manifest with hash checks. Privacy notice v3 **and photo notice v2**, with consent checked when a job starts or builds (ADR-116).
+  - [x] Apps: tutorial (own SVG illustrations, web and Android versions), room size, photo-to-wall assignment (guided capture on Android), check results with Retake (Android) or Change photos (web) and Build anyway, progress, review, accept into a design, open in 3D; the room page shows a running or waiting job.
+  - [x] Tests: 739 server (Domain 97.8%, Application 97.0% coverage), 158 engine, 23 three, 42 planner-feature, 17 floorplan, 25 projects-state, 13 reconstruction, 18 admin-state, 59 data-access, 32 util, 20 UI, 2 models, 74 web, 40 mobile, 87 Playwright E2E (the photo flow green twice in a row, at 1280 px and 360 px, with axe at every step). Real-model test on the owner's bedroom, kitchen (Kitchen3 flagged blurry) and bathroom photos, locally. gitleaks clean on the phase's commits; npm audit and the NuGet check clean at high/critical; `gen-api-types -Check` and `dotnet format` clean; Android debug build.
+  - [ ] Gaps: no Android device, so guided capture is checked by unit tests and the browser fallback, not a real camera. The web's photo check offers "Change photos" (back to choosing, choices kept, add photos there) rather than a per-photo Replace button. Detection still proposes some wrong items (a bed in a kitchen, bathroom fittings seen through a door); low scores start unticked and the review is where they're removed. Real job timings on App Service are measured at the first production jobs (PRODUCTION.md §2).
   - *Exit:* a user can go from photos to an editable 3D room with movable furniture on web and Android; the photo check gives specific advice; the §15.2 assisted-mode target holds on the owner's rooms; every Definition of Done item holds.
 
 ---
@@ -1102,7 +1103,7 @@ The room page's Photos tab gets **Create 3D room from photos** (web and Android)
    Changing the photos starts a new check.
 5. **Finding furniture.** A background job with a progress bar ("Looking at photo 3 of 8"). The user can leave; the room page shows the status and the result when it is ready.
 6. **Review.** The room plan with the proposed items and openings drawn on it, and a list of what was found. Each entry shows:
-   - a crop of the user's own photo (CSS cropping of the signed photo URL; no canvas);
+   - a crop of the user's own photo (CSS cropping of the photo's signed thumbnail URL from the room's photo list; no canvas);
    - the catalogue item chosen, with up to two alternatives;
    - **Keep**, **Swap** or **Remove**, and how sure the detection was.
 
@@ -1194,9 +1195,9 @@ A photo with a warning is still analysed when the user builds anyway. "No door f
   - `GET /reconstructions/capabilities`: whether the feature is on (models present and verified), so the apps hide it otherwise.
   - `POST /rooms/{roomId}/reconstructions` `{shape: {kind: rectangle, lengthMm, widthMm} | {kind: current}, ceilingHeightMm?, photos: [{photoId, wallId}]}`: returns 202 with the job.
   - `GET /rooms/{roomId}/reconstructions`: the room's recent jobs (the room page's status).
-  - `GET /reconstructions/{id}`: status, progress, check advice, and the proposal when ready, with signed photo URLs for the crops.
+  - `GET /reconstructions/{id}`: status, progress, check advice, the proposal when ready, and the catalogue items it uses. Crops use the room's photo list, so the job holds no signed URLs.
   - `POST /reconstructions/{id}/build`: continue after a check with warnings.
-  - `POST /reconstructions/{id}/accept` `{roomVersion, items: [{id, catalogueItemId}], openingIds: [], target: current | new-design | replace-current}`: applies in one transaction. Returns 412 if the room changed.
+  - `POST /reconstructions/{id}/accept` `{items: [{id, catalogueItemId}], openingIds: [], target: current | new-design | replace-current}`: applies in one transaction. The room version recorded when the job started is compared with the room's, so a room changed since returns 412 (`room_changed`); `current` returns 409 (`design_not_empty`) when the current state already has furniture.
   - `POST /reconstructions/{id}/cancel`.
 - The route-discovered IDOR and escalation matrices pick these up automatically.
 
@@ -1218,7 +1219,7 @@ The steps are drawn for Spacecraft as SVG line drawings in the design tokens (no
   - no filters, no panoramas;
   - all from the same visit;
   - then assign each photo to its wall and enter the measurements.
-- The tutorial opens by itself until the user has built one room or ticks "Don't show this again". That is a non-sensitive preference in `localStorage` / Capacitor Preferences, added to the storage notice.
+- The tutorial opens by itself until the user has built one room or ticks "Don't show this again". That is a non-sensitive preference in `localStorage` (the WebView's own storage on Android), behind one reviewed helper in the shared library, listed in the storage notice (privacy notice version 3).
 
 ### 15.6 Security and privacy
 

@@ -125,7 +125,7 @@ Use a clean/layered architecture on the server. Keep it pragmatic, not ceremonia
 
 **Decision:** version one uses **photo-assisted manual modelling**. The user supplies real dimensions, and photos act as reference images and optional wall textures. Don't attempt automatic 3D reconstruction in the MVP.
 
-**Phase 9 (owner's request, 2026-12-08) adds rooms from photos in assisted mode** (`docs/PLAN.md` §15, ADR-108 to ADR-115; the spike in `docs/PHASE9-SPIKE.md` showed an automatic floor plan isn't reliable). Owner decisions:
+**Phase 9 (owner's request, 2026-12-08) adds rooms from photos in assisted mode** (`docs/PLAN.md` §15, ADR-108 to ADR-116; the spike in `docs/PHASE9-SPIKE.md` showed an automatic floor plan isn't reliable). Owner decisions:
 - the analysis runs **on our own server** with open-licence models, and photos never go to an outside AI service;
 - detected furniture, doors and windows become the **closest catalogue model** and openings, placed against the wall each photo is assigned to, movable like any item;
 - real-world size comes from the room's **length and width** the user types (or the floor plan already drawn), 2026-12-10;
@@ -259,7 +259,7 @@ Build to the **OWASP Top 10 (latest edition)** and **OWASP ASVS Level 2** as the
 - The server never fetches user-supplied URLs. If a future feature needs to, it must use an allow-list.
 
 **Privacy (POPIA, South Africa)**
-- Treat room photos as **personal information** (the inside of someone's home). Get clear consent at upload, write a privacy notice page, and provide account deletion that removes all photos and data from storage (plus a background cleanup job for orphaned blobs).
+- Treat room photos as **personal information** (the inside of someone's home). Get clear consent at upload (and before photos are analysed for rooms from photos, which the photo notice covers from version 2; ADR-116), write a privacy notice page, and provide account deletion that removes all photos and data from storage (plus a background cleanup job for orphaned blobs).
 - Collect only the data the product needs. Show a cookie/storage notice only for what's actually used.
 
 **Secrets**
