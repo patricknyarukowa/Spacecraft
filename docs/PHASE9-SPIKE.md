@@ -1,6 +1,6 @@
 # Phase 9a spike: rooms from photos
 
-**Date:** 2026-12-10 · **Status:** finished, awaiting the owner's decision (PLAN.md §15.7)
+**Date:** 2026-12-10 · **Status:** finished; the owner chose assisted mode (option 2) on 2026-12-10 (PLAN.md §15)
 
 The spike tested the Phase 9 design on the owner's three rooms (bedroom about 5 × 5.5 m, bathroom 3.5 × 2 m, kitchen 2.5 × 2 m, ceiling 3.25 m; 25 photos plus 2 originals with camera data) and on 20 computer-generated renders of two box rooms with exact, known geometry. Spike code is in `tools/reconstruction-spike/` and `tools/model-export/`; the photos and model files stay on the build machine (git-ignored).
 

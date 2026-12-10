@@ -66,3 +66,4 @@ vitest.config.*.timestamp*
 .venv/
 *.onnx
 *.onnx.data
+__pycache__/

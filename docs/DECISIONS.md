@@ -689,50 +689,50 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Consequences:** Production on App Service sets `TrustAllProxies=true` (PRODUCTION.md). Putting Azure Front Door or another proxy in front of App Service changes which address is last; that setup needs `KnownNetworks` for the extra hop and `ForwardLimit` raised, decided then.
 
 
-### ADR-108: Rooms from photos run on our own server (Phase 9)
-**Status:** Proposed (2026-12-08)
-- **Context:** The owner asked for 3D rooms built automatically from photos, with the furniture in the photos movable. Room photos are personal information under POPIA (ADR-037), and the owner chose self-hosted analysis over a cloud AI service.
-- **Decision:** A new `PhotoReconstructionProvider` behind the existing `IRoomReconstructionProvider` (PLAN §5.2) produces ordinary `RoomGeometry` v1 and `SceneDocument` v1 items, so the planner, designs, compare and export work unchanged. The vision models run in the API process on ONNX Runtime (CPU) with OpenCvSharp for classical geometry, behind an `IRoomVision` interface. Photos never leave our hosting region and are never used for training. Rejected: a cloud vision API (third-party processing, per-call cost, consent and transfer terms), photogrammetry such as COLMAP (needs many overlapping photos and fails on plain walls), and NeRF or Gaussian splats (a picture of the room, not editable walls and furniture).
-- **Consequences:** More server CPU and memory (sized in the spike and PRODUCTION.md); a heavier build than a cloud call; no outside data processor to add to the privacy notice.
+### ADR-108: Furniture from photos on our own server (Phase 9)
+**Status:** Accepted (2026-12-10; proposed 2026-12-08, revised after the spike)
+- **Context:** The owner asked for 3D rooms built from photos, with the furniture in the photos movable. Room photos are personal information under POPIA (ADR-037), and the owner chose self-hosted analysis over a cloud AI service. The 9a spike (PHASE9-SPIKE.md) showed detection works but an automatic floor plan from casual photos does not, and the owner chose assisted mode.
+- **Decision:** A new `PhotoReconstructionProvider` behind the existing `IRoomReconstructionProvider` (PLAN §5.2) produces ordinary `RoomGeometry` v1 and `SceneDocument` v1 items, so the planner, designs, compare and export work unchanged. The user supplies the size (ADR-110) and assigns photos to walls; the server finds furniture, doors and windows and proposes where they go; the user reviews and accepts. Vision runs in the API process on ONNX Runtime (CPU) with OpenCvSharp, behind `IRoomVision`, in a background job. Photos never leave our hosting region and are never used for training. Rejected: a cloud vision API (third-party processing, per-call cost, consent and transfer terms), photogrammetry such as COLMAP (needs many overlapping photos, fails on plain walls), NeRF or Gaussian splats (a picture of the room, not editable walls and furniture), and the automatic outline from relative depth (failed in the spike).
+- **Consequences:** More server CPU and memory (about 9 s per photo on 12 threads; sized in PRODUCTION.md). No outside data processor in the privacy notice. A metric-depth model can be added later as a provider version if it meets the original targets.
 
 ### ADR-109: Vision models and their licences
-**Status:** Proposed (2026-12-08)
+**Status:** Accepted (2026-12-10)
 - **Context:** Every model must allow commercial self-hosting.
-- **Decision:** Depth Anything V2 **Small** (relative depth, Apache-2.0) and **OWLv2** base patch16 ensemble (open-vocabulary detection, Apache-2.0), exported to ONNX from pinned upstream commits. OWLv2's text queries cover every catalogue category plus doors and windows with one model. RF-DETR-M (Apache-2.0, COCO classes) is compared in the spike for speed and accuracy on the classes it knows. Rejected: Depth Anything V2 Base/Large (non-commercial licence), the metric indoor checkpoints (no licence stated on their model pages, checked 2026-12-08), Ultralytics YOLO (AGPL-3.0), SegFormer (NVIDIA non-commercial licence). Relative depth is enough because scale comes from the user's measurement (ADR-110).
-- **Consequences:** ASSETS.md gains a models section. Changing a model means a new manifest entry (ADR-113) and re-running the vision regression tests.
+- **Decision:** **OWLv2** base patch16 ensemble (open-vocabulary detection, Apache-2.0), exported to ONNX from a pinned upstream commit with its text queries precomputed, covers every furniture label plus doors and windows with one model. Image statistics (sharpness, lines, exposure, tilt) come from OpenCvSharp (Apache-2.0). Depth Anything V2 Small (Apache-2.0) was tested in the spike and isn't shipped: assisted mode doesn't use depth. RF-DETR-M wasn't needed: OWLv2 found every object on the owner's list. Rejected for licensing: Depth Anything V2 Base/Large (non-commercial), the metric indoor checkpoints (no licence stated, checked 2026-12-08), Ultralytics YOLO (AGPL-3.0), SegFormer (NVIDIA non-commercial).
+- **Consequences:** ASSETS.md gains a models section. Changing a model means a new manifest entry (ADR-113) and re-running the real-model test.
 
-### ADR-110: Scale from one measurement; right-angled rooms
-**Status:** Proposed (2026-12-08)
-- **Context:** A photo can't tell a 3 m wall from a 4 m one. The owner chose to ask for one measurement.
-- **Decision:** The user enters the ceiling height or one wall length; without it, a 2.4 m ceiling is assumed and the result is marked "approximate size". The outline assumes walls meet at right angles (the Manhattan-world assumption most rooms satisfy), which makes vanishing-point geometry reliable and lets the outline snap. Angled walls are corrected in the review step with the existing floor-plan editor.
-- **Consequences:** Accuracy targets are stated for rectangular rooms (PLAN §15.2); bay windows and angled walls need manual fixes. A future ARCore provider could measure instead.
+### ADR-110: Size from length and width (supersedes "one measurement")
+**Status:** Accepted (2026-12-10; replaces the 2026-12-08 proposal of one measurement)
+- **Context:** The owner first chose one measurement, which only works if the floor plan's shape comes from the photos. The spike showed it can't be.
+- **Decision:** The user enters the room's length and width (a rectangle), or keeps the floor plan already drawn in the editor (any shape, including templates and L-shapes), plus an optional ceiling height that defaults to the room's current one.
+- **Consequences:** Two measurements instead of one. Angled walls and odd shapes are drawn in the existing editor first, then the photo flow is run with "Keep my floor plan".
 
-### ADR-111: Detected furniture becomes the closest catalogue item
-**Status:** Proposed (2026-12-08)
-- **Context:** A photo shows only the front of an object, so a cut-out can't be turned or walked around. The owner chose catalogue models.
-- **Decision:** Each detection maps to the active catalogue items of its category and takes the one nearest in proportions, resized to the estimated size within its `MinScale`–`MaxScale`, with two alternatives offered in the review step. Items are placed as normal, movable scene items. Sightings of one object in two photos are merged by category and position.
-- **Consequences:** The look depends on the catalogue (stylised CC0 models); detected objects with no catalogue category are listed in the review as "not placed".
+### ADR-111: Detected furniture becomes the closest catalogue item, placed by wall
+**Status:** Accepted (2026-12-10)
+- **Context:** A photo shows only the front of an object, so a cut-out can't be turned or walked around. The owner chose catalogue models. Without a reliable floor plan from the photos, positions come from which wall a photo shows.
+- **Decision:** Each detection label maps to active catalogue items through a fixed list of name words in Application (an admin's "King bed" matches "bed"; "Bedside table" doesn't), so the admin form needs no new field. The estimated width and the box's proportions choose between candidates; items keep their catalogue size, with up to two alternatives. An item is placed along its photo's wall at the box's horizontal position, back to the wall or (for free-standing kinds) moved into the room by how low it sits in the photo, facing into the room. Boxes inside a door's box are "probably in another room"; sightings in two photos are merged. Placed items are ordinary, movable scene items.
+- **Consequences:** Positions are proposals, and the review says so. Labels with no catalogue item (a fan) are listed as "not in the catalogue". A catalogue item renamed so it no longer contains its word stops matching; the word list is covered by tests against the seed catalogue.
 
 ### ADR-112: Photo check with advice before building
-**Status:** Proposed (2026-12-08)
+**Status:** Accepted (2026-12-10)
 - **Context:** The owner asked the system to check whether the photos are enough and to recommend what to add or retake.
-- **Decision:** The first stage of each job checks sharpness, exposure, size, floor and ceiling lines, closeness and tilt per photo, and overlap, loop closure, door visibility and the measurement across the set. Results are codes with parameters (photo ids), turned into sentences and actions by the apps, so wording can change without a server release. Verdicts: ready, usable with warnings (the user may build anyway) and not enough (fewer than three usable wall photos: blocked).
-- **Consequences:** Thresholds are tuned in the spike on real and synthetic photos and covered by unit tests.
+- **Decision:** The first stage of each job checks per photo: blur (sharpness under 40 **and** fewer than 60 long lines, because sharpness alone misfires on plain walls), exposure, size (1600 px long edge) and tilt (8°); and across the set, walls without a usable photo. Results are codes with parameters (photo and wall ids) that the apps turn into sentences and actions, so wording can change without a server release. Verdicts: ready (build starts), usable with warnings (build anyway allowed), not enough (no usable photo: blocked). Changing photos means a new job.
+- **Consequences:** Thresholds come from the spike photos (Kitchen3 is the only blurry one) and are covered by unit tests and the real-model test.
 
 ### ADR-113: Model files are pinned, hashed and never committed
-**Status:** Proposed (2026-12-08)
-- **Context:** A model file is code the server executes; the files are tens to hundreds of megabytes.
-- **Decision:** `tools/model-export/` (pinned Python requirements, run once in a virtual environment) exports ONNX files from pinned upstream commits. A committed `models/manifest.json` lists each file's name, source commit, licence and SHA-256. Development fetches them with `scripts/fetch-models.ps1` into a git-ignored folder; production reads them from a private `models` blob container. The API checks every hash before creating a session and loads nothing that isn't in the manifest. With `Reconstruction:Enabled` in Production, a missing file or a mismatch fails start-up; elsewhere the feature reports itself unavailable.
-- **Consequences:** CI caches the models by manifest hash. Model updates are a reviewed manifest change.
+**Status:** Accepted (2026-12-10)
+- **Context:** A model file is code the server executes, and the OWLv2 export is about 600 MB.
+- **Decision:** `tools/model-export/` (pinned Python requirements, run in a virtual environment by `scripts/export-models.ps1`) exports the ONNX file and query embeddings from a pinned upstream commit. A committed `models/manifest.json` lists each file's name, size, source commit, licence and SHA-256. Development keeps the files in a git-ignored folder; production reads them from a private `models` blob container (downloaded at start-up to local disk). The API checks every hash before creating a session and loads nothing that isn't in the manifest. With `Reconstruction:Enabled` in Production, a missing file or a mismatch fails start-up; elsewhere the feature reports itself unavailable. A re-export that produces different bytes is a reviewed manifest change.
+- **Consequences:** CI uses the fake vision and doesn't need the models; the real-model test runs locally before release.
 
 ### ADR-114: Keep the camera's focal length from EXIF
-**Status:** Proposed (2026-12-08)
-- **Context:** Geometry from a photo needs the camera's field of view, and the upload pipeline strips all metadata (ADR-010).
-- **Decision:** Before stripping, read only `FocalLengthIn35mmFilm` (an integer, accepted between 10 and 200) and store it on the photo. Everything else, GPS included, is still discarded. Without it the field of view is estimated from vanishing points, then defaults to 65°.
-- **Consequences:** A nullable column on `Photo`; existing photos use the estimate. The upload tests assert that GPS is still stripped.
+**Status:** Withdrawn (2026-12-10)
+- **Context:** Proposed so the floor-plan geometry would know the lens. Assisted mode doesn't compute geometry from the photos, and the spike showed the lens can be estimated from lines when it's needed.
+- **Decision:** Not done. The upload pipeline keeps stripping all metadata (ADR-010) with no exception.
+- **Consequences:** No schema change to `Photo`. A future automatic-outline provider would estimate the lens from the image.
 
 ### ADR-115: Photo tutorial with our own illustrations
-**Status:** Proposed (2026-12-08)
+**Status:** Accepted (2026-12-10)
 - **Context:** The owner asked for a short illustrated tutorial on which photos rebuild a room best, for both the Android app and the web.
-- **Decision:** Steps drawn for Spacecraft as SVG line drawings in the design tokens, with short text and alt text; one shared content set with a camera version for Android and a choosing-photos version for the web. It opens by itself until the user has built one room or turns it off (a non-sensitive preference stored on the device and listed in the storage notice), and is always reachable from the photo screens.
+- **Decision:** Steps drawn for Spacecraft as SVG line drawings in the design tokens, with short text and alt text; one shared content set with a camera version for Android and a choosing-photos version for the web. It includes what the spike's photos taught: stand in the doorway or a corner of a small room and use the 0.5× lens, keep floor and ceiling in the picture, don't let furniture fill the bottom, send original files. It opens by itself until the user has built one room or turns it off (a non-sensitive preference stored on the device and listed in the storage notice), and is always reachable from the photo screens.
 - **Consequences:** No third-party image licences. The illustrations are lazy-loaded with the flow, so the room page's bundle doesn't grow.

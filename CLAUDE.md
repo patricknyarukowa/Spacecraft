@@ -58,7 +58,7 @@ Spacecraft helps people **see a space before they change it**. A user photograph
 | Mobile app | **Ionic (Angular)** + **Capacitor**, **Android only** for now (iOS later, so keep platform code isolated) |
 | 3D | **Three.js** (wrapped in an Angular service/component layer), GLB/glTF models |
 | Workspace | **Nx monorepo** so web and mobile share libraries |
-| Vision (Phase 9) | **ONNX Runtime** (CPU) + **OpenCvSharp**, self-hosted open-licence models (Depth Anything V2 Small, OWLv2; ADR-109), files pinned by SHA-256 |
+| Vision (Phase 9) | **ONNX Runtime** (CPU) + **OpenCvSharp**, self-hosted open-licence model (OWLv2; ADR-109), files pinned by SHA-256 (ADR-113) |
 | File storage | Abstraction `IFileStorage`. **Local disk** in development, **Azure Blob Storage** in production |
 | API docs | OpenAPI (built-in .NET OpenAPI + Scalar or Swagger UI, dev only) |
 | Logging | Serilog (structured, to console + file; no sensitive data) |
@@ -125,10 +125,10 @@ Use a clean/layered architecture on the server. Keep it pragmatic, not ceremonia
 
 **Decision:** version one uses **photo-assisted manual modelling**. The user supplies real dimensions, and photos act as reference images and optional wall textures. Don't attempt automatic 3D reconstruction in the MVP.
 
-**Phase 9 (owner's request, 2026-12-08) adds automatic rooms from photos** (`docs/PLAN.md` §15, ADR-108 to ADR-115). Owner decisions:
+**Phase 9 (owner's request, 2026-12-08) adds rooms from photos in assisted mode** (`docs/PLAN.md` §15, ADR-108 to ADR-115; the spike in `docs/PHASE9-SPIKE.md` showed an automatic floor plan isn't reliable). Owner decisions:
 - the analysis runs **on our own server** with open-licence models, and photos never go to an outside AI service;
-- detected furniture becomes the **closest catalogue model**, movable like any item;
-- real-world size comes from **one measurement** the user types (ceiling height or one wall);
+- detected furniture, doors and windows become the **closest catalogue model** and openings, placed against the wall each photo is assigned to, movable like any item;
+- real-world size comes from the room's **length and width** the user types (or the floor plan already drawn), 2026-12-10;
 - a **photo tutorial** (illustrated steps, Android and web versions) and a **photo check** that recommends photos to add or retake come before building;
 - the user always reviews and fixes the result before it's saved.
 
@@ -136,7 +136,7 @@ Use a clean/layered architecture on the server. Keep it pragmatic, not ceremonia
 ```
 IRoomReconstructionProvider
   ├─ ManualReconstructionProvider          (MVP: user-entered geometry)
-  ├─ PhotoReconstructionProvider           (Phase 9: depth + line geometry + object detection on our server)
+  ├─ PhotoReconstructionProvider           (Phase 9: object detection + placement by photo wall, on our server)
   └─ ArCoreMeasurementProvider             (future: Android ARCore depth/measure via Capacitor plugin)
 ```
 All providers output the same **RoomGeometry** model, so the planner engine never cares where the geometry came from.
@@ -303,9 +303,9 @@ Complete in order. Stop for approval after each.
 
 **Phase 8: Hardening & release prep.** Security review against `docs/SECURITY.md` and the OWASP Top 10 with fixes. Performance pass against section 5 targets. Accessibility pass. Signed Android release build instructions. Production configuration guide (Azure App Service + Azure SQL + Blob + Key Vault). Optional admin TOTP 2FA.
 
-**Phase 9: Rooms from photos** (added 2026-12-08). Starts with a spike on synthetic and real measured rooms and **stops with an accuracy report** before product code. Then: reconstruction jobs on our own server, photo check with advice, outline, openings and furniture matching, the photo tutorial (Android and web), guided capture on Android, review and fix, accept into a design and open in 3D. Details in `docs/PLAN.md` §15.
+**Phase 9: Rooms from photos** (added 2026-12-08). The spike on synthetic and real measured rooms is done (`docs/PHASE9-SPIKE.md`); the owner chose assisted mode (2026-12-10). Then: reconstruction jobs on our own server, room size and photo-to-wall assignment, photo check with advice, furniture, door and window detection with catalogue matching, the photo tutorial (Android and web), guided capture on Android, review, accept into a design and open in 3D. Details in `docs/PLAN.md` §15.
 
-**Future (document only, don't build):** ARCore measurement, room capture by video, iOS build, multi-room house plan stitching, sharing designs with clients (view-only links), Google sign-in, role management UI, furniture shopping links.
+**Future (document only, don't build):** ARCore measurement, an automatic floor plan from photos (metric depth, PHASE9-SPIKE.md), room capture by video, iOS build, multi-room house plan stitching, sharing designs with clients (view-only links), Google sign-in, role management UI, furniture shopping links.
 
 ---
 
