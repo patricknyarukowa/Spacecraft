@@ -61,3 +61,8 @@ logs/
 __screenshots__/
 vitest.config.*.timestamp*
 .vitest
+
+# --- Phase 9 vision tooling (models are fetched, never committed; ADR-113) ---
+.venv/
+*.onnx
+*.onnx.data
