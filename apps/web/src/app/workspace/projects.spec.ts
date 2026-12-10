@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { ReconstructionApi } from '@spacecraft/projects/reconstruction';
 import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
@@ -117,6 +118,8 @@ function setup(api: ApiStub, consentVersion: number | null = PHOTO_NOTICE_VERSIO
           }),
         },
       },
+      // The room page's photo-job note; no job by default.
+      { provide: ReconstructionApi, useValue: { list: vi.fn().mockResolvedValue([]) } },
       { provide: AccountService, useValue: account },
     ],
   });

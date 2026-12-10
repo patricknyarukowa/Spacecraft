@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideApiConfig } from '@spacecraft/shared/data-access';
 import type { Proposal, ProposedItem, ReconstructionResponse, RoomGeometry } from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,9 @@ import {
   toggleOpening,
   wallLabels,
 } from './reconstruction-model';
+import { PhotoJobStatusComponent } from './photo-job-status';
 import { ProposalPlanComponent } from './proposal-plan';
+import { ReconstructionApi } from './reconstruction-api';
 import { POLL_MS, ReconstructionStore } from './reconstruction.store';
 import { TUTORIAL_STEPS, rememberTutorialSeen, shouldShowTutorial } from './tutorial';
 import { TutorialArtComponent } from './tutorial-art';
@@ -264,5 +267,32 @@ describe('ProposalPlanComponent', () => {
     // The door on wall 2 (x = 4000, from y = 0 north) runs 500..1320 mm along it; SVG y is flipped (3000 - y).
     const door = svg.querySelector('line.door') as SVGLineElement;
     expect([door.getAttribute('x1'), door.getAttribute('y1'), door.getAttribute('y2')]).toEqual(['4000', '2500', '1680']);
+  });
+});
+
+describe('PhotoJobStatusComponent', () => {
+  async function render(jobs: unknown[]): Promise<HTMLElement> {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: ReconstructionApi, useValue: { list: vi.fn().mockResolvedValue(jobs) } }],
+    });
+    const fixture = TestBed.createComponent(PhotoJobStatusComponent);
+    fixture.componentRef.setInput('roomId', 'r1');
+    fixture.componentRef.setInput('link', ['/app/rooms', 'r1', 'from-photos']);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('links to a result waiting for review', async () => {
+    const el = await render([{ id: 'j0', status: 'accepted' }, { id: 'j1', status: 'proposed' }]);
+    expect(el.textContent).toContain('ready to review');
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('/app/rooms/r1/from-photos');
+  });
+
+  it('says when a job is still running, and shows nothing for finished jobs', async () => {
+    expect((await render([{ id: 'j1', status: 'building' }])).textContent).toContain('being made');
+    TestBed.resetTestingModule();
+    expect((await render([{ id: 'j1', status: 'cancelled' }])).querySelector('p')).toBeNull();
   });
 });

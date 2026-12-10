@@ -42,6 +42,7 @@ import type { PhotoResponse } from '@spacecraft/shared/models';
 import { Alert } from '@spacecraft/shared/ui';
 import { addIcons } from 'ionicons';
 import { camera, close, images, refresh, trashOutline } from 'ionicons/icons';
+import { PhotoJobStatusComponent } from '@spacecraft/projects/reconstruction';
 import { PhotoCapture } from './photo-capture';
 import { PhotoConsentSheet } from './photo-consent.sheet';
 import { RoomDesignsSection } from './room-designs.section';
@@ -70,6 +71,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
     IonSelectOption,
     Alert,
     PhotoConsentSheet,
+    PhotoJobStatusComponent,
     RoomDesignsSection,
   ],
   providers: [RoomPhotosStore],
@@ -112,6 +114,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
           }
         </header>
 
+        <sc-photo-job-status [roomId]="room.id" [link]="['/rooms', room.id, 'from-photos']" />
         <sc-room-designs [room]="room" />
 
         @if (store.error() || problem(); as error) {

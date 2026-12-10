@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ActionSheetController, AlertController, provideIonicAngular } from '@ionic/angular';
+import { ReconstructionApi } from '@spacecraft/projects/reconstruction';
 import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, AuthService } from '@spacecraft/shared/data-access';
 import { downloadImage } from '@spacecraft/planner/feature';
@@ -123,6 +124,8 @@ function setup(
         },
       },
       { provide: AccountService, useValue: { recordPhotoConsent: vi.fn().mockResolvedValue({}) } },
+      // The room page's photo-job note; no job by default.
+      { provide: ReconstructionApi, useValue: { list: vi.fn().mockResolvedValue([]) } },
       { provide: PhotoCapture, useValue: { native: true, ...options.capture } },
       { provide: ActionSheetController, useValue: actionSheets },
       { provide: AlertController, useValue: alerts },

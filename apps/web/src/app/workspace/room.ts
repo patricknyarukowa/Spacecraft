@@ -25,6 +25,7 @@ import {
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { PhotoResponse } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog, Input } from '@spacecraft/shared/ui';
+import { PhotoJobStatusComponent } from '@spacecraft/projects/reconstruction';
 import { PhotoConsent } from './photo-consent';
 import { RoomDesigns } from './room-designs';
 
@@ -42,6 +43,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
     ConfirmDialog,
     Input,
     PhotoConsent,
+    PhotoJobStatusComponent,
     RoomDesigns,
     LucideMaximize2,
     LucideRotateCcw,
@@ -103,6 +105,7 @@ const REFRESH_COOLDOWN_MS = 30_000;
           </sc-alert>
         }
 
+        <sc-photo-job-status [roomId]="room.id" [link]="['/app/rooms', room.id, 'from-photos']" />
         <sc-room-designs [room]="room" />
 
         <section class="uploader" aria-labelledby="upload-title">
