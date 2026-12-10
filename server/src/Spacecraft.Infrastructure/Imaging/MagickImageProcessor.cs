@@ -230,6 +230,54 @@ public sealed partial class MagickImageProcessor : IImageProcessor, IDisposable
         }
     }
 
+    public async Task<Result<AnalysisImage>> DecodeForAnalysisAsync(Stream storedWebp, int longEdge, bool grey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(storedWebp);
+        ArgumentOutOfRangeException.ThrowIfLessThan(longEdge, 16);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(longEdge, PhotoLongEdge);
+        var bytes = await BoundedReader.ReadAsync(storedWebp, MaxInputBytes, cancellationToken);
+
+        // Only our own stored output comes here, so anything else means storage was tampered with or corrupted.
+        if (bytes is not { Length: > 0 } || ImageSniffer.Sniff(bytes) != SniffedImageType.WebP)
+        {
+            return Reject(UploadErrors.Corrupt, "The photo could not be read.");
+        }
+
+        await _concurrency.WaitAsync(cancellationToken);
+        try
+        {
+            using var image = new MagickImage(bytes, new MagickReadSettings { Format = MagickFormat.WebP });
+            var sourceWidth = (int)image.Width;
+            var sourceHeight = (int)image.Height;
+            var scale = (double)longEdge / Math.Max(sourceWidth, sourceHeight);
+            var width = Math.Max(1, (int)Math.Round(sourceWidth * scale));
+            var height = Math.Max(1, (int)Math.Round(sourceHeight * scale));
+
+            // Box filtering when shrinking matches the area averaging the spike measured with (OpenCV INTER_AREA).
+            image.FilterType = scale < 1 ? FilterType.Box : FilterType.Catrom;
+            image.Resize(new MagickGeometry((uint)width, (uint)height) { IgnoreAspectRatio = true });
+            image.ColorSpace = ColorSpace.sRGB;
+            if (grey)
+            {
+                image.Grayscale(PixelIntensityMethod.Rec601Luma);
+            }
+
+            using var pixels = image.GetPixels();
+            var data = pixels.ToByteArray(grey ? "R" : "RGB")
+                ?? throw new InvalidOperationException("The decoded photo has no pixels.");
+            return Result.Success(new AnalysisImage(data, (int)image.Width, (int)image.Height, grey ? 1 : 3, sourceWidth, sourceHeight));
+        }
+        catch (MagickException ex)
+        {
+            LogDecodeFailed(_logger, SniffedImageType.WebP, ex.GetType().Name);
+            return Reject(UploadErrors.Corrupt, "The photo could not be read.");
+        }
+        finally
+        {
+            _concurrency.Release();
+        }
+    }
+
     public void Dispose() => _concurrency.Dispose();
 
     private static (byte[] Bytes, uint Width, uint Height) Encode(MagickImage source, int longEdge, uint quality)

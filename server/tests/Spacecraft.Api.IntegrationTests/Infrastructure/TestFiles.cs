@@ -82,6 +82,48 @@ public static class TestFiles
     }
 
     /// <summary>
+    /// A "room photo" for the fake vision (PLAN section 15.8): a checkerboard of the colour and a darker shade, so it is
+    /// sharp, with that dominant colour (red, green, blue or yellow choose what is "found"). <paramref name="sharp"/> false
+    /// gives a flat, blurry-looking photo.
+    /// </summary>
+    public static byte[] RoomPhoto(byte r, byte g, byte b, int width = 1600, int height = 1200, bool sharp = true)
+    {
+        using var stream = new MemoryStream();
+        stream.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        var ihdr = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(ihdr, (uint)width);
+        BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(4), (uint)height);
+        ihdr[8] = 8;
+        ihdr[9] = 2;
+        WriteChunk(stream, "IHDR", ihdr);
+        const int cell = 48;
+        using (var compressed = new MemoryStream())
+        {
+            using (var z = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+            {
+                var row = new byte[1 + (width * 3)];
+                for (var y = 0; y < height; y++)
+                {
+                    for (var x = 0; x < width; x++)
+                    {
+                        var shade = sharp && ((x / cell) + (y / cell)) % 2 == 1 ? 0.55 : 1.0;
+                        row[1 + (x * 3)] = (byte)(r * shade);
+                        row[2 + (x * 3)] = (byte)(g * shade);
+                        row[3 + (x * 3)] = (byte)(b * shade);
+                    }
+
+                    z.Write(row);
+                }
+            }
+
+            WriteChunk(stream, "IDAT", compressed.ToArray());
+        }
+
+        WriteChunk(stream, "IEND", []);
+        return stream.ToArray();
+    }
+
+    /// <summary>
     /// A tiny PNG whose header claims <paramref name="side"/>² pixels (default 900 MP): a decompression bomb. Must be refused from
     /// the header alone, before any pixels are allocated.
     /// </summary>

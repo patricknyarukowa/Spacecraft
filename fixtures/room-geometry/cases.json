@@ -1079,6 +1079,101 @@
           }
         ]
       }
+    },
+    {
+      "name": "a photo-provider room (Phase 9)",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "photo",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 4000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "photo",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 4000,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 0,
+            "y": 3000
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": []
+      }
     }
   ],
   "invalid": [

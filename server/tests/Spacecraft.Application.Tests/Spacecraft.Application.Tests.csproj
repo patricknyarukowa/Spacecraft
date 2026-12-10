@@ -16,6 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The shipped catalogue, so detection labels are tested against the real item names (ADR-111). -->
+    <None Include="..\..\..\assets\catalogue\manifest.json" Link="Fixtures\catalogue-manifest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="AwesomeAssertions" />
   </ItemGroup>

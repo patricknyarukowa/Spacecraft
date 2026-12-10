@@ -66,7 +66,7 @@ public sealed partial class MaintenanceWorker(IServiceScopeFactory scopes, IOpti
 {
     /// <summary>The jobs, in run order: purge first so the sweep sees the outbox entries it creates.</summary>
     public static readonly IReadOnlyList<Type> Jobs =
-        [typeof(SoftDeletePurgeJob), typeof(TokenCleanupJob), typeof(AuditRetentionJob), typeof(OrphanBlobSweepJob)];
+        [typeof(SoftDeletePurgeJob), typeof(ReconstructionCleanupJob), typeof(TokenCleanupJob), typeof(AuditRetentionJob), typeof(OrphanBlobSweepJob)];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

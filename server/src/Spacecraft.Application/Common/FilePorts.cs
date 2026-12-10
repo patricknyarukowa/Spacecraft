@@ -102,7 +102,16 @@ public interface IImageProcessor
     /// texture with the wall's proportions (ADR-034). <paramref name="wallAspect"/> is wall length / ceiling height.
     /// </summary>
     Task<Result<ProcessedImage>> RectifyAsync(Stream storedWebp, Domain.Projects.WallTextureCorners corners, double wallAspect, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Decodes a <b>stored</b> photo (our own WebP) for analysis (PLAN section 15.2), resized so its long edge is
+    /// <paramref name="longEdge"/>: 8-bit grey (one byte per pixel) or RGB (three), rows top to bottom.
+    /// </summary>
+    Task<Result<AnalysisImage>> DecodeForAnalysisAsync(Stream storedWebp, int longEdge, bool grey, CancellationToken cancellationToken);
 }
+
+/// <summary>Raw pixels for analysis; <see cref="SourceWidth"/> and <see cref="SourceHeight"/> are the stored photo's size.</summary>
+public sealed record AnalysisImage(byte[] Pixels, int Width, int Height, int Channels, int SourceWidth, int SourceHeight);
 
 public sealed record GlbSummary(int GltfVersion, long DeclaredLength, int MeshCount, int MaterialCount, IReadOnlyList<string> ExtensionsUsed);
 

@@ -24,7 +24,9 @@ public sealed class LegalTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public void Production_refuses_to_start_while_the_privacy_contacts_are_placeholders()
     {
-        using var production = factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        // The test host's fake vision is refused in Production too; turn the feature off so only the legal check is left.
+        using var production = factory.WithSettings(("Reconstruction:Enabled", "false"), ("Reconstruction:Vision", "Onnx"))
+            .WithWebHostBuilder(b => b.UseEnvironment("Production"));
 
         var start = () => production.CreateClient();
 

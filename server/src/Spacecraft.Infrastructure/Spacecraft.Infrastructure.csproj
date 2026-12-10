@@ -14,6 +14,8 @@
     <EmbeddedResource Include="Auth/Resources/common-passwords-12plus.txt.gz" LogicalName="Spacecraft.CommonPasswords" />
     <!-- ImageMagick security policy: coder allow-list and resource limits (ADR-010). -->
     <EmbeddedResource Include="Imaging/Resources/policy.xml" LogicalName="Spacecraft.MagickPolicy" />
+    <!-- Hashes of the vision model files (ADR-113): shipped inside the code, so a swapped model folder can't vouch for itself. -->
+    <EmbeddedResource Include="../../../models/manifest.json" LogicalName="Spacecraft.ModelManifest" Link="Reconstructions/Vision/manifest.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Spacecraft.Application\Spacecraft.Application.csproj" />
@@ -33,5 +35,9 @@
     <PackageReference Include="Azure.Identity" />
     <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" />
     <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="OpenCvSharp4" />
+    <PackageReference Include="OpenCvSharp4.runtime.win" />
+    <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64" />
   </ItemGroup>
 </Project>

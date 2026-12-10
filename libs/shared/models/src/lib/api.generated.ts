@@ -3157,6 +3157,444 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/rooms/{roomId}/reconstructions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          roomId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReconstructionSummary'][];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          roomId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['StartReconstructionRequest'];
+        };
+      };
+      responses: {
+        /** @description Accepted */
+        202: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReconstructionResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reconstructions/capabilities': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReconstructionCapabilities'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reconstructions/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReconstructionResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reconstructions/{id}/build': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReconstructionResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reconstructions/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ReconstructionResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reconstructions/{id}/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['AcceptReconstructionRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AcceptReconstructionResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/admin/users': {
     parameters: {
       query?: never;
@@ -4834,9 +5272,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AcceptedItem: {
+      id: string;
+      /** Format: uuid */
+      catalogueItemId: string;
+    };
     /** @description Generic acknowledgement used where the outcome must not reveal whether an account exists. */
     AcceptedResponse: {
       message: string;
+    };
+    /**
+     * @description Accepts a proposal. `items` are the kept items, each with the proposed catalogue item or one of its
+     *     alternatives; `openingIds` the kept doors and windows. Refused (412) when the room changed since the job started.
+     */
+    AcceptReconstructionRequest: {
+      items: components['schemas']['AcceptedItem'][];
+      openingIds: string[];
+      target: string;
+    };
+    AcceptReconstructionResponse: {
+      /** Format: uuid */
+      roomId: string;
+      /** Format: uuid */
+      designId: string;
     };
     AccountResponse: {
       /** Format: uuid */
@@ -4976,6 +5434,30 @@ export interface components {
       newPassword: string;
       client: components['schemas']['ClientType'];
     };
+    /**
+     * @description An advice code for the apps to turn into a sentence and an action. bool CheckAdvice.Blocking advice stops building;
+     *     the rest are warnings the user may build past.
+     */
+    CheckAdvice: {
+      code: string;
+      blocking: boolean;
+      /** Format: uuid */
+      photoId: null | string;
+      wallId: null | string;
+    };
+    /** @description The photo check (ADR-112). */
+    CheckResult: {
+      /** Format: int32 */
+      schemaVersion: number;
+      verdict: components['schemas']['CheckVerdict'];
+      photos: components['schemas']['PhotoCheck'][];
+      advice: components['schemas']['CheckAdvice'][];
+    };
+    /**
+     * @description The photo check's verdict (ADR-112).
+     * @enum {unknown}
+     */
+    CheckVerdict: 'ready' | 'warnings' | 'notEnough';
     /**
      * @description Which client a session belongs to. Web keeps the refresh token in a cookie; mobile in Keystore storage.
      * @enum {unknown}
@@ -5196,9 +5678,88 @@ export interface components {
       /** Format: int32 */
       expiresIn: number;
     };
+    PhotoAssignment: {
+      /** Format: uuid */
+      photoId: string;
+      wallId: string;
+    };
+    PhotoAssignmentRequest: {
+      /** Format: uuid */
+      photoId: string;
+      wallId: string;
+    };
+    /** @description A box in fractions of the photo's width and height (0..1), origin at the top left. */
+    PhotoBox: {
+      /** Format: double */
+      x: number;
+      /** Format: double */
+      y: number;
+      /** Format: double */
+      w: number;
+      /** Format: double */
+      h: number;
+      /** Format: double */
+      right?: number;
+      /** Format: double */
+      bottom?: number;
+      /** Format: double */
+      centreX?: number;
+      /** Format: double */
+      centreY?: number;
+      /** Format: double */
+      area?: number;
+    };
+    /**
+     * @description One photo's result. IReadOnlyList&lt;string&gt; PhotoCheck.Codes are the per-photo advice codes; bool PhotoCheck.Usable is false when the photo
+     *     can't help at all (blurry, too dark or too bright). PhotoQuality? PhotoCheck.Quality is null when the stored file couldn't be read.
+     */
+    PhotoCheck: {
+      /** Format: uuid */
+      photoId: string;
+      wallId: string;
+      usable: boolean;
+      quality: null | components['schemas']['PhotoQuality'];
+      codes: string[];
+    };
     PhotoConsentRequest: {
       /** Format: int32 */
       version: number;
+    };
+    /**
+     * @description What the job works from. RoomGeometry PhotoJobInput.Geometry is the validated target floor plan: the rectangle the user entered,
+     *     or a copy of the room's plan when they kept it (string PhotoJobInput.ShapeKind`current`). string PhotoJobInput.RoomVersion
+     *     is the room's version when the job started: accepting requires it unchanged, so a plan edited meanwhile isn't
+     *     overwritten.
+     */
+    PhotoJobInput: {
+      /** Format: int32 */
+      schemaVersion: number;
+      shapeKind: string;
+      geometry: components['schemas']['RoomGeometry'];
+      photos: components['schemas']['PhotoAssignment'][];
+      roomVersion: string;
+    };
+    /**
+     * @description Measured on a copy with a 1024 px long edge. double? PhotoQuality.TiltDeg is null when the photo has too few
+     *     near-vertical lines to tell.
+     */
+    PhotoQuality: {
+      /** Format: int32 */
+      width: number;
+      /** Format: int32 */
+      height: number;
+      /** Format: double */
+      sharpness: number;
+      /** Format: int32 */
+      lines: number;
+      /** Format: double */
+      meanBrightness: number;
+      /** Format: double */
+      clippedDark: number;
+      /** Format: double */
+      clippedBright: number;
+      /** Format: double */
+      tiltDeg: null | number;
     };
     /** @description URLs are signed and short-lived (`urlsExpireAt`); fetch the photo again for fresh ones. */
     PhotoResponse: {
@@ -5262,12 +5823,144 @@ export interface components {
     };
     /** @enum {unknown} */
     ProjectType: 'room' | 'house';
+    /** @description What the job proposes; the user reviews it and accepts some or all of it. */
+    Proposal: {
+      /** Format: int32 */
+      schemaVersion: number;
+      items: components['schemas']['ProposedItem'][];
+      openings: components['schemas']['ProposedOpening'][];
+      notInCatalogue: components['schemas']['Sighting'][];
+      doorFound: boolean;
+    };
+    /**
+     * @description A detected piece of furniture as a catalogue item. int ProposedItem.AlongMm (from the wall's start corner) and
+     *     int ProposedItem.ExtraMm (distance beyond standing against the wall) let the server place an alternative the same way.
+     *     bool ProposedItem.AnotherRoom: seen through a doorway, so not kept by default. int ProposedItem.Sightings: photos it was seen
+     *     in (merged). bool ProposedItem.Suggested: ticked in the review to start with (a confident score, not through a doorway).
+     */
+    ProposedItem: {
+      id: string;
+      label: string;
+      /** Format: uuid */
+      photoId: string;
+      box: components['schemas']['PhotoBox'];
+      /** Format: double */
+      score: number;
+      wallId: string;
+      /** Format: int32 */
+      alongMm: number;
+      /** Format: int32 */
+      extraMm: number;
+      /** Format: uuid */
+      catalogueItemId: string;
+      alternatives: string[];
+      position: components['schemas']['ScenePosition'];
+      /** Format: int32 */
+      rotationDeg: number;
+      dimensionsMm: components['schemas']['SceneDimensions'];
+      anotherRoom: boolean;
+      /** Format: int32 */
+      sightings: number;
+      suggested: boolean;
+    };
+    /** @description A door or window found on a wall, ready to add to the floor plan. */
+    ProposedOpening: {
+      id: string;
+      type: string;
+      wallId: string;
+      /** Format: int32 */
+      offsetMm: number;
+      /** Format: int32 */
+      widthMm: number;
+      /** Format: int32 */
+      heightMm: number;
+      /** Format: int32 */
+      sillMm: number;
+      /** Format: uuid */
+      photoId: string;
+      box: components['schemas']['PhotoBox'];
+      /** Format: double */
+      score: number;
+    };
     /** @description The planner's recently used colours for a project, newest first (replaces the list). */
     RecentColoursRequest: {
       colours: string[];
     };
     RecentColoursResponse: {
       colours: string[];
+    };
+    /** @description Whether rooms from photos is available (models present and verified). */
+    ReconstructionCapabilities: {
+      enabled: boolean;
+      /** Format: int32 */
+      maxPhotos: number;
+    };
+    /**
+     * @description A job. `check` appears once the photo check has run and `proposal` once furniture was found; both are
+     *     cleared when the job is accepted, cancelled or expires. `catalogue` holds the items the proposal refers to.
+     *     Photo crops use the room's photos (`GET /rooms/{roomId}/photos`).
+     */
+    ReconstructionResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      roomId: string;
+      status: components['schemas']['ReconstructionStatus'];
+      step: null | string;
+      /** Format: int32 */
+      progressDone: number;
+      /** Format: int32 */
+      progressTotal: number;
+      input: components['schemas']['PhotoJobInput'];
+      check: null | components['schemas']['CheckResult'];
+      proposal: null | components['schemas']['Proposal'];
+      catalogue: components['schemas']['CatalogueItemResponse'][];
+      errorCode: null | string;
+      canBuild: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: date-time */
+      expiresAt: null | string;
+    };
+    /**
+     * @description Where a rooms-from-photos job is (PLAN section 15.4). Workers move a job from ReconstructionStatus.Queued to
+     *     ReconstructionStatus.Checking and from ReconstructionStatus.BuildQueued to ReconstructionStatus.Building with an atomic claim; every other
+     *     change goes through Reconstruction.
+     * @enum {unknown}
+     */
+    ReconstructionStatus:
+      | 'queued'
+      | 'checking'
+      | 'needsAttention'
+      | 'buildQueued'
+      | 'building'
+      | 'proposed'
+      | 'accepted'
+      | 'failed'
+      | 'cancelled'
+      | 'expired';
+    /** @description A job in the room's list (no documents). */
+    ReconstructionSummary: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      roomId: string;
+      status: components['schemas']['ReconstructionStatus'];
+      step: null | string;
+      /** Format: int32 */
+      progressDone: number;
+      /** Format: int32 */
+      progressTotal: number;
+      verdict: null | components['schemas']['CheckVerdict'];
+      errorCode: null | string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: date-time */
+      expiresAt: null | string;
     };
     RecoveryCodesResponse: {
       recoveryCodes: string[];
@@ -5334,6 +6027,14 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
       version: string;
+    };
+    /** @description `kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`) or `current`. */
+    RoomShapeRequest: {
+      kind: string;
+      /** Format: int32 */
+      lengthMm: null | number;
+      /** Format: int32 */
+      widthMm: null | number;
     };
     RoomTemplateRequest: {
       name: string;
@@ -5410,6 +6111,25 @@ export interface components {
       y: number;
       /** Format: int32 */
       elevationMm: number;
+    };
+    /** @description Something found that the catalogue has no model for (a fan, say). */
+    Sighting: {
+      label: string;
+      /** Format: uuid */
+      photoId: string;
+      box: components['schemas']['PhotoBox'];
+      /** Format: double */
+      score: number;
+    };
+    /**
+     * @description Starts a job. Each photo must belong to the room and be assigned to a wall of the target plan (the rectangle's walls
+     *     are w1..w4, w1 running along the x axis). `ceilingHeightMm` defaults to the room's current ceiling.
+     */
+    StartReconstructionRequest: {
+      shape: components['schemas']['RoomShapeRequest'];
+      /** Format: int32 */
+      ceilingHeightMm: null | number;
+      photos: components['schemas']['PhotoAssignmentRequest'][];
     };
     /** @description Option B (ADR-036): the admin chooses or generates the password; it is never echoed back. */
     TemporaryPasswordRequest: {
@@ -5516,7 +6236,10 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+export type AcceptedItem = components['schemas']['AcceptedItem'];
 export type AcceptedResponse = components['schemas']['AcceptedResponse'];
+export type AcceptReconstructionRequest = components['schemas']['AcceptReconstructionRequest'];
+export type AcceptReconstructionResponse = components['schemas']['AcceptReconstructionResponse'];
 export type AccountResponse = components['schemas']['AccountResponse'];
 export type AdminUserDetail = components['schemas']['AdminUserDetail'];
 export type AdminUserSummary = components['schemas']['AdminUserSummary'];
@@ -5530,6 +6253,9 @@ export type CatalogueItemResponse = components['schemas']['CatalogueItemResponse
 export type CatalogueVariantDto = components['schemas']['CatalogueVariantDto'];
 export type CeilingFinish = components['schemas']['CeilingFinish'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
+export type CheckAdvice = components['schemas']['CheckAdvice'];
+export type CheckResult = components['schemas']['CheckResult'];
+export type CheckVerdict = components['schemas']['CheckVerdict'];
 export type ClientType = components['schemas']['ClientType'];
 export type ConfirmEmailRequest = components['schemas']['ConfirmEmailRequest'];
 export type CreateDesignRequest = components['schemas']['CreateDesignRequest'];
@@ -5561,15 +6287,28 @@ export type PagedResponseOfCatalogueItemResponse =
   components['schemas']['PagedResponseOfCatalogueItemResponse'];
 export type PagedResponseOfProjectResponse = components['schemas']['PagedResponseOfProjectResponse'];
 export type PasswordChangeChallenge = components['schemas']['PasswordChangeChallenge'];
+export type PhotoAssignment = components['schemas']['PhotoAssignment'];
+export type PhotoAssignmentRequest = components['schemas']['PhotoAssignmentRequest'];
+export type PhotoBox = components['schemas']['PhotoBox'];
+export type PhotoCheck = components['schemas']['PhotoCheck'];
 export type PhotoConsentRequest = components['schemas']['PhotoConsentRequest'];
+export type PhotoJobInput = components['schemas']['PhotoJobInput'];
+export type PhotoQuality = components['schemas']['PhotoQuality'];
 export type PhotoResponse = components['schemas']['PhotoResponse'];
 export type PrivacyContactsResponse = components['schemas']['PrivacyContactsResponse'];
 export type PrivacyNoticeRequest = components['schemas']['PrivacyNoticeRequest'];
 export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type ProjectResponse = components['schemas']['ProjectResponse'];
 export type ProjectType = components['schemas']['ProjectType'];
+export type Proposal = components['schemas']['Proposal'];
+export type ProposedItem = components['schemas']['ProposedItem'];
+export type ProposedOpening = components['schemas']['ProposedOpening'];
 export type RecentColoursRequest = components['schemas']['RecentColoursRequest'];
 export type RecentColoursResponse = components['schemas']['RecentColoursResponse'];
+export type ReconstructionCapabilities = components['schemas']['ReconstructionCapabilities'];
+export type ReconstructionResponse = components['schemas']['ReconstructionResponse'];
+export type ReconstructionStatus = components['schemas']['ReconstructionStatus'];
+export type ReconstructionSummary = components['schemas']['ReconstructionSummary'];
 export type RecoveryCodesResponse = components['schemas']['RecoveryCodesResponse'];
 export type RefreshRequest = components['schemas']['RefreshRequest'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
@@ -5577,6 +6316,7 @@ export type ReorderRoomsRequest = components['schemas']['ReorderRoomsRequest'];
 export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
 export type RoomGeometry = components['schemas']['RoomGeometry'];
 export type RoomResponse = components['schemas']['RoomResponse'];
+export type RoomShapeRequest = components['schemas']['RoomShapeRequest'];
 export type RoomTemplateRequest = components['schemas']['RoomTemplateRequest'];
 export type RoomTemplateResponse = components['schemas']['RoomTemplateResponse'];
 export type SceneDimensions = components['schemas']['SceneDimensions'];
@@ -5585,6 +6325,8 @@ export type SceneFinishes = components['schemas']['SceneFinishes'];
 export type SceneItem = components['schemas']['SceneItem'];
 export type SceneLighting = components['schemas']['SceneLighting'];
 export type ScenePosition = components['schemas']['ScenePosition'];
+export type Sighting = components['schemas']['Sighting'];
+export type StartReconstructionRequest = components['schemas']['StartReconstructionRequest'];
 export type TemporaryPasswordRequest = components['schemas']['TemporaryPasswordRequest'];
 export type TexturePoint = components['schemas']['TexturePoint'];
 export type TwoFactorChallenge = components['schemas']['TwoFactorChallenge'];

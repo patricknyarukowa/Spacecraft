@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Geometry;
+using Spacecraft.Application.Reconstructions;
 using Spacecraft.Domain.Auth;
 using Spacecraft.Infrastructure.Admin;
 using Spacecraft.Infrastructure.Audit;
@@ -20,6 +21,8 @@ using Spacecraft.Infrastructure.Imaging;
 using Spacecraft.Infrastructure.Maintenance;
 using Spacecraft.Infrastructure.Persistence;
 using Spacecraft.Infrastructure.Projects;
+using Spacecraft.Infrastructure.Reconstructions;
+using Spacecraft.Infrastructure.Reconstructions.Vision;
 using Spacecraft.Infrastructure.Storage;
 
 namespace Spacecraft.Infrastructure;
@@ -67,9 +70,11 @@ public static class DependencyInjection
         services.AddScoped<WallTextureService>();
         services.AddScoped<DesignService>();
 
-        // Reconstruction providers (CLAUDE.md section 4): manual now; depth estimation and ARCore register here later.
+        // Reconstruction providers (CLAUDE.md section 4): the editor's manual plans and rooms from photos; ARCore later.
         services.AddSingleton<IRoomReconstructionProvider, ManualReconstructionProvider>();
+        services.AddSingleton<IRoomReconstructionProvider, PhotoReconstructionProvider>();
         services.AddSingleton<RoomReconstruction>();
+        AddReconstructions(services, configuration);
         AddMaintenance(services);
         return services;
     }
@@ -189,10 +194,33 @@ public static class DependencyInjection
         services.AddScoped<RoomTemplateService>();
     }
 
+    private static void AddReconstructions(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<ReconstructionSettings>().Bind(configuration.GetSection(ReconstructionSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+
+        // Chosen from the validated options when first used, not from raw configuration here, so every configuration
+        // source counts. The fake is refused outside Development and Testing by ReconstructionSettingsValidator.
+        services.AddSingleton<FakeRoomVision>();
+        services.AddSingleton<OnnxRoomVision>();
+        services.AddSingleton<IRoomVision>(ChooseVision);
+        services.AddSingleton<IRoomVisionStartup>(sp => (IRoomVisionStartup)ChooseVision(sp));
+
+        services.AddScoped<ReconstructionService>();
+        services.AddScoped<ReconstructionProcessor>();
+        services.AddHostedService<ReconstructionStartup>();
+        services.AddHostedService<ReconstructionWorker>();
+    }
+
+    private static IRoomVision ChooseVision(IServiceProvider services) =>
+        services.GetRequiredService<IOptions<ReconstructionSettings>>().Value.Vision == VisionProvider.Fake
+            ? services.GetRequiredService<FakeRoomVision>()
+            : services.GetRequiredService<OnnxRoomVision>();
+
     private static void AddMaintenance(IServiceCollection services)
     {
         services.AddScoped<MaintenanceRunner>();
         services.AddScoped<SoftDeletePurgeJob>();
+        services.AddScoped<ReconstructionCleanupJob>();
         services.AddScoped<TokenCleanupJob>();
         services.AddScoped<AuditRetentionJob>();
         services.AddScoped<OrphanBlobSweepJob>();

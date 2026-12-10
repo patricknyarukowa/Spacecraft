@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Spacecraft.Api.Configuration;
 using Spacecraft.Infrastructure.Configuration;
+using Spacecraft.Infrastructure.Reconstructions;
 
 namespace Spacecraft.Api.IntegrationTests;
 
@@ -238,5 +239,25 @@ public sealed class SettingsValidationTests
 
         new AppSettingsValidator().Validate(null, settings).Succeeded.Should().BeTrue();
         settings.PublicOrigin.Should().Be("https://app.example:8443");
+    }
+
+    [Fact]
+    public void The_fake_vision_is_refused_outside_development_and_testing()
+    {
+        var fake = new ReconstructionSettings { Enabled = true, Vision = VisionProvider.Fake };
+
+        new ReconstructionSettingsValidator(allowFake: false).Validate(null, fake).Failed.Should().BeTrue();
+        new ReconstructionSettingsValidator(allowFake: true).Validate(null, fake).Succeeded.Should().BeTrue();
+        new ReconstructionSettingsValidator(allowFake: false).Validate(null, new ReconstructionSettings { Vision = (VisionProvider)7 }).Failed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_real_vision_needs_a_models_folder_only_when_enabled()
+    {
+        var validator = new ReconstructionSettingsValidator(allowFake: false);
+
+        validator.Validate(null, new ReconstructionSettings { Enabled = true }).Failed.Should().BeTrue();
+        validator.Validate(null, new ReconstructionSettings { Enabled = true, ModelsPath = "/mnt/models" }).Succeeded.Should().BeTrue();
+        validator.Validate(null, new ReconstructionSettings()).Succeeded.Should().BeTrue("the feature is off by default");
     }
 }

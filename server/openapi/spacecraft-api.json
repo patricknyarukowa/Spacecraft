@@ -3006,6 +3006,422 @@
         }
       }
     },
+    "/api/v1/rooms/{roomId}/reconstructions": {
+      "post": {
+        "tags": ["Rooms from photos"],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartReconstructionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["Rooms from photos"],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReconstructionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconstructions/capabilities": {
+      "get": {
+        "tags": ["Rooms from photos"],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionCapabilities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconstructions/{id}": {
+      "get": {
+        "tags": ["Rooms from photos"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconstructions/{id}/build": {
+      "post": {
+        "tags": ["Rooms from photos"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconstructions/{id}/cancel": {
+      "post": {
+        "tags": ["Rooms from photos"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconstructions/{id}/accept": {
+      "post": {
+        "tags": ["Rooms from photos"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptReconstructionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptReconstructionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": ["Admin: users"],
@@ -4751,6 +5167,19 @@
   },
   "components": {
     "schemas": {
+      "AcceptedItem": {
+        "required": ["id", "catalogueItemId"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "catalogueItemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "AcceptedResponse": {
         "required": ["message"],
         "type": "object",
@@ -4760,6 +5189,42 @@
           }
         },
         "description": "Generic acknowledgement used where the outcome must not reveal whether an account exists."
+      },
+      "AcceptReconstructionRequest": {
+        "required": ["items", "openingIds", "target"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptedItem"
+            }
+          },
+          "openingIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "description": "Accepts a proposal. `items` are the kept items, each with the proposed catalogue item or one of its\r\nalternatives; `openingIds` the kept doors and windows. Refused (412) when the room changed since the job started."
+      },
+      "AcceptReconstructionResponse": {
+        "required": ["roomId", "designId"],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "AccountResponse": {
         "required": [
@@ -5189,6 +5654,56 @@
           }
         },
         "description": "string? ChangePasswordRequest.CurrentPassword is required for a full session and omitted with a password-change token."
+      },
+      "CheckAdvice": {
+        "required": ["code", "blocking", "photoId", "wallId"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "photoId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "wallId": {
+            "type": ["null", "string"]
+          }
+        },
+        "description": "An advice code for the apps to turn into a sentence and an action. bool CheckAdvice.Blocking advice stops building;\r\nthe rest are warnings the user may build past."
+      },
+      "CheckResult": {
+        "required": ["schemaVersion", "verdict", "photos", "advice"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/CheckVerdict"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoCheck"
+            }
+          },
+          "advice": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckAdvice"
+            }
+          }
+        },
+        "description": "The photo check (ADR-112)."
+      },
+      "CheckVerdict": {
+        "enum": ["ready", "warnings", "notEnough"],
+        "description": "The photo check's verdict (ADR-112)."
       },
       "ClientType": {
         "enum": ["web", "mobile"],
@@ -5773,6 +6288,108 @@
         },
         "description": "Returned instead of a session when the user must set a new password first."
       },
+      "PhotoAssignment": {
+        "required": ["photoId", "wallId"],
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "wallId": {
+            "type": "string"
+          }
+        }
+      },
+      "PhotoAssignmentRequest": {
+        "required": ["photoId", "wallId"],
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "wallId": {
+            "type": "string"
+          }
+        }
+      },
+      "PhotoBox": {
+        "required": ["x", "y", "w", "h"],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "w": {
+            "type": "number",
+            "format": "double"
+          },
+          "h": {
+            "type": "number",
+            "format": "double"
+          },
+          "right": {
+            "type": "number",
+            "format": "double"
+          },
+          "bottom": {
+            "type": "number",
+            "format": "double"
+          },
+          "centreX": {
+            "type": "number",
+            "format": "double"
+          },
+          "centreY": {
+            "type": "number",
+            "format": "double"
+          },
+          "area": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "A box in fractions of the photo's width and height (0..1), origin at the top left."
+      },
+      "PhotoCheck": {
+        "required": ["photoId", "wallId", "usable", "quality", "codes"],
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "wallId": {
+            "type": "string"
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "quality": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PhotoQuality"
+              }
+            ]
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "One photo's result. IReadOnlyList&lt;string&gt; PhotoCheck.Codes are the per-photo advice codes; bool PhotoCheck.Usable is false when the photo\r\ncan't help at all (blurry, too dark or too bright). PhotoQuality? PhotoCheck.Quality is null when the stored file couldn't be read."
+      },
       "PhotoConsentRequest": {
         "required": ["version"],
         "type": "object",
@@ -5782,6 +6399,80 @@
             "format": "int32"
           }
         }
+      },
+      "PhotoJobInput": {
+        "required": ["schemaVersion", "shapeKind", "geometry", "photos", "roomVersion"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shapeKind": {
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/RoomGeometry"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoAssignment"
+            }
+          },
+          "roomVersion": {
+            "type": "string"
+          }
+        },
+        "description": "What the job works from. RoomGeometry PhotoJobInput.Geometry is the validated target floor plan: the rectangle the user entered,\r\nor a copy of the room's plan when they kept it (string PhotoJobInput.ShapeKind`current`). string PhotoJobInput.RoomVersion\r\nis the room's version when the job started: accepting requires it unchanged, so a plan edited meanwhile isn't\r\noverwritten."
+      },
+      "PhotoQuality": {
+        "required": [
+          "width",
+          "height",
+          "sharpness",
+          "lines",
+          "meanBrightness",
+          "clippedDark",
+          "clippedBright",
+          "tiltDeg"
+        ],
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sharpness": {
+            "type": "number",
+            "format": "double"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meanBrightness": {
+            "type": "number",
+            "format": "double"
+          },
+          "clippedDark": {
+            "type": "number",
+            "format": "double"
+          },
+          "clippedBright": {
+            "type": "number",
+            "format": "double"
+          },
+          "tiltDeg": {
+            "type": ["null", "number"],
+            "format": "double"
+          }
+        },
+        "description": "Measured on a copy with a 1024 px long edge. double? PhotoQuality.TiltDeg is null when the photo has too few\r\nnear-vertical lines to tell."
       },
       "PhotoResponse": {
         "required": [
@@ -5960,6 +6651,175 @@
       "ProjectType": {
         "enum": ["room", "house"]
       },
+      "Proposal": {
+        "required": ["schemaVersion", "items", "openings", "notInCatalogue", "doorFound"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedItem"
+            }
+          },
+          "openings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedOpening"
+            }
+          },
+          "notInCatalogue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sighting"
+            }
+          },
+          "doorFound": {
+            "type": "boolean"
+          }
+        },
+        "description": "What the job proposes; the user reviews it and accepts some or all of it."
+      },
+      "ProposedItem": {
+        "required": [
+          "id",
+          "label",
+          "photoId",
+          "box",
+          "score",
+          "wallId",
+          "alongMm",
+          "extraMm",
+          "catalogueItemId",
+          "alternatives",
+          "position",
+          "rotationDeg",
+          "dimensionsMm",
+          "anotherRoom",
+          "sightings",
+          "suggested"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "box": {
+            "$ref": "#/components/schemas/PhotoBox"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "wallId": {
+            "type": "string"
+          },
+          "alongMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "extraMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "catalogueItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "position": {
+            "$ref": "#/components/schemas/ScenePosition"
+          },
+          "rotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dimensionsMm": {
+            "$ref": "#/components/schemas/SceneDimensions"
+          },
+          "anotherRoom": {
+            "type": "boolean"
+          },
+          "sightings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggested": {
+            "type": "boolean"
+          }
+        },
+        "description": "A detected piece of furniture as a catalogue item. int ProposedItem.AlongMm (from the wall's start corner) and\r\nint ProposedItem.ExtraMm (distance beyond standing against the wall) let the server place an alternative the same way.\r\nbool ProposedItem.AnotherRoom: seen through a doorway, so not kept by default. int ProposedItem.Sightings: photos it was seen\r\nin (merged). bool ProposedItem.Suggested: ticked in the review to start with (a confident score, not through a doorway)."
+      },
+      "ProposedOpening": {
+        "required": [
+          "id",
+          "type",
+          "wallId",
+          "offsetMm",
+          "widthMm",
+          "heightMm",
+          "sillMm",
+          "photoId",
+          "box",
+          "score"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "wallId": {
+            "type": "string"
+          },
+          "offsetMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "widthMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "heightMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sillMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "box": {
+            "$ref": "#/components/schemas/PhotoBox"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "A door or window found on a wall, ready to add to the floor plan."
+      },
       "RecentColoursRequest": {
         "required": ["colours"],
         "type": "object",
@@ -5984,6 +6844,193 @@
             }
           }
         }
+      },
+      "ReconstructionCapabilities": {
+        "required": ["enabled", "maxPhotos"],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "maxPhotos": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Whether rooms from photos is available (models present and verified)."
+      },
+      "ReconstructionResponse": {
+        "required": [
+          "id",
+          "roomId",
+          "status",
+          "step",
+          "progressDone",
+          "progressTotal",
+          "input",
+          "check",
+          "proposal",
+          "catalogue",
+          "errorCode",
+          "canBuild",
+          "createdAt",
+          "updatedAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReconstructionStatus"
+          },
+          "step": {
+            "type": ["null", "string"]
+          },
+          "progressDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "progressTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/PhotoJobInput"
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              }
+            ]
+          },
+          "proposal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Proposal"
+              }
+            ]
+          },
+          "catalogue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueItemResponse"
+            }
+          },
+          "errorCode": {
+            "type": ["null", "string"]
+          },
+          "canBuild": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        },
+        "description": "A job. `check` appears once the photo check has run and `proposal` once furniture was found; both are\r\ncleared when the job is accepted, cancelled or expires. `catalogue` holds the items the proposal refers to.\r\nPhoto crops use the room's photos (`GET /rooms/{roomId}/photos`)."
+      },
+      "ReconstructionStatus": {
+        "enum": [
+          "queued",
+          "checking",
+          "needsAttention",
+          "buildQueued",
+          "building",
+          "proposed",
+          "accepted",
+          "failed",
+          "cancelled",
+          "expired"
+        ],
+        "description": "Where a rooms-from-photos job is (PLAN section 15.4). Workers move a job from ReconstructionStatus.Queued to\r\nReconstructionStatus.Checking and from ReconstructionStatus.BuildQueued to ReconstructionStatus.Building with an atomic claim; every other\r\nchange goes through Reconstruction."
+      },
+      "ReconstructionSummary": {
+        "required": [
+          "id",
+          "roomId",
+          "status",
+          "step",
+          "progressDone",
+          "progressTotal",
+          "verdict",
+          "errorCode",
+          "createdAt",
+          "updatedAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReconstructionStatus"
+          },
+          "step": {
+            "type": ["null", "string"]
+          },
+          "progressDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "progressTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "verdict": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckVerdict"
+              }
+            ]
+          },
+          "errorCode": {
+            "type": ["null", "string"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        },
+        "description": "A job in the room's list (no documents)."
       },
       "RecoveryCodesResponse": {
         "required": ["recoveryCodes"],
@@ -6170,6 +7217,24 @@
           }
         }
       },
+      "RoomShapeRequest": {
+        "required": ["kind", "lengthMm", "widthMm"],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "lengthMm": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "widthMm": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          }
+        },
+        "description": "`kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`) or `current`."
+      },
       "RoomTemplateRequest": {
         "required": ["name", "description", "geometry"],
         "type": "object",
@@ -6350,6 +7415,47 @@
             "format": "int32"
           }
         }
+      },
+      "Sighting": {
+        "required": ["label", "photoId", "box", "score"],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "box": {
+            "$ref": "#/components/schemas/PhotoBox"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "Something found that the catalogue has no model for (a fan, say)."
+      },
+      "StartReconstructionRequest": {
+        "required": ["shape", "ceilingHeightMm", "photos"],
+        "type": "object",
+        "properties": {
+          "shape": {
+            "$ref": "#/components/schemas/RoomShapeRequest"
+          },
+          "ceilingHeightMm": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoAssignmentRequest"
+            }
+          }
+        },
+        "description": "Starts a job. Each photo must belong to the room and be assigned to a wall of the target plan (the rectangle's walls\r\nare w1..w4, w1 running along the x axis). `ceilingHeightMm` defaults to the room's current ceiling."
       },
       "TemporaryPasswordRequest": {
         "required": ["temporaryPassword"],
@@ -6631,6 +7737,9 @@
     },
     {
       "name": "Designs"
+    },
+    {
+      "name": "Rooms from photos"
     },
     {
       "name": "Admin: users"

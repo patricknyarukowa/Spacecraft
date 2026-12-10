@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Reconstructions;
 using Spacecraft.Domain.Scenes;
 using Spacecraft.Domain.Storage;
 using Spacecraft.Domain.Templates;
@@ -135,5 +136,37 @@ internal sealed class DesignThumbnailConfiguration : IEntityTypeConfiguration<De
         builder.HasOne<Design>().WithOne().HasForeignKey<DesignThumbnail>(t => t.DesignId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(t => t.OwnerId);
         builder.HasIndex(t => t.StorageKey);
+    }
+}
+
+internal sealed class ReconstructionConfiguration : IEntityTypeConfiguration<Reconstruction>
+{
+    public void Configure(EntityTypeBuilder<Reconstruction> builder)
+    {
+        builder.ToTable("Reconstructions");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+
+        // Stored as names: the worker's claim SQL compares them as literals.
+        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+        builder.Property(r => r.Verdict).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+        builder.Property(r => r.Step).HasMaxLength(ReconstructionRules.StepMaxLength).IsUnicode(false);
+        builder.Property(r => r.ErrorCode).HasMaxLength(ReconstructionRules.ErrorCodeMaxLength).IsUnicode(false);
+
+        // Bounded in code (ReconstructionRules).
+        builder.Property(r => r.InputJson).HasMaxLength(ReconstructionRules.MaxInputJsonBytes).IsRequired();
+        builder.Property(r => r.CheckJson).HasMaxLength(ReconstructionRules.MaxCheckJsonBytes);
+        builder.Property(r => r.ProposalJson).HasMaxLength(ReconstructionRules.MaxProposalJsonBytes);
+        builder.Property(r => r.RowVersion).IsRowVersion();
+        builder.Ignore(r => r.IsRunning);
+        builder.Ignore(r => r.IsFinished);
+        builder.Ignore(r => r.CanBuild);
+
+        builder.HasOne<Room>().WithMany().HasForeignKey(r => r.RoomId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(r => new { r.RoomId, r.CreatedAt });
+        builder.HasIndex(r => new { r.OwnerId, r.CreatedAt });
+
+        // The worker's claim and the expiry sweep.
+        builder.HasIndex(r => new { r.Status, r.CreatedAt });
     }
 }

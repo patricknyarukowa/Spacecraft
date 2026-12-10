@@ -6,6 +6,7 @@ using Spacecraft.Domain.Audit;
 using Spacecraft.Domain.Auth;
 using Spacecraft.Domain.Catalogue;
 using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Reconstructions;
 using Spacecraft.Domain.Storage;
 using Spacecraft.Domain.Templates;
 using Spacecraft.Infrastructure.Identity;
@@ -62,6 +63,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<DesignThumbnail> DesignThumbnails => Set<DesignThumbnail>();
 
+    public DbSet<Reconstruction> Reconstructions => Set<Reconstruction>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -79,6 +82,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         builder.Entity<Design>().HasQueryFilter(QueryFilterNames.SoftDelete, d => Rooms.Any(r => r.Id == d.RoomId));
         builder.Entity<DesignThumbnail>().HasQueryFilter(QueryFilterNames.Owner, t => t.OwnerId == CurrentUserId);
         builder.Entity<DesignThumbnail>().HasQueryFilter(QueryFilterNames.SoftDelete, t => Designs.Any(d => d.Id == t.DesignId));
+        builder.Entity<Reconstruction>().HasQueryFilter(QueryFilterNames.Owner, r => r.OwnerId == CurrentUserId);
+        builder.Entity<Reconstruction>().HasQueryFilter(QueryFilterNames.SoftDelete, r => Rooms.Any(room => room.Id == r.RoomId));
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

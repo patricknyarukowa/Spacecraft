@@ -363,19 +363,7 @@ public sealed partial class ProjectService(
                 return false;
             }
 
-            if (removedWalls.Count > 0)
-            {
-                await db.Photos.Where(p => p.RoomId == id && p.WallTag != null && removedWalls.Contains(p.WallTag))
-                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.WallTag, (string?)null), ct);
-                var textures = await db.WallTextures.Where(t => t.RoomId == id && removedWalls.Contains(t.WallId)).ToListAsync(ct);
-                foreach (var texture in textures)
-                {
-                    db.StorageDeletions.Add(StorageDeletion.ForKey(texture.StorageKey, "WallRemoved", now));
-                    db.WallTextures.Remove(texture);
-                }
-
-                await db.SaveChangesAsync(ct);
-            }
+            await RoomWalls.ClearRemovedAsync(db, id, removedWalls, now, ct);
 
             await TouchProjectAsync(room.ProjectId, now, ct);
             await transaction.CommitAsync(ct);

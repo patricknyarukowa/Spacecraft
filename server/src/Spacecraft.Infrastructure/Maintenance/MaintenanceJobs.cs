@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Spacecraft.Application.Common;
 using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Reconstructions;
 using Spacecraft.Domain.Storage;
 using Spacecraft.Infrastructure.Persistence;
 
@@ -223,4 +224,55 @@ public sealed partial class OrphanBlobSweepJob(AppDbContext db, IFileStorage sto
     [LoggerMessage(EventId = 5005, EventName = "OrphanSweepSafetyStop", Level = LogLevel.Error,
         Message = "Orphan sweep stopped without deleting: {Count} of {Scanned} files look orphaned. Check the database connection and key columns.")]
     private static partial void LogSafetyStop(ILogger logger, int count, int scanned);
+}
+
+/// <summary>
+/// Photo jobs (PLAN section 15.4): checks and proposals left waiting past their expiry are expired, which clears what
+/// they say about the inside of a home; finished jobs are deleted after <see cref="ReconstructionRules.FinishedRetention"/>.
+/// </summary>
+public sealed partial class ReconstructionCleanupJob(AppDbContext db, TimeProvider time, ILogger<ReconstructionCleanupJob> logger) : IMaintenanceJob
+{
+    private static readonly ReconstructionStatus[] Waiting = [.. ReconstructionRules.Waiting];
+
+    private static readonly ReconstructionStatus[] Finished = [.. Enum.GetValues<ReconstructionStatus>().Where(ReconstructionRules.IsFinished)];
+
+    public string Name => "reconstruction-cleanup";
+
+    public async Task<int> RunAsync(CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var expired = 0;
+        var due = await db.Reconstructions.IgnoreQueryFilters()
+            .Where(r => Waiting.Contains(r.Status) && r.ExpiresAt < now)
+            .ToListAsync(cancellationToken);
+        foreach (var job in due)
+        {
+            job.Expire(now);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                expired++;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Accepted, cancelled or deleted meanwhile.
+                db.ChangeTracker.Clear();
+            }
+        }
+
+        var cutoff = now - ReconstructionRules.FinishedRetention;
+        var deleted = await db.Reconstructions.IgnoreQueryFilters()
+            .Where(r => Finished.Contains(r.Status) && r.UpdatedAt < cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (expired + deleted > 0)
+        {
+            LogCleaned(logger, expired, deleted);
+        }
+
+        return expired + deleted;
+    }
+
+    [LoggerMessage(EventId = 5020, EventName = "ReconstructionsCleaned", Level = LogLevel.Information,
+        Message = "Expired {Expired} waiting photo jobs and deleted {Deleted} finished ones.")]
+    private static partial void LogCleaned(ILogger logger, int expired, int deleted);
 }

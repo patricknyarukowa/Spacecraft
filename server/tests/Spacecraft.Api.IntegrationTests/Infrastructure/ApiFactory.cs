@@ -76,6 +76,9 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["TwoFactor:EncryptionKey"] = Convert.ToBase64String(TwoFactorKey),
             ["Storage:DeletionWorkerIntervalSeconds"] = "0", // tests drive StorageDeletionProcessor directly
             ["Maintenance:IntervalMinutes"] = "0", // tests run maintenance jobs directly
+            ["Reconstruction:Enabled"] = "true",
+            ["Reconstruction:Vision"] = "Fake", // deterministic stand-in (PLAN section 15.8)
+            ["Reconstruction:PollSeconds"] = "0", // tests run ReconstructionProcessor directly
             ["Spa:Enabled"] = "true",
             ["Seed:Catalogue:Enabled"] = "false", // CatalogueSeedTests seeds explicitly
             ["Spa:RootPath"] = SpaRoot,

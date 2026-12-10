@@ -21,7 +21,7 @@ export const GEOMETRY_LIMITS = {
   defaultCeilingMm: 2500,
 } as const;
 
-export const GEOMETRY_PROVIDERS: readonly string[] = ['manual'];
+export const GEOMETRY_PROVIDERS: readonly string[] = ['manual', 'photo'];
 export const OPENING_TYPES = ['door', 'window', 'passage'] as const;
 export type OpeningType = (typeof OPENING_TYPES)[number];
 export const DOOR_HINGES = ['left', 'right'] as const;

@@ -16,6 +16,7 @@ using Spacecraft.Api.Features.Health;
 using Spacecraft.Api.Features.Legal;
 using Spacecraft.Api.Features.Media;
 using Spacecraft.Api.Features.Projects;
+using Spacecraft.Api.Features.Reconstructions;
 using Spacecraft.Api.Logging;
 using Spacecraft.Api.Security;
 using Spacecraft.Api.Spa;
@@ -62,6 +63,9 @@ builder.Services.AddOptions<SpaSettings>().Bind(builder.Configuration.GetSection
 builder.Services.AddOptions<LegalSettings>().Bind(builder.Configuration.GetSection(LegalSettings.Section)).ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<LegalSettings>>(
     new LegalSettingsValidator(allowPlaceholders:
+        builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing") || generatingOpenApiDocument));
+builder.Services.AddSingleton<IValidateOptions<Spacecraft.Infrastructure.Reconstructions.ReconstructionSettings>>(
+    new Spacecraft.Infrastructure.Reconstructions.ReconstructionSettingsValidator(allowFake:
         builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing") || generatingOpenApiDocument));
 builder.Services.AddOptions<CspSettings>().Bind(builder.Configuration.GetSection(CspSettings.Section)).ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<CspSettings>, CspSettingsValidator>();
@@ -151,6 +155,7 @@ api.MapTwoFactorEndpoints();
 api.MapLegalEndpoints();
 api.MapCatalogueEndpoints();
 api.MapProjectEndpoints();
+api.MapReconstructionEndpoints();
 api.MapAdminEndpoints();
 app.MapMediaEndpoints();
 

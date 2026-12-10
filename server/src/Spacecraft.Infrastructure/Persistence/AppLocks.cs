@@ -23,6 +23,9 @@ public static class AppLocks
     /// <summary>Serialises replacing a wall's texture (one per wall, enforced by a unique index as well).</summary>
     public static string WallTextures(Guid roomId) => $"spacecraft:wall-textures:{roomId:N}";
 
+    /// <summary>Serialises starting rooms-from-photos jobs for a user (per-room, per-user and daily limits).</summary>
+    public static string Reconstructions(Guid ownerId) => $"spacecraft:reconstructions:{ownerId:N}";
+
     /// <summary>Takes an exclusive lock on <paramref name="resource"/>. Requires an open transaction.</summary>
     public static async Task AcquireAsync(AppDbContext db, string resource, CancellationToken cancellationToken)
     {
