@@ -33,12 +33,20 @@ async function roomWithPhotos(page: Page): Promise<void> {
   await expect(page.locator('.upload').filter({ hasText: 'Uploaded' })).toHaveCount(2, { timeout: 30_000 });
 }
 
+/** No axe violations, and the page never scrolls sideways (the phone run is 360 px wide, CLAUDE.md section 8). */
 async function expectAccessible(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(results.violations).toEqual([]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 }
 
 test.describe('Phase 9 rooms from photos', () => {
+  // The phone run uses the smallest width the web app supports (CLAUDE.md section 8).
+  test.beforeEach(async ({ page }, testInfo) => {
+    if (testInfo.project.name.startsWith('mobile')) await page.setViewportSize({ width: 360, height: 780 });
+  });
+
   test('tutorial, walls, photo check, review and accept into the planner', async ({ page }) => {
     test.setTimeout(120_000);
     await roomWithPhotos(page);
