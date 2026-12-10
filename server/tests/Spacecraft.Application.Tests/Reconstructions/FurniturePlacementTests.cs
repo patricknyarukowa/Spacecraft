@@ -237,9 +237,12 @@ public sealed class FurniturePlacementTests
         window.WidthMm.Should().Be(1500);
         window.SillMm.Should().Be(FurniturePlacement.WindowSillMm);
 
-        var geometry = Room with { Openings = [.. proposal.Openings.Select(o => o.Type == "door"
+        var geometry = Room with
+        {
+            Openings = [.. proposal.Openings.Select(o => o.Type == "door"
             ? RoomShapes.Door(o.Id, o.WallId, o.OffsetMm, o.WidthMm, o.HeightMm)
-            : RoomShapes.Window(o.Id, o.WallId, o.OffsetMm, o.WidthMm, o.HeightMm, o.SillMm))] };
+            : RoomShapes.Window(o.Id, o.WallId, o.OffsetMm, o.WidthMm, o.HeightMm, o.SillMm))]
+        };
         RoomGeometryJson.Validate(geometry).IsValid.Should().BeTrue();
     }
 

@@ -3,10 +3,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
-using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 using OpenCvSharp;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Reconstructions;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace Spacecraft.Infrastructure.Reconstructions.Vision;
 
