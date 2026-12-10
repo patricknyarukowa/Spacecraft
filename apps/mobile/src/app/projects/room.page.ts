@@ -99,6 +99,9 @@ const REFRESH_COOLDOWN_MS = 30_000;
             Photograph each wall and corner, model the room, then furnish it in designs.
             {{ store.photos().length }} of {{ maxPhotos }} photos.
           </p>
+          <ion-button expand="block" fill="outline" [routerLink]="['/rooms', room.id, 'from-photos']"
+            >Create 3D room from photos</ion-button
+          >
           <ion-button expand="block" fill="outline" [routerLink]="['/rooms', room.id, 'plan']"
             >Model the room</ion-button
           >

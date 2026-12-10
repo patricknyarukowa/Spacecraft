@@ -1,0 +1,170 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { provideIonicAngular } from '@ionic/angular';
+import { ReconstructionApi, rememberTutorialSeen } from '@spacecraft/projects/reconstruction';
+import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
+import { AccountService, AuthService } from '@spacecraft/shared/data-access';
+import type { PhotoResponse, ReconstructionResponse, RoomResponse } from '@spacecraft/shared/models';
+import { of } from 'rxjs';
+import { PhotoCapture } from './photo-capture';
+import { RoomFromPhotosPage, nextWall, rectanglePlan } from './room-from-photos.page';
+
+const geometry = rectanglePlan(4000, 3000, 2500);
+
+const room: RoomResponse = {
+  id: 'r1',
+  projectId: 'p1',
+  name: 'Bedroom',
+  floorLevel: 0,
+  sortOrder: 0,
+  ceilingHeightMm: 2500,
+  geometry,
+  templateId: null,
+  photoCount: 1,
+  designCount: 1,
+  currentDesignId: 'd1',
+  coverThumbnailUrl: null,
+  createdAt: '2026-12-10T10:00:00Z',
+  updatedAt: '2026-12-10T10:00:00Z',
+  version: 'r',
+};
+
+const photo = (id: string): PhotoResponse => ({
+  id,
+  roomId: 'r1',
+  originalFileName: `${id}.jpg`,
+  contentType: 'image/webp',
+  sizeBytes: 100,
+  width: 4,
+  height: 3,
+  wallTag: null,
+  uploadedAt: '2026-12-10T10:00:00Z',
+  url: `/media/${id}?sig=1`,
+  thumbnailUrl: `/media/${id}-t?sig=1`,
+  urlsExpireAt: '2026-12-10T10:05:00Z',
+});
+
+const job = (overrides: Partial<ReconstructionResponse> = {}): ReconstructionResponse =>
+  ({
+    id: 'j1',
+    roomId: 'r1',
+    status: 'needsAttention',
+    step: 'checking',
+    progressDone: 1,
+    progressTotal: 1,
+    input: { schemaVersion: 1, shapeKind: 'rectangle', geometry, photos: [{ photoId: 'p1', wallId: 'w1' }], roomVersion: 'r' },
+    check: { schemaVersion: 1, verdict: 'warnings', photos: [], advice: [{ code: 'photo_blurry', blocking: false, photoId: 'p1', wallId: 'w1' }] },
+    proposal: null,
+    catalogue: [],
+    errorCode: null,
+    canBuild: true,
+    createdAt: '2026-12-10T10:00:00Z',
+    updatedAt: '2026-12-10T10:00:00Z',
+    expiresAt: '2026-12-17T10:00:00Z',
+    ...overrides,
+  }) as ReconstructionResponse;
+
+// Protected members are reached through an untyped handle in tests only.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Handle = any;
+
+const settle = async (fixture: { whenStable: () => Promise<unknown>; detectChanges: () => void }) => {
+  await fixture.whenStable();
+  await new Promise((resolve) => setTimeout(resolve));
+  fixture.detectChanges();
+  await fixture.whenStable();
+};
+
+function create(options: { photos?: PhotoResponse[]; jobs?: ReconstructionResponse[] } = {}) {
+  let uploaded = 0;
+  const takePhoto = vi.fn().mockImplementation(() => Promise.resolve(new File(['x'], `shot-${++uploaded}.jpg`, { type: 'image/jpeg' })));
+  const uploadPhoto = vi.fn().mockImplementation((_room: string, file: File) =>
+    of({ kind: 'done', photo: photo(file.name.replace('.jpg', '')) }),
+  );
+  const reconstructions = {
+    capabilities: vi.fn().mockResolvedValue({ enabled: true, maxPhotos: 30 }),
+    list: vi.fn().mockResolvedValue((options.jobs ?? []).map((j) => ({ id: j.id, status: j.status }))),
+    get: vi.fn().mockImplementation((id: string) => Promise.resolve(options.jobs?.find((j) => j.id === id))),
+    start: vi.fn().mockImplementation(() => Promise.resolve(job({ id: 'j2' }))),
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      provideIonicAngular({ mode: 'md' }),
+      provideRouter([{ path: '**', children: [] }]),
+      {
+        provide: ProjectsApi,
+        useValue: {
+          mediaUrl: (p: string | null) => p,
+          getRoom: vi.fn().mockResolvedValue(room),
+          listPhotos: vi.fn().mockResolvedValue(options.photos ?? []),
+          getProject: vi.fn().mockResolvedValue({ id: 'p1', name: 'House' }),
+          uploadPhoto,
+        },
+      },
+      { provide: ReconstructionApi, useValue: reconstructions },
+      { provide: AuthService, useValue: { user: signal({ displayName: 'Ada', photoConsentVersion: PHOTO_NOTICE_VERSION }) } },
+      { provide: AccountService, useValue: { recordPhotoConsent: vi.fn().mockResolvedValue({}) } },
+      { provide: PhotoCapture, useValue: { native: true, takePhoto, chooseFromGallery: vi.fn().mockResolvedValue([]) } },
+    ],
+  });
+  vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(RoomFromPhotosPage);
+  fixture.componentRef.setInput('id', 'r1');
+  return { fixture, c: fixture.componentInstance as Handle, uploadPhoto, takePhoto, reconstructions };
+}
+
+describe('mobile rooms from photos', () => {
+  beforeEach(() => rememberTutorialSeen(true));
+  afterEach(() => rememberTutorialSeen(false));
+
+  it('turns right to the wall before, skipping walls already photographed', () => {
+    const walls = ['w1', 'w2', 'w3', 'w4'];
+    expect(nextWall(walls, 'w1', new Set(['w1']))).toBe('w4');
+    expect(nextWall(walls, 'w4', new Set(['w1', 'w4', 'w3']))).toBe('w2');
+    expect(nextWall(walls, 'w2', new Set(walls))).toBeNull();
+    expect(nextWall(walls, 'w9', new Set(['w1']))).toBe('w2');
+  });
+
+  it('guides the camera round the room, then asks for the check with each photo on its wall', async () => {
+    const { fixture, c, uploadPhoto, reconstructions } = create();
+    await settle(fixture);
+    expect(c.lengthMm()).toBe(4000);
+    expect(c.widthMm()).toBe(3000);
+
+    c.stage.set('capture');
+    c.facing.set('w1');
+    await c.shoot('w1');
+    expect(c.facing()).toBe('w4');
+    await c.shoot('w4');
+    c.skip('w3');
+    expect(c.facing()).toBe('w2');
+    await c.shoot('w2');
+    expect(c.facing()).toBeNull();
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Every wall done');
+
+    await c.start();
+    expect(uploadPhoto).toHaveBeenCalledTimes(3);
+    expect(reconstructions.start).toHaveBeenCalledWith('r1', {
+      shape: { kind: 'rectangle', lengthMm: 4000, widthMm: 3000 },
+      ceilingHeightMm: 2500,
+      photos: [
+        { photoId: 'shot-1', wallId: 'w1' },
+        { photoId: 'shot-2', wallId: 'w4' },
+        { photoId: 'shot-3', wallId: 'w2' },
+      ],
+    });
+  });
+
+  it('retakes a blurry photo from the check and checks again with the new one', async () => {
+    const { fixture, c, takePhoto, reconstructions } = create({ photos: [photo('p1')], jobs: [job()] });
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Some photos could be better');
+
+    await c.retakeFor(job().check?.advice[0]);
+
+    expect(takePhoto).toHaveBeenCalledOnce();
+    expect(reconstructions.start).toHaveBeenCalledWith('r1', expect.objectContaining({ photos: [{ photoId: 'shot-1', wallId: 'w1' }] }));
+  });
+});

@@ -1,0 +1,36 @@
+section {
+  display: grid;
+  gap: var(--sc-space-3);
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+sc-proposal-plan {
+  margin-block: var(--sc-space-2);
+}
+
+.wall-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sc-space-2);
+}
+
+.thumb {
+  width: 4rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: var(--sc-radius-sm);
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.danger {
+  color: var(--sc-color-danger);
+}

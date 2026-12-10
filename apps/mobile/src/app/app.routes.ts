@@ -25,6 +25,11 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./projects/room.page').then((m) => m.RoomPage),
   },
   {
+    path: 'rooms/:id/from-photos',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/room-from-photos.page').then((m) => m.RoomFromPhotosPage),
+  },
+  {
     path: 'rooms/:id/plan',
     canActivate: [authGuard],
     canDeactivate: [unsavedPlanGuard],
