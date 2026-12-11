@@ -305,6 +305,8 @@ Complete in order. Stop for approval after each.
 
 **Phase 9: Rooms from photos** (added 2026-12-08). The spike on synthetic and real measured rooms is done (`docs/PHASE9-SPIKE.md`); the owner chose assisted mode (2026-12-10). Then: reconstruction jobs on our own server, room size and photo-to-wall assignment, photo check with advice, furniture, door and window detection with catalogue matching, the photo tutorial (Android and web), guided capture on Android, review, accept into a design and open in 3D. Details in `docs/PLAN.md` §15.
 
+**Phase 10: Owner feedback from first use** (added 2026-12-11). Password guidance that suggests, never requires, capitals, numbers and symbols; about 150 low-poly catalogue items with matching detection labels, and labelled boxes for anything unmatched; right-angled room shapes (L-shapes, recesses, box-outs) in the photo flow. Details in `docs/PLAN.md` §16, ADR-117 to ADR-120.
+
 **Future (document only, don't build):** ARCore measurement, an automatic floor plan from photos (metric depth, PHASE9-SPIKE.md), room capture by video, iOS build, multi-room house plan stitching, sharing designs with clients (view-only links), Google sign-in, role management UI, furniture shopping links.
 
 ---

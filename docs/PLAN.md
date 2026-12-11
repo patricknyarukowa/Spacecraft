@@ -1014,6 +1014,14 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Tests: 739 server (Domain 97.8%, Application 97.0% coverage), 158 engine, 23 three, 42 planner-feature, 17 floorplan, 25 projects-state, 13 reconstruction, 18 admin-state, 59 data-access, 32 util, 20 UI, 2 models, 74 web, 40 mobile, 87 Playwright E2E (the photo flow green twice in a row, at 1280 px and 360 px, with axe at every step). Real-model test on the owner's bedroom, kitchen (Kitchen3 flagged blurry) and bathroom photos, locally. gitleaks clean on the phase's commits; npm audit and the NuGet check clean at high/critical; `gen-api-types -Check` and `dotnet format` clean; Android debug build.
   - [ ] Gaps: no Android device, so guided capture is checked by unit tests and the browser fallback, not a real camera. The web's photo check offers "Change photos" (back to choosing, choices kept, add photos there) rather than a per-photo Replace button. Detection still proposes some wrong items (a bed in a kitchen, bathroom fittings seen through a door); low scores start unticked and the review is where they're removed. Real job timings on App Service are measured at the first production jobs (PRODUCTION.md §2).
   - *Exit:* a user can go from photos to an editable 3D room with movable furniture on web and Android; the photo check gives specific advice; the §15.2 assisted-mode target holds on the owner's rooms; every Definition of Done item holds.
+- [ ] **Phase 10: Owner feedback from first use.** (requested 2026-12-11; design in §16, ADR-117 to ADR-120) Password guidance, about 150 catalogue items with matching detection labels and labelled boxes for anything unmatched, and right-angled room shapes in the photo flow.
+  - [ ] Password guidance (web, Android, server messages).
+  - [ ] Room shapes: rectangle, L-shape and custom with recesses and box-outs; N-wall photos and capture; placement inside the polygon.
+  - [ ] Labelled boxes and scene schema v2.
+  - [ ] Catalogue inventory, about 80 new low-poly items, ASSETS.md.
+  - [ ] Detection labels, query re-export, per-label thresholds, real-model test.
+  - [ ] Tests and full gate.
+  - *Exit:* every new-password screen says what makes a good password; an L-shaped or boxed-out room can be built from photos and nothing lands outside it; everything found in the owner's photos becomes a catalogue item or a labelled box; every Definition of Done item holds.
 
 ---
 
@@ -1287,3 +1295,101 @@ The steps are drawn for Spacecraft as SVG line drawings in the design tokens (no
 | Microsoft.ML.OnnxRuntime | 1.32.0 | MIT | CPU; native files for win-x64 and linux-x64 in the package |
 | OpenCvSharp4 + OpenCvSharp4.runtime.win + OpenCvSharp4.official.runtime.linux-x64 | 4.14.0.20261127 | Apache-2.0 | line detection, Laplacian, statistics |
 | OWLv2 base patch16 ensemble (`google/owlv2-base-patch16-ensemble`) | commit pinned in `tools/model-export/export.py` | Apache-2.0 | image head exported to ONNX with precomputed text queries, 960 × 960 input; about 9 s per photo on a 12-thread CPU |
+
+## 16. Phase 10 design: owner feedback from first use (2026-12-11)
+
+The owner tried the running app on 2026-12-11 and asked for three changes. They chose every recommended option (ADR-117 to ADR-120):
+- **Password guidance:** say what makes a good password, not only why one was refused. Capitals, numbers and symbols are suggested, never required (NIST 800-63B; CLAUDE.md section 3 is unchanged).
+- **More furniture and decor**, so more of what is in a photo becomes an item. Same low-poly style as the current 71 models, about 150 items in total. Anything found that still has no model becomes a **labelled box** instead of being dropped.
+- **Room shapes that aren't rectangles** inside the photo flow: right-angled corners, any wall length. The owner's own rooms have a boxed-out wall section in the kitchen and a recessed doorway in the bedroom.
+
+### 16.1 Password guidance (ADR-117)
+
+- A shared password-guidance block under every new-password field: sign-up, reset password, change password and the forced change at first sign-in, on web and Android.
+  - **Rules, checked as you type:** at least 12 characters (with a count), at most 128, and not your email address or name. The breach check runs on the server when you continue, and the block says so.
+  - **Tips (never errors):** "Three or four unrelated words make a strong password you can remember." "Adding a capital letter, a number or a symbol makes it stronger." "Don't reuse a password from another site."
+- **Server messages say what to do instead:**
+  - breached: "This password has appeared in a data breach, so attackers try it early. Choose a different one, such as three or four unrelated words.";
+  - too short: the minimum, and how many more characters are needed;
+  - name or email: the existing wording plus a suggestion.
+
+  The client shows these server texts instead of a generic error.
+- **Accessibility:** the rules are linked to the field with `aria-describedby`. Their state is shown by text and icon, not colour alone. A polite live region announces only changes in whether the rules are met, not every keystroke.
+- **Shared logic:** `passwordChecks(password, { email, displayName })` in `libs/shared/util`, mirroring the server's context-word rule and tested against the same cases (a fixture in `fixtures/`, read by both the C# and TS tests).
+
+### 16.2 More furniture, decor and detection labels (ADR-118, ADR-119)
+
+- **Inventory first.** List the low-poly CC0 models available: the rest of the Kenney Furniture Kit (about 140 models, 71 used), other Kenney kits, and Quaternius furniture and interior packs. Check each licence file and record the archive SHA-256s in ASSETS.md before anything is used.
+  - Simple shapes with no suitable model are drawn by our build script in the same style: picture frame, curtain panel, wall shelf, towel rail, blind.
+- **Catalogue, about 150 items.** New groups:
+  - storage: chest of drawers, dressing table, side table, TV stand, wall shelf, shoe rack;
+  - seating: bench, stool, bean bag, dining set variants;
+  - kitchen: dishwasher, built-in oven, kettle, toaster, coffee machine, countertop oven, kitchen island;
+  - laundry: laundry basket, ironing board;
+  - bathroom: towel rail, toilet-roll holder, shower screen;
+  - comfort: radiator or heater, air conditioner, standing fan, ceiling fan;
+  - decor: curtains, blinds, picture frame, wall clock, vase, cushion, basket, speaker.
+
+  `scripts/catalogue/build-catalogue.mjs` learns a second source (Quaternius) and the generated shapes, with the same size rules, matte materials and thumbnails.
+- **Detection labels:** about 30 new labels to match: bedside table, chest of drawers, dressing table, side table, TV stand, shelf, bench, stool, dishwasher, oven, kettle, toaster, wall cabinet, curtains, blinds, picture, clock, vase, radiator, air conditioner, towel rail, laundry basket, ironing board, shoe rack, and more.
+  - A new label kind, **wall-mounted**: curtains, pictures, clocks, wall cabinets, shelves and towel rails. Height comes from where the item sits in the photo, within the catalogue item's limits.
+  - Ceiling items (lights, ceiling fans) go on the ceiling over their position on the floor plan.
+  - `export.py` gets the new list; `export-models.ps1 -UpdateManifest` re-exports only the query file (the 365 MB model is unchanged), and `models/manifest.json` pins the new hash. Production picks it up with the next package.
+  - More labels add almost no time, because text queries are worked out in advance, but they add wrong guesses. Each label gets its own score threshold, tuned on the owner's photos, and low scores start unticked in the review, as now.
+- **Labelled boxes (ADR-119):** a detection with no catalogue model becomes a **"Box" item** at the size seen in the photo (clamped 100 mm to 3 m), labelled with what was found ("Fan").
+  - A new generated catalogue item, "Box", with wide resize limits.
+  - Scene schema version 2 adds an optional `label` on items: plain text, at most 60 characters, validated on the server and client, shown as text only. Version 1 scenes are read and upgraded on save.
+  - The planner shows the label on the box and in the item panel. The user can rename it or swap it for a catalogue model ("Replace with…", filtered by the label).
+  - The review lists boxes as "Fan (box)", ticked if the score is high enough.
+
+### 16.3 Room shapes in the photo flow (ADR-120)
+
+- **A "Room shape" step** replaces the rectangle-only form on web and Android. Options:
+  - **Rectangle:** length and width, as now.
+  - **L-shape:** four measurements, on a small diagram showing which is which.
+  - **Custom:** start from a rectangle, then **add a recess or box-out** to any wall (where along the wall, how wide, how deep, in or out), as many times as needed.
+  - **Keep my floor plan**, always shown when the room has a plan, with a link to edit it in the floor-plan editor.
+- **Every wall is listed with an editable length**, numbered as on the live plan preview (`sc-proposal-plan`). Corners stay at 90°. Two walls, the last horizontal and the last vertical one, are **worked out from the others** so the shape always closes, and they are marked as such.
+  - Errors are shown in plain words ("Wall 6 would be −20 cm: make wall 2 longer or wall 4 shorter"). Self-crossing shapes and walls under 100 mm are refused. Engine `geometry/shapes.ts` and `edit.ts` already cover templates, `setWallLength` and `splitWall`; new pure functions `rectilinearFromLengths` and `addNotch` are unit-tested there.
+- **Photos and walls with N walls:**
+  - Wall lists and the plan show every wall.
+  - Android guided capture's "Turn right" follows wall order and **skips walls under 600 mm** by default (too short to photograph; they show in the neighbouring photos), with a way to include them.
+  - The photo check's "no photo shows wall N" ignores walls under 600 mm.
+- **Placement in non-rectangular rooms:**
+  - the distance a free-standing item may move into the room is measured by a ray across the actual polygon, not the bounding box;
+  - final positions are clamped inside the polygon, so nothing ends up in the missing corner of an L;
+  - tests cover an L-shaped room and a room with a box-out.
+
+### 16.4 Order of work
+
+1. Password guidance: shared checks and fixture, server messages, web and Android components, tests.
+2. Room shapes: engine functions, the shape step (web, Android), N-wall capture and check rules, polygon-aware placement.
+3. Labelled boxes: scene v2 (engine, server validation and upgrade), the Box item, planner label display and replace, review wording.
+4. Catalogue: inventory and licences, builder second source and generated shapes, about 80 new items, ASSETS.md.
+5. Detection labels: label list and kinds, re-export queries, manifest, per-label thresholds tuned on the owner's photos.
+6. Docs (ADRs, SECURITY.md rows for labels and scene v2, ASSETS.md, ACCESSIBILITY.md, README) and the full gate.
+
+### 16.5 Testing
+
+- **Unit:**
+  - `passwordChecks` against the shared fixture (C# and TS);
+  - rectilinear shapes (closing, notches, refusals);
+  - N-wall `nextWall` and short-wall skipping;
+  - placement in L-shaped and box-out rooms;
+  - wall-mounted height;
+  - box sizing and labels;
+  - scene v1 to v2 upgrade;
+  - label validation.
+- **Integration:**
+  - register, reset and change password return the new messages;
+  - a reconstruction for an L-shaped room places nothing outside it;
+  - unmatched detections become boxes;
+  - a scene with an over-long label or markup in a label is refused.
+- **Real-model test:** the owner's photos with the new labels, recording what is found per room before and after (local only).
+- **E2E:**
+  - password guidance on sign-up and change password (axe, keyboard);
+  - photo flow with a custom shape (a box-out), assigning photos to six walls, a labelled box in the review and the planner, rename it, swap it for a catalogue model;
+  - 360 px.
+
+  Then the full gate as in Phase 9: two green E2E runs, coverage, audits, gitleaks, Android debug build.
+- **Catalogue:** the builder's checks (licence entry, size limits, thumbnail) for every new item, and the planner load budget for a 30-item room re-measured with the new models.

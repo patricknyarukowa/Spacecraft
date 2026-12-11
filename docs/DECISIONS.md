@@ -743,3 +743,27 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** Photo notice version 1 says photos are kept "only so you can see them and use them as a reference". Rooms from photos also analyse them on our server to find furniture, doors and windows. The plan called for a privacy notice version 3, but the notice's own rule is that changing what the photo section promises means asking for photo consent again.
 - **Decision:** Photo notice version 2 and privacy notice version 3 both describe the analysis: it runs only when the user starts it, on our own server in our hosting region, with open-licence models; photos and results are never sent to an outside AI service or used for training; results are kept with the room and expire after 7 days if not saved. Starting or building a photo job requires current photo consent on the server (`photo_consent_required`, as for uploads), and the apps ask for it in the existing consent dialog. Signed-in users acknowledge notice version 3 through the ADR-104 prompt. The storage section lists the tutorial's one browser preference.
 - **Consequences:** Everyone who uploaded photos under version 1 is asked once to agree again before their next upload or photo job; existing photos stay. The new wording goes into the owner's lawyer review with the rest of the notice.
+
+### ADR-117: Password guidance suggests, never requires, composition
+**Status:** Proposed (2026-12-11)
+- **Context:** After using the app, the owner asked that a refused password come with advice on what to use instead, giving capitals, symbols and a minimum length as examples. The brief (CLAUDE.md section 3) and ADR-031 follow NIST 800-63B: no composition rules.
+- **Decision:** The owner chose suggestions, not rules. Every new-password field shows the real rules as you type (12 to 128 characters, not your email or name, checked for breaches when you continue) plus tips (unrelated words; a capital, number or symbol makes it stronger). Server messages say what to do instead. The checks are shared logic tested against a fixture read by both the C# and TS tests.
+- **Consequences:** No change to what is accepted, so existing passwords and the policy tests stay valid. The breach check stays server-side only.
+
+### ADR-118: About 150 low-poly catalogue items and matching detection labels
+**Status:** Proposed (2026-12-11)
+- **Context:** Rooms from photos only find what is on the detection list (32 labels) and only place what the catalogue has (71 items), so much of a real room is missed: wall cupboards, countertop appliances, curtains, pictures.
+- **Decision:** The owner chose the current low-poly style. The catalogue grows to about 150 items from CC0 sources (the rest of the Kenney Furniture Kit, other Kenney kits, Quaternius packs), plus simple shapes drawn by our build script. About 30 detection labels are added, with a new wall-mounted kind and a score threshold per label. Only the precomputed query file is re-exported; the OWLv2 model and its hash stay the same.
+- **Consequences:** A consistent look and small files. More labels mean more wrong guesses, which the review and the per-label thresholds handle. Every source archive is pinned by SHA-256 in ASSETS.md, as before.
+
+### ADR-119: Unmatched detections become labelled boxes
+**Status:** Proposed (2026-12-11)
+- **Context:** Something found in a photo with no catalogue model is listed in the review but never placed, so the user loses it. The brief allows "a correctly sized placeholder (box with label)".
+- **Decision:** The owner chose boxes. They are sized from the photo (100 mm to 3 m) and labelled with what was found. Scene schema version 2 adds an optional plain-text `label` (at most 60 characters) on any item. Version 1 scenes are read and upgraded on save. The user can rename a box or replace it with a catalogue model.
+- **Consequences:** A schema bump on both validators (C# and TS), with an upgrade path tested. Labels are user-visible text, so they are length-limited, validated on the server and only ever shown as text.
+
+### ADR-120: Right-angled room shapes in the photo flow
+**Status:** Proposed (2026-12-11)
+- **Context:** The photo flow offers only a rectangle (or a plan drawn earlier in the editor, an option that only appears when such a plan exists). The owner's rooms have recesses and boxed-out sections.
+- **Decision:** The owner chose right angles with any wall length. A shape step offers rectangle, L-shape and custom (recesses and box-outs added to any wall). Every wall's length is editable, and two walls are worked out so the shape closes. Walls under 600 mm are skipped by guided capture and the photo check. Placement measures distances across the real polygon and keeps items inside it.
+- **Consequences:** Slanted walls and bay windows still need the floor-plan editor (linked from the step). The engine gains pure, tested functions for right-angled shapes; the server already validates any polygon.
