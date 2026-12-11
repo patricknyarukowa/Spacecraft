@@ -5986,6 +5986,13 @@ export interface components {
       token: string;
       newPassword: string;
     };
+    /** @description One wall of a right-angled room: `heading` 0 = +x, 1 = +y, 2 = -x, 3 = -y. */
+    RightAngleWallRequest: {
+      /** Format: int32 */
+      heading: number;
+      /** Format: int32 */
+      lengthMm: number;
+    };
     /**
      * @description `RoomGeometry` v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the
      *             planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls.
@@ -6028,13 +6035,17 @@ export interface components {
       updatedAt: string;
       version: string;
     };
-    /** @description `kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`) or `current`. */
+    /**
+     * @description `kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`), `current`, or
+     *             `walls` (with `walls`: right-angled walls counter-clockwise, which must close; their ids are w1..wN in order).
+     */
     RoomShapeRequest: {
       kind: string;
       /** Format: int32 */
       lengthMm: null | number;
       /** Format: int32 */
       widthMm: null | number;
+      walls?: null | components['schemas']['RightAngleWallRequest'][];
     };
     RoomTemplateRequest: {
       name: string;
@@ -6314,6 +6325,7 @@ export type RefreshRequest = components['schemas']['RefreshRequest'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type ReorderRoomsRequest = components['schemas']['ReorderRoomsRequest'];
 export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
+export type RightAngleWallRequest = components['schemas']['RightAngleWallRequest'];
 export type RoomGeometry = components['schemas']['RoomGeometry'];
 export type RoomResponse = components['schemas']['RoomResponse'];
 export type RoomShapeRequest = components['schemas']['RoomShapeRequest'];

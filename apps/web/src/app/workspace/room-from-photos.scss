@@ -170,3 +170,47 @@
   gap: var(--sc-space-2);
   margin-left: var(--sc-space-2);
 }
+
+.shape {
+  display: grid;
+  gap: var(--sc-space-3);
+}
+
+.wall-lengths {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--sc-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wall-lengths__fixed {
+  display: grid;
+  gap: var(--sc-space-1);
+  padding-top: var(--sc-space-1);
+}
+
+.feature {
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-md);
+
+  summary {
+    min-height: 24px;
+    font-weight: var(--sc-weight-medium);
+    cursor: pointer;
+  }
+}
+
+.feature__form {
+  display: grid;
+  gap: var(--sc-space-4);
+  margin-top: var(--sc-space-4);
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

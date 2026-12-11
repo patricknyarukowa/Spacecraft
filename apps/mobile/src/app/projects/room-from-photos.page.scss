@@ -34,3 +34,32 @@ sc-proposal-plan {
 .danger {
   color: var(--sc-color-danger);
 }
+
+.wall-lengths {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--sc-space-3);
+  margin: var(--sc-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+
+  p {
+    margin: var(--sc-space-2) 0 0;
+  }
+}
+
+.feature {
+  display: grid;
+  gap: var(--sc-space-3);
+  margin: var(--sc-space-4) 0;
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border);
+  border-radius: var(--sc-radius-md);
+
+  summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: var(--sc-weight-medium);
+  }
+}

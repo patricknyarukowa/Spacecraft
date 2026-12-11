@@ -8,9 +8,10 @@ import { AccountService, AuthService } from '@spacecraft/shared/data-access';
 import type { PhotoResponse, ReconstructionResponse, RoomResponse } from '@spacecraft/shared/models';
 import { of } from 'rxjs';
 import { PhotoCapture } from './photo-capture';
-import { RoomFromPhotosPage, nextWall, rectanglePlan } from './room-from-photos.page';
+import { buildGeometry } from '@spacecraft/planner/engine';
+import { RoomFromPhotosPage, nextWall } from './room-from-photos.page';
 
-const geometry = rectanglePlan(4000, 3000, 2500);
+const geometry = buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }, 2500);
 
 const room: RoomResponse = {
   id: 'r1',
@@ -152,8 +153,7 @@ describe('mobile rooms from photos', () => {
   it('guides the camera round the room, then asks for the check with each photo on its wall', async () => {
     const { fixture, c, uploadPhoto, reconstructions } = create();
     await settle(fixture);
-    expect(c.lengthMm()).toBe(4000);
-    expect(c.widthMm()).toBe(3000);
+    expect(c.editor.rows().map((r: { lengthMm: number }) => r.lengthMm)).toEqual([4000, 3000, 4000, 3000]);
 
     c.stage.set('capture');
     c.facing.set('w1');
@@ -170,7 +170,17 @@ describe('mobile rooms from photos', () => {
     await c.start();
     expect(uploadPhoto).toHaveBeenCalledTimes(3);
     expect(reconstructions.start).toHaveBeenCalledWith('r1', {
-      shape: { kind: 'rectangle', lengthMm: 4000, widthMm: 3000 },
+      shape: {
+        kind: 'walls',
+        lengthMm: null,
+        widthMm: null,
+        walls: [
+          { heading: 0, lengthMm: 4000 },
+          { heading: 1, lengthMm: 3000 },
+          { heading: 2, lengthMm: 4000 },
+          { heading: 3, lengthMm: 3000 },
+        ],
+      },
       ceilingHeightMm: 2500,
       photos: [
         { photoId: 'shot-1', wallId: 'w1' },
@@ -178,6 +188,22 @@ describe('mobile rooms from photos', () => {
         { photoId: 'shot-3', wallId: 'w2' },
       ],
     });
+  });
+
+  it('passes over the short sides of a box-out when turning right (ADR-120)', async () => {
+    const { fixture, c } = create();
+    await settle(fixture);
+    expect(
+      c.editor.addFeature(0, { kind: 'box-out', offsetMm: 1000, widthMm: 800, depthMm: 400 }),
+    ).toBeNull();
+    await settle(fixture);
+    expect(c.walls()).toHaveLength(8);
+
+    c.stage.set('capture');
+    c.facing.set('w3');
+    await c.shoot('w3');
+    // w2 is a 400 mm side of the box-out, so the next wall to photograph is w1.
+    expect(c.facing()).toBe('w1');
   });
 
   it('retakes a blurry photo from the check and checks again with the new one', async () => {

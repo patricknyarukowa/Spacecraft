@@ -34,6 +34,56 @@ public static class RoomShapes
             openings);
     }
 
+    /// <summary>
+    /// A room whose corners are all right angles, wall by wall counter-clockwise (ADR-120; the apps' <c>rightAngleGeometry</c>).
+    /// Heading 0 runs along +x, 1 along +y, 2 along -x, 3 along -y. Returns null unless consecutive walls turn by a
+    /// quarter, the turns add up to one counter-clockwise loop, and the walls end where they began. The plan is moved
+    /// so its lowest corner is at 0, 0; the result still goes through validation (crossing walls, short walls).
+    /// </summary>
+    public static RoomGeometry? RightAngle(IReadOnlyList<(int Heading, int LengthMm)> walls, int ceilingMm = DefaultCeilingMm)
+    {
+        ArgumentNullException.ThrowIfNull(walls);
+        if (walls.Count < 4 || walls.Any(w => w.Heading is < 0 or > 3 || w.LengthMm <= 0))
+        {
+            return null;
+        }
+
+        var turns = 0;
+        for (var i = 0; i < walls.Count; i++)
+        {
+            var step = (((walls[(i + 1) % walls.Count].Heading - walls[i].Heading) % 4) + 4) % 4;
+            if (step is not (1 or 3))
+            {
+                return null;
+            }
+
+            turns += step == 1 ? 1 : -1;
+        }
+
+        long x = 0, y = 0;
+        var points = new List<(long X, long Y)>(walls.Count);
+        foreach (var (heading, length) in walls)
+        {
+            points.Add((x, y));
+            x += heading switch { 0 => length, 2 => -length, _ => 0 };
+            y += heading switch { 1 => length, 3 => -length, _ => 0 };
+        }
+
+        if (turns != 4 || x != 0 || y != 0)
+        {
+            return null;
+        }
+
+        var minX = points.Min(p => p.X);
+        var minY = points.Min(p => p.Y);
+        if (points.Any(p => p.X - minX > RoomGeometryLimits.MaxCoordinateMm || p.Y - minY > RoomGeometryLimits.MaxCoordinateMm))
+        {
+            return null;
+        }
+
+        return FromPoints([.. points.Select(p => ((int)(p.X - minX), (int)(p.Y - minY)))], ceilingMm, null);
+    }
+
     public static GeometryOpening Door(string id, string wallId, int offsetMm, int widthMm = 820, int heightMm = 2040, string hinge = "left", string swing = "in") =>
         new(id, wallId, "door", offsetMm, widthMm, heightMm, 0, new DoorProperties(hinge, swing));
 

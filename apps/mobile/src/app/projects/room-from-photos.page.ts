@@ -37,6 +37,8 @@ import {
   ProposalPlanComponent,
   ReconstructionApi,
   ReconstructionStore,
+  MIN_PHOTOGRAPHED_WALL_MM,
+  ShapeEditor,
   adviceText,
   confidence,
   labelText,
@@ -60,33 +62,12 @@ import { PhotoCapture } from './photo-capture';
 import { PhotoConsentSheet } from './photo-consent.sheet';
 import { PhotoTutorialSheet } from './photo-tutorial.sheet';
 
-type Shape = 'rectangle' | 'current';
+/** `walls`: typed wall by wall from a rectangle or an L, with recesses and box-outs (ADR-120); `current`: the saved plan. */
+type Shape = 'walls' | 'current';
 
 interface Shot {
   readonly photo: PhotoResponse;
   readonly wallId: string;
-}
-
-/** A rectangle's walls as the server builds them (RoomShapes.Rectangle): w1 along the bottom, counter-clockwise. */
-export function rectanglePlan(lengthMm: number, widthMm: number, ceilingMm: number): RoomGeometry {
-  return {
-    schemaVersion: 1,
-    source: { provider: 'manual', providerVersion: 1 },
-    ceilingHeightMm: ceilingMm,
-    corners: [
-      { id: 'c1', x: 0, y: 0 },
-      { id: 'c2', x: lengthMm, y: 0 },
-      { id: 'c3', x: lengthMm, y: widthMm },
-      { id: 'c4', x: 0, y: widthMm },
-    ],
-    walls: ['w1', 'w2', 'w3', 'w4'].map((id, i) => ({
-      id,
-      from: `c${i + 1}`,
-      to: `c${((i + 1) % 4) + 1}`,
-      thicknessMm: 100,
-    })),
-    openings: [],
-  } as unknown as RoomGeometry;
 }
 
 /**
@@ -162,37 +143,125 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
         @if (!jobs.job()) {
           @if (stage() === 'size') {
             <section aria-labelledby="size-title">
-              <h1 id="size-title">Room size</h1>
+              <h1 id="size-title">Room shape and size</h1>
               <p class="muted">
-                Photos are analysed on Spacecraft's own servers, never by an outside AI service.
+                Measure each wall along the floor; corners are right angles. Photos are analysed on
+                Spacecraft's own servers, never by an outside AI service.
               </p>
-              <ion-radio-group [value]="shape()" (ionChange)="shape.set($event.detail.value)">
+              <ion-radio-group [value]="shapeChoice()" (ionChange)="chooseShape($event.detail.value)">
                 <ion-item lines="none"
                   ><ion-radio value="rectangle" labelPlacement="end"
-                    >A rectangle I measured</ion-radio
+                    >Rectangle (four walls)</ion-radio
                   ></ion-item
                 >
+                <ion-item lines="none"
+                  ><ion-radio value="l-shape" labelPlacement="end">L-shape (six walls)</ion-radio></ion-item
+                >
+                @if (editor.customised()) {
+                  <ion-item lines="none"
+                    ><ion-radio value="custom" labelPlacement="end"
+                      >Your shape, with recesses and box-outs</ion-radio
+                    ></ion-item
+                  >
+                }
                 @if (hasPlan()) {
                   <ion-item lines="none"
                     ><ion-radio value="current" labelPlacement="end">Keep my floor plan</ion-radio></ion-item
                   >
                 }
               </ion-radio-group>
-              @if (shape() === 'rectangle') {
-                <sc-length-field
-                  label="Length (walls 1 and 3)"
-                  [valueMm]="lengthMm()"
-                  [minMm]="1000"
-                  [maxMm]="30000"
-                  (committed)="lengthMm.set($event)"
+              @if (shape() === 'walls') {
+                <sc-proposal-plan
+                  [geometry]="plan()"
+                  [highlightWall]="facing()"
+                  label="Room shape with walls numbered 1 to {{ walls().length }}"
                 />
-                <sc-length-field
-                  label="Width (walls 2 and 4)"
-                  [valueMm]="widthMm()"
-                  [minMm]="1000"
-                  [maxMm]="30000"
-                  (committed)="widthMm.set($event)"
-                />
+                <ul class="wall-lengths" aria-label="Wall lengths">
+                  @for (row of editor.rows(); track row.index) {
+                    <li (focusin)="facing.set('w' + (row.index + 1))">
+                      @if (row.workedOut) {
+                        <p>
+                          <strong>{{ row.name }}</strong>: {{ editor.length(row.lengthMm) }}
+                          <span class="muted">(worked out)</span>
+                        </p>
+                      } @else {
+                        <sc-length-field
+                          [label]="row.name"
+                          [valueMm]="row.lengthMm"
+                          [minMm]="100"
+                          [maxMm]="30000"
+                          (committed)="editor.setLength(row.index, $event)"
+                        />
+                      }
+                    </li>
+                  }
+                </ul>
+                <p class="muted">{{ editor.workedOutNote() }}</p>
+                @for (problem of editor.problems(); track problem.message) {
+                  <sc-alert tone="danger">{{ problem.message }}</sc-alert>
+                }
+                <details
+                  class="feature"
+                  [open]="featureOpen()"
+                  (toggle)="featureOpen.set($any($event.target).open)"
+                >
+                  <summary>Add a recess or box-out</summary>
+                  <ion-select
+                    label="Wall"
+                    labelPlacement="stacked"
+                    interface="popover"
+                    [value]="featureWall()"
+                    (ionChange)="featureWall.set(+$event.detail.value)"
+                  >
+                    @for (row of editor.rows(); track row.index) {
+                      <ion-select-option [value]="row.index"
+                        >{{ row.name }} ({{ editor.length(row.lengthMm) }})</ion-select-option
+                      >
+                    }
+                  </ion-select>
+                  <ion-radio-group [value]="featureKind()" (ionChange)="featureKind.set($event.detail.value)">
+                    <ion-item lines="none"
+                      ><ion-radio value="box-out" labelPlacement="end"
+                        >Box-out: the wall comes into the room</ion-radio
+                      ></ion-item
+                    >
+                    <ion-item lines="none"
+                      ><ion-radio value="recess" labelPlacement="end"
+                        >Recess: the wall goes back</ion-radio
+                      ></ion-item
+                    >
+                  </ion-radio-group>
+                  <sc-length-field
+                    label="From the start of the wall"
+                    [valueMm]="featureOffset()"
+                    [minMm]="0"
+                    [maxMm]="30000"
+                    (committed)="featureOffset.set($event)"
+                  />
+                  <sc-length-field
+                    label="Width"
+                    [valueMm]="featureWidth()"
+                    [minMm]="100"
+                    [maxMm]="30000"
+                    (committed)="featureWidth.set($event)"
+                  />
+                  <sc-length-field
+                    label="Depth"
+                    [valueMm]="featureDepth()"
+                    [minMm]="100"
+                    [maxMm]="30000"
+                    (committed)="featureDepth.set($event)"
+                  />
+                  @if (featureError(); as error) {
+                    <sc-alert tone="danger">{{ error }}</sc-alert>
+                  }
+                  <ion-button fill="outline" expand="block" (click)="addFeature()"
+                    >Add to the wall</ion-button
+                  >
+                </details>
+                <ion-button fill="clear" (click)="editor.undo()" [disabled]="!editor.canUndo()"
+                  >Undo</ion-button
+                >
               }
               <sc-length-field
                 label="Ceiling height"
@@ -201,7 +270,12 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                 [maxMm]="6000"
                 (committed)="ceilingMm.set($event)"
               />
-              <ion-button expand="block" (click)="stage.set('capture')">Next: photos</ion-button>
+              <ion-button
+                expand="block"
+                (click)="stage.set('capture')"
+                [disabled]="shape() === 'walls' && !editor.valid()"
+                >Next: photos</ion-button
+              >
             </section>
           } @else {
             <section aria-labelledby="capture-title">
@@ -465,9 +539,18 @@ export class RoomFromPhotosPage {
   protected readonly fileTypes = PHOTO_RULES.accept;
   protected readonly enabled = signal(true);
   protected readonly stage = signal<'size' | 'capture'>('size');
-  protected readonly shape = signal<Shape>('rectangle');
-  protected readonly lengthMm = signal(4000);
-  protected readonly widthMm = signal(3000);
+  protected readonly shape = signal<Shape>('walls');
+  protected readonly editor = new ShapeEditor();
+  protected readonly shapeChoice = computed(() =>
+    this.shape() === 'current' ? 'current' : this.editor.customised() ? 'custom' : this.editor.preset(),
+  );
+  protected readonly featureOpen = signal(false);
+  protected readonly featureWall = signal(0);
+  protected readonly featureKind = signal<'recess' | 'box-out'>('box-out');
+  protected readonly featureOffset = signal(0);
+  protected readonly featureWidth = signal(600);
+  protected readonly featureDepth = signal(400);
+  protected readonly featureError = signal<string | null>(null);
   protected readonly ceilingMm = signal(2500);
   /** The wall the person is photographing now; null before choosing, and after every wall has a photo. */
   protected readonly facing = signal<string | null>(null);
@@ -485,9 +568,7 @@ export class RoomFromPhotosPage {
   protected readonly hasPlan = computed(() => (this.photos.room()?.geometry.corners.length ?? 0) >= 3);
   protected readonly plan = computed((): RoomGeometry => {
     const room = this.photos.room();
-    return this.shape() === 'current' && room
-      ? room.geometry
-      : rectanglePlan(this.lengthMm(), this.widthMm(), this.ceilingMm());
+    return this.shape() === 'current' && room ? room.geometry : this.editor.geometry(this.ceilingMm());
   });
   protected readonly walls = computed(() => this.plan().walls.map((w) => w.id));
   protected readonly wallOptions = computed(() =>
@@ -531,19 +612,15 @@ export class RoomFromPhotosPage {
         void this.jobs.load(id);
       });
     });
+    // The room's plan fills in the walls when its corners are right angles; otherwise it is kept as drawn.
+    let loadedRoom: string | null = null;
     effect(() => {
       const room = this.photos.room();
-      if (!room) return;
+      if (!room || room.id === loadedRoom) return;
+      loadedRoom = room.id;
       untracked(() => {
         this.ceilingMm.set(room.ceilingHeightMm);
-        const xs = [...new Set(room.geometry.corners.map((c) => c.x))];
-        const ys = [...new Set(room.geometry.corners.map((c) => c.y))];
-        if (room.geometry.corners.length === 4 && xs.length === 2 && ys.length === 2) {
-          this.lengthMm.set(Math.abs(xs[1] - xs[0]));
-          this.widthMm.set(Math.abs(ys[1] - ys[0]));
-        } else if (this.hasPlan()) {
-          this.shape.set('current');
-        }
+        if (this.hasPlan() && !this.editor.startFrom(room.geometry)) this.shape.set('current');
       });
     });
     // A different shape can mean different walls: drop photos of walls that no longer exist.
@@ -641,8 +718,9 @@ export class RoomFromPhotosPage {
     await this.jobs.start({
       shape: {
         kind: shape,
-        lengthMm: shape === 'rectangle' ? this.lengthMm() : null,
-        widthMm: shape === 'rectangle' ? this.widthMm() : null,
+        lengthMm: null,
+        widthMm: null,
+        walls: shape === 'walls' ? this.editor.request() : null,
       },
       ceilingHeightMm: this.ceilingMm(),
       photos: this.allShots().map((s) => ({ photoId: s.photo.id, wallId: s.wallId })),
@@ -749,12 +827,48 @@ export class RoomFromPhotosPage {
     }
   }
 
-  /** "Turn right": the next wall without a photo, or the close-up step once every wall is done or skipped. */
+  protected chooseShape(choice: string): void {
+    if (choice === 'current') {
+      this.shape.set('current');
+      return;
+    }
+    this.shape.set('walls');
+    const corners = this.editor.geometry(this.ceilingMm()).corners;
+    const span = (values: number[]) => Math.round((Math.max(...values) - Math.min(...values)) / 10) * 10;
+    const [lengthMm, widthMm] = [span(corners.map((c) => c.x)), span(corners.map((c) => c.y))];
+    if (choice === 'rectangle') this.editor.startRectangle(lengthMm, widthMm);
+    if (choice === 'l-shape') this.editor.startLShape(Math.max(lengthMm, 3000), Math.max(widthMm, 3000));
+  }
+
+  protected addFeature(): void {
+    const error = this.editor.addFeature(this.featureWall(), {
+      kind: this.featureKind(),
+      offsetMm: this.featureOffset(),
+      widthMm: this.featureWidth(),
+      depthMm: this.featureDepth(),
+    });
+    this.featureError.set(error);
+  }
+
+  /** "Turn right": the next wall without a photo, or the close-up step once every wall is done or skipped. Walls
+   * too short to photograph (the sides of a recess or box-out) show in their neighbours' photos, so they are passed
+   * over; tapping one on the plan still photographs it. */
   private advance(from: string): void {
-    const done = new Set([...this.shots().keys(), ...this.skipped()]);
+    const short = this.plan()
+      .walls.map((w) => w.id)
+      .filter((id) => this.wallLengthMm(id) < MIN_PHOTOGRAPHED_WALL_MM);
+    const done = new Set([...this.shots().keys(), ...this.skipped(), ...short]);
     const next = nextWall(this.walls(), from, done);
     this.facing.set(next);
     if (!next) this.extraWall.set(this.extraWall() ?? this.walls()[0] ?? null);
+  }
+
+  private wallLengthMm(wallId: string): number {
+    const plan = this.plan();
+    const wall = plan.walls.find((w) => w.id === wallId);
+    const from = plan.corners.find((c) => c.id === wall?.from);
+    const to = plan.corners.find((c) => c.id === wall?.to);
+    return from && to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
   }
 
   private pruneShots(walls: ReadonlySet<string>): void {

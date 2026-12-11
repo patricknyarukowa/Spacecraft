@@ -77,9 +77,18 @@ public sealed partial class ReconstructionService(
 
         var current = room.Geometry();
         var ceiling = request.CeilingHeightMm ?? current.CeilingHeightMm;
-        var target = request.Shape.Kind == ShapeKinds.Rectangle
-            ? RoomGeometryJson.Validate(RoomShapes.Rectangle(request.Shape.LengthMm!.Value, request.Shape.WidthMm!.Value, ceiling))
-            : RoomGeometryJson.Validate(current with { CeilingHeightMm = ceiling });
+        RoomGeometry? shape = request.Shape.Kind switch
+        {
+            ShapeKinds.Rectangle => RoomShapes.Rectangle(request.Shape.LengthMm!.Value, request.Shape.WidthMm!.Value, ceiling),
+            ShapeKinds.Walls => RoomShapes.RightAngle([.. request.Shape.Walls!.Select(w => (w.Heading, w.LengthMm))], ceiling),
+            _ => current with { CeilingHeightMm = ceiling },
+        };
+        if (shape is null)
+        {
+            return AppError.Validation("shape", "The walls don't meet up. Check that every corner is a right angle and the lengths add up.");
+        }
+
+        var target = RoomGeometryJson.Validate(shape);
         if (!target.IsValid)
         {
             return AppError.Validation(new Dictionary<string, string[]> { ["shape"] = [.. target.Errors] }, "The floor plan is not valid.");
@@ -271,9 +280,9 @@ public sealed partial class ReconstructionService(
             return AppError.Validation("openingIds", "Keep only doors and windows from the proposal.");
         }
 
-        // The floor plan: the user's rectangle, or their plan, with the kept doors and windows and the ceiling height.
+        // The floor plan: the user's rectangle or walls, or their plan, with the kept doors and windows and the ceiling height.
         IReadOnlyList<string> removedWalls = [];
-        if (input.ShapeKind == ShapeKinds.Rectangle || request.OpeningIds.Count > 0 || input.Geometry.CeilingHeightMm != room.Geometry().CeilingHeightMm)
+        if (input.ShapeKind != ShapeKinds.Current || request.OpeningIds.Count > 0 || input.Geometry.CeilingHeightMm != room.Geometry().CeilingHeightMm)
         {
             var added = request.OpeningIds.Select(o => openings[o]).Select(o => o.Type == "door"
                 ? RoomShapes.Door(o.Id, o.WallId, o.OffsetMm, o.WidthMm, o.HeightMm)

@@ -68,8 +68,8 @@ test.describe('Phase 9 rooms from photos', () => {
     await tutorial.getByRole('button', { name: 'Done' }).click();
     await expect(tutorial).toBeHidden();
 
-    // Room size comes from the room's rectangle; each photo gets a wall.
-    await expect(page.getByRole('heading', { level: 2, name: '1. Room size' })).toBeVisible();
+    // The room's rectangle fills in the walls; each photo gets a wall.
+    await expect(page.getByRole('heading', { level: 2, name: '1. Room shape and size' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Check photos' })).toBeDisabled();
     // Uploads can finish in either order, so pick the photos by file name.
     const photos = page.getByRole('list', { name: 'Photos to use' });
@@ -123,7 +123,71 @@ test.describe('Phase 9 rooms from photos', () => {
 
     // Back on the photo page the tutorial no longer opens by itself, and a new run can start.
     await page.goBack();
-    await expect(page.getByRole('heading', { level: 2, name: '1. Room size' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: '1. Room shape and size' })).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('a room with a box-out is typed wall by wall and saved with all its walls (ADR-120)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await roomWithPhotos(page);
+    await page.getByRole('link', { name: 'Create 3D room from photos' }).click();
+    const tutorial = page.getByRole('dialog');
+    await tutorial.getByRole('button', { name: /^Step 4:/ }).click();
+    await tutorial.getByRole('button', { name: 'Done' }).click();
+
+    // A 60 x 40 cm boxed-in column, 1 m along wall 1: the four walls become eight, and two are worked out.
+    const walls = page.getByRole('list', { name: 'Wall lengths' });
+    await expect(walls.getByRole('listitem')).toHaveCount(4);
+    await page.getByText('Add a recess or box-out').click();
+    await page.getByRole('combobox', { name: 'Wall', exact: true }).selectOption({ index: 0 });
+    await page.getByRole('radio', { name: /Box-out/ }).check();
+    for (const [label, value] of [
+      ['From the start of the wall', '1'],
+      ['Width', '0.6'],
+      ['Depth', '0.4'],
+    ]) {
+      const field = page.getByRole('textbox', { name: label, exact: true });
+      await field.fill(value);
+      await field.press('Enter');
+    }
+    await page.getByRole('button', { name: 'Add to the wall' }).click();
+    await expect(walls.getByRole('listitem')).toHaveCount(8);
+    await expect(page.getByRole('radio', { name: /Your shape/ })).toBeChecked();
+    await expectAccessible(page);
+
+    // Making a typed wall too long explains which walls to check; Undo puts it back.
+    const wall1 = page.getByRole('textbox', { name: 'Wall 1', exact: true });
+    await wall1.fill('20');
+    await wall1.press('Enter');
+    await expect(page.getByText(/so the walls don't meet/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Check photos' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText(/so the walls don't meet/)).toBeHidden();
+
+    // Photos on wall 1 (before the box-out) and wall 7, then the job is started with all eight walls.
+    const photos = page.getByRole('list', { name: 'Photos to use' });
+    for (const [file, wall] of [
+      ['bed-wall.png', 'Wall 1'],
+      ['sofa-wall.png', 'Wall 7'],
+    ]) {
+      const row = photos.getByRole('listitem').filter({ hasText: file });
+      await row.getByRole('checkbox').check();
+      await row.getByRole('combobox').selectOption({ label: wall });
+    }
+    const started = page.waitForRequest((r) => r.method() === 'POST' && /\/reconstructions$/.test(r.url()));
+    await page.getByRole('button', { name: 'Check photos' }).click();
+    const request = (await started).postDataJSON() as { shape: { kind: string; walls: unknown[] } };
+    expect(request.shape.kind).toBe('walls');
+    expect(request.shape.walls).toHaveLength(8);
+
+    await page.getByRole('button', { name: 'Build anyway' }).click({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { level: 2, name: 'Check what was found' })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByText("Saving replaces the room's floor plan with the 8-wall shape you entered."),
+    ).toBeVisible();
   });
 });

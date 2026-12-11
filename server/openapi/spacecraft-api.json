@@ -7103,6 +7103,21 @@
           }
         }
       },
+      "RightAngleWallRequest": {
+        "required": ["heading", "lengthMm"],
+        "type": "object",
+        "properties": {
+          "heading": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lengthMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "One wall of a right-angled room: `heading` 0 = +x, 1 = +y, 2 = -x, 3 = -y."
+      },
       "RoomGeometry": {
         "required": ["schemaVersion", "source", "ceilingHeightMm", "corners", "walls", "openings"],
         "type": "object",
@@ -7231,9 +7246,15 @@
           "widthMm": {
             "type": ["null", "integer"],
             "format": "int32"
+          },
+          "walls": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/RightAngleWallRequest"
+            }
           }
         },
-        "description": "`kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`) or `current`."
+        "description": "`kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`), `current`, or\r\n        `walls` (with `walls`: right-angled walls counter-clockwise, which must close; their ids are w1..wN in order)."
       },
       "RoomTemplateRequest": {
         "required": ["name", "description", "geometry"],

@@ -90,6 +90,18 @@ public sealed class PhotoCheckRulesTests
     }
 
     [Fact]
+    public void Short_walls_such_as_the_sides_of_a_box_out_need_no_photo_of_their_own()
+    {
+        // A rectangle with a 600 x 400 box-out on w1: walls 2 and 4 are 400 mm, wall 3 is 600 mm.
+        var room = RoomShapes.RightAngle([(0, 1000), (1, 400), (0, 600), (3, 400), (0, 2400), (1, 3000), (2, 4000), (3, 3000)])!;
+        var photos = new List<(PhotoAssignment, PhotoQuality?)> { (new PhotoAssignment(Guid.NewGuid(), "w1"), Sharp()) };
+
+        var missing = PhotoCheckRules.Check(room, photos).Advice.Where(a => a.Code == PhotoCheckRules.Codes.WallWithoutPhoto).Select(a => a.WallId);
+
+        missing.Should().BeEquivalentTo(["w3", "w5", "w6", "w7", "w8"]);
+    }
+
+    [Fact]
     public void No_usable_photo_blocks_building()
     {
         var photos = new List<(PhotoAssignment, PhotoQuality?)>

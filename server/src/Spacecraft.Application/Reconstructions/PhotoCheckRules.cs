@@ -17,6 +17,9 @@ public static class PhotoCheckRules
     public const int MinLongEdge = 1600;
     public const double MaxTiltDeg = 8;
 
+    /// <summary>Walls shorter than this (the sides of a recess or box-out) show in their neighbours' photos, so no photo is asked for (ADR-120).</summary>
+    public const int MinPhotographedWallMm = 600;
+
     public static class Codes
     {
         public const string Blurry = "photo_blurry";
@@ -90,7 +93,10 @@ public static class PhotoCheckRules
         }
         else
         {
-            advice.AddRange(geometry.Walls.Where(w => !covered.Contains(w.Id)).Select(w => new CheckAdvice(Codes.WallWithoutPhoto, false, null, w.Id)));
+            var frames = WallFrame.All(geometry);
+            advice.AddRange(geometry.Walls
+                .Where(w => !covered.Contains(w.Id) && frames[w.Id].LengthMm >= MinPhotographedWallMm)
+                .Select(w => new CheckAdvice(Codes.WallWithoutPhoto, false, null, w.Id)));
         }
 
         var verdict = advice.Any(a => a.Blocking) ? CheckVerdict.NotEnough : advice.Count > 0 ? CheckVerdict.Warnings : CheckVerdict.Ready;

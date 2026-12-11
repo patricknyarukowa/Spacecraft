@@ -280,4 +280,44 @@ public sealed class FurniturePlacementTests
         JsonSerializer.Serialize(read, ReconstructionDocuments.Options).Should().Be(json);
         json.Should().Contain("\"label\":\"bed\"");
     }
+
+    // An L: the 5 m x 4 m rectangle without its far 2 m x 1.5 m corner. Walls: w1 y = 0, w2 x = 5000 (to y 2500),
+    // w3 y = 2500 (x 5000..3000), w4 x = 3000 (to y 4000), w5 y = 4000, w6 x = 0.
+    private static readonly RoomGeometry LRoom = RoomGeometryJson.Validate(RoomShapes.LShape(5000, 4000, 2000, 1500, 2600)).Geometry!;
+
+    [Fact]
+    public void In_an_L_shaped_room_free_standing_items_are_measured_straight_out_from_their_wall()
+    {
+        // Seen from w1 at x = 4000 the room is only 2.5 m deep; the far corner of the L is 4 m away but not in front.
+        var near = FurniturePlacement.Propose(LRoom, [Photo("w1", Found("coffee table", 0.1, 0.75, 0.2, 0.25))], Catalogue).Items.Single();
+
+        near.AlongMm.Should().Be(4000);
+        near.ExtraMm.Should().Be((2500 / 2) - (670 / 2) - FurniturePlacement.WallGapMm);
+        near.Position.Y.Should().BeLessThan(2500 - (670 / 2));
+    }
+
+    [Fact]
+    public void A_wide_item_steps_back_until_it_is_clear_of_the_inside_corner()
+    {
+        var w1 = WallFrame.All(LRoom)["w1"];
+        w1.DepthAt(2900).Should().BeApproximately(4000, 1, "the line out from x = 2900 passes the inside corner at x = 3000");
+
+        var (position, _, _) = FurniturePlacement.Place(w1, 2900, 5000, CoffeeTable);
+
+        // 1100 wide, so at x = 2900 it reaches x = 3450: inside only where y + 335 <= 2500.
+        position.Y.Should().BeLessThanOrEqualTo(2500 - 335);
+        position.Y.Should().BeGreaterThan(2500 - 335 - FurniturePlacement.FootprintStepMm);
+        w1.FootprintInside(2900, position.Y, 1100, 670).Should().BeTrue();
+        w1.FootprintInside(2900, 3500, 1100, 670).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Items_against_a_short_inner_wall_face_into_the_room()
+    {
+        var item = FurniturePlacement.Propose(LRoom, [Photo("w3", Found("wardrobe", 0.4, 0.1, 0.2, 0.8))], Catalogue).Items.Single();
+
+        item.RotationDeg.Should().Be(0, "w3 runs towards -x, so the room is on its -y side");
+        item.Position.Y.Should().BeCloseTo(2500 - 315, 1);
+        item.Position.X.Should().BeInRange(3000, 5000);
+    }
 }

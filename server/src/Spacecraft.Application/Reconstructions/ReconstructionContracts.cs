@@ -12,6 +12,9 @@ public static class ShapeKinds
 {
     public const string Rectangle = "rectangle";
     public const string Current = "current";
+
+    /// <summary>Right-angled walls typed one by one (ADR-120): rectangles, L-shapes, recesses and box-outs.</summary>
+    public const string Walls = "walls";
 }
 
 public static class AcceptTargets
@@ -32,11 +35,18 @@ public static class ReconstructionLimits
 {
     public const int MinRoomSideMm = 1000;
     public const int MaxRoomSideMm = 30_000;
+    public const int MaxShapeWalls = 64;
     public const string FromPhotosDesignName = "From photos";
 }
 
-/// <summary><c>kind</c>: <c>rectangle</c> (with <c>lengthMm</c> along the plan's x axis and <c>widthMm</c>) or <c>current</c>.</summary>
-public sealed record RoomShapeRequest(string Kind, int? LengthMm, int? WidthMm);
+/// <summary>
+/// <c>kind</c>: <c>rectangle</c> (with <c>lengthMm</c> along the plan's x axis and <c>widthMm</c>), <c>current</c>, or
+/// <c>walls</c> (with <c>walls</c>: right-angled walls counter-clockwise, which must close; their ids are w1..wN in order).
+/// </summary>
+public sealed record RoomShapeRequest(string Kind, int? LengthMm, int? WidthMm, IReadOnlyList<RightAngleWallRequest>? Walls = null);
+
+/// <summary>One wall of a right-angled room: <c>heading</c> 0 = +x, 1 = +y, 2 = -x, 3 = -y.</summary>
+public sealed record RightAngleWallRequest(int Heading, int LengthMm);
 
 public sealed record PhotoAssignmentRequest(Guid PhotoId, string WallId);
 
@@ -100,8 +110,25 @@ public sealed class StartReconstructionRequestValidator : AbstractValidator<Star
     public StartReconstructionRequestValidator()
     {
         RuleFor(r => r.Shape).NotNull().WithMessage("Choose the room's shape.");
-        RuleFor(r => r.Shape.Kind).Must(k => k is ShapeKinds.Rectangle or ShapeKinds.Current)
-            .WithMessage("Choose a rectangle or the current floor plan.").When(r => r.Shape is not null);
+        RuleFor(r => r.Shape.Kind).Must(k => k is ShapeKinds.Rectangle or ShapeKinds.Current or ShapeKinds.Walls)
+            .WithMessage("Choose a rectangle, your walls or the current floor plan.").When(r => r.Shape is not null);
+        RuleFor(r => r.Shape.Walls)
+            .NotNull()
+            .Must(w => w is { Count: >= 4 and <= ReconstructionLimits.MaxShapeWalls })
+            .WithMessage($"A room needs between 4 and {ReconstructionLimits.MaxShapeWalls} walls.")
+            .When(r => r.Shape?.Kind == ShapeKinds.Walls);
+        RuleForEach(r => r.Shape.Walls).ChildRules(wall =>
+        {
+            wall.RuleFor(w => w.Heading).InclusiveBetween(0, 3);
+            wall.RuleFor(w => w.LengthMm).InclusiveBetween(RoomGeometryLimits.MinWallLengthMm, ReconstructionLimits.MaxRoomSideMm)
+                .WithMessage($"Each wall must be between {RoomGeometryLimits.MinWallLengthMm / 10} cm and {ReconstructionLimits.MaxRoomSideMm / 1000} m long.");
+        }).When(r => r.Shape?.Kind == ShapeKinds.Walls && r.Shape.Walls is not null);
+        RuleFor(r => r.Shape).Must(s => s.Walls is null)
+            .WithMessage("Send walls only for a shape of kind walls.")
+            .When(r => r.Shape is not null && r.Shape.Kind != ShapeKinds.Walls);
+        RuleFor(r => r.Shape).Must(s => s.LengthMm is null && s.WidthMm is null)
+            .WithMessage("Leave out the length and width when sending walls.")
+            .When(r => r.Shape?.Kind == ShapeKinds.Walls);
         RuleFor(r => r.Shape.LengthMm).NotNull().InclusiveBetween(ReconstructionLimits.MinRoomSideMm, ReconstructionLimits.MaxRoomSideMm)
             .WithMessage($"Enter a length between {ReconstructionLimits.MinRoomSideMm / 1000} and {ReconstructionLimits.MaxRoomSideMm / 1000} m.")
             .When(r => r.Shape?.Kind == ShapeKinds.Rectangle);

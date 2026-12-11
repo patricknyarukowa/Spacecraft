@@ -24,6 +24,7 @@ import {
   progressText,
   rememberTutorialSeen,
   shouldShowTutorial,
+  ShapeEditor,
   wallLabels,
   type AcceptTarget,
 } from '@spacecraft/projects/reconstruction';
@@ -34,38 +35,8 @@ import { Alert, Button, Input } from '@spacecraft/shared/ui';
 import { PhotoConsent } from './photo-consent';
 import { PhotoTutorial } from './photo-tutorial';
 
-type Shape = 'rectangle' | 'current';
-
-/** A rectangle's walls as the server builds them (RoomShapes.Rectangle): w1 along the bottom, counter-clockwise. */
-function rectangle(lengthMm: number, widthMm: number, ceilingMm: number): RoomGeometry {
-  return {
-    schemaVersion: 1,
-    source: { provider: 'manual', providerVersion: 1 },
-    ceilingHeightMm: ceilingMm,
-    corners: [
-      { id: 'c1', x: 0, y: 0 },
-      { id: 'c2', x: lengthMm, y: 0 },
-      { id: 'c3', x: lengthMm, y: widthMm },
-      { id: 'c4', x: 0, y: widthMm },
-    ],
-    walls: ['w1', 'w2', 'w3', 'w4'].map((id, i) => ({
-      id,
-      from: `c${i + 1}`,
-      to: `c${((i + 1) % 4) + 1}`,
-      thicknessMm: 100,
-    })),
-    openings: [],
-  } as unknown as RoomGeometry;
-}
-
-/** The room's own plan when it is a plain rectangle: its length and width pre-fill the form. */
-function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: number } | null {
-  if (geometry.corners.length !== 4) return null;
-  const xs = [...new Set(geometry.corners.map((c) => c.x))];
-  const ys = [...new Set(geometry.corners.map((c) => c.y))];
-  if (xs.length !== 2 || ys.length !== 2) return null;
-  return { lengthMm: Math.abs(xs[1] - xs[0]), widthMm: Math.abs(ys[1] - ys[0]) };
-}
+/** `walls`: typed wall by wall from a rectangle or an L, with recesses and box-outs (ADR-120); `current`: the saved plan. */
+type Shape = 'walls' | 'current';
 
 /**
  * Create a 3D room from photos (PLAN section 15.1, web): room size, photos and their walls, the photo check, finding
@@ -129,23 +100,53 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
         @if (!jobs.job()) {
           <!-- 1. Room size -->
           <section class="step" aria-labelledby="size-title">
-            <h2 id="size-title">1. Room size</h2>
+            <h2 id="size-title">1. Room shape and size</h2>
+            <p class="sc-muted">
+              Measure each wall along the floor. Corners are right angles; for slanted walls, draw the room in
+              the floor-plan editor and keep that plan.
+            </p>
             <fieldset class="choices">
-              <legend class="visually-hidden">Floor plan</legend>
+              <legend class="visually-hidden">Room shape</legend>
               <label class="choice">
                 <input
                   type="radio"
                   name="shape"
                   value="rectangle"
-                  [checked]="shape() === 'rectangle'"
-                  (change)="shape.set('rectangle')"
+                  [checked]="shape() === 'walls' && !editor.customised() && editor.preset() === 'rectangle'"
+                  (change)="useRectangle()"
+                />
+                <span><strong>Rectangle</strong><br /><span class="sc-muted small">Four walls.</span></span>
+              </label>
+              <label class="choice">
+                <input
+                  type="radio"
+                  name="shape"
+                  value="l-shape"
+                  [checked]="shape() === 'walls' && !editor.customised() && editor.preset() === 'l-shape'"
+                  (change)="useLShape()"
                 />
                 <span
-                  ><strong>A rectangle</strong><br /><span class="sc-muted small"
-                    >Enter the length and width you measured.</span
+                  ><strong>L-shape</strong><br /><span class="sc-muted small"
+                    >Six walls, one corner missing.</span
                   ></span
                 >
               </label>
+              @if (editor.customised()) {
+                <label class="choice">
+                  <input
+                    type="radio"
+                    name="shape"
+                    value="custom"
+                    [checked]="shape() === 'walls'"
+                    (change)="shape.set('walls')"
+                  />
+                  <span
+                    ><strong>Your shape</strong><br /><span class="sc-muted small"
+                      >With your recesses and box-outs.</span
+                    ></span
+                  >
+                </label>
+              }
               @if (hasPlan()) {
                 <label class="choice">
                   <input
@@ -163,23 +164,136 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
                 </label>
               }
             </fieldset>
+            @if (shape() === 'walls') {
+              <div class="walls-layout">
+                <sc-proposal-plan
+                  [geometry]="plan()"
+                  [highlightWall]="focusWall()"
+                  label="Room shape with walls numbered 1 to {{ plan().walls.length }}"
+                />
+                <div class="shape">
+                  <ul class="wall-lengths" aria-label="Wall lengths">
+                    @for (row of editor.rows(); track row.index) {
+                      <li (focusin)="focusWall.set('w' + (row.index + 1))">
+                        @if (row.workedOut) {
+                          <span class="wall-lengths__fixed">
+                            <strong>{{ row.name }}</strong>
+                            <span>{{ editor.length(row.lengthMm) }}</span>
+                            <span class="sc-muted small">worked out</span>
+                          </span>
+                        } @else {
+                          <sc-length-field
+                            [label]="row.name"
+                            [valueMm]="row.lengthMm"
+                            [minMm]="100"
+                            [maxMm]="30000"
+                            (committed)="editor.setLength(row.index, $event)"
+                          />
+                        }
+                      </li>
+                    }
+                  </ul>
+                  <p class="sc-muted small">{{ editor.workedOutNote() }}</p>
+                  @for (problem of editor.problems(); track problem.message) {
+                    <sc-alert tone="danger">{{ problem.message }}</sc-alert>
+                  }
+                  <details
+                    class="feature"
+                    [open]="featureOpen()"
+                    (toggle)="featureOpen.set($any($event.target).open)"
+                  >
+                    <summary>Add a recess or box-out</summary>
+                    <div class="feature__form">
+                      <label class="sc-field">
+                        <span class="sc-field__label">Wall</span>
+                        <select scInput (change)="featureWall.set(+$any($event.target).value)">
+                          @for (row of editor.rows(); track row.index) {
+                            <option [value]="row.index" [selected]="featureWall() === row.index">
+                              {{ row.name }} ({{ editor.length(row.lengthMm) }})
+                            </option>
+                          }
+                        </select>
+                      </label>
+                      <fieldset class="choices">
+                        <legend class="sc-field__label">Kind</legend>
+                        <label class="choice">
+                          <input
+                            type="radio"
+                            name="feature-kind"
+                            [checked]="featureKind() === 'box-out'"
+                            (change)="featureKind.set('box-out')"
+                          />
+                          <span
+                            ><strong>Box-out</strong><br /><span class="sc-muted small"
+                              >The wall comes into the room, like a boxed-in pipe or column.</span
+                            ></span
+                          >
+                        </label>
+                        <label class="choice">
+                          <input
+                            type="radio"
+                            name="feature-kind"
+                            [checked]="featureKind() === 'recess'"
+                            (change)="featureKind.set('recess')"
+                          />
+                          <span
+                            ><strong>Recess</strong><br /><span class="sc-muted small"
+                              >The wall goes back, like an alcove or a recessed doorway.</span
+                            ></span
+                          >
+                        </label>
+                      </fieldset>
+                      <div class="sizes">
+                        <sc-length-field
+                          label="From the start of the wall"
+                          [valueMm]="featureOffset()"
+                          [minMm]="0"
+                          [maxMm]="30000"
+                          (committed)="featureOffset.set($event)"
+                        />
+                        <sc-length-field
+                          label="Width"
+                          [valueMm]="featureWidth()"
+                          [minMm]="100"
+                          [maxMm]="30000"
+                          (committed)="featureWidth.set($event)"
+                        />
+                        <sc-length-field
+                          label="Depth"
+                          [valueMm]="featureDepth()"
+                          [minMm]="100"
+                          [maxMm]="30000"
+                          (committed)="featureDepth.set($event)"
+                        />
+                      </div>
+                      <p class="sc-muted small">
+                        Walls are numbered round the room; each starts at the corner with the same number on
+                        the plan.
+                      </p>
+                      @if (featureError(); as error) {
+                        <sc-alert tone="danger">{{ error }}</sc-alert>
+                      }
+                      <div class="step-actions">
+                        <button scButton="secondary" type="button" (click)="addFeature()">
+                          Add to the wall
+                        </button>
+                      </div>
+                    </div>
+                  </details>
+                  <div class="step-actions">
+                    <button
+                      scButton="ghost"
+                      type="button"
+                      (click)="editor.undo()"
+                      [disabled]="!editor.canUndo()"
+                    >
+                      Undo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
             <div class="sizes">
-              @if (shape() === 'rectangle') {
-                <sc-length-field
-                  label="Length (walls 1 and 3)"
-                  [valueMm]="lengthMm()"
-                  [minMm]="1000"
-                  [maxMm]="30000"
-                  (committed)="lengthMm.set($event)"
-                />
-                <sc-length-field
-                  label="Width (walls 2 and 4)"
-                  [valueMm]="widthMm()"
-                  [minMm]="1000"
-                  [maxMm]="30000"
-                  (committed)="widthMm.set($event)"
-                />
-              }
               <sc-length-field
                 label="Ceiling height"
                 [valueMm]="ceilingMm()"
@@ -426,11 +540,10 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
                   }
                 </div>
               </div>
-              @if (job.input.shapeKind === 'rectangle' && hasPlan()) {
+              @if (job.input.shapeKind !== 'current' && hasPlan()) {
                 <sc-alert tone="info"
-                  >Saving replaces the room's floor plan with the
-                  {{ length(job.input.geometry.corners[2].x) }} ×
-                  {{ length(job.input.geometry.corners[2].y) }} rectangle.</sc-alert
+                  >Saving replaces the room's floor plan with the {{ job.input.geometry.walls.length }}-wall
+                  shape you entered.</sc-alert
                 >
               }
               @if (jobs.errorCode() === 'design_not_empty') {
@@ -503,10 +616,16 @@ export class RoomFromPhotos {
 
   protected readonly fileTypes = PHOTO_RULES.accept;
   protected readonly enabled = signal(true);
-  protected readonly shape = signal<Shape>('rectangle');
-  protected readonly lengthMm = signal(4000);
-  protected readonly widthMm = signal(3000);
+  protected readonly shape = signal<Shape>('walls');
+  protected readonly editor = new ShapeEditor();
   protected readonly ceilingMm = signal(2500);
+  protected readonly featureOpen = signal(false);
+  protected readonly featureWall = signal(0);
+  protected readonly featureKind = signal<'recess' | 'box-out'>('box-out');
+  protected readonly featureOffset = signal(0);
+  protected readonly featureWidth = signal(600);
+  protected readonly featureDepth = signal(400);
+  protected readonly featureError = signal<string | null>(null);
   /** Photo id -> wall id ('' until a wall is chosen), in the order chosen. */
   protected readonly chosen = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly focusWall = signal<string | null>(null);
@@ -515,15 +634,14 @@ export class RoomFromPhotos {
   protected readonly hasPlan = computed(() => (this.photos.room()?.geometry.corners.length ?? 0) >= 3);
   protected readonly plan = computed((): RoomGeometry => {
     const room = this.photos.room();
-    return this.shape() === 'current' && room
-      ? room.geometry
-      : rectangle(this.lengthMm(), this.widthMm(), this.ceilingMm());
+    return this.shape() === 'current' && room ? room.geometry : this.editor.geometry(this.ceilingMm());
   });
   protected readonly wallOptions = computed(() =>
     [...wallLabels(this.plan())].map(([id, label]) => ({ id, label })),
   );
   protected readonly startProblem = computed(() => {
     const picked = [...this.chosen().entries()];
+    if (this.shape() === 'walls' && !this.editor.valid()) return 'Fix the room shape first.';
     if (picked.length === 0) return 'Choose at least one photo.';
     if (picked.some(([, wall]) => !wall)) return 'Choose a wall for every photo you use.';
     if (picked.length > 30) return 'Use at most 30 photos.';
@@ -558,18 +676,16 @@ export class RoomFromPhotos {
         void this.jobs.load(id);
       });
     });
-    // Defaults from the room once it loads: its ceiling, its rectangle's size, and its photos' wall tags.
+    // Defaults from the room once it loads: its ceiling, and its plan's walls when its corners are right angles
+    // (otherwise its plan is kept as drawn).
+    let loadedRoom: string | null = null;
     effect(() => {
       const room = this.photos.room();
-      if (!room) return;
+      if (!room || room.id === loadedRoom) return;
+      loadedRoom = room.id;
       untracked(() => {
         this.ceilingMm.set(room.ceilingHeightMm);
-        const size = rectangleSize(room.geometry);
-        if (size) {
-          this.lengthMm.set(size.lengthMm);
-          this.widthMm.set(size.widthMm);
-        }
-        if (this.hasPlan() && !size) this.shape.set('current');
+        if (this.hasPlan() && !this.editor.startFrom(room.geometry)) this.shape.set('current');
       });
     });
     void this.reconstructions.capabilities().then(
@@ -630,12 +746,43 @@ export class RoomFromPhotos {
     await this.jobs.start({
       shape: {
         kind: shape,
-        lengthMm: shape === 'rectangle' ? this.lengthMm() : null,
-        widthMm: shape === 'rectangle' ? this.widthMm() : null,
+        lengthMm: null,
+        widthMm: null,
+        walls: shape === 'walls' ? this.editor.request() : null,
       },
       ceilingHeightMm: this.ceilingMm(),
       photos: [...this.chosen()].map(([photoId, wallId]) => ({ photoId, wallId })),
     });
+  }
+
+  protected useRectangle(): void {
+    const size = this.extent();
+    this.editor.startRectangle(size.lengthMm, size.widthMm);
+    this.shape.set('walls');
+  }
+
+  protected useLShape(): void {
+    const size = this.extent();
+    this.editor.startLShape(Math.max(size.lengthMm, 3000), Math.max(size.widthMm, 3000));
+    this.shape.set('walls');
+  }
+
+  protected addFeature(): void {
+    const error = this.editor.addFeature(this.featureWall(), {
+      kind: this.featureKind(),
+      offsetMm: this.featureOffset(),
+      widthMm: this.featureWidth(),
+      depthMm: this.featureDepth(),
+    });
+    this.featureError.set(error);
+    if (!error) this.focusWall.set(`w${this.featureWall() + 1}`);
+  }
+
+  /** The current shape's overall length and width, to start a new preset at a similar size. */
+  private extent(): { lengthMm: number; widthMm: number } {
+    const corners = this.editor.geometry(this.ceilingMm()).corners;
+    const span = (values: number[]) => Math.round((Math.max(...values) - Math.min(...values)) / 10) * 10;
+    return { lengthMm: span(corners.map((c) => c.x)), widthMm: span(corners.map((c) => c.y)) };
   }
 
   /** Back to choosing photos, keeping the choices that are still valid. */

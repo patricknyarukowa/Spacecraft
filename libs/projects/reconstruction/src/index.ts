@@ -5,3 +5,4 @@ export * from './lib/tutorial';
 export * from './lib/tutorial-art';
 export * from './lib/proposal-plan';
 export * from './lib/photo-job-status';
+export * from './lib/shape-editor';

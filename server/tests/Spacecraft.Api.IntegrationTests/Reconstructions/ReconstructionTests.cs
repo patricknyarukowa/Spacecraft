@@ -426,6 +426,53 @@ public sealed class ReconstructionTests(SqlServerFixture db)
         (await Factory.WithDbAsync(d => d.Reconstructions.IgnoreQueryFilters().AnyAsync(r => r.Id == job.Id, _ct))).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task A_room_typed_wall_by_wall_is_built_and_saved_with_all_its_walls()
+    {
+        await SeedCatalogueAsync();
+        var (user, room, photos) = await UserWithPhotosAsync(Red, Green);
+        // An L: 5 x 4 m without its far 2 x 1.5 m corner (ADR-120).
+        RightAngleWallRequest[] walls = [new(0, 5000), new(1, 2500), new(2, 2000), new(1, 1500), new(2, 3000), new(3, 4000)];
+
+        var job = await StartAsync(user, room.Id, new StartReconstructionRequest(
+            new RoomShapeRequest(ShapeKinds.Walls, null, null, walls), 2600,
+            [new PhotoAssignmentRequest(photos[0].Id, "w1"), new PhotoAssignmentRequest(photos[1].Id, "w5")]));
+        job.Input.Geometry.Walls.Should().HaveCount(6);
+        await RunAsync();
+        using var build = await user.Send(HttpMethod.Post, $"/api/v1/reconstructions/{job.Id}/build");
+        await RunAsync();
+        var proposal = (await user.GetAsync<ReconstructionResponse>($"/api/v1/reconstructions/{job.Id}")).Proposal!;
+        proposal.Items.Should().NotBeEmpty().And.Contain(i => i.WallId == "w5");
+
+        using var accept = await user.Send(HttpMethod.Post, $"/api/v1/reconstructions/{job.Id}/accept",
+            new AcceptReconstructionRequest([.. proposal.Items.Select(i => new AcceptedItem(i.Id, i.CatalogueItemId))], [], AcceptTargets.Current));
+        accept.StatusCode.Should().Be(HttpStatusCode.OK, await accept.Content.ReadAsStringAsync(_ct));
+        var after = await user.GetAsync<RoomResponse>($"/api/v1/rooms/{room.Id}");
+        after.Geometry.Walls.Should().HaveCount(6);
+        after.Geometry.Corners.Should().Contain(c => c.X == 3000 && c.Y == 2500, "the inside corner of the L");
+    }
+
+    [Fact]
+    public async Task Walls_that_do_not_make_a_room_are_refused()
+    {
+        var (user, room, photos) = await UserWithPhotosAsync(Red);
+        var assignment = new[] { new PhotoAssignmentRequest(photos[0].Id, "w1") };
+        async Task<string> Refused(RoomShapeRequest shape)
+        {
+            using var response = await user.Send(HttpMethod.Post, $"/api/v1/rooms/{room.Id}/reconstructions", new StartReconstructionRequest(shape, null, assignment));
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync(_ct));
+            return (await response.ReadProblemAsync()).GetProperty("errors").EnumerateObject().First().Name;
+        }
+
+        (await Refused(new RoomShapeRequest(ShapeKinds.Walls, null, null, [new(0, 4000), new(1, 3000), new(2, 4000), new(3, 2900)]))).Should().Be("shape");
+        (await Refused(new RoomShapeRequest(ShapeKinds.Walls, null, null, [new(0, 4000), new(1, 3000), new(2, 4000)]))).Should().StartWith("shape");
+        (await Refused(new RoomShapeRequest(ShapeKinds.Walls, null, null, [new(0, 1000), new(1, 2500), new(0, 500), new(3, 2500), new(0, 1500), new(1, 2000), new(2, 3000), new(3, 2000)])))
+            .Should().Be("shape", "walls that cross are refused by the floor-plan rules");
+        (await Refused(new RoomShapeRequest(ShapeKinds.Walls, 4000, 3000, [new(0, 4000), new(1, 3000), new(2, 4000), new(3, 3000)]))).Should().StartWith("shape");
+        (await Refused(new RoomShapeRequest(ShapeKinds.Rectangle, 4000, 3000, [new(0, 4000), new(1, 3000), new(2, 4000), new(3, 3000)]))).Should().StartWith("shape");
+        (await Refused(new RoomShapeRequest(ShapeKinds.Walls, null, null, [.. Enumerable.Range(0, 65).Select(_ => new RightAngleWallRequest(0, 1000))]))).Should().StartWith("shape");
+    }
+
     private static StartReconstructionRequest Rectangle(IReadOnlyList<PhotoResponse> photos, int length, int width, int? ceiling = null) =>
         new(new RoomShapeRequest(ShapeKinds.Rectangle, length, width), ceiling, [.. photos.Select((p, i) => new PhotoAssignmentRequest(p.Id, $"w{(i % 4) + 1}"))]);
 

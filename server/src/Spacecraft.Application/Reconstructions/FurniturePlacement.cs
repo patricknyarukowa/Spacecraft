@@ -20,6 +20,9 @@ public static class FurniturePlacement
     /// <summary>Gap left between an item's back and the wall.</summary>
     public const int WallGapMm = 20;
 
+    /// <summary>How far an item steps back towards its wall at a time until its footprint is inside the room.</summary>
+    public const int FootprintStepMm = 50;
+
     /// <summary>Share of a box inside a door's box above which the object is taken to be in the next room.</summary>
     public const double AnotherRoomOverlap = 0.6;
 
@@ -91,7 +94,7 @@ public static class FurniturePlacement
                 var anotherRoom = doors.Any(door => box.Area > 0 && box.IntersectionArea(door) / box.Area >= AnotherRoomOverlap && door.Contains(box.CentreX, box.CentreY));
                 var chosen = candidates[0];
                 var along = (int)Math.Round((1 - box.CentreX) * wall.LengthMm);
-                var extra = label.Kind == LabelKind.FreeStanding ? FreeStandingExtra(box, wall, chosen) : 0;
+                var extra = label.Kind == LabelKind.FreeStanding ? FreeStandingExtra(box, wall, along, chosen) : 0;
                 var (position, rotation, dimensions) = Place(wall, along, extra, chosen);
                 var item = new ProposedItem(
                     string.Empty,
@@ -134,8 +137,16 @@ public static class FurniturePlacement
         var half = item.WidthMm / 2.0;
         var along = item.WidthMm >= wall.LengthMm ? wall.LengthMm / 2.0 : Math.Clamp(alongMm, half, wall.LengthMm - half);
         var minDistance = (item.DepthMm / 2.0) + WallGapMm;
-        var maxDistance = Math.Max(minDistance, wall.DepthAcrossMm - minDistance);
+        var maxDistance = Math.Max(minDistance, wall.DepthAt(along) - minDistance);
         var distance = Math.Clamp(minDistance + Math.Max(0, extraMm), minDistance, maxDistance);
+
+        // In an L-shaped or boxed-out room the straight line out from the wall can be clear while a wide item's corner
+        // would still reach past an inside corner: step back towards the wall until the whole footprint is in the room.
+        while (distance > minDistance && !wall.FootprintInside(along, distance, item.WidthMm, item.DepthMm))
+        {
+            distance = Math.Max(minDistance, distance - FootprintStepMm);
+        }
+
         var x = wall.Ax + (wall.Ux * along) + (wall.Nx * distance);
         var y = wall.Ay + (wall.Uy * along) + (wall.Ny * distance);
         var rotation = (int)Math.Round(Math.Atan2(wall.Nx, -wall.Ny) * 180 / Math.PI);
@@ -166,11 +177,12 @@ public static class FurniturePlacement
             .ThenBy(c => c.Name, StringComparer.Ordinal)];
     }
 
-    private static int FreeStandingExtra(PhotoBox box, WallFrame wall, CatalogueCandidate item)
+    private static int FreeStandingExtra(PhotoBox box, WallFrame wall, int alongMm, CatalogueCandidate item)
     {
-        // Lower in the photo means nearer the camera, so further from the wall; capped at the middle of the room.
+        // Lower in the photo means nearer the camera, so further from the wall; capped at the middle of the room, measured
+        // straight out from where the item is along the wall.
         var t = Math.Clamp((box.Bottom - 0.6) / 0.4, 0, 1);
-        var room = Math.Max(0, (wall.DepthAcrossMm / 2) - (item.DepthMm / 2.0) - WallGapMm);
+        var room = Math.Max(0, (wall.DepthAt(alongMm) / 2) - (item.DepthMm / 2.0) - WallGapMm);
         return (int)Math.Round(t * room);
     }
 
@@ -341,7 +353,8 @@ public static class FurniturePlacement
 /// <summary>
 /// A wall's interior face in plan coordinates: start corner A, unit direction U (A to B) and inward normal N. Stored
 /// floor plans are counter-clockwise, so the room is on the left of A to B. <see cref="DepthAcrossMm"/> is how far the
-/// room reaches from this wall.
+/// room reaches from this wall at its furthest; <see cref="DepthAt"/> measures straight out from one point, which is what
+/// matters in rooms that aren't rectangles (ADR-120).
 /// </summary>
 public sealed record WallFrame(string Id, double Ax, double Ay, double Ux, double Uy, double LengthMm, double DepthAcrossMm)
 {
@@ -349,11 +362,81 @@ public sealed record WallFrame(string Id, double Ax, double Ay, double Ux, doubl
 
     public double Ny => Ux;
 
+    /// <summary>Every wall of the room as a segment, for <see cref="DepthAt"/> and <see cref="FootprintInside"/>.</summary>
+    public IReadOnlyList<(double Ax, double Ay, double Bx, double By)> Room { get; init; } = [];
+
+    /// <summary>How far the room reaches straight out from the point <paramref name="alongMm"/> along this wall.</summary>
+    public double DepthAt(double alongMm)
+    {
+        var px = Ax + (Ux * alongMm) + (Nx * 0.5);
+        var py = Ay + (Uy * alongMm) + (Ny * 0.5);
+        var nearest = double.PositiveInfinity;
+        foreach (var (ax, ay, bx, by) in Room)
+        {
+            // Ray P + t N against segment A + s (B - A): solve with 2D cross products.
+            var ex = bx - ax;
+            var ey = by - ay;
+            var denominator = (Nx * ey) - (Ny * ex);
+            if (Math.Abs(denominator) < 1e-9)
+            {
+                continue;
+            }
+
+            var t = (((ax - px) * ey) - ((ay - py) * ex)) / denominator;
+            var s = (((ax - px) * Ny) - ((ay - py) * Nx)) / denominator;
+            if (t > 0 && s >= -1e-9 && s <= 1 + 1e-9)
+            {
+                nearest = Math.Min(nearest, t + 0.5);
+            }
+        }
+
+        return double.IsPositiveInfinity(nearest) ? DepthAcrossMm : Math.Min(nearest, DepthAcrossMm);
+    }
+
+    /// <summary>True when an item centred <paramref name="distanceMm"/> out from <paramref name="alongMm"/>, facing into the room, lies inside it.</summary>
+    public bool FootprintInside(double alongMm, double distanceMm, double widthMm, double depthMm)
+    {
+        if (Room.Count == 0)
+        {
+            return true;
+        }
+
+        var cx = Ax + (Ux * alongMm) + (Nx * distanceMm);
+        var cy = Ay + (Uy * alongMm) + (Ny * distanceMm);
+        foreach (var (u, n) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
+        {
+            // A hair inside the footprint, so an item flush with another wall still counts as inside.
+            var x = cx + (Ux * u * ((widthMm / 2) - 1)) + (Nx * n * ((depthMm / 2) - 1));
+            var y = cy + (Uy * u * ((widthMm / 2) - 1)) + (Ny * n * ((depthMm / 2) - 1));
+            if (!Inside(x, y))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool Inside(double x, double y)
+    {
+        var inside = false;
+        foreach (var (ax, ay, bx, by) in Room)
+        {
+            if ((ay > y) != (by > y) && x < ax + ((y - ay) * (bx - ax) / (by - ay)))
+            {
+                inside = !inside;
+            }
+        }
+
+        return inside;
+    }
+
     public static IReadOnlyDictionary<string, WallFrame> All(RoomGeometry geometry)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         var corners = geometry.Corners.ToDictionary(c => c.Id, StringComparer.Ordinal);
         var frames = new Dictionary<string, WallFrame>(StringComparer.Ordinal);
+        var room = geometry.Walls.Select(w => ((double)corners[w.From].X, (double)corners[w.From].Y, (double)corners[w.To].X, (double)corners[w.To].Y)).ToList();
         foreach (var wall in geometry.Walls)
         {
             var a = corners[wall.From];
@@ -364,7 +447,7 @@ public sealed record WallFrame(string Id, double Ax, double Ay, double Ux, doubl
             var ux = dx / length;
             var uy = dy / length;
             var depth = geometry.Corners.Max(c => ((c.X - a.X) * -uy) + ((c.Y - a.Y) * ux));
-            frames[wall.Id] = new WallFrame(wall.Id, a.X, a.Y, ux, uy, length, depth);
+            frames[wall.Id] = new WallFrame(wall.Id, a.X, a.Y, ux, uy, length, depth) { Room = room };
         }
 
         return frames;
