@@ -19,16 +19,16 @@ public sealed class DetectionLabelsTests
 
     [Theory]
     [InlineData("bed", new[] { "Double bed", "Single bed", "Bunk bed" })]
-    [InlineData("table", new[] { "Hall table", "Console table", "Dining table", "Round table" })]
-    [InlineData("chair", new[] { "Dining chair", "Cushioned dining chair", "Office chair" })]
+    [InlineData("table", new[] { "Hall table", "Console table", "Dining table", "Round table", "Glass dining table", "Trestle table", "Side table" })]
+    [InlineData("chair", new[] { "Dining chair", "Cushioned dining chair", "Office chair", "Arched dining chair", "Modern dining chair", "Cantilever chair" })]
     [InlineData("armchair", new[] { "Armchair", "Recliner", "Modern armchair" })]
-    [InlineData("cabinet", new[] { "Base cabinet", "Drawer cabinet", "Wall cabinet", "Double wall cabinet" })]
-    [InlineData("kitchen counter", new[] { "Base cabinet", "Drawer cabinet" })]
-    [InlineData("washbasin", new[] { "Pedestal basin", "Square basin", "Vanity unit" })]
+    [InlineData("cabinet", new[] { "Base cabinet", "Drawer cabinet", "Wall cabinet", "Double wall cabinet", "Corner base cabinet", "Rounded end cabinet", "Low wall cabinet" })]
+    [InlineData("kitchen counter", new[] { "Base cabinet", "Drawer cabinet", "Corner base cabinet" })]
+    [InlineData("washbasin", new[] { "Pedestal basin", "Square basin", "Vanity unit", "Wall-hung basin" })]
     [InlineData("bathtub", new[] { "Bath" })]
-    [InlineData("refrigerator", new[] { "Double-door fridge", "Fridge freezer" })]
+    [InlineData("refrigerator", new[] { "Double-door fridge", "Fridge freezer", "Integrated fridge", "Under-counter fridge" })]
     [InlineData("clothes rack", new[] { "Coat stand" })]
-    [InlineData("rug", new[] { "Rectangular rug", "Oval rug", "Rounded rug", "Square rug", "Doormat" })]
+    [InlineData("rug", new[] { "Rectangular rug", "Oval rug", "Rounded rug", "Square rug", "Doormat", "Runner rug" })]
     public void Labels_match_whole_words_of_the_shipped_items(string label, string[] expected) =>
         Matches(label).Should().BeEquivalentTo(expected);
 

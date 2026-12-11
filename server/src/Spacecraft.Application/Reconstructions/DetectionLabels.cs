@@ -60,15 +60,15 @@ public static class DetectionLabels
 {
     public static readonly IReadOnlyList<DetectionLabel> All =
     [
-        new("bed", LabelKind.AgainstWall, ["bed"], [], true),
+        new("bed", LabelKind.AgainstWall, ["bed"], ["bench", "pet"], true),
         new("sofa", LabelKind.AgainstWall, ["sofa"], [], true),
         new("armchair", LabelKind.FreeStanding, ["armchair", "recliner"], [], false),
         new("chair", LabelKind.FreeStanding, ["chair"], [], false),
-        new("desk", LabelKind.AgainstWall, ["desk"], [], true),
-        new("table", LabelKind.FreeStanding, ["table"], ["bedside", "coffee", "lamp"], true),
+        new("desk", LabelKind.AgainstWall, ["desk"], ["lamp"], true),
+        new("table", LabelKind.FreeStanding, ["table"], ["bedside", "coffee", "lamp", "dressing"], true),
         new("coffee table", LabelKind.FreeStanding, ["coffee table"], [], false),
         new("wardrobe", LabelKind.AgainstWall, ["wardrobe"], [], true),
-        new("cabinet", LabelKind.AgainstWall, ["cabinet"], ["mirror", "sink"], false),
+        new("cabinet", LabelKind.AgainstWall, ["cabinet"], ["mirror", "sink", "tv", "filing"], false),
         new("bookcase", LabelKind.AgainstWall, ["bookcase", "shelving"], [], false),
         new("television", LabelKind.AgainstWall, ["television"], [], false),
         new("monitor", LabelKind.AgainstWall, ["monitor"], [], false),
@@ -79,7 +79,7 @@ public static class DetectionLabels
         new("kitchen counter", LabelKind.AgainstWall, ["base cabinet", "drawer cabinet"], [], false),
         new("sink", LabelKind.AgainstWall, ["sink cabinet"], [], false),
         new("toilet", LabelKind.AgainstWall, ["toilet"], [], true),
-        new("bathtub", LabelKind.AgainstWall, ["bath"], [], true),
+        new("bathtub", LabelKind.AgainstWall, ["bath"], ["mat"], true),
         new("shower", LabelKind.AgainstWall, ["shower"], [], true),
         new("washbasin", LabelKind.AgainstWall, ["basin", "vanity unit"], [], false),
         new("mirror", LabelKind.AgainstWall, ["mirror"], [], false),

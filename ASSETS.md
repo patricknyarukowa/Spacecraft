@@ -43,7 +43,7 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | Built by | `node scripts/catalogue/build-catalogue.mjs <zip>` (ADR-087) |
 | Modifications | Unlit materials converted to matte PBR (metallic 0, set roughness); upholstery materials renamed `fabric`/`fabricDark` and recoloured to a neutral linen so the planner can tint them with variants; wood and plant colours toned down. Geometry unchanged. Real-world sizes are catalogue metadata: the planner scales each model to them. Thumbnails are original renders of these models (same licence). |
 
-71 models (Kenney file name, catalogue name, category, size in mm W × D × H):
+112 models (Kenney file name, catalogue name, category, size in mm W × D × H). The first 71 shipped in Phase 6; the rest of the kit's furniture and decor was added in Phase 10 (ADR-118):
 
 | Model | Name | Category | Size |
 |---|---|---|---|
@@ -118,14 +118,95 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | `pottedPlant` | Tall plant | Decor | 390 × 440 × 1200 |
 | `plantSmall1` | Small plant | Decor | 300 × 300 × 450 |
 | `plantSmall2` | Cactus | Decor | 300 × 300 × 450 |
+| `cabinetBedDrawerTable` | Bedside table with drawer | Bedroom | 610 × 500 × 600 |
+| `benchCushionLow` | Bed-end bench | Bedroom | 1200 × 450 × 450 |
+| `coatRack` | Wall coat rack | Bedroom | 600 × 180 × 380 |
+| `cardboardBoxClosed` | Storage box | Decor | 300 × 300 × 400 |
+| `cardboardBoxOpen` | Open storage box | Decor | 530 × 300 × 400 |
+| `loungeDesignSofaCorner` | Modern corner sofa | Living | 2600 × 2600 × 770 |
+| `cabinetTelevisionDoors` | TV cabinet with doors | Living | 1600 × 520 × 620 |
+| `tableCoffeeSquare` | Square coffee table | Living | 800 × 800 × 460 |
+| `tableCoffeeGlassSquare` | Square glass coffee table | Living | 800 × 800 × 460 |
+| `televisionVintage` | Vintage television | Living | 600 × 400 × 400 |
+| `radio` | Radio | Living | 350 × 110 × 250 |
+| `speakerSmall` | Bookshelf speaker | Living | 170 × 160 × 350 |
+| `bookcaseOpenLow` | Low bookcase | Living | 800 × 500 × 800 |
+| `bench` | Bench with back | Living | 1000 × 450 × 900 |
+| `benchCushion` | Cushioned bench with back | Living | 1000 × 450 × 900 |
+| `chairRounded` | Arched dining chair | Kitchen | 400 × 400 × 900 |
+| `chairModernCushion` | Modern dining chair | Kitchen | 390 × 390 × 900 |
+| `chairModernFrameCushion` | Cantilever chair | Kitchen | 370 × 370 × 850 |
+| `stoolBarSquare` | Square bar stool | Kitchen | 280 × 270 × 750 |
+| `tableGlass` | Glass dining table | Kitchen | 1600 × 900 × 750 |
+| `tableCross` | Trestle table | Kitchen | 1800 × 950 × 730 |
+| `kitchenFridgeBuiltIn` | Integrated fridge | Kitchen | 600 × 600 × 2000 |
+| `kitchenFridgeSmall` | Under-counter fridge | Kitchen | 600 × 600 × 850 |
+| `kitchenBar` | Breakfast bar unit | Kitchen | 1080 × 530 × 1050 |
+| `kitchenCabinetCornerInner` | Corner base cabinet | Kitchen | 920 × 920 × 900 |
+| `kitchenCabinetCornerRound` | Rounded end cabinet | Kitchen | 900 × 900 × 900 |
+| `kitchenCabinetUpperCorner` | Open corner shelf | Kitchen | 390 × 380 × 700 |
+| `kitchenCabinetUpperLow` | Low wall cabinet | Kitchen | 600 × 310 × 270 |
+| `hoodLarge` | Chimney cooker hood | Kitchen | 900 × 600 × 770 |
+| `kitchenBlender` | Blender | Kitchen | 240 × 190 × 400 |
+| `kitchenCoffeeMachine` | Coffee machine | Kitchen | 250 × 350 × 380 |
+| `toaster` | Toaster | Kitchen | 300 × 160 × 210 |
+| `computerKeyboard` | Keyboard | Office | 450 × 190 × 40 |
+| `books` | Books | Decor | 350 × 220 × 240 |
+| `ceilingFan` | Ceiling fan | Decor | 1200 × 1200 × 350 |
+| `lampSquareCeiling` | Pendant light | Decor | 310 × 310 × 600 |
+| `lampSquareTable` | Square table lamp | Decor | 230 × 230 × 550 |
+| `lampWall` | Wall light | Decor | 300 × 200 × 120 |
+| `plantSmall3` | Succulent | Decor | 200 × 180 × 300 |
+| `pillow` | Cushion | Decor | 450 × 170 × 430 |
+| `pillowLong` | Long cushion | Decor | 700 × 160 × 400 |
 
 #### Generated shapes (Phase 10)
 
-Drawn by `scripts/catalogue/shapes.mjs` and built with the rest of the catalogue. Original work for this project (project licence; the manifest records the licence as `Original`). No third-party geometry or textures.
+41 simple models drawn by `scripts/catalogue/shapes.mjs` (boxes and cylinders in the kit's matte style, for things the kit lacks; ADR-118) and built with the rest of the catalogue. Original work for this project (project licence; the manifest records the licence as `Original`). No third-party geometry or textures.
 
 | Key | Catalogue name | Category | Size (mm) | Notes |
 |---|---|---|---|---|
 | `box` | Box | Decor | 500 × 500 × 500 | Stands in for anything found in a photo without a model, labelled with what was found (ADR-119). Resizable from 100 mm to 3 m. |
+| `chestOfDrawers` | Chest of drawers | Bedroom | 800 × 450 × 900 | |
+| `dressingTable` | Dressing table with mirror | Bedroom | 1000 × 450 × 1400 | |
+| `laundryBasket` | Laundry basket | Bedroom | 460 × 460 × 600 | |
+| `shoeRack` | Shoe rack | Bedroom | 800 × 300 × 500 | |
+| `fullLengthMirror` | Full-length mirror | Bedroom | 500 × 40 × 1600 | |
+| `ironingBoard` | Ironing board | Bedroom | 1200 × 380 × 900 | |
+| `clothesRail` | Clothes rail | Bedroom | 1200 × 450 × 1600 | |
+| `cot` | Cot | Bedroom | 1300 × 700 × 900 | |
+| `endTable` | Side table | Living | 450 × 450 × 550 | |
+| `wallShelf` | Wall shelf | Living | 800 × 220 × 190 | |
+| `picture` | Picture | Decor | 600 × 30 × 450 | |
+| `largePicture` | Large picture | Decor | 1000 × 30 × 700 | |
+| `wallClock` | Wall clock | Decor | 350 × 45 × 350 | |
+| `vase` | Vase | Decor | 180 × 180 × 350 | |
+| `floorVase` | Floor vase | Decor | 300 × 300 × 700 | |
+| `curtains` | Curtains | Living | 1400 × 70 × 2285 | |
+| `rollerBlind` | Roller blind | Living | 1200 × 50 × 1385 | |
+| `radiator` | Radiator | Living | 1020 × 100 × 600 | |
+| `airConditioner` | Air conditioner | Living | 900 × 250 × 300 | |
+| `floorFan` | Floor fan | Living | 360 × 300 × 1040 | |
+| `pouf` | Pouf | Living | 500 × 500 × 400 | |
+| `floorCushion` | Floor cushion | Living | 650 × 650 × 150 | |
+| `dishwasher` | Dishwasher | Kitchen | 600 × 620 × 850 | |
+| `builtInOven` | Built-in oven | Kitchen | 600 × 570 × 600 | |
+| `kettle` | Kettle | Kitchen | 180 × 210 × 230 | |
+| `pantryCupboard` | Tall cupboard | Kitchen | 600 × 600 × 2100 | |
+| `kitchenIsland` | Kitchen island | Kitchen | 1800 × 900 × 900 | |
+| `towelRail` | Heated towel rail | Bathroom | 476 × 34 × 800 | |
+| `bathMat` | Bath mat | Bathroom | 800 × 500 × 15 | |
+| `wallBasin` | Wall-hung basin | Bathroom | 500 × 400 × 220 | |
+| `filingCabinet` | Filing cabinet | Office | 470 × 620 × 1300 | |
+| `printer` | Printer | Office | 450 × 400 × 250 | |
+| `deskLamp` | Desk lamp | Office | 310 × 160 × 450 | |
+| `whiteboard` | Whiteboard | Office | 1200 × 30 × 900 | |
+| `ceilingLight` | Ceiling light | Decor | 400 × 400 × 100 | |
+| `indoorTree` | Indoor tree | Decor | 400 × 400 × 1600 | |
+| `roundMirror` | Round mirror | Decor | 600 × 36 × 600 | |
+| `basket` | Basket | Decor | 350 × 350 × 300 | |
+| `petBed` | Pet bed | Decor | 700 × 700 × 201 | |
+| `runnerRug` | Runner rug | Decor | 2400 × 800 × 12 | |
 
 ## PBR textures
 

@@ -1330,7 +1330,7 @@ The owner tried the running app on 2026-12-11 and asked for three changes. They 
   - comfort: radiator or heater, air conditioner, standing fan, ceiling fan;
   - decor: curtains, blinds, picture frame, wall clock, vase, cushion, basket, speaker.
 
-  `scripts/catalogue/build-catalogue.mjs` learns a second source (Quaternius) and the generated shapes, with the same size rules, matte materials and thumbnails.
+  `scripts/catalogue/build-catalogue.mjs` learns a second source (Quaternius) and the generated shapes, with the same size rules, matte materials and thumbnails. *As built:* the kit's remaining furniture and decor (41 models) plus 40 generated shapes and the Box reached 153 items, so no second source was added.
 - **Detection labels:** about 30 new labels to match: bedside table, chest of drawers, dressing table, side table, TV stand, shelf, bench, stool, dishwasher, oven, kettle, toaster, wall cabinet, curtains, blinds, picture, clock, vase, radiator, air conditioner, towel rail, laundry basket, ironing board, shoe rack, and more.
   - A new label kind, **wall-mounted**: curtains, pictures, clocks, wall cabinets, shelves and towel rails. Height comes from where the item sits in the photo, within the catalogue item's limits.
   - Ceiling items (lights, ceiling fans) go on the ceiling over their position on the floor plan.
