@@ -68,7 +68,20 @@ function item(id: string, overrides: Partial<ProposedItem> = {}): ProposedItem {
 const proposal: Proposal = {
   schemaVersion: 1,
   items: [item('f1'), item('f2', { suggested: false, anotherRoom: true, label: 'plant' })],
-  openings: [{ id: 'pd1', type: 'door', wallId: 'w2', offsetMm: 500, widthMm: 820, heightMm: 2040, sillMm: 0, photoId: 'p1', box: { x: 0, y: 0, w: 0.2, h: 0.8 }, score: 0.5 }],
+  openings: [
+    {
+      id: 'pd1',
+      type: 'door',
+      wallId: 'w2',
+      offsetMm: 500,
+      widthMm: 820,
+      heightMm: 2040,
+      sillMm: 0,
+      photoId: 'p1',
+      box: { x: 0, y: 0, w: 0.2, h: 0.8 },
+      score: 0.5,
+    },
+  ],
   notInCatalogue: [],
   doorFound: true,
 } as unknown as Proposal;
@@ -121,12 +134,19 @@ describe('reconstruction model', () => {
   });
 
   it('describes advice with the photo number and wall name', () => {
-    const context = { photoNumber: (id: string) => (id === 'p3' ? 3 : null), wallLabel: (id: string) => `Wall ${id.slice(1)}` };
+    const context = {
+      photoNumber: (id: string) => (id === 'p3' ? 3 : null),
+      wallLabel: (id: string) => `Wall ${id.slice(1)}`,
+    };
     expect(adviceText({ code: 'photo_blurry', blocking: false, photoId: 'p3', wallId: 'w1' }, context)).toBe(
       'Photo 3 is blurry. Hold the phone still, or retake it in better light.',
     );
-    expect(adviceText({ code: 'wall_without_photo', blocking: false, photoId: null, wallId: 'w4' }, context)).toContain('Wall 4');
-    expect(adviceText({ code: 'something_new', blocking: false, photoId: null, wallId: null }, context)).toBe('A photo may give a poor result.');
+    expect(
+      adviceText({ code: 'wall_without_photo', blocking: false, photoId: null, wallId: 'w4' }, context),
+    ).toContain('Wall 4');
+    expect(adviceText({ code: 'something_new', blocking: false, photoId: null, wallId: null }, context)).toBe(
+      'A photo may give a poor result.',
+    );
   });
 
   it('words progress and confidence', () => {
@@ -145,7 +165,12 @@ describe('ReconstructionStore', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideApiConfig({ baseUrl: '' }), ReconstructionStore],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideApiConfig({ baseUrl: '' }),
+        ReconstructionStore,
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -162,7 +187,9 @@ describe('ReconstructionStore', () => {
     const loading = store.load('r1');
     http.expectOne('/api/v1/rooms/r1/reconstructions').flush([{ id: 'j1', status: 'building' }]);
     await flush();
-    http.expectOne('/api/v1/reconstructions/j1').flush(job({ status: 'building', step: 'detecting', progressDone: 1 }));
+    http
+      .expectOne('/api/v1/reconstructions/j1')
+      .flush(job({ status: 'building', step: 'detecting', progressDone: 1 }));
     await loading;
     expect(store.running()).toBe(true);
 
@@ -192,22 +219,36 @@ describe('ReconstructionStore', () => {
     http.expectOne('/api/v1/rooms/r1/reconstructions').flush([]);
     await loading;
 
-    const starting = store.start({ shape: { kind: 'current', lengthMm: null, widthMm: null }, ceilingHeightMm: null, photos: [{ photoId: 'p1', wallId: 'w1' }] });
+    const starting = store.start({
+      shape: { kind: 'current', lengthMm: null, widthMm: null },
+      ceilingHeightMm: null,
+      photos: [{ photoId: 'p1', wallId: 'w1' }],
+    });
     const request = http.expectOne('/api/v1/rooms/r1/reconstructions');
     expect(request.request.method).toBe('POST');
     request.flush(job({ status: 'proposed', proposal }));
     expect(await starting).toBe(true);
 
     const refused = store.accept('current');
-    http
-      .expectOne('/api/v1/reconstructions/j1/accept')
-      .flush({ code: 'design_not_empty', title: 'Conflict', status: 409, detail: 'The current state already has furniture.' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne('/api/v1/reconstructions/j1/accept').flush(
+      {
+        code: 'design_not_empty',
+        title: 'Conflict',
+        status: 409,
+        detail: 'The current state already has furniture.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
     expect(await refused).toBeNull();
     expect(store.errorCode()).toBe('design_not_empty');
 
     const accepting = store.accept('new-design');
     const accept = http.expectOne('/api/v1/reconstructions/j1/accept');
-    expect(accept.request.body).toEqual({ items: [{ id: 'f1', catalogueItemId: 'cat-f1' }], openingIds: ['pd1'], target: 'new-design' });
+    expect(accept.request.body).toEqual({
+      items: [{ id: 'f1', catalogueItemId: 'cat-f1' }],
+      openingIds: ['pd1'],
+      target: 'new-design',
+    });
     accept.flush({ roomId: 'r1', designId: 'd9' });
     expect(await accepting).toEqual({ roomId: 'r1', designId: 'd9' });
     expect(store.status()).toBe('accepted');
@@ -258,7 +299,12 @@ describe('ProposalPlanComponent', () => {
     fixture.componentRef.setInput('highlightWall', 'w2');
     fixture.detectChanges();
     const svg = (fixture.nativeElement as HTMLElement).querySelector('svg') as SVGSVGElement;
-    expect([...svg.querySelectorAll('text.wall')].map((t) => t.textContent?.trim())).toEqual(['1', '2', '3', '4']);
+    expect([...svg.querySelectorAll('text.wall')].map((t) => t.textContent?.trim())).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+    ]);
     expect(svg.querySelector('text.wall--on')?.textContent?.trim()).toBe('2');
     const items = [...svg.querySelectorAll('polygon.item')];
     expect(items).toHaveLength(2);
@@ -266,14 +312,21 @@ describe('ProposalPlanComponent', () => {
     expect(items[0].getAttribute('points')?.split(' ')).toHaveLength(4);
     // The door on wall 2 (x = 4000, from y = 0 north) runs 500..1320 mm along it; SVG y is flipped (3000 - y).
     const door = svg.querySelector('line.door') as SVGLineElement;
-    expect([door.getAttribute('x1'), door.getAttribute('y1'), door.getAttribute('y2')]).toEqual(['4000', '2500', '1680']);
+    expect([door.getAttribute('x1'), door.getAttribute('y1'), door.getAttribute('y2')]).toEqual([
+      '4000',
+      '2500',
+      '1680',
+    ]);
   });
 });
 
 describe('PhotoJobStatusComponent', () => {
   async function render(jobs: unknown[]): Promise<HTMLElement> {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: ReconstructionApi, useValue: { list: vi.fn().mockResolvedValue(jobs) } }],
+      providers: [
+        provideRouter([]),
+        { provide: ReconstructionApi, useValue: { list: vi.fn().mockResolvedValue(jobs) } },
+      ],
     });
     const fixture = TestBed.createComponent(PhotoJobStatusComponent);
     fixture.componentRef.setInput('roomId', 'r1');
@@ -285,7 +338,10 @@ describe('PhotoJobStatusComponent', () => {
   }
 
   it('links to a result waiting for review', async () => {
-    const el = await render([{ id: 'j0', status: 'accepted' }, { id: 'j1', status: 'proposed' }]);
+    const el = await render([
+      { id: 'j0', status: 'accepted' },
+      { id: 'j1', status: 'proposed' },
+    ]);
     expect(el.textContent).toContain('ready to review');
     expect(el.querySelector('a')?.getAttribute('href')).toBe('/app/rooms/r1/from-photos');
   });

@@ -53,8 +53,19 @@ const job = (overrides: Partial<ReconstructionResponse> = {}): ReconstructionRes
     step: 'checking',
     progressDone: 1,
     progressTotal: 1,
-    input: { schemaVersion: 1, shapeKind: 'rectangle', geometry, photos: [{ photoId: 'p1', wallId: 'w1' }], roomVersion: 'r' },
-    check: { schemaVersion: 1, verdict: 'warnings', photos: [], advice: [{ code: 'photo_blurry', blocking: false, photoId: 'p1', wallId: 'w1' }] },
+    input: {
+      schemaVersion: 1,
+      shapeKind: 'rectangle',
+      geometry,
+      photos: [{ photoId: 'p1', wallId: 'w1' }],
+      roomVersion: 'r',
+    },
+    check: {
+      schemaVersion: 1,
+      verdict: 'warnings',
+      photos: [],
+      advice: [{ code: 'photo_blurry', blocking: false, photoId: 'p1', wallId: 'w1' }],
+    },
     proposal: null,
     catalogue: [],
     errorCode: null,
@@ -78,10 +89,16 @@ const settle = async (fixture: { whenStable: () => Promise<unknown>; detectChang
 
 function create(options: { photos?: PhotoResponse[]; jobs?: ReconstructionResponse[] } = {}) {
   let uploaded = 0;
-  const takePhoto = vi.fn().mockImplementation(() => Promise.resolve(new File(['x'], `shot-${++uploaded}.jpg`, { type: 'image/jpeg' })));
-  const uploadPhoto = vi.fn().mockImplementation((_room: string, file: File) =>
-    of({ kind: 'done', photo: photo(file.name.replace('.jpg', '')) }),
-  );
+  const takePhoto = vi
+    .fn()
+    .mockImplementation(() =>
+      Promise.resolve(new File(['x'], `shot-${++uploaded}.jpg`, { type: 'image/jpeg' })),
+    );
+  const uploadPhoto = vi
+    .fn()
+    .mockImplementation((_room: string, file: File) =>
+      of({ kind: 'done', photo: photo(file.name.replace('.jpg', '')) }),
+    );
   const reconstructions = {
     capabilities: vi.fn().mockResolvedValue({ enabled: true, maxPhotos: 30 }),
     list: vi.fn().mockResolvedValue((options.jobs ?? []).map((j) => ({ id: j.id, status: j.status }))),
@@ -103,9 +120,15 @@ function create(options: { photos?: PhotoResponse[]; jobs?: ReconstructionRespon
         },
       },
       { provide: ReconstructionApi, useValue: reconstructions },
-      { provide: AuthService, useValue: { user: signal({ displayName: 'Ada', photoConsentVersion: PHOTO_NOTICE_VERSION }) } },
+      {
+        provide: AuthService,
+        useValue: { user: signal({ displayName: 'Ada', photoConsentVersion: PHOTO_NOTICE_VERSION }) },
+      },
       { provide: AccountService, useValue: { recordPhotoConsent: vi.fn().mockResolvedValue({}) } },
-      { provide: PhotoCapture, useValue: { native: true, takePhoto, chooseFromGallery: vi.fn().mockResolvedValue([]) } },
+      {
+        provide: PhotoCapture,
+        useValue: { native: true, takePhoto, chooseFromGallery: vi.fn().mockResolvedValue([]) },
+      },
     ],
   });
   vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -165,6 +188,9 @@ describe('mobile rooms from photos', () => {
     await c.retakeFor(job().check?.advice[0]);
 
     expect(takePhoto).toHaveBeenCalledOnce();
-    expect(reconstructions.start).toHaveBeenCalledWith('r1', expect.objectContaining({ photos: [{ photoId: 'shot-1', wallId: 'w1' }] }));
+    expect(reconstructions.start).toHaveBeenCalledWith(
+      'r1',
+      expect.objectContaining({ photos: [{ photoId: 'shot-1', wallId: 'w1' }] }),
+    );
   });
 });

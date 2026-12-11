@@ -98,11 +98,12 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
           model and redesign your rooms, and, when you ask, to build a 3D room from them.
         </li>
         <li>
-          <strong>Building a room from photos:</strong> only when you start it, our own server looks at the photos
-          you choose to check their quality and find furniture, doors and windows. This uses open-licence software
-          that runs on our servers in our hosting region. Your photos and the results are never sent to an
-          outside AI service and never used to train AI. You review everything before it is saved. The results
-          belong to the room: they are deleted with it, and expire after 7 days if you don't save them.
+          <strong>Building a room from photos:</strong> only when you start it, our own server looks at the
+          photos you choose to check their quality and find furniture, doors and windows. This uses
+          open-licence software that runs on our servers in our hosting region. Your photos and the results
+          are never sent to an outside AI service and never used to train AI. You review everything before it
+          is saved. The results belong to the room: they are deleted with it, and expire after 7 days if you
+          don't save them.
         </li>
         <li>
           <strong>How they are processed:</strong> every photo is decoded and saved again on our server. This
@@ -211,13 +212,13 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         <dt><code>spacecraft.photoTutorialSeen</code> (local storage)</dt>
         <dd>
           Remembers that you have seen the "How to take photos" tutorial, so it doesn't open by itself again.
-          It is set when you build a room from photos or tick "Don't show this again", and stays until you clear
-          your browser's site data.
+          It is set when you build a room from photos or tick "Don't show this again", and stays until you
+          clear your browser's site data.
         </dd>
       </dl>
       <p>
-        In the Android app, the sign-in token is kept in the device's secure keystore instead of cookies, and the
-        tutorial setting is kept in the app's own storage.
+        In the Android app, the sign-in token is kept in the device's secure keystore instead of cookies, and
+        the tutorial setting is kept in the app's own storage.
       </p>
 
       <h2>Deleting your account</h2>

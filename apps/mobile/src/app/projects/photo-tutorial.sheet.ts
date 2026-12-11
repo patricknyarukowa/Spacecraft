@@ -24,7 +24,18 @@ import {
  */
 @Component({
   selector: 'sc-photo-tutorial-sheet',
-  imports: [IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonFooter, IonCheckbox, TutorialArtComponent],
+  imports: [
+    IonModal,
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonButtons,
+    IonButton,
+    IonContent,
+    IonFooter,
+    IonCheckbox,
+    TutorialArtComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ion-modal [isOpen]="open()" (didDismiss)="closed()">
@@ -42,7 +53,11 @@ import {
             <h2>{{ current.title }}</h2>
             <p>{{ current.text }}</p>
           }
-          <ion-checkbox labelPlacement="end" [checked]="dontShow()" (ionChange)="dontShow.set($event.detail.checked)">
+          <ion-checkbox
+            labelPlacement="end"
+            [checked]="dontShow()"
+            (ionChange)="dontShow.set($event.detail.checked)"
+          >
             Don't show this again
           </ion-checkbox>
         </ion-content>
@@ -60,11 +75,28 @@ import {
     </ion-modal>
   `,
   styles: `
-    sc-tutorial-art { display: block; max-width: 22rem; margin: 0 auto var(--sc-space-4); }
-    h2 { font-family: var(--sc-font-display); margin: 0 0 var(--sc-space-2); }
-    .eyebrow { margin: 0 0 var(--sc-space-2); color: var(--sc-color-text-muted); font-size: var(--sc-text-sm); }
-    .actions { display: flex; justify-content: space-between; gap: var(--sc-space-3); }
-    ion-checkbox { margin-top: var(--sc-space-4); }
+    sc-tutorial-art {
+      display: block;
+      max-width: 22rem;
+      margin: 0 auto var(--sc-space-4);
+    }
+    h2 {
+      font-family: var(--sc-font-display);
+      margin: 0 0 var(--sc-space-2);
+    }
+    .eyebrow {
+      margin: 0 0 var(--sc-space-2);
+      color: var(--sc-color-text-muted);
+      font-size: var(--sc-text-sm);
+    }
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--sc-space-3);
+    }
+    ion-checkbox {
+      margin-top: var(--sc-space-4);
+    }
   `,
 })
 export class PhotoTutorialSheet {

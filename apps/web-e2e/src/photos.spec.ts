@@ -35,9 +35,13 @@ async function roomWithPhotos(page: Page): Promise<void> {
 
 /** No axe violations, and the page never scrolls sideways (the phone run is 360 px wide, CLAUDE.md section 8). */
 async function expectAccessible(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
   expect(results.violations).toEqual([]);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
@@ -69,7 +73,10 @@ test.describe('Phase 9 rooms from photos', () => {
     await expect(page.getByRole('button', { name: 'Check photos' })).toBeDisabled();
     // Uploads can finish in either order, so pick the photos by file name.
     const photos = page.getByRole('list', { name: 'Photos to use' });
-    for (const [file, wall] of [['bed-wall.png', 'Wall 1'], ['sofa-wall.png', 'Wall 3']]) {
+    for (const [file, wall] of [
+      ['bed-wall.png', 'Wall 1'],
+      ['sofa-wall.png', 'Wall 3'],
+    ]) {
       const row = photos.getByRole('listitem').filter({ hasText: file });
       await row.getByRole('checkbox').check();
       await row.getByRole('combobox').selectOption({ label: wall });
@@ -78,13 +85,17 @@ test.describe('Phase 9 rooms from photos', () => {
     await page.getByRole('button', { name: 'Check photos' }).click();
 
     // Two walls have no photo: advice, but building is still allowed.
-    await expect(page.getByRole('heading', { level: 2, name: 'Some photos could be better' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { level: 2, name: 'Some photos could be better' })).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.locator('.advice li').first()).toContainText('Wall');
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Build anyway' }).click();
 
     // Review: what the fake vision found, matched to catalogue models; untick one item.
-    await expect(page.getByRole('heading', { level: 2, name: 'Check what was found' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { level: 2, name: 'Check what was found' })).toBeVisible({
+      timeout: 30_000,
+    });
     // Red photo on wall 1: bed and wardrobe. Green photo on wall 3: sofa, a door, and a plant inside the door's box,
     // which is "probably in another room" and starts unticked.
     const found = page.getByRole('list', { name: 'Furniture found' });
@@ -99,7 +110,9 @@ test.describe('Phase 9 rooms from photos', () => {
     await expectAccessible(page);
 
     // Accepting opens the planner in 3D with only the kept furniture: the bed and the sofa.
-    const design = page.waitForResponse((r) => r.request().method() === 'GET' && /\/api\/v1\/designs\/[^/]+$/.test(r.url()));
+    const design = page.waitForResponse(
+      (r) => r.request().method() === 'GET' && /\/api\/v1\/designs\/[^/]+$/.test(r.url()),
+    );
     await page.getByRole('button', { name: 'Save and open in 3D' }).click();
     await expect(page).toHaveURL(/\/app\/designs\/[^/?]+$/, { timeout: 30_000 });
     const body = (await (await design).json()) as { scene: { items: unknown[] } };

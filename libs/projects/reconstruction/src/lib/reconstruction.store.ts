@@ -95,7 +95,12 @@ export const ReconstructionStore = signalStore(
 
     const fail = (error: unknown): void => {
       const apiError = ApiError.from(error);
-      patchState(store, { busy: false, loading: false, error: apiError.userMessage, errorCode: apiError.code });
+      patchState(store, {
+        busy: false,
+        loading: false,
+        error: apiError.userMessage,
+        errorCode: apiError.code,
+      });
     };
 
     return {

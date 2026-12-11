@@ -102,7 +102,11 @@ function designSummary(id: string, name: string, overrides: Partial<DesignSummar
 
 const paged = (items: ProjectResponse[]) => ({ items, page: 1, pageSize: 24, totalCount: items.length });
 
-function setup(api: ApiStub, consentVersion: number | null = PHOTO_NOTICE_VERSION, account: Partial<AccountService> = {}) {
+function setup(
+  api: ApiStub,
+  consentVersion: number | null = PHOTO_NOTICE_VERSION,
+  account: Partial<AccountService> = {},
+) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: '**', children: [] }]),
@@ -323,7 +327,11 @@ describe('Project page', () => {
 });
 
 describe('Room page', () => {
-  function create(api: ApiStub, consent: number | null = PHOTO_NOTICE_VERSION, account: Partial<AccountService> = {}) {
+  function create(
+    api: ApiStub,
+    consent: number | null = PHOTO_NOTICE_VERSION,
+    account: Partial<AccountService> = {},
+  ) {
     setup(
       {
         getRoom: vi.fn().mockResolvedValue(room('r1')),

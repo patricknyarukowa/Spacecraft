@@ -17,3 +17,4 @@ server/**/obj
 server/**/packages.lock.json
 server/**/TestResults
 **/*.cs
+tools/reconstruction-spike/synthetic/three.*.js

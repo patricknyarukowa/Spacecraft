@@ -29,7 +29,9 @@ import { Alert, Button } from '@spacecraft/shared/ui';
   template: `
     <dialog #dialog class="sc-dialog--wide" aria-labelledby="consent-title" (close)="settle()">
       <div class="sc-dialog__body">
-        <h2 id="consent-title">{{ purpose() === 'analyse' ? 'Before we look at your photos' : 'Before you add photos' }}</h2>
+        <h2 id="consent-title">
+          {{ purpose() === 'analyse' ? 'Before we look at your photos' : 'Before you add photos' }}
+        </h2>
         <p>Photos of your rooms show the inside of your home, so we treat them as personal information.</p>
         <ul>
           <li>
@@ -42,8 +44,8 @@ import { Alert, Button } from '@spacecraft/shared/ui';
           </li>
           <li>We keep them until you delete them, their room or project, or your account.</li>
           <li>
-            If you ask us to build a 3D room from photos, our own server analyses the ones you choose. They are
-            never sent to an outside AI service.
+            If you ask us to build a 3D room from photos, our own server analyses the ones you choose. They
+            are never sent to an outside AI service.
           </li>
           <li>We never share your photos or use them to train AI or for advertising.</li>
         </ul>
@@ -56,7 +58,9 @@ import { Alert, Button } from '@spacecraft/shared/ui';
         }
         <div class="sc-dialog__actions">
           <button scButton type="button" (click)="agree()" [disabled]="busy()">
-            {{ busy() ? 'Saving…' : purpose() === 'analyse' ? 'I agree, check photos' : 'I agree, add photos' }}
+            {{
+              busy() ? 'Saving…' : purpose() === 'analyse' ? 'I agree, check photos' : 'I agree, add photos'
+            }}
           </button>
           <button scButton="ghost" type="button" autofocus (click)="dialog.close()">Not now</button>
         </div>

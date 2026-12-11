@@ -48,7 +48,12 @@ function rectangle(lengthMm: number, widthMm: number, ceilingMm: number): RoomGe
       { id: 'c3', x: lengthMm, y: widthMm },
       { id: 'c4', x: 0, y: widthMm },
     ],
-    walls: ['w1', 'w2', 'w3', 'w4'].map((id, i) => ({ id, from: `c${i + 1}`, to: `c${((i + 1) % 4) + 1}`, thicknessMm: 100 })),
+    walls: ['w1', 'w2', 'w3', 'w4'].map((id, i) => ({
+      id,
+      from: `c${i + 1}`,
+      to: `c${((i + 1) % 4) + 1}`,
+      thicknessMm: 100,
+    })),
     openings: [],
   } as unknown as RoomGeometry;
 }
@@ -68,7 +73,16 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
  */
 @Component({
   selector: 'sc-room-from-photos',
-  imports: [RouterLink, Alert, Button, Input, LengthField, PhotoConsent, PhotoTutorial, ProposalPlanComponent],
+  imports: [
+    RouterLink,
+    Alert,
+    Button,
+    Input,
+    LengthField,
+    PhotoConsent,
+    PhotoTutorial,
+    ProposalPlanComponent,
+  ],
   providers: [RoomPhotosStore, ReconstructionStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./projects-page.scss', './room.scss', './room-from-photos.scss'],
@@ -78,8 +92,12 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
         <ol class="crumbs">
           <li><a routerLink="/app/projects">Projects</a></li>
           @if (photos.room(); as room) {
-            <li><a [routerLink]="['/app/projects', room.projectId]">{{ photos.projectName() ?? 'Project' }}</a></li>
-            <li><a [routerLink]="['/app/rooms', room.id]">{{ room.name }}</a></li>
+            <li>
+              <a [routerLink]="['/app/projects', room.projectId]">{{ photos.projectName() ?? 'Project' }}</a>
+            </li>
+            <li>
+              <a [routerLink]="['/app/rooms', room.id]">{{ room.name }}</a>
+            </li>
           }
           <li aria-current="page">3D room from photos</li>
         </ol>
@@ -90,8 +108,8 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
           <p class="sc-eyebrow">Rooms from photos</p>
           <h1>Create a 3D room from photos</h1>
           <p class="sc-muted">
-            Photos are analysed on Spacecraft's own servers, never by an outside AI service. You check everything before
-            it is saved.
+            Photos are analysed on Spacecraft's own servers, never by an outside AI service. You check
+            everything before it is saved.
           </p>
         </div>
         <div class="page__actions">
@@ -115,31 +133,75 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
             <fieldset class="choices">
               <legend class="visually-hidden">Floor plan</legend>
               <label class="choice">
-                <input type="radio" name="shape" value="rectangle" [checked]="shape() === 'rectangle'" (change)="shape.set('rectangle')" />
-                <span><strong>A rectangle</strong><br /><span class="sc-muted small">Enter the length and width you measured.</span></span>
+                <input
+                  type="radio"
+                  name="shape"
+                  value="rectangle"
+                  [checked]="shape() === 'rectangle'"
+                  (change)="shape.set('rectangle')"
+                />
+                <span
+                  ><strong>A rectangle</strong><br /><span class="sc-muted small"
+                    >Enter the length and width you measured.</span
+                  ></span
+                >
               </label>
               @if (hasPlan()) {
                 <label class="choice">
-                  <input type="radio" name="shape" value="current" [checked]="shape() === 'current'" (change)="shape.set('current')" />
-                  <span><strong>Keep my floor plan</strong><br /><span class="sc-muted small">Use the plan drawn in the editor.</span></span>
+                  <input
+                    type="radio"
+                    name="shape"
+                    value="current"
+                    [checked]="shape() === 'current'"
+                    (change)="shape.set('current')"
+                  />
+                  <span
+                    ><strong>Keep my floor plan</strong><br /><span class="sc-muted small"
+                      >Use the plan drawn in the editor.</span
+                    ></span
+                  >
                 </label>
               }
             </fieldset>
             <div class="sizes">
               @if (shape() === 'rectangle') {
-                <sc-length-field label="Length (walls 1 and 3)" [valueMm]="lengthMm()" [minMm]="1000" [maxMm]="30000" (committed)="lengthMm.set($event)" />
-                <sc-length-field label="Width (walls 2 and 4)" [valueMm]="widthMm()" [minMm]="1000" [maxMm]="30000" (committed)="widthMm.set($event)" />
+                <sc-length-field
+                  label="Length (walls 1 and 3)"
+                  [valueMm]="lengthMm()"
+                  [minMm]="1000"
+                  [maxMm]="30000"
+                  (committed)="lengthMm.set($event)"
+                />
+                <sc-length-field
+                  label="Width (walls 2 and 4)"
+                  [valueMm]="widthMm()"
+                  [minMm]="1000"
+                  [maxMm]="30000"
+                  (committed)="widthMm.set($event)"
+                />
               }
-              <sc-length-field label="Ceiling height" [valueMm]="ceilingMm()" [minMm]="1800" [maxMm]="6000" (committed)="ceilingMm.set($event)" />
+              <sc-length-field
+                label="Ceiling height"
+                [valueMm]="ceilingMm()"
+                [minMm]="1800"
+                [maxMm]="6000"
+                (committed)="ceilingMm.set($event)"
+              />
             </div>
           </section>
 
           <!-- 2. Photos and walls -->
           <section class="step" aria-labelledby="walls-title">
             <h2 id="walls-title">2. Photos and walls</h2>
-            <p class="sc-muted">Choose the photos to use and the wall each one mainly shows. Walls are numbered on the plan.</p>
+            <p class="sc-muted">
+              Choose the photos to use and the wall each one mainly shows. Walls are numbered on the plan.
+            </p>
             <div class="walls-layout">
-              <sc-proposal-plan [geometry]="plan()" [highlightWall]="focusWall()" label="Floor plan with walls numbered 1 to {{ plan().walls.length }}" />
+              <sc-proposal-plan
+                [geometry]="plan()"
+                [highlightWall]="focusWall()"
+                label="Floor plan with walls numbered 1 to {{ plan().walls.length }}"
+              />
               <div>
                 @if (photos.photos().length === 0) {
                   <p class="sc-muted">This room has no photos yet. Add some below.</p>
@@ -147,29 +209,61 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
                 <ul class="pick-list" aria-label="Photos to use">
                   @for (photo of photos.photos(); track photo.id; let i = $index) {
                     <li class="pick">
-                      <img [src]="media(photo.thumbnailUrl)" alt="" width="96" height="72" loading="lazy" (error)="imageFailed()" />
+                      <img
+                        [src]="media(photo.thumbnailUrl)"
+                        alt=""
+                        width="96"
+                        height="72"
+                        loading="lazy"
+                        (error)="imageFailed()"
+                      />
                       <label class="pick__use">
-                        <input type="checkbox" [checked]="chosen().has(photo.id)" (change)="choose(photo, $any($event.target).checked)" />
-                        <span>Photo {{ i + 1 }}<span class="visually-hidden">: {{ photo.originalFileName }}</span></span>
+                        <input
+                          type="checkbox"
+                          [checked]="chosen().has(photo.id)"
+                          (change)="choose(photo, $any($event.target).checked)"
+                        />
+                        <span
+                          >Photo {{ i + 1
+                          }}<span class="visually-hidden">: {{ photo.originalFileName }}</span></span
+                        >
                       </label>
                       <select
-                          scInput
-                          [attr.aria-label]="'Wall shown in photo ' + (i + 1)"
-                          [disabled]="!chosen().has(photo.id)"
-                          (focus)="focusWall.set(chosen().get(photo.id) ?? null)"
-                          (change)="assign(photo, $any($event.target).value)"
-                        >
-                          <option value="" [selected]="!chosen().get(photo.id)">Which wall?</option>
-                          @for (wall of wallOptions(); track wall.id) {
-                            <option [value]="wall.id" [selected]="chosen().get(photo.id) === wall.id">{{ wall.label }}</option>
-                          }
-                        </select>
+                        scInput
+                        [attr.aria-label]="'Wall shown in photo ' + (i + 1)"
+                        [disabled]="!chosen().has(photo.id)"
+                        (focus)="focusWall.set(chosen().get(photo.id) ?? null)"
+                        (change)="assign(photo, $any($event.target).value)"
+                      >
+                        <option value="" [selected]="!chosen().get(photo.id)">Which wall?</option>
+                        @for (wall of wallOptions(); track wall.id) {
+                          <option [value]="wall.id" [selected]="chosen().get(photo.id) === wall.id">
+                            {{ wall.label }}
+                          </option>
+                        }
+                      </select>
                     </li>
                   }
                 </ul>
                 <div class="add-photos">
-                  <button scButton="secondary" type="button" (click)="picker.click()" [disabled]="photos.remainingSlots() <= 0">Add photos</button>
-                  <input #picker class="visually-hidden" type="file" multiple [accept]="fileTypes" tabindex="-1" aria-hidden="true" (change)="onPicked(picker)" />
+                  <button
+                    scButton="secondary"
+                    type="button"
+                    (click)="picker.click()"
+                    [disabled]="photos.remainingSlots() <= 0"
+                  >
+                    Add photos
+                  </button>
+                  <input
+                    #picker
+                    class="visually-hidden"
+                    type="file"
+                    multiple
+                    [accept]="fileTypes"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    (change)="onPicked(picker)"
+                  />
                   @if (photos.pending().length > 0) {
                     <span class="sc-muted small" role="status">Uploading {{ photos.pending().length }}…</span>
                   }
@@ -183,36 +277,56 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
           }
           <div class="step-actions">
             <a scButton="secondary" [routerLink]="['/app/rooms', room.id]">Cancel</a>
-            <button scButton type="button" [disabled]="!!startProblem() || jobs.busy()" (click)="start()">Check photos</button>
+            <button scButton type="button" [disabled]="!!startProblem() || jobs.busy()" (click)="start()">
+              Check photos
+            </button>
           </div>
         } @else if (jobs.job(); as job) {
           @if (jobs.running()) {
             <!-- 3/4. Checking and finding furniture -->
             <section class="step" aria-labelledby="progress-title" aria-busy="true">
-              <h2 id="progress-title">{{ job.status === 'queued' || job.status === 'checking' ? 'Checking your photos' : 'Finding furniture' }}</h2>
+              <h2 id="progress-title">
+                {{
+                  job.status === 'queued' || job.status === 'checking'
+                    ? 'Checking your photos'
+                    : 'Finding furniture'
+                }}
+              </h2>
               <progress max="1" [value]="progress()" aria-labelledby="progress-text"></progress>
               <p id="progress-text" role="status" aria-live="polite">{{ progressLine() }}</p>
-              <p class="sc-muted small">You can leave this page. The room page shows when the result is ready.</p>
+              <p class="sc-muted small">
+                You can leave this page. The room page shows when the result is ready.
+              </p>
               <div class="step-actions">
-                <button scButton="secondary" type="button" [disabled]="jobs.busy()" (click)="jobs.cancel()">Cancel</button>
+                <button scButton="secondary" type="button" [disabled]="jobs.busy()" (click)="jobs.cancel()">
+                  Cancel
+                </button>
               </div>
             </section>
           } @else if (job.status === 'needsAttention' && job.check; as check) {
             <!-- 4. Photo check advice -->
             <section class="step" aria-labelledby="check-title">
-              <h2 id="check-title">{{ job.canBuild ? 'Some photos could be better' : 'More photos needed' }}</h2>
+              <h2 id="check-title">
+                {{ job.canBuild ? 'Some photos could be better' : 'More photos needed' }}
+              </h2>
               <ul class="advice">
                 @for (advice of check.advice; track $index) {
                   <li [class.advice--blocking]="advice.blocking">{{ advise(advice) }}</li>
                 }
               </ul>
               <p class="sc-muted small">
-                {{ job.canBuild ? 'You can change the photos, or build anyway; furniture on walls without a good photo may be missed.' : 'Add or retake photos, then check again.' }}
+                {{
+                  job.canBuild
+                    ? 'You can change the photos, or build anyway; furniture on walls without a good photo may be missed.'
+                    : 'Add or retake photos, then check again.'
+                }}
               </p>
               <div class="step-actions">
                 <button scButton="secondary" type="button" (click)="changePhotos()">Change photos</button>
                 @if (job.canBuild) {
-                  <button scButton type="button" [disabled]="jobs.busy()" (click)="jobs.buildAnyway()">Build anyway</button>
+                  <button scButton type="button" [disabled]="jobs.busy()" (click)="jobs.buildAnyway()">
+                    Build anyway
+                  </button>
                 }
               </div>
             </section>
@@ -221,8 +335,8 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
             <section class="step" aria-labelledby="review-title">
               <h2 id="review-title">Check what was found</h2>
               <p class="sc-muted">
-                Positions are a starting point, not measurements: you can move everything in the planner afterwards.
-                Untick anything that isn't in this room.
+                Positions are a starting point, not measurements: you can move everything in the planner
+                afterwards. Untick anything that isn't in this room.
               </p>
               <div class="review-layout">
                 <sc-proposal-plan
@@ -234,29 +348,50 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
                 <div>
                   <h3>Furniture ({{ jobs.keptCount() }} of {{ proposal.items.length }} kept)</h3>
                   @if (proposal.items.length === 0) {
-                    <p class="sc-muted">No furniture was recognised. You can still add items in the planner.</p>
+                    <p class="sc-muted">
+                      No furniture was recognised. You can still add items in the planner.
+                    </p>
                   }
                   <ul class="found" aria-label="Furniture found">
                     @for (item of proposal.items; track item.id; let i = $index) {
                       <li class="found__item" [class.found__item--off]="!jobs.choices()?.items?.has(item.id)">
-                        <div class="crop" [style]="cropStyle(item.photoId, item.box)" role="img" [attr.aria-label]="'Where it was seen in photo ' + photoNumber(item.photoId)"></div>
+                        <div
+                          class="crop"
+                          [style]="cropStyle(item.photoId, item.box)"
+                          role="img"
+                          [attr.aria-label]="'Where it was seen in photo ' + photoNumber(item.photoId)"
+                        ></div>
                         <div class="found__text">
                           <label class="found__keep">
-                            <input type="checkbox" [checked]="jobs.choices()?.items?.has(item.id)" (change)="jobs.keep(item, $any($event.target).checked)" />
+                            <input
+                              type="checkbox"
+                              [checked]="jobs.choices()?.items?.has(item.id)"
+                              (change)="jobs.keep(item, $any($event.target).checked)"
+                            />
                             <strong>{{ i + 1 }}. {{ label(item.label) }}</strong>
                           </label>
                           <span class="sc-muted small">
-                            {{ wallName(job.input.geometry, item.wallId) }} · {{ sure(item.score) }} confidence
-                            @if (item.sightings > 1) { · seen in {{ item.sightings }} photos }
+                            {{ wallName(job.input.geometry, item.wallId) }} ·
+                            {{ sure(item.score) }} confidence
+                            @if (item.sightings > 1) {
+                              · seen in {{ item.sightings }} photos
+                            }
                           </span>
                           @if (item.anotherRoom) {
                             <span class="small note">Probably in another room (seen through a doorway).</span>
                           }
-                          <select scInput [attr.aria-label]="'Model for item ' + (i + 1)" [disabled]="!jobs.choices()?.items?.has(item.id)" (change)="jobs.swap(item, $any($event.target).value)">
-                              @for (id of models(item); track id) {
-                                <option [value]="id" [selected]="jobs.choices()?.items?.get(item.id) === id">{{ modelName(id) }}</option>
-                              }
-                            </select>
+                          <select
+                            scInput
+                            [attr.aria-label]="'Model for item ' + (i + 1)"
+                            [disabled]="!jobs.choices()?.items?.has(item.id)"
+                            (change)="jobs.swap(item, $any($event.target).value)"
+                          >
+                            @for (id of models(item); track id) {
+                              <option [value]="id" [selected]="jobs.choices()?.items?.get(item.id) === id">
+                                {{ modelName(id) }}
+                              </option>
+                            }
+                          </select>
                         </div>
                       </li>
                     }
@@ -268,8 +403,13 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
                       @for (opening of proposal.openings; track opening.id) {
                         <li>
                           <label class="found__keep">
-                            <input type="checkbox" [checked]="jobs.choices()?.openings?.has(opening.id)" (change)="jobs.keepOpening(opening.id, $any($event.target).checked)" />
-                            {{ opening.type === 'door' ? 'Door' : 'Window' }} on {{ wallName(job.input.geometry, opening.wallId) }},
+                            <input
+                              type="checkbox"
+                              [checked]="jobs.choices()?.openings?.has(opening.id)"
+                              (change)="jobs.keepOpening(opening.id, $any($event.target).checked)"
+                            />
+                            {{ opening.type === 'door' ? 'Door' : 'Window' }} on
+                            {{ wallName(job.input.geometry, opening.wallId) }},
                             {{ length(opening.widthMm) }} wide
                           </label>
                         </li>
@@ -287,21 +427,43 @@ function rectangleSize(geometry: RoomGeometry): { lengthMm: number; widthMm: num
                 </div>
               </div>
               @if (job.input.shapeKind === 'rectangle' && hasPlan()) {
-                <sc-alert tone="info">Saving replaces the room's floor plan with the {{ length(job.input.geometry.corners[2].x) }} × {{ length(job.input.geometry.corners[2].y) }} rectangle.</sc-alert>
+                <sc-alert tone="info"
+                  >Saving replaces the room's floor plan with the
+                  {{ length(job.input.geometry.corners[2].x) }} ×
+                  {{ length(job.input.geometry.corners[2].y) }} rectangle.</sc-alert
+                >
               }
               @if (jobs.errorCode() === 'design_not_empty') {
                 <sc-alert tone="info">
-                  The current state already has furniture. Put the furniture from your photos in a new design called
-                  “From photos”, or replace the current state's furniture?
+                  The current state already has furniture. Put the furniture from your photos in a new design
+                  called “From photos”, or replace the current state's furniture?
                   <span class="choice-buttons">
-                    <button scButton size="sm" type="button" [disabled]="jobs.busy()" (click)="accept('new-design')">New design</button>
-                    <button scButton="secondary" size="sm" type="button" [disabled]="jobs.busy()" (click)="accept('replace-current')">Replace furniture</button>
+                    <button
+                      scButton
+                      size="sm"
+                      type="button"
+                      [disabled]="jobs.busy()"
+                      (click)="accept('new-design')"
+                    >
+                      New design
+                    </button>
+                    <button
+                      scButton="secondary"
+                      size="sm"
+                      type="button"
+                      [disabled]="jobs.busy()"
+                      (click)="accept('replace-current')"
+                    >
+                      Replace furniture
+                    </button>
                   </span>
                 </sc-alert>
               } @else {
                 <div class="step-actions">
                   <button scButton="secondary" type="button" (click)="changePhotos()">Start again</button>
-                  <button scButton type="button" [disabled]="jobs.busy()" (click)="accept('current')">Save and open in 3D</button>
+                  <button scButton type="button" [disabled]="jobs.busy()" (click)="accept('current')">
+                    Save and open in 3D
+                  </button>
                 </div>
               }
             </section>
@@ -357,7 +519,9 @@ export class RoomFromPhotos {
       ? room.geometry
       : rectangle(this.lengthMm(), this.widthMm(), this.ceilingMm());
   });
-  protected readonly wallOptions = computed(() => [...wallLabels(this.plan())].map(([id, label]) => ({ id, label })));
+  protected readonly wallOptions = computed(() =>
+    [...wallLabels(this.plan())].map(([id, label]) => ({ id, label })),
+  );
   protected readonly startProblem = computed(() => {
     const picked = [...this.chosen().entries()];
     if (picked.length === 0) return 'Choose at least one photo.';
@@ -464,7 +628,11 @@ export class RoomFromPhotos {
     if (!hasPhotoConsent(this.auth.user()) && !(await this.consent().ask('analyse'))) return;
     const shape = this.shape();
     await this.jobs.start({
-      shape: { kind: shape, lengthMm: shape === 'rectangle' ? this.lengthMm() : null, widthMm: shape === 'rectangle' ? this.widthMm() : null },
+      shape: {
+        kind: shape,
+        lengthMm: shape === 'rectangle' ? this.lengthMm() : null,
+        widthMm: shape === 'rectangle' ? this.widthMm() : null,
+      },
       ceilingHeightMm: this.ceilingMm(),
       photos: [...this.chosen()].map(([photoId, wallId]) => ({ photoId, wallId })),
     });
@@ -474,7 +642,13 @@ export class RoomFromPhotos {
   protected changePhotos(): void {
     const job = this.jobs.job();
     if (job) {
-      this.chosen.set(new Map(job.input.photos.filter((p) => this.photos.photos().some((x) => x.id === p.photoId)).map((p) => [p.photoId, p.wallId])));
+      this.chosen.set(
+        new Map(
+          job.input.photos
+            .filter((p) => this.photos.photos().some((x) => x.id === p.photoId))
+            .map((p) => [p.photoId, p.wallId]),
+        ),
+      );
     }
     this.jobs.reset();
     void this.photos.refreshPhotos();
@@ -497,7 +671,10 @@ export class RoomFromPhotos {
   protected advise(advice: Parameters<typeof adviceText>[0]): string {
     const geometry = this.jobs.job()?.input.geometry ?? this.plan();
     const walls = wallLabels(geometry);
-    return adviceText(advice, { photoNumber: (id) => this.photoNumber(id), wallLabel: (id) => walls.get(id) ?? 'a wall' });
+    return adviceText(advice, {
+      photoNumber: (id) => this.photoNumber(id),
+      wallLabel: (id) => walls.get(id) ?? 'a wall',
+    });
   }
 
   protected wallName(geometry: RoomGeometry, wallId: string): string {

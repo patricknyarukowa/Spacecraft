@@ -45,7 +45,13 @@ import {
   wallLabels,
   type AcceptTarget,
 } from '@spacecraft/projects/reconstruction';
-import { PHOTO_RULES, ProjectsApi, RoomPhotosStore, hasPhotoConsent, photoProblem } from '@spacecraft/projects/state';
+import {
+  PHOTO_RULES,
+  ProjectsApi,
+  RoomPhotosStore,
+  hasPhotoConsent,
+  photoProblem,
+} from '@spacecraft/projects/state';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { CheckAdvice, PhotoResponse, ProposedItem, RoomGeometry } from '@spacecraft/shared/models';
 import { Alert } from '@spacecraft/shared/ui';
@@ -73,7 +79,12 @@ export function rectanglePlan(lengthMm: number, widthMm: number, ceilingMm: numb
       { id: 'c3', x: lengthMm, y: widthMm },
       { id: 'c4', x: 0, y: widthMm },
     ],
-    walls: ['w1', 'w2', 'w3', 'w4'].map((id, i) => ({ id, from: `c${i + 1}`, to: `c${((i + 1) % 4) + 1}`, thicknessMm: 100 })),
+    walls: ['w1', 'w2', 'w3', 'w4'].map((id, i) => ({
+      id,
+      from: `c${i + 1}`,
+      to: `c${((i + 1) % 4) + 1}`,
+      thicknessMm: 100,
+    })),
     openings: [],
   } as unknown as RoomGeometry;
 }
@@ -152,24 +163,54 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
           @if (stage() === 'size') {
             <section aria-labelledby="size-title">
               <h1 id="size-title">Room size</h1>
-              <p class="muted">Photos are analysed on Spacecraft's own servers, never by an outside AI service.</p>
+              <p class="muted">
+                Photos are analysed on Spacecraft's own servers, never by an outside AI service.
+              </p>
               <ion-radio-group [value]="shape()" (ionChange)="shape.set($event.detail.value)">
-                <ion-item lines="none"><ion-radio value="rectangle" labelPlacement="end">A rectangle I measured</ion-radio></ion-item>
+                <ion-item lines="none"
+                  ><ion-radio value="rectangle" labelPlacement="end"
+                    >A rectangle I measured</ion-radio
+                  ></ion-item
+                >
                 @if (hasPlan()) {
-                  <ion-item lines="none"><ion-radio value="current" labelPlacement="end">Keep my floor plan</ion-radio></ion-item>
+                  <ion-item lines="none"
+                    ><ion-radio value="current" labelPlacement="end">Keep my floor plan</ion-radio></ion-item
+                  >
                 }
               </ion-radio-group>
               @if (shape() === 'rectangle') {
-                <sc-length-field label="Length (walls 1 and 3)" [valueMm]="lengthMm()" [minMm]="1000" [maxMm]="30000" (committed)="lengthMm.set($event)" />
-                <sc-length-field label="Width (walls 2 and 4)" [valueMm]="widthMm()" [minMm]="1000" [maxMm]="30000" (committed)="widthMm.set($event)" />
+                <sc-length-field
+                  label="Length (walls 1 and 3)"
+                  [valueMm]="lengthMm()"
+                  [minMm]="1000"
+                  [maxMm]="30000"
+                  (committed)="lengthMm.set($event)"
+                />
+                <sc-length-field
+                  label="Width (walls 2 and 4)"
+                  [valueMm]="widthMm()"
+                  [minMm]="1000"
+                  [maxMm]="30000"
+                  (committed)="widthMm.set($event)"
+                />
               }
-              <sc-length-field label="Ceiling height" [valueMm]="ceilingMm()" [minMm]="1800" [maxMm]="6000" (committed)="ceilingMm.set($event)" />
+              <sc-length-field
+                label="Ceiling height"
+                [valueMm]="ceilingMm()"
+                [minMm]="1800"
+                [maxMm]="6000"
+                (committed)="ceilingMm.set($event)"
+              />
               <ion-button expand="block" (click)="stage.set('capture')">Next: photos</ion-button>
             </section>
           } @else {
             <section aria-labelledby="capture-title">
               <h1 id="capture-title">{{ captureTitle() }}</h1>
-              <sc-proposal-plan [geometry]="plan()" [highlightWall]="facing()" label="Floor plan with walls numbered 1 to {{ walls().length }}" />
+              <sc-proposal-plan
+                [geometry]="plan()"
+                [highlightWall]="facing()"
+                label="Floor plan with walls numbered 1 to {{ walls().length }}"
+              />
               @if (!facing() && shots().size === 0) {
                 <p class="muted">Stand in a corner or the doorway. Which wall are you facing?</p>
                 <div class="wall-buttons">
@@ -182,16 +223,31 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                 <ion-button expand="block" [disabled]="busy()" (click)="shoot(wallId)">
                   {{ busy() ? 'Uploading…' : 'Take the photo of ' + wallName(wallId) }}
                 </ion-button>
-                <ion-button expand="block" fill="outline" [disabled]="busy()" (click)="fromGallery(wallId)">Choose from the gallery</ion-button>
-                <ion-button expand="block" fill="clear" [disabled]="busy()" (click)="skip(wallId)">Skip this wall</ion-button>
+                <ion-button expand="block" fill="outline" [disabled]="busy()" (click)="fromGallery(wallId)"
+                  >Choose from the gallery</ion-button
+                >
+                <ion-button expand="block" fill="clear" [disabled]="busy()" (click)="skip(wallId)"
+                  >Skip this wall</ion-button
+                >
               } @else {
                 <p class="muted">Add close-ups of doors and windows if you like, then check the photos.</p>
-                <ion-select label="Close-up of a door or window on" labelPlacement="floating" interface="action-sheet" [value]="extraWall()" (ionChange)="extraWall.set($event.detail.value)">
+                <ion-select
+                  label="Close-up of a door or window on"
+                  labelPlacement="floating"
+                  interface="action-sheet"
+                  [value]="extraWall()"
+                  (ionChange)="extraWall.set($event.detail.value)"
+                >
                   @for (wall of wallOptions(); track wall.id) {
                     <ion-select-option [value]="wall.id">{{ wall.label }}</ion-select-option>
                   }
                 </ion-select>
-                <ion-button expand="block" fill="outline" [disabled]="busy() || !extraWall()" (click)="shootExtra()">
+                <ion-button
+                  expand="block"
+                  fill="outline"
+                  [disabled]="busy() || !extraWall()"
+                  (click)="shootExtra()"
+                >
                   {{ busy() ? 'Uploading…' : 'Take a close-up' }}
                 </ion-button>
               }
@@ -201,35 +257,59 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                 <ion-list lines="full" aria-label="Photos taken">
                   @for (shot of allShots(); track shot.photo.id) {
                     <ion-item>
-                      <img slot="start" class="thumb" [src]="media(shot.photo.thumbnailUrl)" alt="" (error)="imageFailed()" />
-                      <ion-label>{{ wallName(shot.wallId) }}{{ isExtra(shot) ? ' (close-up)' : '' }}</ion-label>
-                      <ion-button slot="end" fill="clear" [disabled]="busy()" (click)="retake(shot)">Retake</ion-button>
+                      <img
+                        slot="start"
+                        class="thumb"
+                        [src]="media(shot.photo.thumbnailUrl)"
+                        alt=""
+                        (error)="imageFailed()"
+                      />
+                      <ion-label
+                        >{{ wallName(shot.wallId) }}{{ isExtra(shot) ? ' (close-up)' : '' }}</ion-label
+                      >
+                      <ion-button slot="end" fill="clear" [disabled]="busy()" (click)="retake(shot)"
+                        >Retake</ion-button
+                      >
                     </ion-item>
                   }
                 </ion-list>
               }
               <div class="actions">
                 <ion-button fill="outline" (click)="stage.set('size')">Back</ion-button>
-                <ion-button [disabled]="allShots().length === 0 || busy() || jobs.busy()" (click)="start()">Check photos</ion-button>
+                <ion-button [disabled]="allShots().length === 0 || busy() || jobs.busy()" (click)="start()"
+                  >Check photos</ion-button
+                >
               </div>
             </section>
           }
         } @else if (jobs.job(); as job) {
           @if (jobs.running()) {
             <section aria-labelledby="progress-title" aria-busy="true">
-              <h1 id="progress-title">{{ job.status === 'queued' || job.status === 'checking' ? 'Checking your photos' : 'Finding furniture' }}</h1>
+              <h1 id="progress-title">
+                {{
+                  job.status === 'queued' || job.status === 'checking'
+                    ? 'Checking your photos'
+                    : 'Finding furniture'
+                }}
+              </h1>
               <ion-progress-bar [value]="progress()" aria-labelledby="progress-text" />
               <p id="progress-text" role="status" aria-live="polite">{{ progressLine() }}</p>
               <p class="muted">You can leave this screen. The room shows when the result is ready.</p>
-              <ion-button expand="block" fill="outline" [disabled]="jobs.busy()" (click)="jobs.cancel()">Cancel</ion-button>
+              <ion-button expand="block" fill="outline" [disabled]="jobs.busy()" (click)="jobs.cancel()"
+                >Cancel</ion-button
+              >
             </section>
           } @else if (job.status === 'needsAttention' && job.check; as check) {
             <section aria-labelledby="check-title">
-              <h1 id="check-title">{{ job.canBuild ? 'Some photos could be better' : 'More photos needed' }}</h1>
+              <h1 id="check-title">
+                {{ job.canBuild ? 'Some photos could be better' : 'More photos needed' }}
+              </h1>
               <ion-list lines="full" aria-label="Advice">
                 @for (advice of check.advice; track $index) {
                   <ion-item>
-                    <ion-label class="ion-text-wrap" [class.danger]="advice.blocking">{{ advise(advice) }}</ion-label>
+                    <ion-label class="ion-text-wrap" [class.danger]="advice.blocking">{{
+                      advise(advice)
+                    }}</ion-label>
                     @if (advice.wallId) {
                       <ion-button slot="end" fill="clear" [disabled]="busy()" (click)="retakeFor(advice)">
                         {{ advice.photoId ? 'Retake' : 'Take' }}
@@ -248,16 +328,31 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
           } @else if (job.status === 'proposed' && jobs.proposal(); as proposal) {
             <section aria-labelledby="review-title">
               <h1 id="review-title">Check what was found</h1>
-              <p class="muted">Positions are a starting point: you can move everything in the planner. Untick anything that isn't in this room.</p>
-              <sc-proposal-plan [geometry]="job.input.geometry" [proposal]="proposal" [choices]="jobs.choices()" label="Floor plan with the furniture found, numbered as in the list" />
+              <p class="muted">
+                Positions are a starting point: you can move everything in the planner. Untick anything that
+                isn't in this room.
+              </p>
+              <sc-proposal-plan
+                [geometry]="job.input.geometry"
+                [proposal]="proposal"
+                [choices]="jobs.choices()"
+                label="Floor plan with the furniture found, numbered as in the list"
+              />
               <h2>Furniture ({{ jobs.keptCount() }} of {{ proposal.items.length }} kept)</h2>
               <ion-list lines="full" aria-label="Furniture found">
                 @for (item of proposal.items; track item.id; let i = $index) {
                   <ion-item>
-                    <ion-checkbox slot="start" [checked]="!!jobs.choices()?.items?.has(item.id)" (ionChange)="jobs.keep(item, $event.detail.checked)" [attr.aria-label]="(i + 1) + '. ' + label(item.label)" />
+                    <ion-checkbox
+                      slot="start"
+                      [checked]="!!jobs.choices()?.items?.has(item.id)"
+                      (ionChange)="jobs.keep(item, $event.detail.checked)"
+                      [attr.aria-label]="i + 1 + '. ' + label(item.label)"
+                    />
                     <ion-label class="ion-text-wrap">
                       <h3>{{ i + 1 }}. {{ label(item.label) }}</h3>
-                      <p>{{ wallName(item.wallId, job.input.geometry) }} · {{ sure(item.score) }} confidence</p>
+                      <p>
+                        {{ wallName(item.wallId, job.input.geometry) }} · {{ sure(item.score) }} confidence
+                      </p>
                       @if (item.anotherRoom) {
                         <p>Probably in another room (seen through a doorway).</p>
                       }
@@ -265,7 +360,13 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                   </ion-item>
                   @if (jobs.choices()?.items?.has(item.id) && models(item).length > 1) {
                     <ion-item lines="full">
-                      <ion-select [label]="'Model for item ' + (i + 1)" labelPlacement="floating" interface="action-sheet" [value]="jobs.choices()?.items?.get(item.id)" (ionChange)="jobs.swap(item, $event.detail.value)">
+                      <ion-select
+                        [label]="'Model for item ' + (i + 1)"
+                        labelPlacement="floating"
+                        interface="action-sheet"
+                        [value]="jobs.choices()?.items?.get(item.id)"
+                        (ionChange)="jobs.swap(item, $event.detail.value)"
+                      >
                         @for (modelId of models(item); track modelId) {
                           <ion-select-option [value]="modelId">{{ modelName(modelId) }}</ion-select-option>
                         }
@@ -279,24 +380,42 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                 <ion-list lines="full" aria-label="Doors and windows found">
                   @for (opening of proposal.openings; track opening.id) {
                     <ion-item>
-                      <ion-checkbox labelPlacement="end" [checked]="!!jobs.choices()?.openings?.has(opening.id)" (ionChange)="jobs.keepOpening(opening.id, $event.detail.checked)">
-                        {{ opening.type === 'door' ? 'Door' : 'Window' }} on {{ wallName(opening.wallId, job.input.geometry) }}, {{ length(opening.widthMm) }} wide
+                      <ion-checkbox
+                        labelPlacement="end"
+                        [checked]="!!jobs.choices()?.openings?.has(opening.id)"
+                        (ionChange)="jobs.keepOpening(opening.id, $event.detail.checked)"
+                      >
+                        {{ opening.type === 'door' ? 'Door' : 'Window' }} on
+                        {{ wallName(opening.wallId, job.input.geometry) }}, {{ length(opening.widthMm) }} wide
                       </ion-checkbox>
                     </ion-item>
                   }
                 </ion-list>
               }
               @if (proposal.notInCatalogue.length > 0) {
-                <p class="muted">Also seen, but not in the catalogue: {{ missing(proposal.notInCatalogue) }}.</p>
+                <p class="muted">
+                  Also seen, but not in the catalogue: {{ missing(proposal.notInCatalogue) }}.
+                </p>
               }
               @if (jobs.errorCode() === 'design_not_empty') {
                 <sc-alert tone="info">
-                  The current state already has furniture. Put the furniture from your photos in a new design, or replace it?
+                  The current state already has furniture. Put the furniture from your photos in a new design,
+                  or replace it?
                 </sc-alert>
-                <ion-button expand="block" [disabled]="jobs.busy()" (click)="accept('new-design')">New design</ion-button>
-                <ion-button expand="block" fill="outline" [disabled]="jobs.busy()" (click)="accept('replace-current')">Replace furniture</ion-button>
+                <ion-button expand="block" [disabled]="jobs.busy()" (click)="accept('new-design')"
+                  >New design</ion-button
+                >
+                <ion-button
+                  expand="block"
+                  fill="outline"
+                  [disabled]="jobs.busy()"
+                  (click)="accept('replace-current')"
+                  >Replace furniture</ion-button
+                >
               } @else {
-                <ion-button expand="block" [disabled]="jobs.busy()" (click)="accept('current')">Save and open in 3D</ion-button>
+                <ion-button expand="block" [disabled]="jobs.busy()" (click)="accept('current')"
+                  >Save and open in 3D</ion-button
+                >
                 <ion-button expand="block" fill="outline" (click)="changePhotos()">Start again</ion-button>
               }
             </section>
@@ -314,7 +433,15 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
         <p class="muted" role="status">Loading room…</p>
       }
       <!-- Browser fallback for the camera (ionic serve); on Android the camera plugin is used. -->
-      <input #picker class="visually-hidden" type="file" [accept]="fileTypes" tabindex="-1" aria-hidden="true" (change)="onPicked(picker)" />
+      <input
+        #picker
+        class="visually-hidden"
+        type="file"
+        [accept]="fileTypes"
+        tabindex="-1"
+        aria-hidden="true"
+        (change)="onPicked(picker)"
+      />
       <sc-photo-tutorial-sheet />
       <sc-photo-consent-sheet />
     </ion-content>
@@ -358,10 +485,14 @@ export class RoomFromPhotosPage {
   protected readonly hasPlan = computed(() => (this.photos.room()?.geometry.corners.length ?? 0) >= 3);
   protected readonly plan = computed((): RoomGeometry => {
     const room = this.photos.room();
-    return this.shape() === 'current' && room ? room.geometry : rectanglePlan(this.lengthMm(), this.widthMm(), this.ceilingMm());
+    return this.shape() === 'current' && room
+      ? room.geometry
+      : rectanglePlan(this.lengthMm(), this.widthMm(), this.ceilingMm());
   });
   protected readonly walls = computed(() => this.plan().walls.map((w) => w.id));
-  protected readonly wallOptions = computed(() => [...wallLabels(this.plan())].map(([id, label]) => ({ id, label })));
+  protected readonly wallOptions = computed(() =>
+    [...wallLabels(this.plan())].map(([id, label]) => ({ id, label })),
+  );
   protected readonly allShots = computed((): Shot[] => [
     ...[...this.shots()].map(([wallId, photo]) => ({ wallId, photo })),
     ...this.extras(),
@@ -495,7 +626,9 @@ export class RoomFromPhotosPage {
     const before = this.allShots().length;
     const replaced = advice.photoId ? this.allShots().find((s) => s.photo.id === advice.photoId) : undefined;
     await this.shoot(advice.wallId, replaced ? this.isExtra(replaced) : false, advice.photoId ?? null);
-    const changed = advice.photoId ? !this.allShots().some((s) => s.photo.id === advice.photoId) : this.allShots().length > before;
+    const changed = advice.photoId
+      ? !this.allShots().some((s) => s.photo.id === advice.photoId)
+      : this.allShots().length > before;
     if (changed) {
       this.jobs.reset();
       await this.start();
@@ -506,7 +639,11 @@ export class RoomFromPhotosPage {
     if (!(await this.ensureConsent())) return;
     const shape = this.shape();
     await this.jobs.start({
-      shape: { kind: shape, lengthMm: shape === 'rectangle' ? this.lengthMm() : null, widthMm: shape === 'rectangle' ? this.widthMm() : null },
+      shape: {
+        kind: shape,
+        lengthMm: shape === 'rectangle' ? this.lengthMm() : null,
+        widthMm: shape === 'rectangle' ? this.widthMm() : null,
+      },
       ceilingHeightMm: this.ceilingMm(),
       photos: this.allShots().map((s) => ({ photoId: s.photo.id, wallId: s.wallId })),
     });

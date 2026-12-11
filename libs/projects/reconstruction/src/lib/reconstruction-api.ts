@@ -25,12 +25,16 @@ export class ReconstructionApi {
   }
 
   start(roomId: string, request: StartReconstructionRequest): Promise<ReconstructionResponse> {
-    return this.call(this.http.post<ReconstructionResponse>(this.url(`/rooms/${enc(roomId)}/reconstructions`), request));
+    return this.call(
+      this.http.post<ReconstructionResponse>(this.url(`/rooms/${enc(roomId)}/reconstructions`), request),
+    );
   }
 
   /** The room's latest jobs, newest first. */
   list(roomId: string): Promise<ReconstructionSummary[]> {
-    return this.call(this.http.get<ReconstructionSummary[]>(this.url(`/rooms/${enc(roomId)}/reconstructions`)));
+    return this.call(
+      this.http.get<ReconstructionSummary[]>(this.url(`/rooms/${enc(roomId)}/reconstructions`)),
+    );
   }
 
   get(id: string): Promise<ReconstructionResponse> {
@@ -39,15 +43,21 @@ export class ReconstructionApi {
 
   /** Build anyway after a check with warnings. */
   build(id: string): Promise<ReconstructionResponse> {
-    return this.call(this.http.post<ReconstructionResponse>(this.url(`/reconstructions/${enc(id)}/build`), null));
+    return this.call(
+      this.http.post<ReconstructionResponse>(this.url(`/reconstructions/${enc(id)}/build`), null),
+    );
   }
 
   cancel(id: string): Promise<ReconstructionResponse> {
-    return this.call(this.http.post<ReconstructionResponse>(this.url(`/reconstructions/${enc(id)}/cancel`), null));
+    return this.call(
+      this.http.post<ReconstructionResponse>(this.url(`/reconstructions/${enc(id)}/cancel`), null),
+    );
   }
 
   accept(id: string, request: AcceptReconstructionRequest): Promise<AcceptReconstructionResponse> {
-    return this.call(this.http.post<AcceptReconstructionResponse>(this.url(`/reconstructions/${enc(id)}/accept`), request));
+    return this.call(
+      this.http.post<AcceptReconstructionResponse>(this.url(`/reconstructions/${enc(id)}/accept`), request),
+    );
   }
 
   private url(path: `/${string}`): string {

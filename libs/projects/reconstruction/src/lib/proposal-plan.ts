@@ -7,8 +7,23 @@ interface PlanShape {
   readonly viewBox: string;
   readonly outline: string;
   readonly walls: readonly { id: string; number: number; x: number; y: number; highlighted: boolean }[];
-  readonly items: readonly { id: string; number: number; points: string; x: number; y: number; kept: boolean }[];
-  readonly openings: readonly { id: string; type: string; x1: number; y1: number; x2: number; y2: number; kept: boolean }[];
+  readonly items: readonly {
+    id: string;
+    number: number;
+    points: string;
+    x: number;
+    y: number;
+    kept: boolean;
+  }[];
+  readonly openings: readonly {
+    id: string;
+    type: string;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    kept: boolean;
+  }[];
   readonly fontSize: number;
 }
 
@@ -22,7 +37,12 @@ interface PlanShape {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (shape(); as plan) {
-      <svg [attr.viewBox]="plan.viewBox" preserveAspectRatio="xMidYMid meet" role="img" [attr.aria-label]="label()">
+      <svg
+        [attr.viewBox]="plan.viewBox"
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        [attr.aria-label]="label()"
+      >
         <path class="room" [attr.d]="plan.outline" />
         @for (opening of plan.openings; track opening.id) {
           <line
@@ -36,12 +56,24 @@ interface PlanShape {
         }
         @for (item of plan.items; track item.id) {
           <polygon class="item" [class.faded]="!item.kept" [attr.points]="item.points" />
-          <text class="number" [class.faded]="!item.kept" [attr.x]="item.x" [attr.y]="item.y" [attr.font-size]="plan.fontSize">
+          <text
+            class="number"
+            [class.faded]="!item.kept"
+            [attr.x]="item.x"
+            [attr.y]="item.y"
+            [attr.font-size]="plan.fontSize"
+          >
             {{ item.number }}
           </text>
         }
         @for (wall of plan.walls; track wall.id) {
-          <text class="wall" [class.wall--on]="wall.highlighted" [attr.x]="wall.x" [attr.y]="wall.y" [attr.font-size]="plan.fontSize">
+          <text
+            class="wall"
+            [class.wall--on]="wall.highlighted"
+            [attr.x]="wall.x"
+            [attr.y]="wall.y"
+            [attr.font-size]="plan.fontSize"
+          >
             {{ wall.number }}
           </text>
         }
@@ -49,17 +81,59 @@ interface PlanShape {
     }
   `,
   styles: `
-    :host { display: block; }
-    svg { display: block; width: 100%; max-height: 22rem; background: var(--sc-color-bg); border-radius: var(--sc-radius-md); }
-    .room { fill: var(--sc-color-surface); stroke: var(--sc-color-text); stroke-width: 2; vector-effect: non-scaling-stroke; }
-    .item { fill: var(--sc-color-accent-soft); stroke: var(--sc-color-accent-strong); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-    .door, .window { stroke-width: 6; vector-effect: non-scaling-stroke; }
-    .door { stroke: var(--sc-color-accent-strong); }
-    .window { stroke: var(--sc-color-text-muted); }
-    .faded { opacity: 0.3; }
-    .number { fill: var(--sc-color-text); text-anchor: middle; dominant-baseline: central; font-family: var(--sc-font-sans); font-weight: 600; }
-    .wall { fill: var(--sc-color-text-muted); text-anchor: middle; dominant-baseline: central; font-family: var(--sc-font-sans); }
-    .wall--on { fill: var(--sc-color-accent-strong); font-weight: 700; }
+    :host {
+      display: block;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      max-height: 22rem;
+      background: var(--sc-color-bg);
+      border-radius: var(--sc-radius-md);
+    }
+    .room {
+      fill: var(--sc-color-surface);
+      stroke: var(--sc-color-text);
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+    }
+    .item {
+      fill: var(--sc-color-accent-soft);
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+    }
+    .door,
+    .window {
+      stroke-width: 6;
+      vector-effect: non-scaling-stroke;
+    }
+    .door {
+      stroke: var(--sc-color-accent-strong);
+    }
+    .window {
+      stroke: var(--sc-color-text-muted);
+    }
+    .faded {
+      opacity: 0.3;
+    }
+    .number {
+      fill: var(--sc-color-text);
+      text-anchor: middle;
+      dominant-baseline: central;
+      font-family: var(--sc-font-sans);
+      font-weight: 600;
+    }
+    .wall {
+      fill: var(--sc-color-text-muted);
+      text-anchor: middle;
+      dominant-baseline: central;
+      font-family: var(--sc-font-sans);
+    }
+    .wall--on {
+      fill: var(--sc-color-accent-strong);
+      font-weight: 700;
+    }
   `,
 })
 export class ProposalPlanComponent {
@@ -100,7 +174,12 @@ export class ProposalPlanComponent {
     const proposal = this.proposal();
     const choices = this.choices();
     const items = (proposal?.items ?? []).map((item, i) => {
-      const f = footprint({ x: item.position.x, y: item.position.y }, item.rotationDeg, item.dimensionsMm.w, item.dimensionsMm.d);
+      const f = footprint(
+        { x: item.position.x, y: item.position.y },
+        item.rotationDeg,
+        item.dimensionsMm.w,
+        item.dimensionsMm.d,
+      );
       return {
         id: item.id,
         number: i + 1,

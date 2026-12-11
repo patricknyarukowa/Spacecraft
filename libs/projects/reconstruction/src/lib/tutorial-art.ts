@@ -11,13 +11,43 @@ import type { TutorialArt } from './tutorial';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'sc-tutorial-art' },
   styles: `
-    :host { display: block; color: var(--sc-color-text-muted, #6b6560); }
-    svg { display: block; width: 100%; height: auto; }
-    .s { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .a { fill: none; stroke: var(--sc-color-accent-strong, #5f735f); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-    .af { fill: var(--sc-color-accent-strong, #5f735f); opacity: 0.15; }
-    .x { fill: none; stroke: var(--sc-color-danger, #b3402a); stroke-width: 3; stroke-linecap: round; }
-    .t { fill: currentColor; font: 600 12px var(--sc-font-sans, sans-serif); }
+    :host {
+      display: block;
+      color: var(--sc-color-text-muted, #6b6560);
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .s {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .a {
+      fill: none;
+      stroke: var(--sc-color-accent-strong, #5f735f);
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .af {
+      fill: var(--sc-color-accent-strong, #5f735f);
+      opacity: 0.15;
+    }
+    .x {
+      fill: none;
+      stroke: var(--sc-color-danger, #b3402a);
+      stroke-width: 3;
+      stroke-linecap: round;
+    }
+    .t {
+      fill: currentColor;
+      font: 600 12px var(--sc-font-sans, sans-serif);
+    }
   `,
   template: `
     <svg viewBox="0 0 320 180" role="img" [attr.aria-label]="label()">
@@ -67,9 +97,15 @@ import type { TutorialArt } from './tutorial';
         }
         @case ('door-window') {
           <path class="s" d="M50 150V50h60v100M98 100h4" />
-          <path class="a" d="M36 40h14M36 40v14M124 40h-14M124 40v14M36 160h14M36 160v-14M124 160h-14M124 160v-14" />
+          <path
+            class="a"
+            d="M36 40h14M36 40v14M124 40h-14M124 40v14M36 160h14M36 160v-14M124 160h-14M124 160v-14"
+          />
           <path class="s" d="M200 60h80v60h-80zM240 60v60M200 90h80" />
-          <path class="a" d="M186 46h14M186 46v14M294 46h-14M294 46v14M186 134h14M186 134v-14M294 134h-14M294 134v-14" />
+          <path
+            class="a"
+            d="M186 46h14M186 46v14M294 46h-14M294 46v14M186 134h14M186 134v-14M294 134h-14M294 134v-14"
+          />
         }
         @case ('measure') {
           <rect class="s" x="60" y="30" width="200" height="120" />

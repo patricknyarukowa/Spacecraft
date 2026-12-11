@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ReconstructionSummary } from '@spacecraft/shared/models';
 import { RUNNING_STATUSES, WAITING_STATUSES } from './reconstruction-model';
@@ -51,7 +60,9 @@ export class PhotoJobStatusComponent {
     const job = this.job();
     if (!job) return null;
     if (RUNNING_STATUSES.includes(job.status)) return 'Your 3D room from photos is being made.';
-    return job.status === 'proposed' ? 'Your 3D room from photos is ready to review.' : 'Some photos need your attention.';
+    return job.status === 'proposed'
+      ? 'Your 3D room from photos is ready to review.'
+      : 'Some photos need your attention.';
   });
   protected readonly action = computed(() => (this.job()?.status === 'proposed' ? 'Review' : 'Open'));
 
@@ -63,7 +74,9 @@ export class PhotoJobStatusComponent {
         this.api.list(roomId).then(
           (jobs) => {
             if (this.roomId() !== roomId) return;
-            const open = jobs.find((j) => RUNNING_STATUSES.includes(j.status) || WAITING_STATUSES.includes(j.status));
+            const open = jobs.find(
+              (j) => RUNNING_STATUSES.includes(j.status) || WAITING_STATUSES.includes(j.status),
+            );
             this.job.set(open ?? null);
           },
           () => undefined, // The note is a convenience; the flow itself shows errors.

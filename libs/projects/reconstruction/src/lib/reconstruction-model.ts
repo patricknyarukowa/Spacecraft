@@ -11,7 +11,12 @@ import type {
 export type AcceptTarget = 'current' | 'replace-current' | 'new-design';
 
 /** Statuses while the server is still working; the store polls only these. */
-export const RUNNING_STATUSES: readonly ReconstructionStatus[] = ['queued', 'checking', 'buildQueued', 'building'];
+export const RUNNING_STATUSES: readonly ReconstructionStatus[] = [
+  'queued',
+  'checking',
+  'buildQueued',
+  'building',
+];
 
 /** Statuses waiting for the user. */
 export const WAITING_STATUSES: readonly ReconstructionStatus[] = ['needsAttention', 'proposed'];
@@ -47,7 +52,8 @@ export function toggleItem(choices: ReviewChoices, item: ProposedItem, keep: boo
 
 /** Swaps an item to one of its suggested models (keeping it). Other ids are ignored. */
 export function swapItem(choices: ReviewChoices, item: ProposedItem, catalogueItemId: string): ReviewChoices {
-  if (catalogueItemId !== item.catalogueItemId && !item.alternatives.includes(catalogueItemId)) return choices;
+  if (catalogueItemId !== item.catalogueItemId && !item.alternatives.includes(catalogueItemId))
+    return choices;
   return { ...choices, items: new Map(choices.items).set(item.id, catalogueItemId) };
 }
 
@@ -58,7 +64,11 @@ export function toggleOpening(choices: ReviewChoices, id: string, keep: boolean)
   return { ...choices, openings };
 }
 
-export function acceptRequest(proposal: Proposal, choices: ReviewChoices, target: AcceptTarget): AcceptReconstructionRequest {
+export function acceptRequest(
+  proposal: Proposal,
+  choices: ReviewChoices,
+  target: AcceptTarget,
+): AcceptReconstructionRequest {
   return {
     items: proposal.items
       .filter((i) => choices.items.has(i.id))
