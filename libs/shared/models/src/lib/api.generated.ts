@@ -5837,6 +5837,8 @@ export interface components {
      *     int ProposedItem.ExtraMm (distance beyond standing against the wall) let the server place an alternative the same way.
      *     bool ProposedItem.AnotherRoom: seen through a doorway, so not kept by default. int ProposedItem.Sightings: photos it was seen
      *     in (merged). bool ProposedItem.Suggested: ticked in the review to start with (a confident score, not through a doorway).
+     *     bool ProposedItem.IsBox: the catalogue has no model for string ProposedItem.Label, so this is the "Box" item at the size seen in
+     *     the photo, labelled with what was found (ADR-119).
      */
     ProposedItem: {
       id: string;
@@ -5862,6 +5864,8 @@ export interface components {
       /** Format: int32 */
       sightings: number;
       suggested: boolean;
+      /** @default false */
+      isBox: boolean;
     };
     /** @description A door or window found on a wall, ready to add to the floor plan. */
     ProposedOpening: {
@@ -6075,7 +6079,7 @@ export interface components {
       h: number;
     };
     /**
-     * @description `SceneDocument` v1 (PLAN section 5.3, ADR-018): what a design adds to its room. Lengths are integer
+     * @description `SceneDocument` v2 (PLAN section 5.3, ADR-018; v2 adds item labels, ADR-119): what a design adds to its room. Lengths are integer
      *             millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis.
      */
     SceneDocument: {
@@ -6099,7 +6103,8 @@ export interface components {
     };
     /**
      * @description A placed catalogue item. ScenePosition SceneItem.Position is the centre of its footprint; at rotation 0 its width runs
-     *     along the plan's x axis and its front faces south (towards negative y).
+     *     along the plan's x axis and its front faces south (towards negative y). string? SceneItem.Label (v2) is the user's
+     *     own name for it, such as "Fan" on a labelled box: plain text, shown only as text.
      */
     SceneItem: {
       id: string;
@@ -6111,6 +6116,7 @@ export interface components {
       rotationDeg: number;
       dimensionsMm: components['schemas']['SceneDimensions'];
       locked: boolean;
+      label?: null | string;
     };
     SceneLighting: {
       mode: string;
@@ -6123,7 +6129,10 @@ export interface components {
       /** Format: int32 */
       elevationMm: number;
     };
-    /** @description Something found that the catalogue has no model for (a fan, say). */
+    /**
+     * @description Something found that the catalogue has no model for (a fan, say). Listed only when there is no "Box" item to stand in
+     *     for it (an admin retired it).
+     */
     Sighting: {
       label: string;
       /** Format: uuid */

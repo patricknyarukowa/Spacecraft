@@ -26,6 +26,8 @@ import {
   shouldShowTutorial,
   ShapeEditor,
   wallLabels,
+  itemTitle,
+  BOX_NOTE,
   type AcceptTarget,
 } from '@spacecraft/projects/reconstruction';
 import { PHOTO_RULES, ProjectsApi, RoomPhotosStore, hasPhotoConsent } from '@spacecraft/projects/state';
@@ -482,7 +484,7 @@ type Shape = 'walls' | 'current';
                               [checked]="jobs.choices()?.items?.has(item.id)"
                               (change)="jobs.keep(item, $any($event.target).checked)"
                             />
-                            <strong>{{ i + 1 }}. {{ label(item.label) }}</strong>
+                            <strong>{{ i + 1 }}. {{ title(item) }}</strong>
                           </label>
                           <span class="sc-muted small">
                             {{ wallName(job.input.geometry, item.wallId) }} ·
@@ -494,18 +496,22 @@ type Shape = 'walls' | 'current';
                           @if (item.anotherRoom) {
                             <span class="small note">Probably in another room (seen through a doorway).</span>
                           }
-                          <select
-                            scInput
-                            [attr.aria-label]="'Model for item ' + (i + 1)"
-                            [disabled]="!jobs.choices()?.items?.has(item.id)"
-                            (change)="jobs.swap(item, $any($event.target).value)"
-                          >
-                            @for (id of models(item); track id) {
-                              <option [value]="id" [selected]="jobs.choices()?.items?.get(item.id) === id">
-                                {{ modelName(id) }}
-                              </option>
-                            }
-                          </select>
+                          @if (item.isBox) {
+                            <span class="sc-muted small">{{ boxNote }}</span>
+                          } @else {
+                            <select
+                              scInput
+                              [attr.aria-label]="'Model for item ' + (i + 1)"
+                              [disabled]="!jobs.choices()?.items?.has(item.id)"
+                              (change)="jobs.swap(item, $any($event.target).value)"
+                            >
+                              @for (id of models(item); track id) {
+                                <option [value]="id" [selected]="jobs.choices()?.items?.get(item.id) === id">
+                                  {{ modelName(id) }}
+                                </option>
+                              }
+                            </select>
+                          }
                         </div>
                       </li>
                     }
@@ -828,9 +834,8 @@ export class RoomFromPhotos {
     return wallLabels(geometry).get(wallId) ?? 'a wall';
   }
 
-  protected label(text: string): string {
-    return labelText(text);
-  }
+  protected readonly title = itemTitle;
+  protected readonly boxNote = BOX_NOTE;
 
   protected sure(score: number): string {
     return confidence(score).toLowerCase();

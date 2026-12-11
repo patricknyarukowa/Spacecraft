@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Spacecraft.Domain.Scenes;
 
 /// <summary>
-/// The server half of SceneDocument v1 validation (PLAN section 5.3). The planner engine implements the same rules,
+/// The server half of SceneDocument v2 validation (PLAN section 5.3). The planner engine implements the same rules,
 /// in the same order and with the same messages, against the shared fixtures (ADR-080). Structure and bounds only:
 /// whether an item fits inside the walls or overlaps another is a warning in the planner, never a rejection.
 /// </summary>
@@ -22,9 +22,9 @@ public static partial class SceneDocumentValidator
         ArgumentNullException.ThrowIfNull(catalogue);
         var errors = new List<string>();
 
-        if (scene.SchemaVersion != SceneLimits.SchemaVersion)
+        if (scene.SchemaVersion != SceneLimits.SchemaVersion && scene.SchemaVersion != SceneLimits.PreviousSchemaVersion)
         {
-            errors.Add($"schemaVersion must be {SceneLimits.SchemaVersion}.");
+            errors.Add($"schemaVersion must be {SceneLimits.PreviousSchemaVersion} or {SceneLimits.SchemaVersion}.");
             return errors;
         }
 
@@ -61,7 +61,10 @@ public static partial class SceneDocumentValidator
         return errors;
     }
 
-    /// <summary>Colours in upper case; everything else is kept as sent.</summary>
+    /// <summary>
+    /// The current schema version, colours in upper case and labels without surrounding spaces; everything else is
+    /// kept as sent.
+    /// </summary>
     public static SceneDocument Normalise(SceneDocument scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -69,6 +72,8 @@ public static partial class SceneDocumentValidator
         var finishes = scene.Finishes;
         return scene with
         {
+            SchemaVersion = SceneLimits.SchemaVersion,
+            Items = [.. scene.Items.Select(i => i.Label is null ? i : i with { Label = i.Label.Trim() })],
             Finishes = finishes with
             {
                 WallDefault = Wall(finishes.WallDefault),
@@ -174,6 +179,19 @@ public static partial class SceneDocumentValidator
             errors.Add(string.Create(
                 CultureInfo.InvariantCulture,
                 $"Item {item.Id} must stay between {bounds.MinScale:0.##}x and {bounds.MaxScale:0.##}x its catalogue size."));
+        }
+
+        if (item.Label is not null)
+        {
+            var label = item.Label.Trim();
+            if (label.Length is 0 or > SceneLimits.MaxLabelLength)
+            {
+                errors.Add($"Item {item.Id} label must be 1 to {SceneLimits.MaxLabelLength} characters.");
+            }
+            else if (label.Any(c => char.IsControl(c) || c is '<' or '>'))
+            {
+                errors.Add($"Item {item.Id} label must be plain text, without < or > or control characters.");
+            }
         }
     }
 

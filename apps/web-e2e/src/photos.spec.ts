@@ -4,8 +4,11 @@ import { newAccount, signIn } from './support/accounts';
 import { expect, test } from './support/fixtures';
 import { roomPhoto } from './support/test-files';
 
-/** A signed-in user with a house and one room ("Bedroom", the default rectangle) and two photos on its page. */
-async function roomWithPhotos(page: Page): Promise<void> {
+/**
+ * A signed-in user with a house and one room ("Bedroom", the default rectangle) and its photos: a bed wall and a sofa
+ * wall, and with `fan` a yellow photo where the fake vision finds a fan, which has no catalogue model (ADR-119).
+ */
+async function roomWithPhotos(page: Page, fan = false): Promise<void> {
   const email = await newAccount(page);
   await signIn(page, email);
   await expect(page).toHaveURL(/\/app\/projects$/);
@@ -21,16 +24,20 @@ async function roomWithPhotos(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Bedroom' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bedroom' })).toBeVisible();
 
-  await page.locator('input[type="file"]').setInputFiles([
+  const files = [
     { name: 'bed-wall.png', mimeType: 'image/png', buffer: roomPhoto(200, 40, 40) },
     { name: 'sofa-wall.png', mimeType: 'image/png', buffer: roomPhoto(40, 180, 60) },
-  ]);
+    ...(fan ? [{ name: 'fan-wall.png', mimeType: 'image/png', buffer: roomPhoto(220, 200, 60) }] : []),
+  ];
+  await page.locator('input[type="file"]').setInputFiles(files);
   await page
     .getByRole('dialog', { name: 'Before you add photos' })
     .getByRole('button', { name: 'I agree, add photos' })
     .click();
-  await expect(page.locator('.upload')).toHaveCount(2);
-  await expect(page.locator('.upload').filter({ hasText: 'Uploaded' })).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator('.upload')).toHaveCount(files.length);
+  await expect(page.locator('.upload').filter({ hasText: 'Uploaded' })).toHaveCount(files.length, {
+    timeout: 30_000,
+  });
 }
 
 /** No axe violations, and the page never scrolls sideways (the phone run is 360 px wide, CLAUDE.md section 8). */
@@ -131,7 +138,7 @@ test.describe('Phase 9 rooms from photos', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await roomWithPhotos(page);
+    await roomWithPhotos(page, true);
     await page.getByRole('link', { name: 'Create 3D room from photos' }).click();
     const tutorial = page.getByRole('dialog');
     await tutorial.getByRole('button', { name: /^Step 4:/ }).click();
@@ -157,10 +164,11 @@ test.describe('Phase 9 rooms from photos', () => {
     await expect(page.getByRole('radio', { name: /Your shape/ })).toBeChecked();
     await expectAccessible(page);
 
-    // Making a typed wall too long explains which walls to check; Undo puts it back.
-    const wall1 = page.getByRole('textbox', { name: 'Wall 1', exact: true });
-    await wall1.fill('20');
-    await wall1.press('Enter');
+    // A box-out side deeper than the room leaves no length for the worked-out wall: the step explains which walls
+    // to check, and Undo puts it back.
+    const side = page.getByRole('textbox', { name: 'Wall 4', exact: true });
+    await side.fill('20');
+    await side.press('Enter');
     await expect(page.getByText(/so the walls don't meet/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Check photos' })).toBeDisabled();
     await page.getByRole('button', { name: 'Undo' }).click();
@@ -170,7 +178,7 @@ test.describe('Phase 9 rooms from photos', () => {
     const photos = page.getByRole('list', { name: 'Photos to use' });
     for (const [file, wall] of [
       ['bed-wall.png', 'Wall 1'],
-      ['sofa-wall.png', 'Wall 7'],
+      ['fan-wall.png', 'Wall 7'],
     ]) {
       const row = photos.getByRole('listitem').filter({ hasText: file });
       await row.getByRole('checkbox').check();
@@ -189,5 +197,33 @@ test.describe('Phase 9 rooms from photos', () => {
     await expect(
       page.getByText("Saving replaces the room's floor plan with the 8-wall shape you entered."),
     ).toBeVisible();
+
+    // The fan has no model, so it is a labelled box, ticked like any confident find (ADR-119).
+    const found = page.getByRole('list', { name: 'Furniture found' });
+    const fan = found.getByRole('listitem').filter({ hasText: 'Fan (box)' });
+    await expect(fan).toContainText('rename it or replace it with a model');
+    await expect(fan.getByRole('checkbox')).toBeChecked();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Save and open in 3D' }).click();
+    await expect(page).toHaveURL(/\/app\/designs\/[^/?]+$/, { timeout: 30_000 });
+
+    // In the planner the box carries its label; rename it, then swap it for a catalogue model.
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Fan', exact: true }).click();
+    const inspector = page.getByRole('complementary', { name: 'Selected item' });
+    await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Fan');
+    await expect(inspector).toContainText('Box');
+    const name = inspector.getByRole('textbox', { name: 'Name' });
+    await name.fill('Desk fan');
+    await name.press('Enter');
+    await name.blur();
+    await expect(page.getByRole('button', { name: 'Desk fan', exact: true })).toBeVisible();
+    await inspector
+      .getByRole('combobox', { name: 'Replace with another model' })
+      .selectOption({ label: 'Floor lamp' });
+    await inspector.getByRole('button', { name: 'Replace', exact: true }).click();
+    await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Floor lamp');
+    await expect(page.getByRole('button', { name: 'Floor lamp', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Desk fan', exact: true })).toHaveCount(0);
   });
 });

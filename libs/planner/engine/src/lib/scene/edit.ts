@@ -1,7 +1,7 @@
 import type { SceneDocument, SceneDimensions, SceneItem, WallFinish } from '@spacecraft/shared/models';
 import type { Point } from '../geometry/math';
 import { type CatalogueBounds, type LightingMode, SCENE_LIMITS } from './limits';
-import { scaleRange } from './validate';
+import { labelProblem, scaleRange } from './validate';
 
 /**
  * Pure SceneDocument edits for the planner (PLAN section 7). Each returns a new document (or the same one when nothing
@@ -104,6 +104,42 @@ export function resetItemSize(scene: SceneDocument, id: string, bounds: Catalogu
 
 export function setVariant(scene: SceneDocument, id: string, variant: string | null): SceneDocument {
   return updateItem(scene, id, (item) => (item.variant === variant ? item : { ...item, variant }));
+}
+
+/**
+ * Names an item, such as a labelled box (ADR-119). Surrounding spaces are dropped and an empty name removes the label.
+ * Unchanged when the name can't be used (see `labelProblem`; the panel says why).
+ */
+export function setLabel(scene: SceneDocument, id: string, label: string | null): SceneDocument {
+  const text = label?.trim() ?? '';
+  if (text && labelProblem(text)) return scene;
+  return updateItem(scene, id, (item) => {
+    if ((item.label ?? '') === text) return item;
+    return text ? { ...item, label: text } : withoutLabel(item);
+  });
+}
+
+/**
+ * Swaps an item for another catalogue model in the same spot and facing the same way, at the new model's size,
+ * mounting height and first variant. The label goes: the model says what it is now. Locked items refuse.
+ */
+export function replaceItem(scene: SceneDocument, id: string, catalogue: PlaceableItem): SceneDocument {
+  return updateUnlocked(scene, id, (item) => {
+    if (item.catalogueItemId === catalogue.id) return item;
+    return {
+      ...withoutLabel(item),
+      catalogueItemId: catalogue.id,
+      variant: catalogue.variants[0] ?? null,
+      position: { ...item.position, elevationMm: clampElevation(catalogue.elevationMm) },
+      dimensionsMm: { w: catalogue.widthMm, d: catalogue.depthMm, h: catalogue.heightMm },
+    };
+  });
+}
+
+function withoutLabel(item: SceneItem): SceneItem {
+  const copy = { ...item };
+  delete copy.label;
+  return copy;
 }
 
 export function setLocked(scene: SceneDocument, id: string, locked: boolean): SceneDocument {

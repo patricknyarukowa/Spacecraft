@@ -45,6 +45,8 @@ import {
   progressText,
   rememberTutorialSeen,
   wallLabels,
+  itemTitle,
+  BOX_NOTE,
   type AcceptTarget,
 } from '@spacecraft/projects/reconstruction';
 import {
@@ -420,15 +422,18 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                       slot="start"
                       [checked]="!!jobs.choices()?.items?.has(item.id)"
                       (ionChange)="jobs.keep(item, $event.detail.checked)"
-                      [attr.aria-label]="i + 1 + '. ' + label(item.label)"
+                      [attr.aria-label]="i + 1 + '. ' + title(item)"
                     />
                     <ion-label class="ion-text-wrap">
-                      <h3>{{ i + 1 }}. {{ label(item.label) }}</h3>
+                      <h3>{{ i + 1 }}. {{ title(item) }}</h3>
                       <p>
                         {{ wallName(item.wallId, job.input.geometry) }} · {{ sure(item.score) }} confidence
                       </p>
                       @if (item.anotherRoom) {
                         <p>Probably in another room (seen through a doorway).</p>
+                      }
+                      @if (item.isBox) {
+                        <p>{{ boxNote }}</p>
                       }
                     </ion-label>
                   </ion-item>
@@ -750,9 +755,8 @@ export class RoomFromPhotosPage {
     });
   }
 
-  protected label(text: string): string {
-    return labelText(text);
-  }
+  protected readonly title = itemTitle;
+  protected readonly boxNote = BOX_NOTE;
 
   protected sure(score: number): string {
     return confidence(score).toLowerCase();

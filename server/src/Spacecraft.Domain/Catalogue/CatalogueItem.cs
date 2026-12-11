@@ -41,8 +41,14 @@ public static class CatalogueRules
 
     /// <summary>Highest default mounting height (wall cabinets, mirrors, a screen on a unit).</summary>
     public const int MaxElevationMm = 5_000;
-    public const decimal MinScaleFloor = 0.25m;
-    public const decimal MaxScaleCeiling = 4m;
+    public const decimal MinScaleFloor = 0.2m;
+    public const decimal MaxScaleCeiling = 6m;
+
+    /// <summary>
+    /// The seeded "Box" (ADR-119): a plain 500 mm cube that stands in, at the size seen in a photo, for something the
+    /// catalogue has no model for. Its scale range covers 100 mm to 3 m.
+    /// </summary>
+    public static readonly Guid BoxItemId = Guid.Parse("0193a4f0-0000-7000-8000-c000000003e7");
     public const int MaxVariants = 12;
     public const int VariantNameMaxLength = 40;
 
@@ -175,7 +181,7 @@ public sealed class CatalogueItem
         if (spec.MinScale < CatalogueRules.MinScaleFloor || spec.MaxScale > CatalogueRules.MaxScaleCeiling
             || spec.MinScale > 1m || spec.MaxScale < 1m)
         {
-            throw new ArgumentOutOfRangeException(nameof(spec), "The scale range must include 1 and stay within 0.25 to 4.");
+            throw new ArgumentOutOfRangeException(nameof(spec), "The scale range must include 1 and stay within 0.2 to 6.");
         }
 
         if (!CatalogueRules.Licences.Contains(spec.Licence)

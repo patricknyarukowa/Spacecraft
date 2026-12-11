@@ -348,7 +348,10 @@ const NUDGE_FAR_MM = 100;
                 [catalogue]="store.catalogueById().get(item.catalogueItemId) ?? null"
                 [units]="store.units()"
                 [warning]="selectedWarning()"
+                [choices]="store.catalogue()"
                 (variant)="store.setVariant(item.id, $event)"
+                (renamed)="store.setLabel(item.id, $event)"
+                (replaced)="replace(item.id, $event)"
                 (resized)="resize(item.id, $event)"
                 (resetSize)="store.resetSize(item.id)"
                 (rotateBy)="store.rotateBy(item.id, $event)"
@@ -571,10 +574,16 @@ export class DesignPlanner implements FlushesChanges {
     this.announce('Duplicated.');
   }
 
+  protected replace(id: string, catalogueItemId: string): void {
+    const name = this.store.catalogueById().get(catalogueItemId)?.name;
+    if (this.store.replaceWith(id, catalogueItemId))
+      this.announce(`Replaced with ${name ?? 'the new model'}.`);
+  }
+
   protected remove(id: string): void {
     const item = this.store.selectedItem();
     if (item?.locked) return;
-    const name = item ? this.store.catalogueById().get(item.catalogueItemId)?.name : null;
+    const name = item ? (item.label ?? this.store.catalogueById().get(item.catalogueItemId)?.name) : null;
     this.store.remove(id);
     this.announce(`Deleted ${name ?? 'the item'}. Press Ctrl+Z to undo.`);
   }

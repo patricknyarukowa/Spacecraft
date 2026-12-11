@@ -313,7 +313,7 @@ public sealed partial class ReconstructionService(
             var (position, rotation, dimensions) = kept.CatalogueItemId == p.CatalogueItemId
                 ? (p.Position, p.RotationDeg, p.DimensionsMm)
                 : FurniturePlacement.Place(walls[p.WallId], p.AlongMm, p.ExtraMm, new CatalogueCandidate(item.Id, item.Name, item.WidthMm, item.DepthMm, item.HeightMm, item.ElevationMm));
-            sceneItems.Add(new SceneItem(p.Id, item.Id, null, position, rotation, dimensions, false));
+            sceneItems.Add(new SceneItem(p.Id, item.Id, null, position, rotation, dimensions, false, p.IsBox ? FurniturePlacement.BoxLabel(p.Label) : null));
         }
 
         var bounds = items.ToDictionary(

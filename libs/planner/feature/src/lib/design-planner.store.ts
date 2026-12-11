@@ -27,6 +27,8 @@ import {
   setElevation,
   setFloor,
   setLighting,
+  replaceItem,
+  setLabel,
   setLocked,
   setVariant,
   setWallFinish,
@@ -417,6 +419,31 @@ export const DesignPlannerStore = signalStore(
 
       setVariant(id: string, variant: string | null): void {
         edit((s) => setVariant(s, id, variant));
+      },
+
+      /** Names an item, or removes its name when empty (ADR-119). */
+      setLabel(id: string, label: string): void {
+        edit((s) => setLabel(s, id, label));
+      },
+
+      /** Swaps an item for another catalogue model in the same spot. False when nothing changed (locked, unknown). */
+      replaceWith(id: string, catalogueItemId: string): boolean {
+        const item = store.catalogueById().get(catalogueItemId);
+        const scene = store.scene();
+        if (!item || !scene) return false;
+        const next = replaceItem(scene, id, {
+          id: item.id,
+          widthMm: item.widthMm,
+          depthMm: item.depthMm,
+          heightMm: item.heightMm,
+          minScale: item.minScale,
+          maxScale: item.maxScale,
+          variants: item.variants.map((v) => v.name),
+          elevationMm: item.elevationMm,
+        });
+        if (next === scene) return false;
+        apply(next);
+        return true;
       },
 
       toggleLock(id: string): void {

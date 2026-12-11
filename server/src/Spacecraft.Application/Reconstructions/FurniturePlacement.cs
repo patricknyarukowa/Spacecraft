@@ -48,7 +48,19 @@ public static class FurniturePlacement
     public const int WindowHeightMm = 1200;
     public const int WindowSillMm = 900;
 
-    public static Proposal Propose(RoomGeometry geometry, IReadOnlyList<AnalysedPhoto> photos, IReadOnlyList<CatalogueCandidate> catalogue)
+    /// <summary>A labelled box's sides are kept between these (ADR-119).</summary>
+    public const int MinBoxMm = 100;
+
+    public const int MaxBoxMm = 3000;
+
+    /// <summary>A box is at most this deep: a photo shows width and height, not depth.</summary>
+    public const int MaxBoxDepthMm = 600;
+
+    /// <summary>
+    /// <paramref name="box"/> is the "Box" catalogue item, when active: anything found with no model in
+    /// <paramref name="catalogue"/> becomes a box at the size seen in the photo, rather than only being listed.
+    /// </summary>
+    public static Proposal Propose(RoomGeometry geometry, IReadOnlyList<AnalysedPhoto> photos, IReadOnlyList<CatalogueCandidate> catalogue, CatalogueCandidate? box = null)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(photos);
@@ -83,24 +95,25 @@ public static class FurniturePlacement
                     continue;
                 }
 
-                var box = detection.Box.Normalised();
-                var candidates = Rank(label, box, wall, photo, catalogue);
-                if (candidates.Count == 0)
+                var seen = detection.Box.Normalised();
+                var candidates = Rank(label, seen, wall, photo, catalogue);
+                var isBox = candidates.Count == 0;
+                if (isBox && box is null)
                 {
-                    notInCatalogue.Add(new Sighting(label.Name, photo.Assignment.PhotoId, box, Round(detection.Score)));
+                    notInCatalogue.Add(new Sighting(label.Name, photo.Assignment.PhotoId, seen, Round(detection.Score)));
                     continue;
                 }
 
-                var anotherRoom = doors.Any(door => box.Area > 0 && box.IntersectionArea(door) / box.Area >= AnotherRoomOverlap && door.Contains(box.CentreX, box.CentreY));
-                var chosen = candidates[0];
-                var along = (int)Math.Round((1 - box.CentreX) * wall.LengthMm);
-                var extra = label.Kind == LabelKind.FreeStanding ? FreeStandingExtra(box, wall, along, chosen) : 0;
+                var anotherRoom = doors.Any(door => seen.Area > 0 && seen.IntersectionArea(door) / seen.Area >= AnotherRoomOverlap && door.Contains(seen.CentreX, seen.CentreY));
+                var chosen = isBox ? SizedBox(box!, seen, wall, photo, geometry.CeilingHeightMm) : candidates[0];
+                var along = (int)Math.Round((1 - seen.CentreX) * wall.LengthMm);
+                var extra = label.Kind == LabelKind.FreeStanding ? FreeStandingExtra(seen, wall, along, chosen) : 0;
                 var (position, rotation, dimensions) = Place(wall, along, extra, chosen);
                 var item = new ProposedItem(
                     string.Empty,
                     label.Name,
                     photo.Assignment.PhotoId,
-                    box,
+                    seen,
                     Round(detection.Score),
                     wall.Id,
                     along,
@@ -112,7 +125,8 @@ public static class FurniturePlacement
                     dimensions,
                     anotherRoom,
                     1,
-                    false);
+                    false,
+                    isBox);
                 Merge(items, item);
             }
         }
@@ -155,6 +169,27 @@ public static class FurniturePlacement
             new ScenePosition((int)Math.Round(x), (int)Math.Round(y), item.ElevationMm),
             rotation,
             new SceneDimensions(item.WidthMm, item.DepthMm, item.HeightMm));
+    }
+
+    /// <summary>A box's label in the scene: the detection label with a capital ("air conditioner" is "Air conditioner").</summary>
+    public static string BoxLabel(string label)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        return label.Length == 0 ? label : string.Concat(label[..1].ToUpperInvariant(), label.AsSpan(1));
+    }
+
+    /// <summary>
+    /// The "Box" item at the size seen in the photo: the width from the share of the wall the box covers, the height from
+    /// the box's proportions in the photo (no higher than the ceiling), and a depth guessed from the width.
+    /// </summary>
+    internal static CatalogueCandidate SizedBox(CatalogueCandidate box, PhotoBox seen, WallFrame wall, AnalysedPhoto photo, int ceilingMm)
+    {
+        static int Side(double mm, int max) => (int)Math.Clamp(Math.Round(mm / 10) * 10, MinBoxMm, Math.Max(MinBoxMm, max));
+        var width = Side(seen.W * wall.LengthMm, MaxBoxMm);
+        var aspect = Math.Max(1e-3, seen.H * photo.Height) / Math.Max(1e-3, seen.W * photo.Width);
+        var height = Side(width * aspect, Math.Min(MaxBoxMm, ceilingMm));
+        var depth = Side(width / 2.0, MaxBoxDepthMm);
+        return box with { WidthMm = width, DepthMm = depth, HeightMm = height, ElevationMm = 0 };
     }
 
     /// <summary>Catalogue items for a label, best first: nearest in estimated width and in the box's proportions.</summary>

@@ -13,6 +13,10 @@ import {
   RingGeometry,
   MeshBasicMaterial,
   DoubleSide,
+  CanvasTexture,
+  SRGBColorSpace,
+  Sprite,
+  SpriteMaterial,
 } from 'three';
 import { type AssetCache, materials, type ModelTemplate } from './assets';
 import { MM } from './room-builder';
@@ -30,7 +34,12 @@ export type FurnitureLookup = (catalogueItemId: string) => FurnitureModel | unde
 export const FURNITURE_PART = {
   item: (id: string) => `item:${id}`,
   rotateHandle: 'rotate-handle',
+  label: 'label',
 } as const;
+
+/** Height of a label's text above its item, and of the label itself, in metres. */
+const LABEL_GAP = 0.12;
+const LABEL_HEIGHT = 0.2;
 
 const ACCENT = '#7a8f7b';
 const WARNING = '#c0503a';
@@ -42,6 +51,8 @@ interface Placed {
   /** The model clone or placeholder box under the holder. */
   body: Object3D | null;
   outline: LineSegments | null;
+  /** The item's label (ADR-119) drawn as text above it; it owns its texture and material. */
+  label: { text: string; sprite: Sprite } | null;
 }
 
 /**
@@ -90,6 +101,7 @@ export class FurnitureLayer {
     for (const [id, placed] of this.placed) {
       if (!keep.has(id)) {
         this.group.remove(placed.holder);
+        this.setLabel(placed, null, 0);
         this.placed.delete(id);
       }
     }
@@ -101,7 +113,7 @@ export class FurnitureLayer {
         holder.name = FURNITURE_PART.item(item.id);
         holder.userData['itemId'] = item.id;
         this.group.add(holder);
-        placed = { holder, modelKey: null, body: null, outline: null };
+        placed = { holder, modelKey: null, body: null, outline: null, label: null };
         this.placed.set(item.id, placed);
       }
       const { holder } = placed;
@@ -130,6 +142,8 @@ export class FurnitureLayer {
             .finally(() => this.onPending(--this.pending));
         }
       }
+
+      this.setLabel(placed, item.label ?? null, item.dimensionsMm.h * MM);
 
       const outlined = item.id === selectedId || warned.has(item.id);
       if (outlined) {
@@ -164,6 +178,7 @@ export class FurnitureLayer {
   }
 
   dispose(): void {
+    for (const placed of this.placed.values()) this.setLabel(placed, null, 0);
     this.group.clear();
     this.placed.clear();
     for (const material of this.tinted.values()) material.dispose();
@@ -181,6 +196,26 @@ export class FurnitureLayer {
     if (placed.body) placed.holder.remove(placed.body);
     placed.body = body;
     placed.holder.add(body);
+  }
+
+  /**
+   * Shows `text` above the item, or removes the label. The text is drawn on a canvas (never parsed as markup); without
+   * a 2D canvas (tests) there is no label.
+   */
+  private setLabel(placed: Placed, text: string | null, topY: number): void {
+    if (placed.label && placed.label.text !== text) {
+      placed.holder.remove(placed.label.sprite);
+      placed.label.sprite.material.map?.dispose();
+      placed.label.sprite.material.dispose();
+      placed.label = null;
+    }
+    if (text && !placed.label) {
+      const sprite = labelSprite(text);
+      if (!sprite) return;
+      placed.label = { text, sprite };
+      placed.holder.add(sprite);
+    }
+    placed.label?.sprite.position.set(0, topY + LABEL_GAP + LABEL_HEIGHT / 2, 0);
   }
 
   private box(item: SceneItem): Mesh {
@@ -257,5 +292,41 @@ export class FurnitureLayer {
       item.position.elevationMm * MM + 0.01,
       -item.position.y * MM,
     );
+  }
+}
+
+/** A text label that always faces the camera: dark text on a soft light pill. Null without a 2D canvas. */
+function labelSprite(text: string): Sprite | null {
+  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const context = canvas ? context2d(canvas) : null;
+  if (!canvas || !context) return null;
+  const font = '600 40px Inter, system-ui, sans-serif';
+  context.font = font;
+  const width = Math.ceil(context.measureText(text).width) + 48;
+  canvas.width = width;
+  canvas.height = 64;
+  context.font = font;
+  context.fillStyle = 'rgba(250, 248, 245, 0.92)';
+  context.beginPath();
+  context.roundRect(0, 0, width, 64, 32);
+  context.fill();
+  context.fillStyle = '#1e1e1e';
+  context.textBaseline = 'middle';
+  context.fillText(text, 24, 34);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const sprite = new Sprite(new SpriteMaterial({ map: texture, transparent: true }));
+  sprite.scale.set((LABEL_HEIGHT * width) / 64, LABEL_HEIGHT, 1);
+  sprite.name = FURNITURE_PART.label;
+  sprite.renderOrder = 3;
+  return sprite;
+}
+
+/** jsdom's canvas throws "not implemented" rather than returning null. */
+function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  try {
+    return canvas.getContext('2d');
+  } catch {
+    return null;
   }
 }

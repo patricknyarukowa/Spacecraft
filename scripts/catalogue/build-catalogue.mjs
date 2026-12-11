@@ -3,6 +3,7 @@
 //   node scripts/catalogue/build-catalogue.mjs <path-to-kenney_furniture-kit.zip>
 // Download the kit from https://kenney.nl/assets/furniture-kit; the script checks its SHA-256.
 // Output (committed): assets/catalogue/models/*.glb, assets/catalogue/thumbnails/*.webp, assets/catalogue/manifest.json.
+// Items with a `shape` are drawn by shapes.mjs instead of taken from a kit (the "Box", ADR-119).
 //
 // For each model in items.mjs it
 //   1. turns Kenney's unlit materials into matte PBR ones (so they take light and shadow), renames upholstery
@@ -20,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ITEMS, VARIANT_COLOURS, itemId } from './items.mjs';
+import { SHAPES } from './shapes.mjs';
 
 const KIT_SHA256 = 'e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0';
 const SOURCE_URL = 'https://kenney.nl/assets/furniture-kit';
@@ -110,6 +112,10 @@ function convert(glb) {
 }
 
 for (const item of ITEMS) {
+  if (item.shape) {
+    writeFileSync(join(out, 'models', `${item.key}.glb`), SHAPES[item.shape]());
+    continue;
+  }
   const source = readFileSync(join(work, 'Models', 'GLTF format', `${item.key}.glb`));
   writeFileSync(join(out, 'models', `${item.key}.glb`), convert(source));
 }
@@ -226,9 +232,9 @@ try {
       minScale: item.scale[0],
       maxScale: item.scale[1],
       variants: (item.variants ?? []).map((name) => ({ name, colourHex: VARIANT_COLOURS[name] })),
-      licence: 'CC0-1.0',
-      attribution: 'Kenney (www.kenney.nl)',
-      sourceUrl: SOURCE_URL,
+      licence: item.shape ? 'Original' : 'CC0-1.0',
+      attribution: item.shape ? null : 'Kenney (www.kenney.nl)',
+      sourceUrl: item.shape ? null : SOURCE_URL,
       model: `models/${item.key}.glb`,
       thumbnail: `thumbnails/${item.key}.webp`,
     });

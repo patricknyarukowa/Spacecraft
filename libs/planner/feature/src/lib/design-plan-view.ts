@@ -462,7 +462,7 @@ export class DesignPlanView {
       .sort((a, b) => rank(a) - rank(b))
       .map((item) => ({
         item,
-        name: catalogue.get(item.catalogueItemId)?.name ?? 'Item',
+        name: item.label ?? catalogue.get(item.catalogueItemId)?.name ?? 'Item',
         transform: transformOf(item),
         elevated: item.position.elevationMm > 0,
         covering: rank(item) === 0,

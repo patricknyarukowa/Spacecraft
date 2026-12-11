@@ -89,6 +89,15 @@ export function labelText(label: string): string {
   return special[label] ?? label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/** A found item's name in the review: a labelled box says so, "Fan (box)" (ADR-119). */
+export function itemTitle(item: Pick<ProposedItem, 'label' | 'isBox'>): string {
+  return item.isBox ? `${labelText(item.label)} (box)` : labelText(item.label);
+}
+
+/** The review's note under a labelled box. */
+export const BOX_NOTE =
+  'Nothing in the catalogue looks like this, so it becomes a box at the size seen in the photo. In the planner you can rename it or replace it with a model.';
+
 /** Context for advice texts: photo numbers as the user saw them, and wall names. */
 export interface AdviceContext {
   readonly photoNumber: (photoId: string) => number | null;

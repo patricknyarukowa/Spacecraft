@@ -32,7 +32,10 @@ public sealed class CatalogueSeedTests(SqlServerFixture db)
 
         var rows = await Factory.WithDbAsync(d => d.CatalogueItems.AsNoTracking().Where(i => ids.Contains(i.Id)).ToListAsync(_ct));
         rows.Should().HaveCount(ids.Count);
-        rows.Should().OnlyContain(i => i.IsActive && i.ModelKey != null && i.ThumbnailKey != null && i.Licence == "CC0-1.0");
+        rows.Should().OnlyContain(i => i.IsActive && i.ModelKey != null && i.ThumbnailKey != null);
+        rows.Should().OnlyContain(i => i.Licence == (i.Id == CatalogueRules.BoxItemId ? "Original" : "CC0-1.0"), "kit models are CC0; the Box is drawn by our build script");
+        var box = rows.Single(i => i.Id == CatalogueRules.BoxItemId);
+        (box.Name, box.MinScale * box.WidthMm, box.MaxScale * box.WidthMm).Should().Be(("Box", 100m, 3000m), "a labelled box covers 100 mm to 3 m (ADR-119)");
         rows.Select(i => i.Category).Distinct().Should().BeEquivalentTo(Enum.GetValues<CatalogueCategory>(), "every category has items");
 
         var user = await ProjectTestHelpers.SignInUserAsync(Factory);

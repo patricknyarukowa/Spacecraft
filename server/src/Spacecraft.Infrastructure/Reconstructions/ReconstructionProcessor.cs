@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Reconstructions;
+using Spacecraft.Domain.Catalogue;
 using Spacecraft.Domain.Reconstructions;
 using Spacecraft.Infrastructure.Persistence;
 
@@ -123,7 +124,10 @@ public sealed partial class ReconstructionProcessor(
             .OrderBy(c => c.Name)
             .Select(c => new CatalogueCandidate(c.Id, c.Name, c.WidthMm, c.DepthMm, c.HeightMm, c.ElevationMm))
             .ToListAsync(cancellationToken);
-        var proposal = FurniturePlacement.Propose(input.Geometry, analysed, catalogue);
+        // The "Box" stands in for anything without a model; it is never matched to a label itself.
+        var box = catalogue.Find(c => c.Id == CatalogueRules.BoxItemId);
+        catalogue.RemoveAll(c => c.Id == CatalogueRules.BoxItemId);
+        var proposal = FurniturePlacement.Propose(input.Geometry, analysed, catalogue, box);
         job.CompleteBuild(ReconstructionDocuments.Serialize(proposal), time.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
     }

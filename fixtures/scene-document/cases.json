@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared SceneDocument v1 cases (PLAN section 5.3, ADR-080). Read by Spacecraft.Domain.Tests and the planner engine's tests. Invalid cases pin the first error; valid cases pin the normalised document. floorMaterials and catalogue are the context both validators run with. The 200-item limit is tested in each suite rather than here, to keep this file small.",
+  "$comment": "Shared SceneDocument v2 cases (PLAN section 5.3, ADR-080; labels ADR-119). Version 1 documents are accepted and normalised to version 2. Read by Spacecraft.Domain.Tests and the planner engine's tests. Invalid cases pin the first error; valid cases pin the normalised document. floorMaterials and catalogue are the context both validators run with. The 200-item limit is tested in each suite rather than here, to keep this file small.",
   "floorMaterials": [
     "oak",
     "walnut",
@@ -56,7 +56,7 @@
         }
       },
       "normalised": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "finishes": {
           "wallDefault": {
             "kind": "photo",
@@ -149,7 +149,7 @@
         }
       },
       "normalised": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "finishes": {
           "wallDefault": {
             "kind": "paint",
@@ -277,7 +277,7 @@
         }
       },
       "normalised": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "finishes": {
           "wallDefault": {
             "kind": "photo",
@@ -377,7 +377,7 @@
         }
       },
       "normalised": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "finishes": {
           "wallDefault": {
             "kind": "photo",
@@ -763,7 +763,7 @@
         }
       },
       "normalised": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "finishes": {
           "wallDefault": {
             "kind": "photo",
@@ -1105,13 +1105,295 @@
           "mode": "day"
         }
       }
+    },
+    {
+      "name": "a version 2 design with a labelled item (label trimmed, no label kept absent)",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "  Fan "
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "normalised": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#F2EEE8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7A8F7B",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#FAFAFA"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "Fan"
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      }
+    },
+    {
+      "name": "a label of exactly 60 characters",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "normalised": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#F2EEE8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7A8F7B",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#FAFAFA"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      }
     }
   ],
   "invalid": [
     {
       "name": "an unknown schema version",
       "document": {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "finishes": {
           "wallDefault": {
             "kind": "photo",
@@ -1167,7 +1449,7 @@
           "mode": "day"
         }
       },
-      "error": "schemaVersion must be 1."
+      "error": "schemaVersion must be 1 or 2."
     },
     {
       "name": "an item id with capitals",
@@ -3231,6 +3513,371 @@
         }
       },
       "error": "Item i1 uses a variant its catalogue item does not offer."
+    },
+    {
+      "name": "a label that is too long",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "error": "Item i2 label must be 1 to 60 characters."
+    },
+    {
+      "name": "a label of only spaces",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "   "
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "error": "Item i2 label must be 1 to 60 characters."
+    },
+    {
+      "name": "markup in a label",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "<img src=x onerror=alert(1)>"
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "error": "Item i2 label must be plain text, without < or > or control characters."
+    },
+    {
+      "name": "a control character in a label",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 1600
+            },
+            "locked": true,
+            "label": "Fan\u0007"
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "error": "Item i2 label must be plain text, without < or > or control characters."
+    },
+    {
+      "name": "a label is checked after the item's size",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "paint",
+            "colour": "#f2eee8",
+            "sheen": "satin"
+          },
+          "walls": {
+            "w2": {
+              "kind": "paint",
+              "colour": "#7a8f7b",
+              "sheen": "gloss"
+            },
+            "w3": {
+              "kind": "photo",
+              "colour": "#E8E2D9",
+              "sheen": "matte"
+            }
+          },
+          "floor": {
+            "materialId": "walnut",
+            "rotationDeg": 90
+          },
+          "ceiling": {
+            "colour": "#fafafa"
+          }
+        },
+        "items": [
+          {
+            "id": "i1",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c001",
+            "variant": "Linen",
+            "position": {
+              "x": 1500,
+              "y": 1200,
+              "elevationMm": 0
+            },
+            "rotationDeg": 90,
+            "dimensionsMm": {
+              "w": 2000,
+              "d": 900,
+              "h": 850
+            },
+            "locked": false
+          },
+          {
+            "id": "i2",
+            "catalogueItemId": "0193a4f0-0000-7000-8000-00000000c002",
+            "variant": null,
+            "position": {
+              "x": 300,
+              "y": 300,
+              "elevationMm": 0
+            },
+            "rotationDeg": 0,
+            "dimensionsMm": {
+              "w": 400,
+              "d": 400,
+              "h": 5000
+            },
+            "locked": true,
+            "label": "<b>"
+          }
+        ],
+        "lighting": {
+          "mode": "evening"
+        }
+      },
+      "error": "Item i2 must stay between 0.75x and 1.5x its catalogue size."
     }
   ]
 }

@@ -211,6 +211,47 @@ public sealed class DesignTests(SqlServerFixture db)
         (await CatalogueItemAsync()).ElevationMm.Should().Be(0, "floor-standing is the default");
     }
 
+    [Fact]
+    public async Task Item_labels_are_saved_as_plain_text_and_version_1_scenes_are_read_and_saved_as_version_2()
+    {
+        var (user, design) = await DesignAsync();
+        var item = await CatalogueItemAsync();
+        SceneItem Sofa(string id, string? label) => new(id, item.Id, null, new ScenePosition(1000, 1000, 0), 0, new SceneDimensions(2000, 900, 800), false, label);
+
+        // A stored version 1 scene (every design before ADR-119) is served as version 2.
+        await Factory.WithDbAsync(d => d.Designs.IgnoreQueryFilters().Where(x => x.Id == design.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.SceneJson, SceneDocumentJson.Serialize(SceneLimits.Empty() with { SchemaVersion = 1 })), _ct));
+        var loaded = await user.GetAsync<DesignResponse>($"/api/v1/designs/{design.Id}");
+        loaded.Scene.SchemaVersion.Should().Be(2);
+
+        // An app that still sends version 1 is accepted; what is stored is version 2, with the label trimmed.
+        var scene = SceneLimits.Empty() with { SchemaVersion = 1, Items = [Sofa("i1", "  Fan "), Sofa("i2", null)] };
+        using (var saved = await user.SendWithIfMatch(HttpMethod.Put, $"/api/v1/designs/{design.Id}/scene", scene, loaded.Version))
+        {
+            saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(_ct));
+            var updated = await saved.ReadAsync<DesignResponse>();
+            updated.Scene.SchemaVersion.Should().Be(2);
+            updated.Scene.Items.Select(i => i.Label).Should().Equal("Fan", null);
+            loaded = updated;
+        }
+
+        await Factory.WithDbAsync(async d =>
+        {
+            var row = await d.Designs.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.Id == design.Id, _ct);
+            row.SceneSchemaVersion.Should().Be(2);
+            row.SceneJson.Should().Contain("\"label\":\"Fan\"").And.Contain("\"schemaVersion\":2");
+        });
+
+        var refused = SceneLimits.Empty() with { Items = [Sofa("i1", "<img src=x onerror=alert(1)>"), Sofa("i2", new string('x', 61)), Sofa("i3", "Fan\u0000")] };
+        using var response = await user.SendWithIfMatch(HttpMethod.Put, $"/api/v1/designs/{design.Id}/scene", refused, loaded.Version);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var errors = (await response.ReadProblemAsync()).GetProperty("errors").GetProperty("scene").EnumerateArray().Select(e => e.GetString()).ToList();
+        errors.Should().Equal(
+            "Item i1 label must be plain text, without < or > or control characters.",
+            "Item i2 label must be 1 to 60 characters.",
+            "Item i3 label must be plain text, without < or > or control characters.");
+    }
+
     private static CatalogueItemRequest NewItem() =>
         new("Sofa " + Guid.NewGuid().ToString("N")[..8], CatalogueCategory.Living, 2000, 900, 800, 0.5m, 2m,
             [new CatalogueVariantDto("Grey", "#A1B2C3")], "CC0-1.0", null, null);

@@ -7,12 +7,14 @@ import {
   type PlaceableItem,
   pushRecentColour,
   removeItem,
+  replaceItem,
   resetItemSize,
   resizeItem,
   rotateItem,
   setCeilingColour,
   setElevation,
   setFloor,
+  setLabel,
   setLighting,
   setLocked,
   setVariant,
@@ -21,7 +23,7 @@ import {
   wallFinishFor,
 } from './edit';
 import { emptyScene, SCENE_LIMITS } from './limits';
-import { validateScene } from './validate';
+import { labelProblem, validateScene } from './validate';
 
 const sofa: PlaceableItem = {
   id: '0193a4f0-0000-7000-8000-c00000000014',
@@ -162,5 +164,45 @@ describe('finishes', () => {
     expect(pushRecentColour(['#AAAAAA', '#7A8F7B'], '#7a8f7b')).toEqual(['#7A8F7B', '#AAAAAA']);
     expect(pushRecentColour(many, '#ffffff')).toHaveLength(16);
     expect(pushRecentColour(many, '#ffffff')[0]).toBe('#FFFFFF');
+  });
+});
+
+describe('labels and replacing (ADR-119)', () => {
+  it('names an item, trims the name, refuses markup and removes the name when empty', () => {
+    const { scene, id } = withSofa();
+    const named = setLabel(scene, id, '  Reading corner ');
+    expect(named.items[0].label).toBe('Reading corner');
+    expect(validateScene(named, lookup)).toEqual([]);
+    expect(setLabel(named, id, 'Reading corner')).toBe(named);
+    expect(setLabel(named, id, '<b>Sofa</b>')).toBe(named);
+    expect(setLabel(named, id, 'x'.repeat(61))).toBe(named);
+    const cleared = setLabel(named, id, ' ');
+    expect('label' in cleared.items[0]).toBe(false);
+    expect(labelProblem('Fan')).toBeNull();
+    expect(labelProblem('<script>')).toBe('Use plain text, without < or >.');
+    expect(labelProblem('')).toBe('Use 1 to 60 characters.');
+  });
+
+  it('replaces an item in the same spot at the new model size, dropping its label, unless locked', () => {
+    const { scene, id } = withSofa();
+    const named = setLabel(scene, id, 'Fan');
+    const before = named.items[0];
+    const replaced = replaceItem(named, id, cabinet);
+    const after = replaced.items[0];
+    expect(after.catalogueItemId).toBe('cab');
+    expect(after.position).toEqual({ x: before.position.x, y: before.position.y, elevationMm: 1450 });
+    expect(after.rotationDeg).toBe(before.rotationDeg);
+    expect(after.dimensionsMm).toEqual({ w: 1900, d: 900, h: 850 });
+    expect(after.variant).toBeNull();
+    expect('label' in after).toBe(false);
+    expect(validateScene(replaced, lookup)).toEqual([]);
+    expect(replaceItem(replaced, id, cabinet)).toBe(replaced);
+    expect(replaceItem(setLocked(named, id, true), id, cabinet).items[0].catalogueItemId).toBe(sofa.id);
+  });
+
+  it('normalises a version 1 scene to version 2', () => {
+    const { scene } = withSofa();
+    expect(validateScene({ ...scene, schemaVersion: 1 }, lookup)).toEqual([]);
+    expect(validateScene({ ...scene, schemaVersion: 3 }, lookup)).toEqual(['schemaVersion must be 1 or 2.']);
   });
 });

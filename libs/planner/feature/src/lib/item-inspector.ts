@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import {
   LucideCopy,
   LucideLock,
@@ -7,14 +7,21 @@ import {
   LucideRotateCw,
   LucideTrash2,
 } from '@lucide/angular';
-import { type LengthUnits, scaleRange, SCENE_LIMITS, type CatalogueBounds } from '@spacecraft/planner/engine';
+import {
+  type CatalogueBounds,
+  type LengthUnits,
+  labelProblem,
+  scaleRange,
+  SCENE_LIMITS,
+} from '@spacecraft/planner/engine';
 import { LengthField } from '@spacecraft/planner/floorplan';
 import type { CatalogueItemResponse, SceneDimensions, SceneItem } from '@spacecraft/shared/models';
 import { Button } from '@spacecraft/shared/ui';
 
 /**
- * Properties of the selected item: colour variant, size within the catalogue's limits, rotation, mounting height,
- * lock, duplicate and delete. A locked item shows its values but can only be unlocked.
+ * Properties of the selected item: its name (a label, ADR-119), colour variant, size within the catalogue's limits,
+ * rotation, mounting height, another model in its place, lock, duplicate and delete. A locked item shows its values
+ * but can only be unlocked or renamed.
  */
 @Component({
   selector: 'sc-item-inspector',
@@ -103,6 +110,23 @@ import { Button } from '@spacecraft/shared/ui';
       border-radius: 50%;
       border: var(--sc-border-width) solid rgb(0 0 0 / 0.15);
     }
+    .text,
+    .choice {
+      flex: 1 1 10rem;
+      min-width: 0;
+      min-height: 2.75rem;
+      padding: 0 var(--sc-space-2);
+      border: var(--sc-border-width) solid var(--sc-color-border);
+      border-radius: var(--sc-radius-md);
+      background: var(--sc-color-surface);
+      color: var(--sc-color-text);
+      font: inherit;
+    }
+    .text:focus-visible,
+    .choice:focus-visible {
+      outline: none;
+      box-shadow: var(--sc-focus-ring);
+    }
     .degrees {
       width: 5.5rem;
       min-height: 2.75rem;
@@ -133,7 +157,10 @@ import { Button } from '@spacecraft/shared/ui';
     @let i = item();
     @let c = catalogue();
     <div>
-      <h2>{{ c?.name ?? 'Item' }}</h2>
+      <h2>{{ i.label ?? c?.name ?? 'Item' }}</h2>
+      @if (i.label && c) {
+        <p class="meta sc-muted">{{ c.name }}</p>
+      }
       @if (c && !c.isActive) {
         <p class="meta sc-muted">No longer in the catalogue. It stays in this design.</p>
       }
@@ -142,6 +169,25 @@ import { Button } from '@spacecraft/shared/ui';
     @if (warning(); as w) {
       <p class="warning" role="status">{{ w }}</p>
     }
+
+    <div>
+      <h3><label for="sc-item-name">Name</label></h3>
+      <input
+        id="sc-item-name"
+        class="text"
+        type="text"
+        autocomplete="off"
+        [attr.maxlength]="maxLabel"
+        [attr.aria-describedby]="nameProblem() ? 'sc-item-name-problem' : null"
+        [attr.aria-invalid]="nameProblem() ? true : null"
+        [placeholder]="c?.name ?? ''"
+        [value]="i.label ?? ''"
+        (change)="onName($event)"
+      />
+      @if (nameProblem(); as problem) {
+        <p id="sc-item-name-problem" class="warning" role="alert">{{ problem }}</p>
+      }
+    </div>
 
     @if (c && c.variants.length > 0) {
       <div>
@@ -263,6 +309,39 @@ import { Button } from '@spacecraft/shared/ui';
       </fieldset>
     </div>
 
+    @if (groups().length > 0) {
+      <div>
+        <h3><label for="sc-item-replace">Replace with another model</label></h3>
+        <div class="row">
+          <select
+            id="sc-item-replace"
+            class="choice"
+            [disabled]="i.locked"
+            (change)="replacement.set($any($event.target).value)"
+          >
+            @for (group of groups(); track group.label) {
+              <optgroup [label]="group.label">
+                @for (choice of group.items; track choice.id) {
+                  <option [value]="choice.id" [selected]="choice.id === replacement()">
+                    {{ choice.name }}
+                  </option>
+                }
+              </optgroup>
+            }
+          </select>
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            [disabled]="i.locked || !replacement()"
+            (click)="replaced.emit(replacement())"
+          >
+            Replace
+          </button>
+        </div>
+      </div>
+    }
+
     <div class="actions">
       <button
         scButton="secondary"
@@ -310,8 +389,12 @@ export class ItemInspector {
   readonly catalogue = input<CatalogueItemResponse | null>(null);
   readonly units = input<LengthUnits>('metric');
   readonly warning = input<string | null>(null);
+  /** The active catalogue, for "Replace with another model". */
+  readonly choices = input<readonly CatalogueItemResponse[]>([]);
 
   readonly variant = output<string>();
+  readonly renamed = output<string>();
+  readonly replaced = output<string>();
   readonly resized = output<Partial<SceneDimensions>>();
   readonly resetSize = output<void>();
   readonly rotateBy = output<number>();
@@ -322,6 +405,44 @@ export class ItemInspector {
   readonly removed = output<void>();
 
   protected readonly maxElevation = SCENE_LIMITS.maxElevationMm;
+  protected readonly maxLabel = SCENE_LIMITS.maxLabelLength;
+  protected readonly nameProblem = linkedSignal<string, string | null>({
+    source: () => this.item().id,
+    computation: () => null,
+  });
+
+  /**
+   * Other models, suggestions first: for a labelled item those whose name shares a word with the label ("Fan" finds
+   * "Ceiling fan"), otherwise those in the same category. The rest follow by category.
+   */
+  protected readonly groups = computed(() => {
+    const item = this.item();
+    const current = this.catalogue();
+    const others = this.choices().filter((c) => c.id !== item.catalogueItemId && c.isActive);
+    if (others.length === 0) return [];
+    const words = (item.label ?? '').toLowerCase().match(/[a-z]{3,}/g) ?? [];
+    const suggested = others.filter((c) =>
+      words.length > 0
+        ? words.some((w) =>
+            c.name
+              .toLowerCase()
+              .match(/[a-z]+/g)
+              ?.some((n) => n.startsWith(w)),
+          )
+        : !!current && c.category === current.category,
+    );
+    const rest = others.filter((c) => !suggested.includes(c));
+    const byCategory = new Map<string, CatalogueItemResponse[]>();
+    for (const c of rest) byCategory.set(c.category, [...(byCategory.get(c.category) ?? []), c]);
+    return [
+      ...(suggested.length > 0
+        ? [{ label: item.label ? `Like "${item.label}"` : 'Same kind', items: suggested }]
+        : []),
+      ...[...byCategory].map(([label, items]) => ({ label, items })),
+    ];
+  });
+
+  protected readonly replacement = linkedSignal(() => this.groups()[0]?.items[0]?.id ?? '');
 
   protected readonly ranges = computed(() => {
     const c = this.catalogue();
@@ -346,6 +467,13 @@ export class ItemInspector {
     const d = this.item().dimensionsMm;
     return !!c && (d.w !== c.widthMm || d.d !== c.depthMm || d.h !== c.heightMm);
   });
+
+  protected onName(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    const problem = value.trim() ? labelProblem(value) : null;
+    this.nameProblem.set(problem);
+    if (!problem) this.renamed.emit(value);
+  }
 
   protected onDegrees(event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);

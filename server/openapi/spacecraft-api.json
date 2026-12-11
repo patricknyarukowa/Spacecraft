@@ -6762,9 +6762,13 @@
           },
           "suggested": {
             "type": "boolean"
+          },
+          "isBox": {
+            "type": "boolean",
+            "default": false
           }
         },
-        "description": "A detected piece of furniture as a catalogue item. int ProposedItem.AlongMm (from the wall's start corner) and\r\nint ProposedItem.ExtraMm (distance beyond standing against the wall) let the server place an alternative the same way.\r\nbool ProposedItem.AnotherRoom: seen through a doorway, so not kept by default. int ProposedItem.Sightings: photos it was seen\r\nin (merged). bool ProposedItem.Suggested: ticked in the review to start with (a confident score, not through a doorway)."
+        "description": "A detected piece of furniture as a catalogue item. int ProposedItem.AlongMm (from the wall's start corner) and\r\nint ProposedItem.ExtraMm (distance beyond standing against the wall) let the server place an alternative the same way.\r\nbool ProposedItem.AnotherRoom: seen through a doorway, so not kept by default. int ProposedItem.Sightings: photos it was seen\r\nin (merged). bool ProposedItem.Suggested: ticked in the review to start with (a confident score, not through a doorway).\r\nbool ProposedItem.IsBox: the catalogue has no model for string ProposedItem.Label, so this is the \"Box\" item at the size seen in\r\nthe photo, labelled with what was found (ADR-119)."
       },
       "ProposedOpening": {
         "required": [
@@ -7356,7 +7360,7 @@
             "$ref": "#/components/schemas/SceneLighting"
           }
         },
-        "description": "`SceneDocument` v1 (PLAN section 5.3, ADR-018): what a design adds to its room. Lengths are integer\r\n        millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis."
+        "description": "`SceneDocument` v2 (PLAN section 5.3, ADR-018; v2 adds item labels, ADR-119): what a design adds to its room. Lengths are integer\r\n        millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis."
       },
       "SceneFinishes": {
         "required": ["wallDefault", "walls", "floor", "ceiling"],
@@ -7406,9 +7410,12 @@
           },
           "locked": {
             "type": "boolean"
+          },
+          "label": {
+            "type": ["null", "string"]
           }
         },
-        "description": "A placed catalogue item. ScenePosition SceneItem.Position is the centre of its footprint; at rotation 0 its width runs\r\nalong the plan's x axis and its front faces south (towards negative y)."
+        "description": "A placed catalogue item. ScenePosition SceneItem.Position is the centre of its footprint; at rotation 0 its width runs\r\nalong the plan's x axis and its front faces south (towards negative y). string? SceneItem.Label (v2) is the user's\r\nown name for it, such as \"Fan\" on a labelled box: plain text, shown only as text."
       },
       "SceneLighting": {
         "required": ["mode"],
@@ -7456,7 +7463,7 @@
             "format": "double"
           }
         },
-        "description": "Something found that the catalogue has no model for (a fan, say)."
+        "description": "Something found that the catalogue has no model for (a fan, say). Listed only when there is no \"Box\" item to stand in\r\nfor it (an admin retired it)."
       },
       "StartReconstructionRequest": {
         "required": ["shape", "ceilingHeightMm", "photos"],

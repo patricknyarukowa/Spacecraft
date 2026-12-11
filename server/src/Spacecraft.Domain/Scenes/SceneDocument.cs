@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Spacecraft.Domain.Scenes;
 
 /// <summary>
-/// <c>SceneDocument</c> v1 (PLAN section 5.3, ADR-018): what a design adds to its room. Lengths are integer
+/// <c>SceneDocument</c> v2 (PLAN section 5.3, ADR-018; v2 adds item labels, ADR-119): what a design adds to its room. Lengths are integer
 /// millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis.
 /// </summary>
 public sealed record SceneDocument(
@@ -35,7 +35,8 @@ public sealed record CeilingFinish(string Colour);
 
 /// <summary>
 /// A placed catalogue item. <see cref="Position"/> is the centre of its footprint; at rotation 0 its width runs
-/// along the plan's x axis and its front faces south (towards negative y).
+/// along the plan's x axis and its front faces south (towards negative y). <see cref="Label"/> (v2) is the user's
+/// own name for it, such as "Fan" on a labelled box: plain text, shown only as text.
 /// </summary>
 public sealed record SceneItem(
     string Id,
@@ -44,7 +45,8 @@ public sealed record SceneItem(
     ScenePosition Position,
     int RotationDeg,
     SceneDimensions DimensionsMm,
-    bool Locked);
+    bool Locked,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label = null);
 
 public sealed record ScenePosition(int X, int Y, int ElevationMm);
 
@@ -55,7 +57,12 @@ public sealed record SceneLighting(string Mode);
 /// <summary>Limits from PLAN section 5.3, shared by the validator, the API documentation and the tests.</summary>
 public static class SceneLimits
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
+
+    /// <summary>The version before labels; read and accepted, and saved as the current version.</summary>
+    public const int PreviousSchemaVersion = 1;
+
+    public const int MaxLabelLength = 60;
     public const int MaxJsonBytes = 256 * 1024;
     public const int MaxItems = 200;
     public const int MaxWallFinishes = 64;
@@ -113,12 +120,16 @@ public static class SceneDocumentJson
 
     public static string Serialize(SceneDocument scene) => JsonSerializer.Serialize(scene, Options);
 
-    /// <summary>Reads a stored document. It was validated on the way in, so it is only checked for shape.</summary>
+    /// <summary>
+    /// Reads a stored document. It was validated on the way in, so it is only checked for shape. A version 1 document
+    /// is the same with no labels, so it is upgraded in memory and saved as version 2 the next time the design is saved.
+    /// </summary>
     public static SceneDocument? Read(string json)
     {
         try
         {
-            return JsonSerializer.Deserialize<SceneDocument>(json, Options);
+            var scene = JsonSerializer.Deserialize<SceneDocument>(json, Options);
+            return scene?.SchemaVersion == SceneLimits.PreviousSchemaVersion ? scene with { SchemaVersion = SceneLimits.SchemaVersion } : scene;
         }
         catch (JsonException)
         {

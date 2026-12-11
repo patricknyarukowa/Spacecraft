@@ -14,7 +14,7 @@ export const VARIANT_COLOURS = {
   Navy: '#33415C',
 };
 
-/** @type {{ n: number, key: string, name: string, category: string, ref: [string, number], size?: [number, number, number], elevationMm?: number, scale: [number, number], variants?: string[] }[]} */
+/** @type {{ n: number, key: string, name: string, category: string, ref: [string, number], size?: [number, number, number], elevationMm?: number, scale: [number, number], variants?: string[], shape?: string }[]} */
 export const ITEMS = [
   // Bedroom
   {
@@ -523,6 +523,19 @@ export const ITEMS = [
   { n: 118, key: 'pottedPlant', name: 'Tall plant', category: 'Decor', ref: ['h', 1200], scale: [0.5, 2] },
   { n: 119, key: 'plantSmall1', name: 'Small plant', category: 'Decor', ref: ['h', 450], scale: [0.5, 2] },
   { n: 120, key: 'plantSmall2', name: 'Cactus', category: 'Decor', ref: ['h', 450], scale: [0.5, 2] },
+
+  // Generated (shapes.mjs). The "Box" stands in for anything found in a photo without a model (ADR-119); its id is
+  // CatalogueRules.BoxItemId on the server, and its scale range covers 100 mm to 3 m.
+  {
+    n: 999,
+    key: 'box',
+    name: 'Box',
+    category: 'Decor',
+    ref: ['h', 500],
+    size: [500, 500, 500],
+    scale: [0.2, 6],
+    shape: 'box',
+  },
 ];
 
 /** Fixed ids in a reserved range: 0193a4f0-0000-7000-8000-c000000000NN, with NN the hex of `n`. */

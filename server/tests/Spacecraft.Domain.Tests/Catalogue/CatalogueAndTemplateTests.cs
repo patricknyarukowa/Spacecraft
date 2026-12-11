@@ -42,7 +42,7 @@ public sealed class CatalogueAndTemplateTests
     [InlineData(1.1, 2)] // range must include 1
     [InlineData(0.5, 0.9)]
     [InlineData(0.1, 2)] // below the floor
-    [InlineData(0.5, 5)] // above the ceiling
+    [InlineData(0.5, 6.5)] // above the ceiling
     public void Scale_range_must_include_one_and_stay_in_bounds(double min, double max) =>
         FluentActions.Invoking(() => CatalogueItem.Create(Spec(min: (decimal)min, max: (decimal)max), Now)).Should().Throw<ArgumentOutOfRangeException>();
 

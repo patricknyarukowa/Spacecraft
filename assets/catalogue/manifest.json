@@ -1555,6 +1555,24 @@
       "sourceUrl": "https://kenney.nl/assets/furniture-kit",
       "model": "models/plantSmall2.glb",
       "thumbnail": "thumbnails/plantSmall2.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c000000003e7",
+      "key": "box",
+      "name": "Box",
+      "category": "Decor",
+      "widthMm": 500,
+      "depthMm": 500,
+      "heightMm": 500,
+      "elevationMm": 0,
+      "minScale": 0.2,
+      "maxScale": 6,
+      "variants": [],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/box.glb",
+      "thumbnail": "thumbnails/box.webp"
     }
   ]
 }

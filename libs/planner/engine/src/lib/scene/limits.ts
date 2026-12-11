@@ -1,9 +1,12 @@
 import type { SceneDocument } from '@spacecraft/shared/models';
 import { FLOOR_MATERIAL_IDS } from './floor-materials';
 
-/** SceneDocument v1 limits (PLAN section 5.3); the server's `SceneLimits` holds the same values. */
+/** SceneDocument v2 limits (PLAN section 5.3, ADR-119); the server's `SceneLimits` holds the same values. */
 export const SCENE_LIMITS = {
-  schemaVersion: 1,
+  schemaVersion: 2,
+  /** Version 1 (no labels) is still accepted, and normalised to version 2. */
+  previousSchemaVersion: 1,
+  maxLabelLength: 60,
   maxJsonBytes: 256 * 1024,
   maxItems: 200,
   maxWallFinishes: 64,

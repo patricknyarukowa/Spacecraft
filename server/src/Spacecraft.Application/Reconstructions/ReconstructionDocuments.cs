@@ -47,6 +47,8 @@ public sealed record Proposal(
 /// <see cref="ExtraMm"/> (distance beyond standing against the wall) let the server place an alternative the same way.
 /// <see cref="AnotherRoom"/>: seen through a doorway, so not kept by default. <see cref="Sightings"/>: photos it was seen
 /// in (merged). <see cref="Suggested"/>: ticked in the review to start with (a confident score, not through a doorway).
+/// <see cref="IsBox"/>: the catalogue has no model for <see cref="Label"/>, so this is the "Box" item at the size seen in
+/// the photo, labelled with what was found (ADR-119).
 /// </summary>
 public sealed record ProposedItem(
     string Id,
@@ -64,7 +66,8 @@ public sealed record ProposedItem(
     SceneDimensions DimensionsMm,
     bool AnotherRoom,
     int Sightings,
-    bool Suggested);
+    bool Suggested,
+    bool IsBox = false);
 
 /// <summary>A door or window found on a wall, ready to add to the floor plan.</summary>
 public sealed record ProposedOpening(
@@ -79,7 +82,10 @@ public sealed record ProposedOpening(
     PhotoBox Box,
     double Score);
 
-/// <summary>Something found that the catalogue has no model for (a fan, say).</summary>
+/// <summary>
+/// Something found that the catalogue has no model for (a fan, say). Listed only when there is no "Box" item to stand in
+/// for it (an admin retired it).
+/// </summary>
 public sealed record Sighting(string Label, Guid PhotoId, PhotoBox Box, double Score);
 
 public static class ReconstructionDocuments

@@ -41,8 +41,8 @@ import { CATEGORY_LABEL, formatBytes } from './catalogue-list';
 const RULES = {
   minMm: 10,
   maxMm: 10_000,
-  minScale: 0.25,
-  maxScale: 4,
+  minScale: 0.2,
+  maxScale: 6,
   maxVariants: 12,
   maxElevationMm: 5000,
 } as const;

@@ -209,6 +209,37 @@ public sealed class FurniturePlacementTests
         proposal.NotInCatalogue.Should().ContainSingle().Which.Label.Should().Be("fan");
     }
 
+    private static readonly CatalogueCandidate Box = new(Spacecraft.Domain.Catalogue.CatalogueRules.BoxItemId, "Box", 500, 500, 500, 0);
+
+    [Fact]
+    public void With_a_box_item_labels_without_a_model_become_boxes_at_the_size_seen()
+    {
+        // 10% of the 5 m wall is 500 mm wide; the box is 2.4 times as tall as it is wide in the 4000 x 3000 photo.
+        var proposal = FurniturePlacement.Propose(Room, [Photo("w1", Found("fan", 0.4, 0.3, 0.1, 0.32, 0.55))], Catalogue, Box);
+
+        proposal.NotInCatalogue.Should().BeEmpty();
+        var item = proposal.Items.Should().ContainSingle().Subject;
+        item.IsBox.Should().BeTrue();
+        item.Label.Should().Be("fan");
+        item.CatalogueItemId.Should().Be(Box.Id);
+        item.Alternatives.Should().BeEmpty();
+        item.DimensionsMm.Should().Be(new Spacecraft.Domain.Scenes.SceneDimensions(500, 250, 1200));
+        item.AlongMm.Should().Be(2750);
+        item.Suggested.Should().BeTrue();
+        FurniturePlacement.BoxLabel(item.Label).Should().Be("Fan");
+        FurniturePlacement.BoxLabel("air conditioner").Should().Be("Air conditioner");
+    }
+
+    [Fact]
+    public void A_box_stays_between_100_mm_and_3_m_no_higher_than_the_ceiling_and_at_most_600_mm_deep()
+    {
+        var big = FurniturePlacement.Propose(Room, [Photo("w1", Found("fan", 0.1, 0.05, 0.7, 0.9))], Catalogue, Box).Items.Single();
+        big.DimensionsMm.Should().Be(new Spacecraft.Domain.Scenes.SceneDimensions(3000, 600, 2600));
+
+        var small = FurniturePlacement.Propose(Room, [Photo("w1", Found("fan", 0.5, 0.5, 0.031, 0.031))], Catalogue, Box).Items.Single();
+        small.DimensionsMm.Should().Be(new Spacecraft.Domain.Scenes.SceneDimensions(160, 100, 120));
+    }
+
     [Fact]
     public void Unknown_labels_and_unassigned_walls_are_ignored()
     {

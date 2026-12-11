@@ -119,6 +119,14 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | `plantSmall1` | Small plant | Decor | 300 × 300 × 450 |
 | `plantSmall2` | Cactus | Decor | 300 × 300 × 450 |
 
+#### Generated shapes (Phase 10)
+
+Drawn by `scripts/catalogue/shapes.mjs` and built with the rest of the catalogue. Original work for this project (project licence; the manifest records the licence as `Original`). No third-party geometry or textures.
+
+| Key | Catalogue name | Category | Size (mm) | Notes |
+|---|---|---|---|---|
+| `box` | Box | Decor | 500 × 500 × 500 | Stands in for anything found in a photo without a model, labelled with what was found (ADR-119). Resizable from 100 mm to 3 m. |
+
 ## PBR textures
 
 ### Floor materials (`libs/planner/three/src/assets/floors/`)

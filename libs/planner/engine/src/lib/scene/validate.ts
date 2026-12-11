@@ -13,14 +13,23 @@ const L = SCENE_LIMITS;
 const ID_PATTERN = /^[a-z0-9]{1,16}$/;
 const COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
+/** True when the text has the angle brackets of markup or a control character (C#'s char.IsControl, category Cc). */
+function notPlain(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c <= 0x1f || (c >= 0x7f && c <= 0x9f) || c === 0x3c || c === 0x3e) return true;
+  }
+  return false;
+}
+
 /**
- * SceneDocument v1 validation: the same rules, order and messages as the server's `SceneDocumentValidator`, checked
+ * SceneDocument v2 validation: the same rules, order and messages as the server's `SceneDocumentValidator`, checked
  * against the shared cases in `fixtures/scene-document/cases.json`. Structure and bounds only: an item outside the
  * walls or overlapping another is a planner warning (see layout.ts), never an error. Empty when valid.
  */
 export function validateScene(scene: SceneDocument, catalogue: CatalogueLookup): string[] {
-  if (scene.schemaVersion !== L.schemaVersion) {
-    return [`schemaVersion must be ${L.schemaVersion}.`];
+  if (scene.schemaVersion !== L.schemaVersion && scene.schemaVersion !== L.previousSchemaVersion) {
+    return [`schemaVersion must be ${L.previousSchemaVersion} or ${L.schemaVersion}.`];
   }
 
   // Not a server rule: the server's JSON binding refuses fractions outright. The planner rounds, so this catches bugs.
@@ -50,12 +59,17 @@ export function validateScene(scene: SceneDocument, catalogue: CatalogueLookup):
   return errors;
 }
 
-/** Colours in upper case, as the server stores them; everything else unchanged. */
+/**
+ * As the server stores it: the current schema version, colours in upper case and labels without surrounding spaces;
+ * everything else unchanged.
+ */
 export function normaliseScene(scene: SceneDocument): SceneDocument {
   const wall = (f: WallFinish): WallFinish => ({ ...f, colour: f.colour.toUpperCase() });
   const { finishes } = scene;
   return {
     ...scene,
+    schemaVersion: L.schemaVersion,
+    items: scene.items.map((i) => (typeof i.label === 'string' ? { ...i, label: i.label.trim() } : i)),
     finishes: {
       ...finishes,
       wallDefault: wall(finishes.wallDefault),
@@ -138,6 +152,23 @@ function validateItem(item: SceneItem, catalogue: CatalogueLookup, errors: strin
       `Item ${item.id} must stay between ${scale(bounds.minScale)}x and ${scale(bounds.maxScale)}x its catalogue size.`,
     );
   }
+
+  if (item.label !== null && item.label !== undefined) {
+    const label = String(item.label).trim();
+    if (label.length === 0 || label.length > L.maxLabelLength) {
+      errors.push(`Item ${item.id} label must be 1 to ${L.maxLabelLength} characters.`);
+    } else if (notPlain(label)) {
+      errors.push(`Item ${item.id} label must be plain text, without < or > or control characters.`);
+    }
+  }
+}
+
+/** Why a label can't be used, in the validator's words without the item id; null when it can. */
+export function labelProblem(label: string): string | null {
+  const text = label.trim();
+  if (text.length === 0 || text.length > L.maxLabelLength) return `Use 1 to ${L.maxLabelLength} characters.`;
+  if (notPlain(text)) return 'Use plain text, without < or >.';
+  return null;
 }
 
 /** The smallest and largest size each axis may take, in whole millimetres. */

@@ -26,11 +26,25 @@ public sealed class SceneDocumentTests
     }
 
     [Fact]
-    public void The_empty_scene_matches_the_document_the_designs_migration_backfills()
+    public void The_empty_scene_is_the_designs_migration_backfill_upgraded_to_version_2()
     {
-        // Mirrors the literal in the 20261203102104_Designs migration; change both together.
-        SceneDocumentJson.Serialize(SceneLimits.Empty()).Should().Be(
-            """{"schemaVersion":1,"finishes":{"wallDefault":{"kind":"photo","colour":"#F2EEE8","sheen":"matte"},"walls":{},"floor":{"materialId":"oak","rotationDeg":0},"ceiling":{"colour":"#FFFFFF"}},"items":[],"lighting":{"mode":"day"}}""");
+        // The literal in the 20261203102104_Designs migration (version 1); reading it upgrades it (ADR-119).
+        const string Backfill = """{"schemaVersion":1,"finishes":{"wallDefault":{"kind":"photo","colour":"#F2EEE8","sheen":"matte"},"walls":{},"floor":{"materialId":"oak","rotationDeg":0},"ceiling":{"colour":"#FFFFFF"}},"items":[],"lighting":{"mode":"day"}}""";
+        SceneDocumentJson.Serialize(SceneLimits.Empty()).Should().Be(Backfill.Replace("\"schemaVersion\":1", "\"schemaVersion\":2", StringComparison.Ordinal));
+        SceneDocumentJson.Read(Backfill).Should().BeEquivalentTo(SceneLimits.Empty());
+    }
+
+    [Fact]
+    public void A_stored_version_1_scene_is_read_as_version_2_and_labels_are_left_out_when_absent()
+    {
+        var item = new SceneItem("i1", Guid.NewGuid(), null, new ScenePosition(1000, 1000, 0), 0, new SceneDimensions(500, 500, 500), false);
+        var v1 = SceneDocumentJson.Serialize(SceneLimits.Empty() with { SchemaVersion = 1, Items = [item] });
+        v1.Should().NotContain("label");
+
+        var read = SceneDocumentJson.Read(v1)!;
+        read.SchemaVersion.Should().Be(2);
+        read.Items.Single().Label.Should().BeNull();
+        SceneDocumentJson.Serialize(read with { Items = [item with { Label = "Fan" }] }).Should().Contain("\"label\":\"Fan\"");
     }
 
     [Fact]
@@ -71,7 +85,7 @@ public sealed class SceneDocumentTests
         design.IsCurrentState.Should().BeTrue();
         design.Name.Should().Be("Current state");
         design.Scene().Should().BeEquivalentTo(SceneLimits.Empty());
-        design.SceneSchemaVersion.Should().Be(1);
+        design.SceneSchemaVersion.Should().Be(2);
     }
 
     [Fact]

@@ -409,6 +409,22 @@ describe('DesignPlannerStore', () => {
     store.setVariant('i1', 'Navy');
     expect(store.scene()?.items[0].variant).toBe('Navy');
   });
+
+  it('names an item and replaces it with another model in the same spot (ADR-119)', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', SOFA, 2000, 1500, { label: 'Fan' })] });
+    const store = await loadedStore();
+    store.setLabel('i1', ' Desk fan ');
+    expect(store.scene()?.items[0].label).toBe('Desk fan');
+    expect(store.replaceWith('i1', LAMP.id)).toBe(true);
+    const item = store.scene()?.items[0];
+    expect(item?.catalogueItemId).toBe(LAMP.id);
+    expect(item?.position).toEqual({ x: 2000, y: 1500, elevationMm: 0 });
+    expect(item?.dimensionsMm).toEqual({ w: 400, d: 400, h: 1600 });
+    expect(item?.label).toBeUndefined();
+    expect(store.replaceWith('i1', 'not-in-catalogue')).toBe(false);
+    store.undo();
+    expect(store.scene()?.items[0].label).toBe('Desk fan');
+  });
 });
 
 describe('unsavedDesignGuard', () => {
@@ -574,6 +590,49 @@ describe('ItemInspector', () => {
     button('Navy')?.click();
     expect(variants).toEqual(['Navy']);
     expect(button('Delete')?.disabled).toBe(false);
+  });
+});
+
+describe('ItemInspector labels (ADR-119)', () => {
+  it('shows a labelled box by its label, renames it as plain text and offers models like it first', async () => {
+    const box = catalogueItem('c-box', 'Box', { category: 'decor', variants: [] });
+    const fan = catalogueItem('c-fan', 'Ceiling fan', { category: 'decor', variants: [] });
+    const fixture = TestBed.createComponent(ItemInspector);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('item', placed('i1', box, 1000, 1000, { label: 'Fan' }));
+    fixture.componentRef.setInput('catalogue', box);
+    fixture.componentRef.setInput('choices', [box, SOFA, fan, LAMP, RETIRED]);
+    await fixture.whenStable();
+
+    expect(el.querySelector('h2')?.textContent?.trim()).toBe('Fan');
+    expect(el.querySelector('.meta')?.textContent).toContain('Box');
+    const groups = [...el.querySelectorAll('optgroup')].map((g) => g.label);
+    expect(groups).toEqual(['Like "Fan"', 'living', 'decor']);
+    expect(el.querySelector<HTMLSelectElement>('#sc-item-replace')?.value).toBe('c-fan');
+    expect(el.querySelector('#sc-item-replace')?.textContent).not.toContain('Old armchair');
+
+    const renamed: string[] = [];
+    const replaced: string[] = [];
+    fixture.componentInstance.renamed.subscribe((v) => renamed.push(v));
+    fixture.componentInstance.replaced.subscribe((v) => replaced.push(v));
+    const name = el.querySelector('#sc-item-name') as HTMLInputElement;
+    expect(name.maxLength).toBe(60);
+    name.value = '<img src=x>';
+    name.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(renamed).toEqual([]);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('plain text');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    name.value = 'Desk fan';
+    name.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(renamed).toEqual(['Desk fan']);
+    expect(el.querySelector('[role=alert]')).toBeNull();
+
+    [...el.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent?.includes('Replace'))
+      ?.click();
+    expect(replaced).toEqual(['c-fan']);
   });
 });
 

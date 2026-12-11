@@ -11,6 +11,7 @@ import {
   confidence,
   initialChoices,
   isRunning,
+  itemTitle,
   progressText,
   swapItem,
   toggleItem,
@@ -61,6 +62,7 @@ function item(id: string, overrides: Partial<ProposedItem> = {}): ProposedItem {
     anotherRoom: false,
     sightings: 1,
     suggested: true,
+    isBox: false,
     ...overrides,
   } as ProposedItem;
 }
@@ -108,6 +110,11 @@ function job(overrides: Partial<ReconstructionResponse> = {}): ReconstructionRes
 }
 
 describe('reconstruction model', () => {
+  it('names a labelled box as one in the review (ADR-119)', () => {
+    expect(itemTitle(item('f1', { label: 'fan', isBox: true }))).toBe('Fan (box)');
+    expect(itemTitle(item('f1', { label: 'television' }))).toBe('TV');
+  });
+
   it('names walls in plan order', () => {
     expect([...wallLabels(geometry).values()]).toEqual(['Wall 1', 'Wall 2', 'Wall 3', 'Wall 4']);
   });
