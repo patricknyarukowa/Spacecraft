@@ -480,6 +480,13 @@ public sealed class ReconstructionTests(SqlServerFixture db)
     [Fact]
     public async Task Something_without_a_model_becomes_a_labelled_box_at_the_size_seen()
     {
+        // The Box comes with the shipped catalogue: seed it as start-up does, so the test doesn't depend on whether
+        // CatalogueSeedTests ran first in the shared database.
+        await using (var seeded = Factory.WithSettings(("Seed:Catalogue:Enabled", "true")))
+        {
+            _ = seeded.Services;
+        }
+
         await SeedCatalogueAsync();
         var (user, room, photos) = await UserWithPhotosAsync(Yellow);
         var job = await ProposedAsync(user, room.Id, photos);
