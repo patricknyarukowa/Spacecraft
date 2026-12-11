@@ -16,7 +16,7 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 | Production on Azure (South Africa North) | [docs/PRODUCTION.md](docs/PRODUCTION.md) |
 | Asset licences | [ASSETS.md](ASSETS.md) |
 
-**Status:** All phases (0–8) built and approved; ready for the owner's pre-launch actions (PLAN.md §12). Phase 9, rooms from photos, is built and waiting for approval (PLAN.md §15, spike report in [PHASE9-SPIKE.md](docs/PHASE9-SPIKE.md)): enter the room's length and width, assign photos to walls (a guided camera sequence on Android), get advice on photos to add or retake, then review the furniture, doors and windows found by a self-hosted model and open the result in 3D. All MVP features are in place: accounts with admin two-step verification, the admin console, projects, rooms and photos, photo-assisted floor plans, the 3D planner, and design proposals with compare and export. Phase 8 re-audited security (with fixes), added an accessibility pass, a signed Android release build, and guides for production on Azure ([PRODUCTION.md](docs/PRODUCTION.md)), releases ([RELEASE.md](docs/RELEASE.md)) and on-device performance ([PERFORMANCE.md](docs/PERFORMANCE.md)).
+**Status:** All phases (0–8) built and approved; ready for the owner's pre-launch actions (PLAN.md §12). Phase 9, rooms from photos, is built and waiting for approval (PLAN.md §15, spike report in [PHASE9-SPIKE.md](docs/PHASE9-SPIKE.md)): enter the room's length and width, assign photos to walls (a guided camera sequence on Android), get advice on photos to add or retake, then review the furniture, doors and windows found by a self-hosted model and open the result in 3D. All MVP features are in place: accounts with admin two-step verification, the admin console, projects, rooms and photos, photo-assisted floor plans, the 3D planner, and design proposals with compare and export. Phase 8 re-audited security (with fixes), added an accessibility pass, a signed Android release build, and guides for production on Azure ([PRODUCTION.md](docs/PRODUCTION.md)), releases ([RELEASE.md](docs/RELEASE.md)) and on-device performance ([PERFORMANCE.md](docs/PERFORMANCE.md)). Phase 10 (owner feedback, PLAN.md §16) adds password tips that suggest rather than require, 153 catalogue items with matching detection labels (wall-mounted and ceiling items included), labelled boxes for anything without a model, and right-angled room shapes with recesses and box-outs in the photo flow.
 
 ---
 
@@ -49,7 +49,7 @@ npm ci
 1. Generates `.env` with a random SQL Server password (git-ignored) and stores the connection string and a 256-bit JWT key in `dotnet user-secrets`.
 2. Starts SQL Server 2025 and Mailpit in Docker (loopback-only ports) and waits until they are healthy.
 3. Applies EF Core migrations.
-4. Opens the API and the web app in two new windows. On first start the API seeds the admin and the 71-item furniture catalogue (`Seed:Catalogue:Enabled`; existing items and admin edits are left alone).
+4. Opens the API and the web app in two new windows. On first start the API seeds the admin and the 153-item furniture catalogue (`Seed:Catalogue:Enabled`; existing items and admin edits are left alone).
 
 | Service | URL |
 |---|---|
@@ -125,6 +125,7 @@ node scripts/catalogue/build-floors.mjs C:/Downloads/ambientcg
 # Rooms from photos: create the model files, or check the real model on your own photos (this machine only;
 # walls of a rectangle are w1 to w4, counter-clockwise seen from above)
 ./scripts/export-models.ps1
+./scripts/export-models.ps1 -QueriesOnly -UpdateManifest   # after changing the detection labels (keeps the model file)
 ./scripts/test-vision.ps1 -Length 4000 -Width 3000 -Photo 'C:/photos/wall1.jpg=w1','C:/photos/wall2.jpg=w2'
 
 # Security checks run in CI

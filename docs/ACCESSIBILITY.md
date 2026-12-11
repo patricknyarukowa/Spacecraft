@@ -14,6 +14,7 @@ Target: **WCAG 2.2 AA** for all non-3D UI (forms, navigation, dashboards, admin 
 | Admin console | Users, audit log, catalogue list and form, templates list and form, confirm dialogs | `accessibility.spec.ts`, `admin.spec.ts` |
 | Planner (3D pages) | Room plan editor, design planner, compare view | `modelling.spec.ts`, `planner.spec.ts`, `designs.spec.ts` |
 | Rooms from photos (Phase 9) | Photo tutorial dialog, room size and wall choice, photo check advice, review with unticked items | `photos.spec.ts` |
+| Phase 10 | Room shape editor (wall list, "Add a recess or box-out", problems announced as alerts), review with a labelled box, planner item panel with Name and "Replace with another model"; the register page with the password tips | `photos.spec.ts`, `accessibility.spec.ts` |
 
 **Keyboard-only E2E** (`accessibility.spec.ts`, both viewports):
 - The first Tab reaches the skip link, which shows a focus ring, moves focus to `<main>`, and stays on the current page.
@@ -21,7 +22,7 @@ Target: **WCAG 2.2 AA** for all non-3D UI (forms, navigation, dashboards, admin 
 - Reach "New project" by Tab, open it with Enter (focus moves into the dialog), close it with Escape (focus returns to the button), and create a project with Enter.
 - The photo tutorial turns pages with the arrow keys as well as Back and Next (`photos.spec.ts`).
 
-Other keyboard E2E: the room plan editor's corners and walls are moved with arrow keys (`modelling.spec.ts`), and furniture is selected, turned, locked, deleted and restored with the keyboard (`planner.spec.ts`).
+Other keyboard E2E: the room plan editor's corners and walls are moved with arrow keys (`modelling.spec.ts`), and furniture is selected, turned, locked, deleted and restored with the keyboard (`planner.spec.ts`). A labelled box is renamed by typing in the item panel's Name field and pressing Enter, and replaced through a native `<select>` and a button, with both changes announced (`photos.spec.ts`, `planner.spec.ts`).
 
 **Unit tests** cover landmarks and the skip link (`apps/web/src/app/app.spec.ts`), dialog focus and error announcement in the forms, and the planner's keyboard rules (`libs/planner/feature/src/lib/planner.spec.ts`).
 
