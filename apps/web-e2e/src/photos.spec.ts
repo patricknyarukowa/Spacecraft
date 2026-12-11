@@ -6,9 +6,9 @@ import { roomPhoto } from './support/test-files';
 
 /**
  * A signed-in user with a house and one room ("Bedroom", the default rectangle) and its photos: a bed wall and a sofa
- * wall, and with `fan` a yellow photo where the fake vision finds a fan, which has no catalogue model (ADR-119).
+ * wall, and with `suitcase` a yellow photo where the fake vision finds a suitcase, which has no catalogue model (ADR-119).
  */
-async function roomWithPhotos(page: Page, fan = false): Promise<void> {
+async function roomWithPhotos(page: Page, suitcase = false): Promise<void> {
   const email = await newAccount(page);
   await signIn(page, email);
   await expect(page).toHaveURL(/\/app\/projects$/);
@@ -27,7 +27,9 @@ async function roomWithPhotos(page: Page, fan = false): Promise<void> {
   const files = [
     { name: 'bed-wall.png', mimeType: 'image/png', buffer: roomPhoto(200, 40, 40) },
     { name: 'sofa-wall.png', mimeType: 'image/png', buffer: roomPhoto(40, 180, 60) },
-    ...(fan ? [{ name: 'fan-wall.png', mimeType: 'image/png', buffer: roomPhoto(220, 200, 60) }] : []),
+    ...(suitcase
+      ? [{ name: 'suitcase-wall.png', mimeType: 'image/png', buffer: roomPhoto(220, 200, 60) }]
+      : []),
   ];
   await page.locator('input[type="file"]').setInputFiles(files);
   await page
@@ -178,7 +180,7 @@ test.describe('Phase 9 rooms from photos', () => {
     const photos = page.getByRole('list', { name: 'Photos to use' });
     for (const [file, wall] of [
       ['bed-wall.png', 'Wall 1'],
-      ['fan-wall.png', 'Wall 7'],
+      ['suitcase-wall.png', 'Wall 7'],
     ]) {
       const row = photos.getByRole('listitem').filter({ hasText: file });
       await row.getByRole('checkbox').check();
@@ -198,32 +200,33 @@ test.describe('Phase 9 rooms from photos', () => {
       page.getByText("Saving replaces the room's floor plan with the 8-wall shape you entered."),
     ).toBeVisible();
 
-    // The fan has no model, so it is a labelled box, ticked like any confident find (ADR-119).
+    // The suitcase has no model, so it is a labelled box, ticked like any confident find (ADR-119).
     const found = page.getByRole('list', { name: 'Furniture found' });
-    const fan = found.getByRole('listitem').filter({ hasText: 'Fan (box)' });
-    await expect(fan).toContainText('rename it or replace it with a model');
-    await expect(fan.getByRole('checkbox')).toBeChecked();
+    const suitcase = found.getByRole('listitem').filter({ hasText: 'Suitcase (box)' });
+    await expect(suitcase).toContainText('rename it or replace it with a model');
+    await expect(suitcase.getByRole('checkbox')).toBeChecked();
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Save and open in 3D' }).click();
     await expect(page).toHaveURL(/\/app\/designs\/[^/?]+$/, { timeout: 30_000 });
 
     // In the planner the box carries its label; rename it, then swap it for a catalogue model.
     await page.getByRole('radio', { name: 'Plan', exact: true }).click();
-    await page.getByRole('button', { name: 'Fan', exact: true }).click();
+    await page.getByRole('button', { name: 'Suitcase', exact: true }).click();
     const inspector = page.getByRole('complementary', { name: 'Selected item' });
-    await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Fan');
+    await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Suitcase');
     await expect(inspector).toContainText('Box');
     const name = inspector.getByRole('textbox', { name: 'Name' });
-    await name.fill('Desk fan');
+    await name.fill('Blue suitcase');
     await name.press('Enter');
     await name.blur();
-    await expect(page.getByRole('button', { name: 'Desk fan', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Blue suitcase', exact: true })).toBeVisible();
+    await expectAccessible(page);
     await inspector
       .getByRole('combobox', { name: 'Replace with another model' })
       .selectOption({ label: 'Floor lamp' });
     await inspector.getByRole('button', { name: 'Replace', exact: true }).click();
     await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Floor lamp');
     await expect(page.getByRole('button', { name: 'Floor lamp', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Desk fan', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Blue suitcase', exact: true })).toHaveCount(0);
   });
 });

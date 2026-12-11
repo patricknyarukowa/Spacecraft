@@ -31,7 +31,7 @@ public sealed class ReconstructionTests(SqlServerFixture db)
     private static readonly byte[] Red = TestFiles.RoomPhoto(200, 60, 50); // a bed and a wardrobe
     private static readonly byte[] Green = TestFiles.RoomPhoto(60, 190, 70); // a sofa, a door, a plant through the doorway
     private static readonly byte[] Blue = TestFiles.RoomPhoto(80, 110, 230); // a desk and a window
-    private static readonly byte[] Yellow = TestFiles.RoomPhoto(220, 200, 60); // a fan, which has no model
+    private static readonly byte[] Yellow = TestFiles.RoomPhoto(220, 200, 60); // a suitcase, which has no model
     private static readonly byte[] Grey = TestFiles.RoomPhoto(150, 150, 150); // nothing
     private static readonly byte[] Flat = TestFiles.RoomPhoto(150, 150, 150, sharp: false); // looks blurry
 
@@ -488,7 +488,7 @@ public sealed class ReconstructionTests(SqlServerFixture db)
         built.Proposal!.NotInCatalogue.Should().BeEmpty();
         var box = built.Proposal.Items.Should().ContainSingle().Subject;
         box.IsBox.Should().BeTrue();
-        box.Label.Should().Be("fan");
+        box.Label.Should().Be("suitcase");
         box.CatalogueItemId.Should().Be(CatalogueRules.BoxItemId);
         box.Alternatives.Should().BeEmpty();
         box.DimensionsMm.W.Should().Be(400, "10% of the 4 m wall");
@@ -499,7 +499,7 @@ public sealed class ReconstructionTests(SqlServerFixture db)
         accept.StatusCode.Should().Be(HttpStatusCode.OK, await accept.Content.ReadAsStringAsync(_ct));
         var design = await user.GetAsync<DesignResponse>($"/api/v1/designs/{(await accept.ReadAsync<AcceptReconstructionResponse>()).DesignId}");
         var placed = design.Scene.Items.Should().ContainSingle().Subject;
-        placed.Label.Should().Be("Fan");
+        placed.Label.Should().Be("Suitcase");
         placed.CatalogueItemId.Should().Be(CatalogueRules.BoxItemId);
         placed.DimensionsMm.Should().Be(box.DimensionsMm);
     }

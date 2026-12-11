@@ -27,17 +27,25 @@ public sealed class DetectionLabelsTests
     [InlineData("washbasin", new[] { "Pedestal basin", "Square basin", "Vanity unit", "Wall-hung basin" })]
     [InlineData("bathtub", new[] { "Bath" })]
     [InlineData("refrigerator", new[] { "Double-door fridge", "Fridge freezer", "Integrated fridge", "Under-counter fridge" })]
-    [InlineData("clothes rack", new[] { "Coat stand" })]
-    [InlineData("rug", new[] { "Rectangular rug", "Oval rug", "Rounded rug", "Square rug", "Doormat", "Runner rug" })]
+    [InlineData("clothes rack", new[] { "Coat stand", "Wall coat rack", "Clothes rail" })]
+    [InlineData("mirror", new[] { "Mirror cabinet", "Mirror with shelf", "Full-length mirror", "Round mirror" })]
+    [InlineData("fan", new[] { "Floor fan" })]
+    [InlineData("side table", new[] { "Hall table", "Side table" })]
+    [InlineData("bedside table", new[] { "Bedside table", "Bedside chest", "Bedside table with drawer" })]
+    [InlineData("wall cabinet", new[] { "Wall cabinet", "Double wall cabinet", "Low wall cabinet" })]
+    [InlineData("ceiling light", new[] { "Ceiling light", "Pendant light" })]
+    [InlineData("picture", new[] { "Picture", "Large picture" })]
+    [InlineData("laundry basket", new[] { "Laundry basket", "Basket" })]
+    [InlineData("rug", new[] { "Rectangular rug", "Oval rug", "Rounded rug", "Square rug", "Doormat", "Runner rug", "Bath mat" })]
     public void Labels_match_whole_words_of_the_shipped_items(string label, string[] expected) =>
         Matches(label).Should().BeEquivalentTo(expected);
 
     [Fact]
-    public void Every_furniture_label_but_the_fan_has_a_shipped_model()
+    public void Every_furniture_label_but_the_suitcase_has_a_shipped_model()
     {
         foreach (var label in DetectionLabels.All.Where(l => !l.IsOpening))
         {
-            if (label.Name == "fan")
+            if (label.Name == "suitcase")
             {
                 Matches(label.Name).Should().BeEmpty();
             }
@@ -53,11 +61,29 @@ public sealed class DetectionLabelsTests
     {
         // tools/model-export/export.py QUERIES, in order; the server refuses a manifest that differs.
         DetectionLabels.All.Select(l => l.Name).Should().Equal(
-            "bed", "sofa", "armchair", "chair", "desk", "table", "coffee table", "wardrobe", "cabinet", "bookcase", "television", "monitor",
-            "laptop", "refrigerator", "stove", "microwave", "kitchen counter", "sink", "toilet", "bathtub", "shower", "washbasin", "mirror",
-            "lamp", "fan", "rug", "plant", "clothes rack", "bin", "washing machine", "door", "window");
+            "bed", "sofa", "armchair", "chair", "desk", "table", "coffee table", "wardrobe", "cabinet", "bookcase", "television",
+            "monitor", "laptop", "refrigerator", "stove", "microwave", "kitchen counter", "sink", "toilet", "bathtub", "shower",
+            "washbasin", "mirror", "lamp", "fan", "rug", "plant", "clothes rack", "bin", "washing machine", "bedside table",
+            "chest of drawers", "dressing table", "side table", "tv stand", "shelf", "bench", "stool", "pouf", "dishwasher", "oven",
+            "kettle", "toaster", "coffee machine", "wall cabinet", "cooker hood", "curtains", "blinds", "picture", "clock", "vase",
+            "radiator", "air conditioner", "towel rail", "laundry basket", "ironing board", "shoe rack", "ceiling light", "ceiling fan",
+            "speaker", "printer", "whiteboard", "storage box", "suitcase", "door", "window");
         DetectionLabels.Find("door")!.IsOpening.Should().BeTrue();
+
+        // The committed model manifest, which the API embeds and checks at start-up, was exported with the same list.
+        using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-manifest.json"));
+        using var json = JsonDocument.Parse(file);
+        json.RootElement.GetProperty("labels").EnumerateArray().Select(l => l.GetString()).Should().Equal(DetectionLabels.All.Select(l => l.Name));
         DetectionLabels.Find("nope").Should().BeNull();
+    }
+
+    [Fact]
+    public void Labels_often_given_to_the_wrong_thing_need_a_higher_score()
+    {
+        // From the owner's photos (ADR-118): shower taps scored 0.30 and 0.37 as towel rails, a real towel ring 0.77.
+        DetectionLabels.Find("towel rail")!.MinScore.Should().Be(0.45);
+        DetectionLabels.Find("bed")!.MinScore.Should().Be(0, "most labels rely on the vision threshold alone");
+        DetectionLabels.All.Should().OnlyContain(l => l.MinScore >= 0 && l.MinScore < 0.7);
     }
 
     [Fact]

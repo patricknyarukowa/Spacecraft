@@ -85,11 +85,11 @@ export function confidence(score: number): 'High' | 'Medium' | 'Low' {
 
 /** Detection labels in plain words ("washbasin" reads fine; a few need help). */
 export function labelText(label: string): string {
-  const special: Record<string, string> = { 'clothes rack': 'Clothes rack', bin: 'Bin', television: 'TV' };
+  const special: Record<string, string> = { television: 'TV', 'tv stand': 'TV stand' };
   return special[label] ?? label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** A found item's name in the review: a labelled box says so, "Fan (box)" (ADR-119). */
+/** A found item's name in the review: a labelled box says so, "Suitcase (box)" (ADR-119). */
 export function itemTitle(item: Pick<ProposedItem, 'label' | 'isBox'>): string {
   return item.isBox ? `${labelText(item.label)} (box)` : labelText(item.label);
 }

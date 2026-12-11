@@ -111,8 +111,10 @@ function job(overrides: Partial<ReconstructionResponse> = {}): ReconstructionRes
 
 describe('reconstruction model', () => {
   it('names a labelled box as one in the review (ADR-119)', () => {
-    expect(itemTitle(item('f1', { label: 'fan', isBox: true }))).toBe('Fan (box)');
+    expect(itemTitle(item('f1', { label: 'suitcase', isBox: true }))).toBe('Suitcase (box)');
     expect(itemTitle(item('f1', { label: 'television' }))).toBe('TV');
+    expect(itemTitle(item('f1', { label: 'tv stand' }))).toBe('TV stand');
+    expect(itemTitle(item('f1', { label: 'air conditioner' }))).toBe('Air conditioner');
   });
 
   it('names walls in plan order', () => {

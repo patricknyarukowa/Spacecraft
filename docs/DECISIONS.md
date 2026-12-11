@@ -754,7 +754,22 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 **Status:** Accepted (2026-12-11)
 - **Context:** Rooms from photos only find what is on the detection list (32 labels) and only place what the catalogue has (71 items), so much of a real room is missed: wall cupboards, countertop appliances, curtains, pictures.
 - **Decision:** The owner chose the current low-poly style. The catalogue grows to about 150 items from CC0 sources (the rest of the Kenney Furniture Kit, other Kenney kits, Quaternius packs), plus simple shapes drawn by our build script. *As built (2026-12-11):* 153 items, 112 from the Furniture Kit (every furniture and decor model in it), 40 shapes drawn by `scripts/catalogue/shapes.mjs` in the same style, and the Box. No other pack was needed, so there is still a single source archive to pin. About 30 detection labels are added, with a new wall-mounted kind and a score threshold per label. Only the precomputed query file is re-exported; the OWLv2 model and its hash stay the same.
-- **Consequences:** A consistent look and small files. More labels mean more wrong guesses, which the review and the per-label thresholds handle. Every source archive is pinned by SHA-256 in ASSETS.md, as before.
+- **Labels as built (2026-12-11):** 66 labels, 34 more than before, tried on the owner's photos with the real model on this machine.
+  - **Kinds.** Two new kinds. *Wall-mounted* (pictures, curtains, blinds, shelves, wall cabinets, cooker hoods, towel rails, mirrors, radiators, air conditioners) takes its height from the photo: the tutorial puts the middle of the photo at chest height (1300 mm) and the matched model's real height is the ruler. The result stays within 600 mm of the model's usual height and under the ceiling. *Ceiling* (lights, fans) hangs from the ceiling halfway across the room. A model that usually hangs (catalogue height 1 m or more) is placed the same way whatever label found it, because OWLv2 calls upper cupboards "cabinet". Choosing another model in the review keeps the height worked out from the photo.
+  - **Dropped after the test.** "Kitchen island" took every kitchen counter, "filing cabinet" took the bar fridge, and "cot" took a clothes-drying rack (0.57). Without them those boxes go back to "kitchen counter" and "refrigerator".
+  - **Minimum scores.** Eleven labels need more than the vision threshold of 0.3, each set just above the wrong guesses seen: 0.4 for bedside table, side table and suitcase; 0.45 for bench, pouf, shelf, dishwasher, radiator, towel rail and storage box (shower taps scored 0.30 and 0.37 as towel rails, a real towel ring 0.77); 0.5 for TV stand (a door edge scored 0.41). Such a label starts ticked from its minimum plus 0.1.
+  - **The one label without a model** is "suitcase", so labelled boxes stay tested.
+  - **Results.** Run per room, with the room sizes from the spike, the Phase 9 code with its labels against this code:
+
+    | Room | Phase 9 | Phase 10 |
+    |---|---|---|
+    | Bedroom (9 photos) | 25 items; a fan listed but not placed | 32 items, nothing left unplaced. Added: curtains ×2, ceiling light, floor fan, bedside table, ottoman, a second bin; the crate first called a bin is now a laundry basket, and the coat hooks a wall coat rack |
+    | Bathroom (11) | 11 items | 14 items. Added: a towel rail (the real ring), curtains ×2 seen through the door |
+    | Kitchen (7) | 13 items | 17 items. Added: kettle (right), curtains (the next room), ceiling light, a weak "wall cabinet" (unticked) |
+
+    Wall cabinets landed at 1360 to 1650 mm and mirrors at 1360 to 1630 mm. The towel ring is matched to an 800 mm heated rail, so it sits low: the model is the ruler, which the 600 mm limit only bounds.
+  - **Export.** The export is deterministic. Re-running the Phase 9 query list reproduced its file hash exactly, and `export-models.ps1 -QueriesOnly` writes only the new query file. `models/manifest.json` changed in its labels and query hash only, and a test now checks it against `DetectionLabels`.
+- **Consequences:** A consistent look and small files. More labels mean more wrong guesses, which the review and the per-label minimum scores handle; things seen through a doorway (curtains in the next room) are still proposed, as before. Every source archive is pinned by SHA-256 in ASSETS.md, as before.
 
 ### ADR-119: Unmatched detections become labelled boxes
 **Status:** Accepted (2026-12-11)

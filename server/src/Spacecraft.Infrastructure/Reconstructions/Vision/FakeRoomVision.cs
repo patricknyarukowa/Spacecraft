@@ -50,7 +50,7 @@ public sealed class FakeRoomVision(IOptions<ReconstructionSettings> settings, II
             'r' => [new("bed", 0.82, new PhotoBox(0.30, 0.50, 0.45, 0.35)), new("wardrobe", 0.71, new PhotoBox(0.02, 0.15, 0.20, 0.70))],
             'g' => [new("sofa", 0.77, new PhotoBox(0.10, 0.55, 0.45, 0.30)), new("door", 0.64, new PhotoBox(0.70, 0.10, 0.20, 0.75)), new("plant", 0.41, new PhotoBox(0.75, 0.50, 0.08, 0.20))],
             'b' => [new("desk", 0.69, new PhotoBox(0.40, 0.50, 0.35, 0.25)), new("window", 0.58, new PhotoBox(0.10, 0.20, 0.25, 0.35))],
-            'y' => [new("fan", 0.55, new PhotoBox(0.45, 0.40, 0.10, 0.30))],
+            'y' => [new("suitcase", 0.55, new PhotoBox(0.45, 0.40, 0.10, 0.30))],
             _ => [],
         };
     }

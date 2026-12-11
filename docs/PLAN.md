@@ -1015,11 +1015,11 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [ ] Gaps: no Android device, so guided capture is checked by unit tests and the browser fallback, not a real camera. The web's photo check offers "Change photos" (back to choosing, choices kept, add photos there) rather than a per-photo Replace button. Detection still proposes some wrong items (a bed in a kitchen, bathroom fittings seen through a door); low scores start unticked and the review is where they're removed. Real job timings on App Service are measured at the first production jobs (PRODUCTION.md §2).
   - *Exit:* a user can go from photos to an editable 3D room with movable furniture on web and Android; the photo check gives specific advice; the §15.2 assisted-mode target holds on the owner's rooms; every Definition of Done item holds.
 - [ ] **Phase 10: Owner feedback from first use.** (requested 2026-12-11; design in §16, ADR-117 to ADR-120) Password guidance, about 150 catalogue items with matching detection labels and labelled boxes for anything unmatched, and right-angled room shapes in the photo flow.
-  - [ ] Password guidance (web, Android, server messages).
-  - [ ] Room shapes: rectangle, L-shape and custom with recesses and box-outs; N-wall photos and capture; placement inside the polygon.
-  - [ ] Labelled boxes and scene schema v2.
-  - [ ] Catalogue inventory, about 80 new low-poly items, ASSETS.md.
-  - [ ] Detection labels, query re-export, per-label thresholds, real-model test.
+  - [x] Password guidance (web, Android, server messages).
+  - [x] Room shapes: rectangle, L-shape and custom with recesses and box-outs; N-wall photos and capture; placement inside the polygon.
+  - [x] Labelled boxes and scene schema v2.
+  - [x] Catalogue inventory, about 80 new low-poly items, ASSETS.md (81 added: 41 from the kit, 40 generated; 153 in all).
+  - [x] Detection labels, query re-export, per-label thresholds, real-model test (66 labels; results in ADR-118).
   - [ ] Tests and full gate.
   - *Exit:* every new-password screen says what makes a good password; an L-shaped or boxed-out room can be built from photos and nothing lands outside it; everything found in the owner's photos becomes a catalogue item or a labelled box; every Definition of Done item holds.
 
@@ -1336,6 +1336,7 @@ The owner tried the running app on 2026-12-11 and asked for three changes. They 
   - Ceiling items (lights, ceiling fans) go on the ceiling over their position on the floor plan.
   - `export.py` gets the new list; `export-models.ps1 -UpdateManifest` re-exports only the query file (the 365 MB model is unchanged), and `models/manifest.json` pins the new hash. Production picks it up with the next package.
   - More labels add almost no time, because text queries are worked out in advance, but they add wrong guesses. Each label gets its own score threshold, tuned on the owner's photos, and low scores start unticked in the review, as now.
+  - *As built:* 66 labels (three were dropped after the test as too often wrong), a ceiling kind for lights and fans, and minimum scores on eleven labels. Results per room are in ADR-118.
 - **Labelled boxes (ADR-119):** a detection with no catalogue model becomes a **"Box" item** at the size seen in the photo (clamped 100 mm to 3 m), labelled with what was found ("Fan").
   - A new generated catalogue item, "Box", with wide resize limits.
   - Scene schema version 2 adds an optional `label` on items: plain text, at most 60 characters, validated on the server and client, shown as text only. Version 1 scenes are read and upgraded on save.

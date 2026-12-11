@@ -19,9 +19,10 @@ public sealed class FurniturePlacementTests
     private static readonly CatalogueCandidate Mirror = new(Guid.NewGuid(), "Mirror with shelf", 550, 270, 800, 1000);
     private static readonly CatalogueCandidate BaseCabinet = new(Guid.NewGuid(), "Base cabinet", 600, 600, 900, 0);
     private static readonly CatalogueCandidate WallCabinet = new(Guid.NewGuid(), "Wall cabinet", 600, 310, 540, 1450);
+    private static readonly CatalogueCandidate CeilingLight = new(Guid.NewGuid(), "Ceiling light", 400, 400, 100, 2350);
 
     private static readonly IReadOnlyList<CatalogueCandidate> Catalogue =
-        [DoubleBed, SingleBed, BunkBed, Bedside, Wardrobe, CoffeeTable, Plant, Mirror, BaseCabinet, WallCabinet];
+        [DoubleBed, SingleBed, BunkBed, Bedside, Wardrobe, CoffeeTable, Plant, Mirror, BaseCabinet, WallCabinet, CeilingLight];
 
     private static AnalysedPhoto Photo(string wall, params Detection[] detections) =>
         new(new PhotoAssignment(Guid.NewGuid(), wall), 4000, 3000, detections);
@@ -82,11 +83,58 @@ public sealed class FurniturePlacementTests
     }
 
     [Fact]
-    public void Wall_mounted_items_take_their_catalogue_height()
+    public void Wall_mounted_items_hang_where_they_sit_in_the_photo()
     {
-        var mirror = FurniturePlacement.Propose(Room, [Photo("w3", Found("mirror", 0.4, 0.2, 0.1, 0.2))], Catalogue).Items.Single();
+        int Height(double y, double h) =>
+            FurniturePlacement.Propose(Room, [Photo("w3", Found("mirror", 0.4, y, 0.1, h))], Catalogue).Items.Single().Position.ElevationMm;
 
-        mirror.Position.ElevationMm.Should().Be(1000);
+        // The 800 mm mirror fills 0.2 of the photo's height, so 0.1 is 400 mm; its bottom is 0.05 above the middle of the
+        // photo, which the tutorial puts at chest height (1300 mm).
+        Height(0.25, 0.2).Should().Be(1500);
+        Height(0.3, 0.25).Should().Be(1140, "0.05 below the middle is 160 mm below chest height");
+        Height(0.8, 0.15).Should().Be(400, "at most 600 mm below its usual 1 m");
+        Height(0.0, 0.05).Should().Be(1600, "at most 600 mm above it");
+        FurniturePlacement.AtHeight("mirror", new PhotoBox(0.4, 0.0, 0.1, 0.05), Mirror, 2000).ElevationMm.Should().Be(1200, "never through the ceiling");
+    }
+
+    [Fact]
+    public void A_labels_own_minimum_score_drops_weak_finds_and_raises_the_bar_to_tick()
+    {
+        IReadOnlyList<ProposedItem> Found(double score) =>
+            FurniturePlacement.Propose(Room, [Photo("w2", FurniturePlacementTests.Found("towel rail", 0.4, 0.3, 0.1, 0.2, score))], Catalogue, Box).Items;
+
+        Found(0.37).Should().BeEmpty("towel rails need 0.45");
+        Found(0.5).Should().ContainSingle().Which.Suggested.Should().BeFalse("ticked from 0.55, 0.1 above the minimum");
+        Found(0.6).Should().ContainSingle().Which.Suggested.Should().BeTrue();
+        FurniturePlacement.SuggestFrom("bed").Should().Be(FurniturePlacement.SuggestScore);
+    }
+
+    [Fact]
+    public void Ceiling_items_hang_from_the_ceiling_halfway_across_the_room()
+    {
+        var light = FurniturePlacement.Propose(Room, [Photo("w1", Found("ceiling light", 0.45, 0.02, 0.1, 0.06))], Catalogue).Items.Single();
+        var wall = WallFrame.All(Room)["w1"];
+
+        light.CatalogueItemId.Should().Be(CeilingLight.Id);
+        light.Position.ElevationMm.Should().Be(2500, "a 100 mm light under a 2.6 m ceiling");
+        var across = ((light.Position.X - wall.Ax) * wall.Nx) + ((light.Position.Y - wall.Ay) * wall.Ny);
+        across.Should().BeApproximately(wall.DepthAcrossMm / 2, 1);
+    }
+
+    [Fact]
+    public void Another_model_chosen_in_the_review_hangs_at_the_same_place()
+    {
+        var seen = new PhotoBox(0.4, 0.2, 0.1, 0.2);
+        var picture = new CatalogueCandidate(Guid.NewGuid(), "Large picture", 1000, 30, 700, 1200);
+        var fan = new CatalogueCandidate(Guid.NewGuid(), "Ceiling fan", 1200, 1200, 350, 2100);
+
+        FurniturePlacement.AtHeight("mirror", seen, picture, 2600).ElevationMm.Should().Be(1650, "1300 + 0.1 x 700 / 0.2");
+        FurniturePlacement.AtHeight("ceiling fan", seen, fan, 2400).ElevationMm.Should().Be(2050);
+        FurniturePlacement.AtHeight("wardrobe", seen, Wardrobe, 2600).Should().Be(Wardrobe, "standing items keep the catalogue height");
+        FurniturePlacement.AtHeight("cabinet", seen, WallCabinet, 2600).ElevationMm.Should().Be(1570, "a model that usually hangs hangs where it was seen");
+        FurniturePlacement.AtHeight("cabinet", seen, BaseCabinet, 2600).Should().Be(BaseCabinet);
+        FurniturePlacement.AtHeight("picture", seen, Box, 2600).ElevationMm.Should().Be(1550, "a box has no usual height to stay near");
+        FurniturePlacement.AtHeight("not a label", seen, Wardrobe, 2600).Should().Be(Wardrobe);
     }
 
     [Fact]
@@ -203,10 +251,10 @@ public sealed class FurniturePlacementTests
     [Fact]
     public void Labels_without_a_catalogue_model_are_listed_not_placed()
     {
-        var proposal = FurniturePlacement.Propose(Room, [Photo("w1", Found("fan", 0.4, 0.3, 0.1, 0.3, 0.55))], Catalogue);
+        var proposal = FurniturePlacement.Propose(Room, [Photo("w1", Found("suitcase", 0.4, 0.3, 0.1, 0.3, 0.55))], Catalogue);
 
         proposal.Items.Should().BeEmpty();
-        proposal.NotInCatalogue.Should().ContainSingle().Which.Label.Should().Be("fan");
+        proposal.NotInCatalogue.Should().ContainSingle().Which.Label.Should().Be("suitcase");
     }
 
     private static readonly CatalogueCandidate Box = new(Spacecraft.Domain.Catalogue.CatalogueRules.BoxItemId, "Box", 500, 500, 500, 0);
@@ -215,28 +263,28 @@ public sealed class FurniturePlacementTests
     public void With_a_box_item_labels_without_a_model_become_boxes_at_the_size_seen()
     {
         // 10% of the 5 m wall is 500 mm wide; the box is 2.4 times as tall as it is wide in the 4000 x 3000 photo.
-        var proposal = FurniturePlacement.Propose(Room, [Photo("w1", Found("fan", 0.4, 0.3, 0.1, 0.32, 0.55))], Catalogue, Box);
+        var proposal = FurniturePlacement.Propose(Room, [Photo("w1", Found("suitcase", 0.4, 0.3, 0.1, 0.32, 0.55))], Catalogue, Box);
 
         proposal.NotInCatalogue.Should().BeEmpty();
         var item = proposal.Items.Should().ContainSingle().Subject;
         item.IsBox.Should().BeTrue();
-        item.Label.Should().Be("fan");
+        item.Label.Should().Be("suitcase");
         item.CatalogueItemId.Should().Be(Box.Id);
         item.Alternatives.Should().BeEmpty();
         item.DimensionsMm.Should().Be(new Spacecraft.Domain.Scenes.SceneDimensions(500, 250, 1200));
         item.AlongMm.Should().Be(2750);
         item.Suggested.Should().BeTrue();
-        FurniturePlacement.BoxLabel(item.Label).Should().Be("Fan");
+        FurniturePlacement.BoxLabel(item.Label).Should().Be("Suitcase");
         FurniturePlacement.BoxLabel("air conditioner").Should().Be("Air conditioner");
     }
 
     [Fact]
     public void A_box_stays_between_100_mm_and_3_m_no_higher_than_the_ceiling_and_at_most_600_mm_deep()
     {
-        var big = FurniturePlacement.Propose(Room, [Photo("w1", Found("fan", 0.1, 0.05, 0.7, 0.9))], Catalogue, Box).Items.Single();
+        var big = FurniturePlacement.Propose(Room, [Photo("w1", Found("suitcase", 0.1, 0.05, 0.7, 0.9))], Catalogue, Box).Items.Single();
         big.DimensionsMm.Should().Be(new Spacecraft.Domain.Scenes.SceneDimensions(3000, 600, 2600));
 
-        var small = FurniturePlacement.Propose(Room, [Photo("w1", Found("fan", 0.5, 0.5, 0.031, 0.031))], Catalogue, Box).Items.Single();
+        var small = FurniturePlacement.Propose(Room, [Photo("w1", Found("suitcase", 0.5, 0.5, 0.031, 0.031))], Catalogue, Box).Items.Single();
         small.DimensionsMm.Should().Be(new Spacecraft.Domain.Scenes.SceneDimensions(160, 100, 120));
     }
 

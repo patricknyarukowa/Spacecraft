@@ -1,3 +1,4 @@
+using Spacecraft.Domain.Catalogue;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Scenes;
 
@@ -35,8 +36,31 @@ public static class FurniturePlacement
     /// <summary>Overlap (intersection over union) above which two labels on one box are one object: the best label wins.</summary>
     public const double SameBoxOverlap = 0.7;
 
-    /// <summary>Items at or above this score (and not seen through a doorway) are ticked in the review to start with.</summary>
+    /// <summary>
+    /// Items at or above this score (and not seen through a doorway) are ticked in the review to start with; a label with
+    /// its own minimum score needs <see cref="SuggestMargin"/> more than that minimum.
+    /// </summary>
     public const double SuggestScore = 0.4;
+
+    public const double SuggestMargin = 0.1;
+
+    /// <summary>
+    /// The photo tutorial asks for the phone held level at chest height, so the middle of the photo is about this high
+    /// on the wall; a wall-mounted item's height is measured from there (ADR-118).
+    /// </summary>
+    public const int CameraHeightMm = 1300;
+
+    /// <summary>
+    /// A catalogue item usually this high or higher hangs on the wall (wall cabinet, cooker hood, mirror cabinet), so it
+    /// is placed like a wall-mounted one whatever label found it: OWLv2 calls upper cupboards "cabinet".
+    /// </summary>
+    public const int HangingFromMm = 1000;
+
+    /// <summary>
+    /// A hanging item's height from the photo stays within this of its catalogue height: the model is the ruler, so a
+    /// model much bigger than the real thing (an 800 mm towel rail for a towel ring) would otherwise end up on the floor.
+    /// </summary>
+    public const int HeightRangeMm = 600;
 
     /// <summary>Share of the smaller box inside another box of the same label above which both are one object.</summary>
     public const double SameLabelContainment = 0.5;
@@ -78,7 +102,7 @@ public static class FurniturePlacement
                 continue;
             }
 
-            var detections = Clean(photo.Detections);
+            var detections = Clean([.. photo.Detections.Where(d => d.Score >= (DetectionLabels.Find(d.Label)?.MinScore ?? 0))]);
             var doors = detections.Where(d => d.Label == "door").Select(d => d.Box).ToList();
             doorFound |= doors.Count > 0;
             foreach (var detection in detections)
@@ -105,9 +129,14 @@ public static class FurniturePlacement
                 }
 
                 var anotherRoom = doors.Any(door => seen.Area > 0 && seen.IntersectionArea(door) / seen.Area >= AnotherRoomOverlap && door.Contains(seen.CentreX, seen.CentreY));
-                var chosen = isBox ? SizedBox(box!, seen, wall, photo, geometry.CeilingHeightMm) : candidates[0];
+                var chosen = AtHeight(label, seen, isBox ? SizedBox(box!, seen, wall, photo, geometry.CeilingHeightMm) : candidates[0], geometry.CeilingHeightMm);
                 var along = (int)Math.Round((1 - seen.CentreX) * wall.LengthMm);
-                var extra = label.Kind == LabelKind.FreeStanding ? FreeStandingExtra(seen, wall, along, chosen) : 0;
+                var extra = label.Kind switch
+                {
+                    LabelKind.FreeStanding => FreeStandingExtra(seen, wall, along, chosen),
+                    LabelKind.Ceiling => CeilingExtra(wall, along, chosen),
+                    _ => 0,
+                };
                 var (position, rotation, dimensions) = Place(wall, along, extra, chosen);
                 var item = new ProposedItem(
                     string.Empty,
@@ -132,7 +161,7 @@ public static class FurniturePlacement
         }
 
         var numbered = items
-            .Select((entry, i) => entry.Item with { Id = $"f{i + 1}", Suggested = entry.Item.Score >= SuggestScore && !entry.Item.AnotherRoom })
+            .Select((entry, i) => entry.Item with { Id = $"f{i + 1}", Suggested = entry.Item.Score >= SuggestFrom(entry.Item.Label) && !entry.Item.AnotherRoom })
             .ToList();
         // Things we have no model for are listed once per label (the strongest sighting), for the review to mention.
         var missing = notInCatalogue.GroupBy(m => m.Label, StringComparer.Ordinal).Select(g => g.MaxBy(m => m.Score)!).ToList();
@@ -169,6 +198,48 @@ public static class FurniturePlacement
             new ScenePosition((int)Math.Round(x), (int)Math.Round(y), item.ElevationMm),
             rotation,
             new SceneDimensions(item.WidthMm, item.DepthMm, item.HeightMm));
+    }
+
+    /// <summary>The score from which an item of <paramref name="label"/> starts ticked in the review.</summary>
+    public static double SuggestFrom(string label) => Math.Max(SuggestScore, (DetectionLabels.Find(label)?.MinScore ?? 0) + SuggestMargin);
+
+    /// <summary>
+    /// <paramref name="item"/> at the height its kind of label needs: a wall-mounted item (or one that usually hangs, see
+    /// <see cref="HangingFromMm"/>) where it sits in the photo,
+    /// using its own real height as the ruler (its box's height in the photo is that many millimetres on the wall), and a
+    /// ceiling item hanging from the ceiling, both kept under the ceiling; anything else at the catalogue height.
+    /// Accepting a different model in the review calls this again, so the new model hangs at the same place.
+    /// </summary>
+    public static CatalogueCandidate AtHeight(string label, PhotoBox seen, CatalogueCandidate item, int ceilingMm)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        return DetectionLabels.Find(label) is { } found ? AtHeight(found, seen, item, ceilingMm) : item;
+    }
+
+    internal static CatalogueCandidate AtHeight(DetectionLabel label, PhotoBox seen, CatalogueCandidate item, int ceilingMm)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(seen);
+        ArgumentNullException.ThrowIfNull(item);
+        var highest = Math.Max(0, ceilingMm - item.HeightMm);
+        if (label.Kind == LabelKind.Ceiling)
+        {
+            return item with { ElevationMm = highest };
+        }
+
+        if (label.Kind != LabelKind.WallMounted && item.ElevationMm < HangingFromMm)
+        {
+            return item;
+        }
+
+        var elevation = seen.H >= MinBoxSide
+            ? (int)(Math.Round((CameraHeightMm + ((0.5 - seen.Bottom) * item.HeightMm / seen.H)) / 10) * 10)
+            : item.ElevationMm;
+        // The Box has no usual height, so only the floor and ceiling limit it.
+        var usual = item.Id != CatalogueRules.BoxItemId;
+        var lowest = Math.Min(usual ? Math.Max(0, item.ElevationMm - HeightRangeMm) : 0, highest);
+        var top = Math.Max(lowest, usual ? Math.Min(highest, item.ElevationMm + HeightRangeMm) : highest);
+        return item with { ElevationMm = Math.Clamp(elevation, lowest, top) };
     }
 
     /// <summary>A box's label in the scene: the detection label with a capital ("air conditioner" is "Air conditioner").</summary>
@@ -211,6 +282,10 @@ public static class FurniturePlacement
                 + (high != (c.ElevationMm > 0) ? 0.7 : 0))
             .ThenBy(c => c.Name, StringComparer.Ordinal)];
     }
+
+    /// <summary>A ceiling light or fan goes halfway across the room from where it is along the wall.</summary>
+    private static int CeilingExtra(WallFrame wall, int alongMm, CatalogueCandidate item) =>
+        (int)Math.Round(Math.Max(0, (wall.DepthAt(alongMm) / 2) - (item.DepthMm / 2.0) - WallGapMm));
 
     private static int FreeStandingExtra(PhotoBox box, WallFrame wall, int alongMm, CatalogueCandidate item)
     {

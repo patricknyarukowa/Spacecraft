@@ -18,6 +18,7 @@
   <ItemGroup>
     <!-- The shipped catalogue, so detection labels are tested against the real item names (ADR-111). -->
     <None Include="..\..\..\assets\catalogue\manifest.json" Link="Fixtures\catalogue-manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\models\manifest.json" Link="Fixtures\model-manifest.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

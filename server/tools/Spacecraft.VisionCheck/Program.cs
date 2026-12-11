@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Reconstructions;
+using Spacecraft.Domain.Catalogue;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Infrastructure.Imaging;
 using Spacecraft.Infrastructure.Reconstructions;
@@ -84,12 +85,16 @@ var catalogue = manifest.RootElement.GetProperty("items").EnumerateArray()
         i.TryGetProperty("elevationMm", out var e) ? e.GetInt32() : 0))
     .ToList();
 var names = catalogue.ToDictionary(c => c.Id, c => c.Name);
-var proposal = FurniturePlacement.Propose(geometry, analysed, catalogue);
+
+// As ReconstructionProcessor does: the "Box" stands in for anything without a model and is never matched itself.
+var box = catalogue.Find(c => c.Id == CatalogueRules.BoxItemId);
+catalogue.RemoveAll(c => c.Id == CatalogueRules.BoxItemId);
+var proposal = FurniturePlacement.Propose(geometry, analysed, catalogue, box);
 Console.WriteLine($"\nProposal for a {length} x {width} mm room:");
 foreach (var item in proposal.Items)
 {
     Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-        $"    {item.Id,-4} {item.Label,-16} -> {names[item.CatalogueItemId],-24} on {item.WallId} at ({item.Position.X}, {item.Position.Y}) rotation {item.RotationDeg}{(item.AnotherRoom ? "  [another room?]" : string.Empty)}"));
+        $"    {item.Id,-4} {item.Label,-16} -> {names[item.CatalogueItemId],-24} on {item.WallId} at ({item.Position.X}, {item.Position.Y}, height {item.Position.ElevationMm}) rotation {item.RotationDeg} score {item.Score:0.00}{(item.Suggested ? " ticked" : string.Empty)}{(item.AnotherRoom ? "  [another room?]" : string.Empty)}"));
 }
 
 foreach (var opening in proposal.Openings)

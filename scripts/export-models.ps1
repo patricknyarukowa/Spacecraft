@@ -12,15 +12,23 @@
     Needs about 5 GB of free disk space while it runs (PyTorch and the download). Nothing is sent anywhere: the
     script only downloads. Photos are never involved.
 
+.PARAMETER QueriesOnly
+    Work out only the text queries (owlv2-queries.npy) and keep the existing .data/models/owlv2.onnx, for a change to
+    the detection labels (ADR-118). The model takes the queries as an input, so its file and hash don't change.
+
 .PARAMETER UpdateManifest
     Copy the new manifest over models/manifest.json when the files differ (a new model or export). Review the
     change like any dependency update: the server will then accept only the new files.
 
 .EXAMPLE
     ./scripts/export-models.ps1
+
+.EXAMPLE
+    ./scripts/export-models.ps1 -QueriesOnly -UpdateManifest
 #>
 [CmdletBinding()]
 param(
+    [switch] $QueriesOnly,
     [switch] $UpdateManifest
 )
 
@@ -54,12 +62,19 @@ $env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
 Invoke-Native $python @('-I', '-m', 'pip', 'install', '--quiet', '--no-deps', '--extra-index-url', 'https://download.pytorch.org/whl/cpu',
     '-r', (Join-Path $tool 'requirements.lock.txt'))
 
-Write-Step 'Exporting OWLv2 to ONNX (several minutes)'
 $env:HF_HOME = Join-Path $RepoRoot '.data/model-cache'
 $env:HF_HUB_DISABLE_TELEMETRY = '1'
+$arguments = @('-I', (Join-Path $tool 'export.py'), $out)
+if ($QueriesOnly) {
+    Write-Step 'Working out the text queries (the model file is kept)'
+    $arguments += '--queries-only'
+}
+else {
+    Write-Step 'Exporting OWLv2 to ONNX (several minutes)'
+}
 Push-Location $RepoRoot
 try {
-    Invoke-Native $python @('-I', (Join-Path $tool 'export.py'), $out)
+    Invoke-Native $python $arguments
 }
 finally {
     Pop-Location

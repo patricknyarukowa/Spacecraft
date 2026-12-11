@@ -37,6 +37,40 @@
     "clothes rack",
     "bin",
     "washing machine",
+    "bedside table",
+    "chest of drawers",
+    "dressing table",
+    "side table",
+    "tv stand",
+    "shelf",
+    "bench",
+    "stool",
+    "pouf",
+    "dishwasher",
+    "oven",
+    "kettle",
+    "toaster",
+    "coffee machine",
+    "wall cabinet",
+    "cooker hood",
+    "curtains",
+    "blinds",
+    "picture",
+    "clock",
+    "vase",
+    "radiator",
+    "air conditioner",
+    "towel rail",
+    "laundry basket",
+    "ironing board",
+    "shoe rack",
+    "ceiling light",
+    "ceiling fan",
+    "speaker",
+    "printer",
+    "whiteboard",
+    "storage box",
+    "suitcase",
     "door",
     "window"
   ],
@@ -46,8 +80,8 @@
       "bytes": 364932333
     },
     "owlv2-queries.npy": {
-      "sha256": "06f47f82a92e2dda77bf503dab91360ad580a4d37c66e8afcf0d8ae3c518e209",
-      "bytes": 65664
+      "sha256": "e0f4dd3fce200ade9e8c5a42754b5eac9dad10c45a00a912cb301cef90a00c41",
+      "bytes": 135296
     }
   }
 }
