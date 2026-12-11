@@ -12,7 +12,10 @@ type AuthStub = Partial<Record<keyof AuthService, unknown>>;
 
 function setup(auth: AuthStub) {
   TestBed.configureTestingModule({
-    providers: [provideRouter([{ path: '**', children: [] }]), { provide: AuthService, useValue: auth }],
+    providers: [
+      provideRouter([{ path: '**', children: [] }]),
+      { provide: AuthService, useValue: { user: () => null, ...auth } },
+    ],
   });
   const router = TestBed.inject(Router);
   const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
@@ -150,6 +153,32 @@ describe('Register', () => {
 
     expect(register).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('privacy notice');
+  });
+  it('guides the password as it is typed and links the rules to the field (ADR-117)', async () => {
+    setup({ register: vi.fn() });
+    const fixture = TestBed.createComponent(Register);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const rules = () => root.querySelector('.rules')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    expect(root.textContent).toContain('a capital letter, a number or a symbol makes it stronger');
+    const field = root.querySelector('input[type=password]') as HTMLInputElement;
+    const rulesId = root.querySelector('.rules')?.id ?? 'missing';
+    expect(field.getAttribute('aria-describedby')).toContain(rulesId);
+
+    type(root, 'input[type=password]', 'short');
+    await fixture.whenStable();
+    expect(rules()).toContain('At least 12 characters: 7 more needed');
+
+    type(root, 'input[type=email]', 'ada@example.com');
+    type(root, 'input[type=password]', 'ADA@example.com');
+    await fixture.whenStable();
+    expect(rules()).toContain('Not your email address or name: it matches, so choose something else');
+
+    type(root, 'input[type=password]', 'copper lantern rainy toast');
+    await fixture.whenStable();
+    expect(rules()).toContain('At least 12 characters: done');
+    expect(root.querySelector('[aria-live=polite]')?.textContent).toContain('Your password meets the rules.');
   });
 });
 

@@ -133,13 +133,9 @@ public sealed class PolicyPasswordValidator(IBreachedPasswordChecker breaches) :
             });
         }
 
-        if (IsContextWord(password, user.Email) || IsContextWord(password, user.DisplayName))
+        if (PasswordRules.IsPersonal(password, user.Email, user.DisplayName))
         {
-            return IdentityResult.Failed(new IdentityError
-            {
-                Code = "PasswordIsPersonal",
-                Description = "Do not use your email address or name as your password.",
-            });
+            return IdentityResult.Failed(new IdentityError { Code = "PasswordIsPersonal", Description = PasswordRules.PersonalMessage });
         }
 
         if (await breaches.IsBreachedAsync(password, CancellationToken.None))
@@ -147,13 +143,10 @@ public sealed class PolicyPasswordValidator(IBreachedPasswordChecker breaches) :
             return IdentityResult.Failed(new IdentityError
             {
                 Code = BreachedCode,
-                Description = "This password has appeared in a data breach, so it is easy to guess. Choose a different one.",
+                Description = PasswordRules.BreachedMessage,
             });
         }
 
         return IdentityResult.Success;
     }
-
-    private static bool IsContextWord(string password, string? word) =>
-        !string.IsNullOrWhiteSpace(word) && string.Equals(password.Trim(), word.Trim(), StringComparison.OrdinalIgnoreCase);
 }

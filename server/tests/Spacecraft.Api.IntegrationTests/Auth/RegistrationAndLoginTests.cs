@@ -72,6 +72,28 @@ public sealed class RegistrationAndLoginTests(SqlServerFixture db)
         Factory.Emails.To(existing.Email).Should().ContainSingle(m => m.Subject.Contains("already have", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Refused_passwords_say_what_to_try_instead()
+    {
+        var client = Factory.CreateClient();
+        var email = TestAccounts.NewEmail();
+        var cases = new (string Password, string Expected)[]
+        {
+            ("short", PasswordRules.TooShortMessage(5)),
+            (FakeBreachedPasswordChecker.BreachedPassword, PasswordRules.BreachedMessage),
+            (email, PasswordRules.PersonalMessage),
+        };
+
+        foreach (var (password, expected) in cases)
+        {
+            using var response = await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, password, "Name", PrivacyNotice.CurrentNoticeVersion), _ct);
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var message = (await response.ReadProblemAsync()).GetProperty("errors").GetProperty("password")[0].GetString();
+            message.Should().Be(expected);
+            message.Should().Contain(PasswordRules.Suggestion);
+        }
+    }
+
     [Theory]
     [InlineData("short")]
     [InlineData(FakeBreachedPasswordChecker.BreachedPassword)]

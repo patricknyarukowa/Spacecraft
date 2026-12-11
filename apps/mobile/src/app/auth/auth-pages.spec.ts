@@ -2,7 +2,12 @@ import { signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
-import { AccountService, ApiError, AuthService, PRIVACY_NOTICE_VERSION } from '@spacecraft/shared/data-access';
+import {
+  AccountService,
+  ApiError,
+  AuthService,
+  PRIVACY_NOTICE_VERSION,
+} from '@spacecraft/shared/data-access';
 import { AccountPage } from './account.page';
 import { ChangePasswordPage } from './change-password.page';
 import { ForgotPage } from './forgot.page';
@@ -159,6 +164,22 @@ describe('mobile RegisterPage', () => {
     password: 'quiet maple lantern',
     privacy: true,
   };
+
+  it('guides the password as it is typed (ADR-117)', async () => {
+    setup({ register: vi.fn() });
+    const { fixture, c } = page(RegisterPage);
+    const root = fixture.nativeElement as HTMLElement;
+    const rules = () => root.querySelector('.rules')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(root.textContent).toContain('Three or four unrelated words');
+
+    c.form.patchValue({ email: 'ada@example.com', password: 'short' });
+    fixture.detectChanges();
+    expect(rules()).toContain('At least 12 characters: 7 more needed');
+
+    c.form.patchValue({ password: 'ada@example.com' });
+    fixture.detectChanges();
+    expect(rules()).toContain('it matches, so choose something else');
+  });
 
   it('requires the privacy acknowledgement', async () => {
     const register = vi.fn();

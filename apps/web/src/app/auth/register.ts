@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
@@ -7,16 +9,25 @@ import {
   Button,
   FormField,
   Input,
+  PasswordGuidance,
   RevealPassword,
   applyServerErrors,
   controlError,
   focusFirstInvalid,
 } from '@spacecraft/shared/ui';
-import { PASSWORD_HINT } from './auth-copy';
 
 @Component({
   selector: 'sc-register',
-  imports: [ReactiveFormsModule, RouterLink, Alert, Button, FormField, Input, RevealPassword],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Alert,
+    Button,
+    FormField,
+    Input,
+    PasswordGuidance,
+    RevealPassword,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './auth-page.scss',
   template: `
@@ -40,10 +51,16 @@ import { PASSWORD_HINT } from './auth-copy';
           <input scInput type="email" formControlName="email" autocomplete="email" inputmode="email" />
         </sc-form-field>
 
-        <sc-form-field label="Password" [hint]="passwordHint" [error]="err('password')">
+        <sc-form-field label="Password" [error]="err('password')" [describedBy]="guide.rulesId">
           <input scInput #pw type="password" formControlName="password" autocomplete="new-password" />
           <sc-reveal-password [for]="pw" />
         </sc-form-field>
+        <sc-password-guidance
+          #guide
+          [password]="value().password"
+          [email]="value().email"
+          [displayName]="value().displayName"
+        />
 
         <label class="sc-checkbox">
           <input
@@ -71,7 +88,6 @@ export class Register {
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly passwordHint = PASSWORD_HINT;
   protected readonly form = new FormGroup({
     displayName: new FormControl('', {
       nonNullable: true,
@@ -83,6 +99,9 @@ export class Register {
       validators: [Validators.required, Validators.minLength(12), Validators.maxLength(128)],
     }),
     privacy: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
+  });
+  protected readonly value = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
+    initialValue: this.form.getRawValue(),
   });
 
   protected readonly submitted = signal(false);

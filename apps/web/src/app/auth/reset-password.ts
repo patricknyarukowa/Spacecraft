@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
@@ -7,6 +8,7 @@ import {
   Button,
   FormField,
   Input,
+  PasswordGuidance,
   RevealPassword,
   applyServerErrors,
   controlError,
@@ -14,12 +16,20 @@ import {
   matchingValidator,
 } from '@spacecraft/shared/ui';
 import { takeLinkFragment } from './link-fragment';
-import { PASSWORD_HINT } from './auth-copy';
 
 /** Landing page for `/auth/reset#email=…&token=…`. */
 @Component({
   selector: 'sc-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, Alert, Button, FormField, Input, RevealPassword],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Alert,
+    Button,
+    FormField,
+    Input,
+    PasswordGuidance,
+    RevealPassword,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './auth-page.scss',
   template: `
@@ -49,10 +59,11 @@ import { PASSWORD_HINT } from './auth-copy';
               }
             </sc-alert>
           }
-          <sc-form-field label="New password" [hint]="passwordHint" [error]="err('newPassword')">
+          <sc-form-field label="New password" [error]="err('newPassword')" [describedBy]="guide.rulesId">
             <input scInput #pw type="password" formControlName="newPassword" autocomplete="new-password" />
             <sc-reveal-password [for]="pw" />
           </sc-form-field>
+          <sc-password-guidance #guide [password]="newPassword()" [email]="email" />
           <sc-form-field label="Confirm new password" [error]="err('confirm')">
             <input scInput #pw2 type="password" formControlName="confirm" autocomplete="new-password" />
             <sc-reveal-password [for]="pw2" />
@@ -73,7 +84,6 @@ export class ResetPassword {
 
   protected readonly email = this.link.get('email') ?? null;
   protected readonly token = this.link.get('token') ?? null;
-  protected readonly passwordHint = PASSWORD_HINT;
   protected readonly form = new FormGroup(
     {
       newPassword: new FormControl('', {
@@ -84,6 +94,9 @@ export class ResetPassword {
     },
     { validators: matchingValidator('newPassword', 'confirm') },
   );
+  protected readonly newPassword = toSignal(this.form.controls.newPassword.valueChanges, {
+    initialValue: '',
+  });
 
   protected readonly submitted = signal(false);
   protected readonly busy = signal(false);

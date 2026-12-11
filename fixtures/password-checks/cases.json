@@ -1,0 +1,105 @@
+{
+  "$comment": "Shared password-guidance cases (ADR-117). Both the server's PasswordRules and the apps' passwordChecks must give these answers. Tests: Spacecraft.Domain.Tests PasswordRulesFixtureTests and libs/shared/util password.spec.ts. 'more' is how many characters are still needed (0 when long enough).",
+  "cases": [
+    {
+      "name": "empty",
+      "password": "",
+      "email": "ana@example.test",
+      "displayName": "Ana",
+      "longEnough": false,
+      "tooLong": false,
+      "personal": false,
+      "more": 12
+    },
+    {
+      "name": "eleven characters",
+      "password": "abcdefghijk",
+      "email": "ana@example.test",
+      "displayName": "Ana",
+      "longEnough": false,
+      "tooLong": false,
+      "personal": false,
+      "more": 1
+    },
+    {
+      "name": "exactly twelve",
+      "password": "abcdefghijkl",
+      "email": "ana@example.test",
+      "displayName": "Ana",
+      "longEnough": true,
+      "tooLong": false,
+      "personal": false,
+      "more": 0
+    },
+    {
+      "name": "a passphrase",
+      "password": "copper lantern rainy toast",
+      "email": "ana@example.test",
+      "displayName": "Ana",
+      "longEnough": true,
+      "tooLong": false,
+      "personal": false,
+      "more": 0
+    },
+    {
+      "name": "128 characters is allowed",
+      "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "email": "ana@example.test",
+      "displayName": "Ana",
+      "longEnough": true,
+      "tooLong": false,
+      "personal": false,
+      "more": 0
+    },
+    {
+      "name": "129 characters is too long",
+      "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "email": "ana@example.test",
+      "displayName": "Ana",
+      "longEnough": true,
+      "tooLong": true,
+      "personal": false,
+      "more": 0
+    },
+    {
+      "name": "the email, any case, with spaces",
+      "password": "  Ana.Silva@Example.Test ",
+      "email": "ana.silva@example.test",
+      "displayName": "Ana",
+      "longEnough": true,
+      "tooLong": false,
+      "personal": true,
+      "more": 0
+    },
+    {
+      "name": "the display name",
+      "password": "Ana Maria Silva",
+      "email": "ana@example.test",
+      "displayName": "ana maria silva",
+      "longEnough": true,
+      "tooLong": false,
+      "personal": true,
+      "more": 0
+    },
+    {
+      "name": "containing the name is fine",
+      "password": "Ana Maria Silva rocks",
+      "email": "ana@example.test",
+      "displayName": "Ana Maria Silva",
+      "longEnough": true,
+      "tooLong": false,
+      "personal": false,
+      "more": 0
+    },
+    {
+      "name": "no email or name known yet",
+      "password": "anything long enough",
+      "email": null,
+      "displayName": "",
+      "longEnough": true,
+      "tooLong": false,
+      "personal": false,
+      "more": 0
+    }
+  ]
+}

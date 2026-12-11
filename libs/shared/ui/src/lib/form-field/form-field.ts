@@ -53,16 +53,19 @@ export class FormField {
   readonly hint = input<string | null>(null);
   readonly error = input<string | null>(null);
   readonly optional = input(false);
+  /** Ids of more descriptions for the control, such as password guidance's rules (space-separated). */
+  readonly describedBy = input<string | null>(null);
 
   private readonly id = `sc-field-${nextId++}`;
   readonly controlId = `${this.id}-control`;
   readonly hintId = `${this.id}-hint`;
   readonly errorId = `${this.id}-error`;
 
-  readonly describedBy = computed(
+  readonly descriptionIds = computed(
     () =>
-      [this.hint() ? this.hintId : null, this.error() ? this.errorId : null].filter(Boolean).join(' ') ||
-      null,
+      [this.hint() ? this.hintId : null, this.describedBy(), this.error() ? this.errorId : null]
+        .filter(Boolean)
+        .join(' ') || null,
   );
 }
 
@@ -73,7 +76,7 @@ export class FormField {
     class: 'sc-input',
     // An attribute binding, so a control outside a form field gets no id rather than id="null".
     '[attr.id]': 'field?.controlId ?? null',
-    '[attr.aria-describedby]': 'field?.describedBy() ?? null',
+    '[attr.aria-describedby]': 'field?.descriptionIds() ?? null',
     '[attr.aria-invalid]': 'field?.error() ? "true" : null',
   },
 })

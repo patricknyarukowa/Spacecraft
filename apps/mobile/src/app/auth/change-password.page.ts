@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -13,12 +14,19 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
-import { Alert, applyServerErrors, controlError, matchingValidator } from '@spacecraft/shared/ui';
+import {
+  Alert,
+  PasswordGuidance,
+  applyServerErrors,
+  controlError,
+  matchingValidator,
+} from '@spacecraft/shared/ui';
 
 @Component({
   selector: 'sc-change-password-page',
   imports: [
     ReactiveFormsModule,
+    PasswordGuidance,
     IonHeader,
     IonToolbar,
     IonButtons,
@@ -74,12 +82,18 @@ import { Alert, applyServerErrors, controlError, matchingValidator } from '@spac
             fill="outline"
             type="password"
             autocomplete="new-password"
-            helperText="At least 12 characters."
             formControlName="newPassword"
             [errorText]="err('newPassword')"
+            [attr.aria-describedby]="guide.rulesId"
           >
             <ion-input-password-toggle slot="end" />
           </ion-input>
+          <sc-password-guidance
+            #guide
+            [password]="newPassword()"
+            [email]="auth.user()?.email ?? null"
+            [displayName]="auth.user()?.displayName ?? null"
+          />
           <ion-input
             label="Confirm new password"
             labelPlacement="stacked"
@@ -100,7 +114,7 @@ import { Alert, applyServerErrors, controlError, matchingValidator } from '@spac
   `,
 })
 export class ChangePasswordPage {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   protected readonly forced = this.auth.passwordChangePending();
@@ -118,6 +132,9 @@ export class ChangePasswordPage {
     },
     { validators: matchingValidator('newPassword', 'confirm') },
   );
+  protected readonly newPassword = toSignal(this.form.controls.newPassword.valueChanges, {
+    initialValue: '',
+  });
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 

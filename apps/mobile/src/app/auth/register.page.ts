@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -14,7 +15,8 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
-import { Alert, applyServerErrors, controlError } from '@spacecraft/shared/ui';
+import { Alert, PasswordGuidance, applyServerErrors, controlError } from '@spacecraft/shared/ui';
+import { map } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 /** Registration, then an in-place "check your email" step with a resend button. */
@@ -23,6 +25,7 @@ import { environment } from '../../environments/environment';
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    PasswordGuidance,
     IonHeader,
     IonToolbar,
     IonButtons,
@@ -89,12 +92,18 @@ import { environment } from '../../environments/environment';
               fill="outline"
               type="password"
               autocomplete="new-password"
-              helperText="At least 12 characters. A few unrelated words work well."
               formControlName="password"
               [errorText]="err('password')"
+              [attr.aria-describedby]="guide.rulesId"
             >
               <ion-input-password-toggle slot="end" />
             </ion-input>
+            <sc-password-guidance
+              #guide
+              [password]="value().password"
+              [email]="value().email"
+              [displayName]="value().displayName"
+            />
             <p class="hint">
               Read the <a [href]="privacyUrl" rel="noopener">privacy notice</a> (opens in your browser).
             </p>
@@ -131,6 +140,9 @@ export class RegisterPage {
       validators: [Validators.required, Validators.minLength(12), Validators.maxLength(128)],
     }),
     privacy: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
+  });
+  protected readonly value = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
+    initialValue: this.form.getRawValue(),
   });
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

@@ -17,7 +17,7 @@ internal static class FieldRules
     public static IRuleBuilderOptions<T, string> ValidNewPassword<T>(this IRuleBuilder<T, string> rule) =>
         rule.NotEmpty()
             .MinimumLength(PasswordRules.MinLength)
-            .WithMessage($"Use at least {PasswordRules.MinLength} characters.")
+            .WithMessage((_, password) => PasswordRules.TooShortMessage(password?.Length ?? 0))
             .MaximumLength(PasswordRules.MaxLength);
 
     /// <summary>For existing passwords: no minimum, because older passwords may predate the current policy.</summary>
