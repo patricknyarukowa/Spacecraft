@@ -795,15 +795,16 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Rejected:** saving geometry and scene in two requests (a failure between them leaves furniture moved for walls that didn't move); moving items in every design on the server (surprising, and a much larger write).
 - **Consequences:** One new endpoint with ownership, escalation, concurrency and validation tests. Undo in the planner covers geometry and scene together.
 
-### ADR-122: RoomGeometry v2 adds door and window styles
+### ADR-122: Door and window styles in RoomGeometry
 **Status:** Accepted (2026-12-16)
 - **Context:** Every door looked the same (a hole) and so did every window. Real entrances are single, double or sliding doors, or plain doorways.
 - **Decision:** Openings get an optional `style`:
-  - doors: `single` (default), `double`, `sliding`, `opening`;
+  - doors: `single` (default), `double`, `sliding`;
   - windows: `casement` (default), `sliding`, `fixed`.
 
-  Doors keep `hinge` and `swing`; a doorway with style `opening` ignores them. `schemaVersion` 2. v1 is read as v2 with default styles and written back as v2. Both validators (C# and TS) share the fixture cases.
-- **Consequences:** Room templates and reconstruction proposals emit v2. Old clients never see v2 because the web and Android apps ship together with the API.
+  A doorway with no door is the existing `passage` type, which takes no style. Doors keep `hinge` and `swing`. Both validators (C# and TS) check the field against the shared fixture cases.
+- **No schema version bump:** the field is optional, and leaving it out means exactly what v1 documents already show. Every reader (the API, the web and Android apps) ships with the change. A bump is kept for changes that alter meaning or need a migration (ADR-119's scene v2 was such a case).
+- **Consequences:** Stored rooms, templates and proposals stay valid unchanged. Reconstruction proposals set `style` only when they know it.
 
 ### ADR-123: Doors and windows drawn with frames, leaves and see-through glass
 **Status:** Accepted (2026-12-16)
@@ -836,8 +837,8 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Groups:** each group can be ticked or unticked as a whole.
 - **Consequences:** No server change. Canvas reads of same-origin media are allowed under the existing CSP (`img-src 'self' blob:`), checked against the production-like build.
 
-### ADR-126: Dimension lines stored per design (scene v3)
+### ADR-126: Dimension lines stored per design
 **Status:** Accepted (2026-12-16)
 - **Context:** Room planners such as Planner 5D let you add your own measurement lines to the plan. The owner asked for its ideas to be brought in.
-- **Decision:** Scene schema version 3 adds `measures`: at most 50 lines, each `{ id, a: {x, y}, b: {x, y} }` in plan millimetres within ±50 m. They belong to a design, are drawn on the 2D plan with their length, and are edited there. v2 scenes are read and upgraded on save.
-- **Consequences:** Another scene version on both validators, with the upgrade tested.
+- **Decision:** The scene gets an optional `measures` list: at most 50 lines, each `{ id, a: {x, y}, b: {x, y} }` in plan millimetres within ±100 m, validated on the server and client. They belong to a design, are drawn on the 2D plan with their length, and are edited there. As with ADR-122, the field is optional and additive, so the scene stays at schema version 2.
+- **Consequences:** One more list for both scene validators, with tests.

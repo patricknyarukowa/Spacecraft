@@ -1024,7 +1024,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - *Exit:* every new-password screen says what makes a good password; an L-shaped or boxed-out room can be built from photos and nothing lands outside it; everything found in the owner's photos becomes a catalogue item or a labelled box; every Definition of Done item holds.
   - *Note (2026-12-16):* the owner tested this build and moved on to Phase 11, so the Phase 10 tests and full gate run together with Phase 11's.
 - [ ] **Phase 11: Resize rooms, real doors and windows, stricter detection.** (requested and approved 2026-12-16; design in §17, ADR-121 to ADR-126)
-  - [ ] Engine and schemas: wall drag, room size, furniture follows and stays inside, RoomGeometry v2 (door and window styles), scene v3 dimension lines.
+  - [ ] Engine and schemas: wall drag, room size, furniture follows and stays inside, door and window styles, dimension lines in the scene.
   - [ ] Server: `PUT /designs/{id}/room`, stricter doors, measured windows, merged sightings, real-model run.
   - [ ] 3D and 2D: door frames and leaves, see-through framed windows, backdrop, plan symbols.
   - [ ] Floor-plan editor and design planner: drag walls, room size panel, opening handles and styles, Move inside, Tidy duplicates, dimension lines, gaps to furniture.
@@ -1432,13 +1432,13 @@ Rooms by video is the next phase after this one, not this one (CLAUDE.md section
 
 ### 17.2 Doors and windows that look real (ADR-122, ADR-123)
 
-- **RoomGeometry v2** adds `style` to openings:
-  - doors: `single` (default), `double`, `sliding` or `opening` (a doorway with no door);
+- **Opening styles** (an optional `style` on openings, no schema version bump; ADR-122):
+  - doors: `single` (default), `double` or `sliding`; a doorway with no door is the existing `passage` type;
   - windows: `casement` (default), `sliding` or `fixed`.
 
-  v1 is read and upgraded on save in both validators (C# and TS); the shared fixture cases cover both versions.
+  Both validators (C# and TS) check it against the shared fixture cases.
 - **3D:**
-  - doors get a frame (architrave on the room side, lining through the wall) and a leaf, ajar 20° by default so a door reads as a door; `double` has two leaves, `sliding` a panel on a track, `opening` only the lining;
+  - doors get a frame (architrave on the room side, lining through the wall) and a leaf, ajar 20° by default so a door reads as a door; `double` has two leaves, `sliding` a panel on a track, and a passage only the lining;
   - windows get a frame, a sill board, glazing bars by style and clear glass you can see through;
   - a soft sky-and-ground backdrop outside the room, seen through windows and open doors, built once and shared.
 - **2D plan:** door swing arcs (hinge and swing), double arcs, sliding arrows; windows as three thin lines.
@@ -1468,7 +1468,7 @@ Rooms by video is the next phase after this one, not this one (CLAUDE.md section
 
 ### 17.5 Planner extras from Planner 5D's public pages
 
-- **Dimension lines:** add a measurement between any two points on the 2D plan (snaps to corners, walls and item edges); move or delete it. Stored per design (scene v3 `measures`, at most 50).
+- **Dimension lines:** add a measurement between any two points on the 2D plan (snaps to corners, walls and item edges); move or delete it. Stored per design (an optional scene `measures` list, at most 50; ADR-126).
 - **Gaps while dragging:** the distance to the nearest walls (as now) and to the nearest furniture on each side.
 - **Tidy duplicates** (17.4) and **Move inside** (17.1).
 - Video capture, AI design from text, a floor-plan image to trace, auto-furnish, multi-room plans and share links stay in the Future list (§14).
@@ -1476,7 +1476,7 @@ Rooms by video is the next phase after this one, not this one (CLAUDE.md section
 ### 17.6 Order of work
 
 1. Docs: this plan, ADRs 121–126, CLAUDE.md.
-2. Engine and schemas: wall drag, bounding-box resize, item follow and push inside, RoomGeometry v2 (C#, TS, fixtures), scene v3 measures.
+2. Engine and schemas: wall drag, bounding-box resize, item follow and push inside, opening styles (C#, TS, fixtures), scene measures.
 3. Server: `PUT /designs/{id}/room` with tests (ownership, escalation, concurrency, validation), detection rules, merging, window sizing; real-model run.
 4. 3D and 2D drawing of doors, windows and the backdrop.
 5. Floor-plan editor: wall drag, opening handles and styles, room size panel.
@@ -1488,7 +1488,7 @@ Rooms by video is the next phase after this one, not this one (CLAUDE.md section
 
 - **Unit:**
   - engine: wall drag keeps angles and refuses walls under 100 mm or a self-crossing shape; bounding-box resize on a rectangle, an L and a box-out; items follow and are pushed inside;
-  - v1 to v2 upgrade (both languages, shared fixture); scene v2 to v3 upgrade and `measures` validation;
+  - opening styles (both languages, shared fixture) and `measures` validation;
   - door, window and duplicate rules, window sizing.
 - **Integration:**
   - `PUT /designs/{id}/room`: owner only (404 for another user, 403 for missing scope), If-Match and `roomVersion` stale gives 412 with nothing written, invalid geometry or scene gives 400 with nothing written, two parallel saves give exactly one winner;
