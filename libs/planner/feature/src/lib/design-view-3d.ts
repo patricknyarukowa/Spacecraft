@@ -178,10 +178,16 @@ export class DesignView3d {
   readonly resolveUrl = input<(path: string) => string | null>((path) => path);
   /** The Room tab is open: dragging a wall in the orbit view moves it (ADR-121). */
   readonly roomEditing = input(false);
+  /** The selected wall (room or interior), outlined (ADR-132). */
+  readonly selectedWallId = input<string | null>(null);
+  /** Walls hidden for this visit (ADR-132). */
+  readonly hiddenWalls = input<ReadonlySet<string>>(new Set());
 
   readonly selected = output<string | null>();
   /** A wall drag step: `offsetMm` out of the room from where the wall was when the drag began. */
   readonly wallMoved = output<WallMoveEvent>();
+  readonly wallSelected = output<string>();
+  readonly roomClicked = output<void>();
   readonly dragged = output<DragEvent3d>();
   readonly rotated = output<RotateEvent3d>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
@@ -224,6 +230,8 @@ export class DesignView3d {
               rotate: (id, degrees, phase, free) => this.rotated.emit({ id, degrees, phase, free }),
               modelsPending: (count) => this.onModelsPending(count),
               wall: (wallId, offsetMm, phase) => this.wallMoved.emit({ wallId, offsetMm, phase }),
+              wallSelect: (wallId) => this.wallSelected.emit(wallId),
+              roomSelect: () => this.roomClicked.emit(),
             },
           }),
         );
@@ -261,6 +269,8 @@ export class DesignView3d {
 
     effect(() => this.view()?.setCameraMode(this.mode()));
     effect(() => this.view()?.setRoomEditing(this.roomEditing()));
+    effect(() => this.view()?.setSelectedWall(this.selectedWallId()));
+    effect(() => this.view()?.setHiddenWalls(this.hiddenWalls()));
   }
 
   /**

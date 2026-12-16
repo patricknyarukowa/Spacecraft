@@ -17,8 +17,9 @@ import {
   setInteriorWallThickness,
   setWallLengthKeepingAngles,
   snapDrawPoint,
+  wallOutsideLength,
 } from './build';
-import { addOpening, geometryFromPoints, nextId, translate, wallFrame } from './edit';
+import { addOpening, geometryFromPoints, nextId, translate, wallFrame, wallFrames } from './edit';
 import { GEOMETRY_LIMITS, styleOptions } from './limits';
 import { roomSize } from './resize';
 import { buildGeometry } from './shapes';
@@ -357,5 +358,23 @@ describe('snapDrawPoint (PLAN 18.4)', () => {
       x: 2000,
       y: 1640,
     });
+  });
+});
+
+describe('wallOutsideLength (ADR-132)', () => {
+  it('adds the next and previous walls at convex corners and takes them off at reflex ones', () => {
+    const room = buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }, 2500);
+    const south = wallFrames(room).find((f) => f.ny === -1)?.wall.id ?? '';
+    expect(wallOutsideLength(room, south)).toBe(4200);
+    const l = applyRoomShape(room, 'l')?.geometry ?? room;
+    // w1 has two convex ends (+200); each notch wall has one convex end (+100) and one reflex end (-100).
+    const lengths = wallFrames(l).map((f) => [Math.round(f.length), wallOutsideLength(l, f.wall.id)]);
+    expect(lengths.slice(0, 4)).toEqual([
+      [4000, 4200],
+      [1800, 2000],
+      [1600, 1600],
+      [1200, 1200],
+    ]);
+    expect(wallOutsideLength(room, 'nope')).toBeNull();
   });
 });

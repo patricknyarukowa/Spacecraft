@@ -69,6 +69,30 @@ export function interiorWallLength(wall: GeometryInteriorWall): number {
   return distance(wall.from, wall.to);
 }
 
+/**
+ * A room wall's outside length (ADR-132): along its outer face, from where that face meets the previous wall's outer
+ * face to where it meets the next one's. Longer than the inside at a convex corner, shorter at a reflex one.
+ */
+export function wallOutsideLength(geometry: RoomGeometry, wallId: string): number | null {
+  const frames = wallFrames(geometry);
+  const i = frames.findIndex((f) => f.wall.id === wallId);
+  if (i < 0) return null;
+  const f = frames[i];
+  const prev = frames[(i + frames.length - 1) % frames.length];
+  const next = frames[(i + 1) % frames.length];
+  // Where the other wall's outer face line crosses this one's, as a distance along this wall from its start.
+  const along = (other: WallFrame, fallback: number): number => {
+    const px = f.from.x + f.nx * f.wall.thicknessMm;
+    const py = f.from.y + f.ny * f.wall.thicknessMm;
+    const qx = other.from.x + other.nx * other.wall.thicknessMm;
+    const qy = other.from.y + other.ny * other.wall.thicknessMm;
+    const denominator = f.ux * other.uy - f.uy * other.ux;
+    if (Math.abs(denominator) < 1e-9) return fallback;
+    return ((qx - px) * other.uy - (qy - py) * other.ux) / denominator;
+  };
+  return Math.round(along(next, f.length) - along(prev, 0));
+}
+
 /** An interior wall's footprint on the plan: a rectangle its thickness wide, centred on the line between its ends. */
 export function interiorWallOutline(wall: GeometryInteriorWall): Point[] {
   const length = interiorWallLength(wall);

@@ -1,6 +1,9 @@
 import type { RoomGeometry, SceneDocument, SceneFinishes } from '@spacecraft/shared/models';
 import { roomPolygon, type Point } from '@spacecraft/planner/engine';
 import {
+  EdgesGeometry,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   Scene,
   type Group,
@@ -54,6 +57,9 @@ export class DesignStage {
   /** Walls the user hid for this visit (ADR-132); never saved. */
   private userHidden: ReadonlySet<string> = new Set();
   private lastView: { camera: Vector3; orbit: boolean } | null = null;
+  /** The selected wall (room or interior), outlined (ADR-132). */
+  private selectedWallId: string | null = null;
+  private wallOutline: LineSegments | null = null;
 
   constructor(private readonly options: DesignStageOptions) {
     this.lighting = new LightingRig(this.scene, options.renderer, options.shadowMapSize);
@@ -110,6 +116,8 @@ export class DesignStage {
       if (o instanceof Mesh) o.receiveShadow = true;
     });
     this.scene.add(this.room);
+    this.wallOutline = null;
+    this.outlineWall();
     const { centre, size } = roomBounds(geometry);
     this.lighting.fit({ centreX: centre.x, centreZ: centre.z, width: size.x, depth: size.z, height: size.y });
     this.backdrop.centreOn(centre.x, centre.z);
@@ -196,6 +204,54 @@ export class DesignStage {
     const interior = hit.object.name.startsWith(INTERIOR_WALL_PREFIX);
     const prefix = interior ? INTERIOR_WALL_PREFIX : WALL_FACE_PREFIX;
     return { wallId: hit.object.name.slice(prefix.length), point: hit.point, interior };
+  }
+
+  /** True when the ray meets the floor before any visible wall: a tap there selects the room (ADR-132). */
+  floorAt(raycaster: Raycaster): boolean {
+    const room = this.room;
+    const floor = room?.getObjectByName(PART.floor);
+    if (!room || !floor) return false;
+    const targets = room.children.filter(
+      (o) =>
+        o === floor ||
+        (o.visible && (o.name.startsWith(WALL_FACE_PREFIX) || o.name.startsWith(INTERIOR_WALL_PREFIX))),
+    );
+    return raycaster.intersectObjects(targets, false)[0]?.object === floor;
+  }
+
+  /** Outlines the selected wall (room or interior); null for none. */
+  setSelectedWall(wallId: string | null): void {
+    if (wallId === this.selectedWallId) return;
+    this.selectedWallId = wallId;
+    this.outlineWall();
+    this.options.requestRender();
+  }
+
+  /** The wall outline: its face's edges, drawn over everything so it shows from any side, hidden or not. */
+  private outlineWall(): void {
+    if (this.wallOutline) {
+      this.wallOutline.removeFromParent();
+      this.wallOutline.geometry.dispose();
+      (this.wallOutline.material as LineBasicMaterial).dispose();
+      this.wallOutline = null;
+    }
+    const id = this.selectedWallId;
+    const mesh = id
+      ? (this.room?.getObjectByName(PART.wallFace(id)) ?? this.room?.getObjectByName(PART.interiorWall(id)))
+      : undefined;
+    if (!(mesh instanceof Mesh) || !this.room) return;
+    const outline = new LineSegments(
+      new EdgesGeometry(mesh.geometry, 20),
+      new LineBasicMaterial({ color: 0x4f6b55, depthTest: false, transparent: true, opacity: 0.95 }),
+    );
+    outline.name = 'wall-outline';
+    outline.renderOrder = 10;
+    // On the room, not the wall: orbit view hides the walls nearest the camera, and the outline still shows where
+    // the selected one is.
+    mesh.updateMatrix();
+    outline.applyMatrix4(mesh.matrix);
+    this.room.add(outline);
+    this.wallOutline = outline;
   }
 
   /** Hides these walls (room or interior) in 3D until shown again (ADR-132). Not part of the design. */

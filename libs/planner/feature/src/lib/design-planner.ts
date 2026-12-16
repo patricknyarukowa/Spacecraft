@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -41,15 +43,22 @@ import {
   type OpeningStyle,
   type OpeningType,
   type Point,
+  moveInteriorWall,
+  removeInteriorWall,
   ROOM_SHAPES,
   type RoomShape,
   setCeilingHeight,
+  setInteriorWallLength,
+  setInteriorWallThickness,
+  setWallLengthKeepingAngles,
+  setWallThickness,
 } from '@spacecraft/planner/engine';
 import type { OpeningChoice } from '@spacecraft/planner/floorplan';
 import { ProjectsApi } from '@spacecraft/projects/state';
-import type { SceneDimensions, WallFinish } from '@spacecraft/shared/models';
+import type { RoomGeometry, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button } from '@spacecraft/shared/ui';
 import { BUILD_ENTRIES, BuildPanel } from './build-panel';
+import { StructureInspector, type StructureSelection } from './structure-inspector';
 import { DesignPlanView } from './design-plan-view';
 import { DesignPlannerStore } from './design-planner.store';
 import { type MeasureEvent } from './design-plan-view';
@@ -104,6 +113,7 @@ const NUDGE_FAR_MM = 100;
     FurnishPanel,
     ItemInspector,
     BuildPanel,
+    StructureInspector,
     MyItemsPanel,
     SearchPanel,
     LucideBox,
@@ -273,7 +283,7 @@ const NUDGE_FAR_MM = 100;
           [class.workspace--narrow]="narrow()"
           [class.workspace--panel]="panel() !== null && !narrow()"
           [class.workspace--wide-panel]="panel() !== null && expanded() && !narrow()"
-          [class.workspace--selected]="!!store.selectedItem()"
+          [class.workspace--selected]="inspectorOpen()"
         >
           <div
             class="rail"
@@ -320,7 +330,7 @@ const NUDGE_FAR_MM = 100;
               class="tools"
               [class.tools--expanded]="expanded() && !narrow()"
               aria-labelledby="sc-tool-panel-title"
-              [hidden]="narrow() && !!store.selectedItem()"
+              [hidden]="narrow() && inspectorOpen()"
             >
               <div class="tools__head">
                 <h2 id="sc-tool-panel-title" class="tools__title" tabindex="-1">{{ panelTitle() }}</h2>
@@ -461,6 +471,8 @@ const NUDGE_FAR_MM = 100;
                 [roomEditing]="panel() === 'build'"
                 [measuring]="measuring()"
                 [drawingWalls]="drawingWalls()"
+                [selectedWallId]="selectedWallId()"
+                [roomSelected]="structureView()?.kind === 'room'"
                 [scene]="scene"
                 [catalogue]="store.catalogueById()"
                 [selectedId]="store.selectedId()"
@@ -475,6 +487,9 @@ const NUDGE_FAR_MM = 100;
                 (measureRemoved)="removeMeasure($event)"
                 (wallDrawn)="onWallDrawn($event.from, $event.to)"
                 (drawingDone)="setDrawing(false)"
+                (wallSelected)="selectWall($event)"
+                (roomClicked)="selectRoom()"
+                (interiorWallMoved)="onInteriorWall($event)"
               />
             } @else {
               <sc-design-view-3d
@@ -488,7 +503,11 @@ const NUDGE_FAR_MM = 100;
                 [textureUrls]="textureUrls()"
                 [mode]="view() === 'walk' ? 'walk' : 'orbit'"
                 [resolveUrl]="resolveMedia"
+                [selectedWallId]="selectedWallId()"
+                [hiddenWalls]="hiddenWalls()"
                 (selected)="store.select($event)"
+                (wallSelected)="selectWall($event)"
+                (roomClicked)="selectRoom()"
                 (dragged)="onDrag($event)"
                 (rotated)="onRotate($event)"
                 (dropped)="onDrop($event)"
@@ -560,6 +579,37 @@ const NUDGE_FAR_MM = 100;
                 (removed)="remove(item.id)"
               />
             </aside>
+          } @else if (structureView(); as structure) {
+            <aside class="inspector" [attr.aria-label]="structure.kind === 'room' ? 'Room' : 'Selected wall'">
+              <button
+                class="inspector__close"
+                scButton="ghost"
+                size="sm"
+                type="button"
+                [attr.aria-label]="
+                  structure.kind === 'room' ? 'Close room properties' : 'Close wall properties'
+                "
+                title="Deselect (Esc)"
+                (click)="structure$.set(null)"
+              >
+                <svg lucideX aria-hidden="true"></svg>
+              </button>
+              <sc-structure-inspector
+                [selection]="structure"
+                [geometry]="store.geometry() ?? room.geometry"
+                [units]="store.units()"
+                [roomName]="room.name"
+                [hidden]="structure.kind === 'wall' && hiddenWalls().has(structure.id)"
+                (lengthChanged)="setWallLength($event.wallId, $event.lengthMm)"
+                (thicknessChanged)="setThickness($event.wallId, $event.thicknessMm)"
+                (painting)="paintFromBar($event)"
+                (hide)="hideWall($event.wallId, $event.hidden)"
+                (removed)="deleteInteriorWall($event)"
+                (ceiling)="setCeiling($event)"
+                (floor)="openFinishes('floor')"
+                (build)="openPanel('build')"
+              />
+            </aside>
           }
         </div>
         <p class="sc-visually-hidden" aria-live="polite">{{ announcement() }}</p>
@@ -593,11 +643,37 @@ export class DesignPlanner implements FlushesChanges {
   protected readonly measuring = signal(false);
   /** Drawing interior walls on the plan (Build → Walls). */
   protected readonly drawingWalls = signal(false);
+  /** The selected wall or room, shown in the wall or room bar (ADR-132). Cleared when an item is selected. */
+  protected readonly structure$ = signal<StructureSelection | null>(null);
+  /** Walls hidden in 3D for this visit (ADR-132); not saved. */
+  protected readonly hiddenWalls = signal<ReadonlySet<string>>(new Set());
+  /** The selection, while its wall still exists (an undo can take an interior wall away). */
+  protected readonly structureView = computed<StructureSelection | null>(() => {
+    const s = this.structure$();
+    const g = this.store.geometry();
+    if (!s || !g || s.kind === 'room') return s;
+    const exists = g.walls.some((w) => w.id === s.id) || (g.interiorWalls ?? []).some((w) => w.id === s.id);
+    return exists ? s : null;
+  });
+  /** The item, wall or room bar is showing: the workspace makes room for it, and on phones it covers the panel. */
+  protected readonly inspectorOpen = computed(() => !!this.store.selectedItem() || !!this.structureView());
+  protected readonly selectedWallId = computed(() => {
+    const s = this.structureView();
+    return s?.kind === 'wall' ? s.id : null;
+  });
+  /** The interior wall being dragged, and the room when the drag began. */
+  private interiorDrag: { id: string; base: RoomGeometry } | null = null;
+  private readonly injector = inject(Injector);
+  /** Selecting an item closes the wall or room bar. */
+  private readonly itemClearsStructure = effect(() => {
+    if (this.store.selectedId()) untracked(() => this.structure$.set(null));
+  });
   protected readonly buildEntries = BUILD_ENTRIES;
   protected readonly duplicateCount = computed(() =>
     this.store.duplicates().reduce((sum, group) => sum + group.length - 1, 0),
   );
   private readonly view3d = viewChild(DesignView3d);
+  private readonly finishesPanel = viewChild(FinishesPanel);
   private readonly planView = viewChild(DesignPlanView);
   private readonly saver = inject(IMAGE_SAVER);
   /** The last thumbnail upload: when, and the save it shows. */
@@ -606,9 +682,14 @@ export class DesignPlanner implements FlushesChanges {
 
   protected readonly resolveMedia = (path: string): string | null => this.api.mediaUrl(path);
 
-  protected readonly walls = computed(() =>
-    (this.store.geometry()?.walls ?? []).map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
-  );
+  /** Every wall Finishes can paint: the room's, then the ones inside it. */
+  protected readonly walls = computed(() => [
+    ...(this.store.geometry()?.walls ?? []).map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
+    ...(this.store.geometry()?.interiorWalls ?? []).map((w, i) => ({
+      id: w.id,
+      label: `Inside wall ${i + 1}`,
+    })),
+  ]);
 
   protected readonly photoWalls = computed(() => {
     const walls = new Set(this.walls().map((w) => w.id));
@@ -761,8 +842,9 @@ export class DesignPlanner implements FlushesChanges {
       return;
     }
     this.panel.set(panel);
-    // On a phone an open item sheet gives way to the panel.
+    // On a phone an open item, wall or room sheet gives way to the panel.
     if (this.narrow() && this.store.selectedItem()) this.store.select(null);
+    if (this.narrow()) this.structure$.set(null);
   }
 
   protected closePanel(): void {
@@ -821,6 +903,99 @@ export class DesignPlanner implements FlushesChanges {
     if (on) this.view.set('plan');
     if (on && this.narrow()) this.panel.set(null);
     this.announce(on ? 'Measuring: drag between two points in the plan.' : 'Stopped measuring.');
+  }
+
+  private isInterior(id: string): boolean {
+    return (this.store.geometry()?.interiorWalls ?? []).some((w) => w.id === id);
+  }
+
+  private wallName(id: string): string {
+    const g = this.store.geometry();
+    const outer = (g?.walls ?? []).findIndex((w) => w.id === id);
+    if (outer >= 0) return `Wall ${outer + 1}`;
+    return `Inside wall ${(g?.interiorWalls ?? []).findIndex((w) => w.id === id) + 1}`;
+  }
+
+  /** A wall clicked in the plan or 3D: its bar replaces the item's (ADR-132). */
+  protected selectWall(id: string): void {
+    this.store.select(null);
+    this.structure$.set({ kind: 'wall', id });
+    this.announce(`${this.wallName(id)} selected.`);
+  }
+
+  protected selectRoom(): void {
+    this.store.select(null);
+    this.structure$.set({ kind: 'room' });
+  }
+
+  protected openPanel(id: PlannerPanel): void {
+    this.panel.set(id);
+    this.railFocus.set(id);
+  }
+
+  protected openFinishes(tab: FinishTab): void {
+    this.openPanel('finishes');
+    this.finishTab.set(tab);
+  }
+
+  /** Paint from the wall or room bar: Finishes opens on Paint with that wall (or all walls) chosen. */
+  protected paintFromBar(wallId: string | null): void {
+    this.openFinishes('paint');
+    afterNextRender(() => this.finishesPanel()?.selectWall(wallId), { injector: this.injector });
+  }
+
+  protected setWallLength(wallId: string, lengthMm: number): void {
+    const interior = this.isInterior(wallId);
+    const done = this.store.editRoom((g) =>
+      interior ? setInteriorWallLength(g, wallId, lengthMm) : setWallLengthKeepingAngles(g, wallId, lengthMm),
+    );
+    const text = formatLength(lengthMm, this.store.units());
+    if (done) this.announce(`${this.wallName(wallId)} is now ${text} long.`);
+    else this.store.say(`${this.wallName(wallId)} cannot be ${text} long: the room would not close.`);
+  }
+
+  protected setThickness(wallId: string, thicknessMm: number): void {
+    const interior = this.isInterior(wallId);
+    const done = this.store.editRoom((g) =>
+      interior ? setInteriorWallThickness(g, wallId, thicknessMm) : setWallThickness(g, wallId, thicknessMm),
+    );
+    if (done)
+      this.announce(`${this.wallName(wallId)} is ${formatLength(thicknessMm, this.store.units())} thick.`);
+    else this.store.say('The wall cannot be that thick.');
+  }
+
+  protected hideWall(wallId: string, hidden: boolean): void {
+    const next = new Set(this.hiddenWalls());
+    if (hidden) next.add(wallId);
+    else next.delete(wallId);
+    this.hiddenWalls.set(next);
+    this.announce(`${this.wallName(wallId)} ${hidden ? 'hidden' : 'shown'} in 3D.`);
+  }
+
+  protected deleteInteriorWall(wallId: string): void {
+    const name = this.wallName(wallId);
+    if (this.store.editRoom((g) => removeInteriorWall(g, wallId))) {
+      this.structure$.set(null);
+      this.announce(`${name} deleted. Press Ctrl+Z to undo.`);
+    }
+  }
+
+  /** An interior wall dragged on the plan: each step from where it was when the drag began, one undo step. */
+  protected onInteriorWall(event: { id: string; dx: number; dy: number; phase: 'move' | 'end' }): void {
+    if (!this.interiorDrag || this.interiorDrag.id !== event.id) {
+      const base = this.store.geometry();
+      if (!base) return;
+      this.interiorDrag = { id: event.id, base };
+      this.store.setGesture(true);
+      this.structure$.set({ kind: 'wall', id: event.id });
+    }
+    const base = this.interiorDrag.base;
+    this.store.editRoom(() => moveInteriorWall(base, event.id, event.dx, event.dy), `interior:${event.id}`);
+    if (event.phase === 'end') {
+      this.interiorDrag = null;
+      this.store.setGesture(false);
+      this.announce(`${this.wallName(event.id)} moved.`);
+    }
   }
 
   /** Walls are drawn on the plan, so turning drawing on shows it (PLAN 18.4). */
@@ -1051,6 +1226,22 @@ export class DesignPlanner implements FlushesChanges {
     if (key === 'escape' && selected) {
       this.store.select(null);
       return;
+    }
+    const structure = this.structureView();
+    if (!selected && structure) {
+      if (key === 'escape') {
+        this.structure$.set(null);
+        return;
+      }
+      if (
+        (key === 'delete' || key === 'backspace') &&
+        structure.kind === 'wall' &&
+        this.isInterior(structure.id)
+      ) {
+        event.preventDefault();
+        this.deleteInteriorWall(structure.id);
+        return;
+      }
     }
     // The walkthrough uses arrows and WASD to walk.
     if (!selected || this.view() === 'walk') return;

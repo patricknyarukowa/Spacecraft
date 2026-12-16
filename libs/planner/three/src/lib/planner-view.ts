@@ -35,6 +35,10 @@ export interface PlannerViewEvents {
    * when the drag began (ADR-121).
    */
   wall?(wallId: string, offsetMm: number, phase: GesturePhase): void;
+  /** A room wall or interior wall was tapped (ADR-132). */
+  wallSelect?(wallId: string): void;
+  /** The floor was tapped, nothing on it. */
+  roomSelect?(): void;
 }
 
 export interface PlannerViewOptions {
@@ -340,6 +344,16 @@ export class PlannerView {
     this.canvas.remove();
   }
 
+  /** Outlines the selected wall (room or interior), or none. */
+  setSelectedWall(wallId: string | null): void {
+    this.stage.setSelectedWall(wallId);
+  }
+
+  /** Hides walls (room or interior) in 3D for this visit (ADR-132). */
+  setHiddenWalls(ids: ReadonlySet<string>): void {
+    this.stage.setHiddenWalls(ids);
+  }
+
   /** In orbit view, hides the walls between the camera and the room so you can see in. */
   private updateWallVisibility(): void {
     this.stage.showFrom(this.camera.position, this.mode === 'orbit');
@@ -459,7 +473,9 @@ export class PlannerView {
     if (event.type === 'pointercancel') return;
     if (g.kind === 'wall' && g.wall) {
       if (g.moved) this.options.events.wall?.(g.wall.id, g.lastOffset ?? 0, 'end');
-      else this.options.events.select(null);
+      else this.tapStructure(event);
+    } else if (!g.moved && !g.itemId && g.kind === 'pending') {
+      this.tapStructure(event);
     } else if (!g.moved) {
       this.options.events.select(g.itemId);
     } else if (g.kind === 'drag' && g.itemId) {
@@ -476,6 +492,16 @@ export class PlannerView {
       if (item) this.options.events.rotate(g.itemId, item.rotationDeg, 'end', event.shiftKey);
     }
   };
+
+  /** A tap off the furniture: a wall selects it, the floor selects the room, anything else clears the selection. */
+  private tapStructure(event: PointerEvent): void {
+    const events = this.options.events;
+    this.pointerRay(event.clientX, event.clientY);
+    const wall = this.stage.wallAt(this.raycaster);
+    if (wall && events.wallSelect) events.wallSelect(wall.wallId);
+    else if (events.roomSelect && this.stage.floorAt(this.raycaster)) events.roomSelect();
+    else events.select(null);
+  }
 
   private hasFocusWithin(target: EventTarget | null): boolean {
     return target instanceof Node && this.container.contains(target);

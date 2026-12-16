@@ -134,4 +134,31 @@ describe('DesignStage walls (ADR-130, ADR-132)', () => {
     const ray = new Raycaster(new Vector3(1, 1.2, -0.75), new Vector3(1, 0, 0));
     expect(stage.wallAt(ray)).toMatchObject({ wallId: 'i1', interior: true });
   });
+
+  it('outlines the selected wall, keeps it across a rebuild, and finds the floor (ADR-132)', async () => {
+    const stage = await stageWithRoom();
+    const outline = () => stage.scene.getObjectByName('wall-outline');
+    stage.setSelectedWall('i1');
+    const at = (name: string) => stage.scene.getObjectByName(name)?.position.toArray();
+    expect(outline()?.position.toArray()).toEqual(at(PART.interiorWall('i1')));
+    stage.setSelectedWall('w2');
+    expect(outline()?.position.toArray()).toEqual(at(PART.wallFace('w2')));
+    expect(stage.scene.getObjectsByProperty('name', 'wall-outline')).toHaveLength(1);
+    await stage.setRoom(stage.geometry as NonNullable<typeof stage.geometry>);
+    expect(outline()?.position.toArray()).toEqual(at(PART.wallFace('w2')));
+    // Still drawn when orbit view hides that wall.
+    stage.showFrom(new Vector3(1, 1.2, -0.75), false);
+    stage.setHiddenWalls(new Set(['w2']));
+    expect(stage.scene.getObjectByName(PART.wallFace('w2'))?.visible).toBe(false);
+    expect(outline()?.visible).toBe(true);
+    expect(outline()?.parent?.visible).toBe(true);
+    stage.setHiddenWalls(new Set());
+    stage.setSelectedWall(null);
+    expect(outline()).toBeUndefined();
+
+    stage.showFrom(new Vector3(1, 1.2, -0.75), false);
+    stage.scene.updateMatrixWorld(true);
+    expect(stage.floorAt(new Raycaster(new Vector3(1, 1.2, -0.75), new Vector3(0, -1, 0)))).toBe(true);
+    expect(stage.floorAt(new Raycaster(new Vector3(1, 1.2, -0.75), new Vector3(1, 0, 0)))).toBe(false);
+  });
 });

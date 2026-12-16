@@ -1,6 +1,13 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { buildGeometry, emptyScene, findItem, roomSize, wallFrames } from '@spacecraft/planner/engine';
+import {
+  addInteriorWall,
+  buildGeometry,
+  emptyScene,
+  findItem,
+  roomSize,
+  wallFrames,
+} from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
 import type {
@@ -855,6 +862,52 @@ describe('DesignPlanView', () => {
     return { fixture, el, svg, at };
   }
 
+  it('selects a wall, an inside wall or the room by click or Enter; walls move only in Build (ADR-132)', async () => {
+    const withWall = addInteriorWall(geometry(), { x: 1000, y: 0 }, { x: 1000, y: 1500 })?.geometry;
+    const { fixture, el, svg, at } = await planView(emptyScene(), { geometry: withWall });
+    const picked: string[] = [];
+    const moved: unknown[] = [];
+    let room = 0;
+    fixture.componentInstance.wallSelected.subscribe((id) => picked.push(id));
+    fixture.componentInstance.wallMoved.subscribe((m) => moved.push(m));
+    fixture.componentInstance.interiorWallMoved.subscribe((m) => moved.push(m));
+    fixture.componentInstance.roomClicked.subscribe(() => room++);
+    const eastId = wallFacing(geometry(), 1, 0);
+    const east = [...el.querySelectorAll<SVGLineElement>('.wall-hit')].find(
+      (w) => w.getAttribute('x1') === '4000',
+    );
+    const inside = el.querySelector<SVGPolygonElement>('.interior-hit');
+    expect(inside?.getAttribute('aria-label')).toBe('Inside wall 1, 1.50 m. Press Enter to select it.');
+
+    // Outside Build, a drag on a wall does nothing; a click selects it.
+    east?.dispatchEvent(at('pointerdown', 4000, 1500));
+    svg.dispatchEvent(at('pointermove', 4300, 1500));
+    svg.dispatchEvent(at('pointerup', 4300, 1500));
+    inside?.dispatchEvent(at('pointerdown', 1000, 700));
+    svg.dispatchEvent(at('pointerup', 1000, 700));
+    inside?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    el.querySelector('.floor')?.dispatchEvent(at('pointerdown', 2500, 2000));
+    expect(picked).toEqual([eastId, 'i1', 'i1']);
+    expect(moved).toEqual([]);
+    expect(room).toBe(1);
+
+    fixture.componentRef.setInput('selectedWallId', 'i1');
+    fixture.componentRef.setInput('roomEditing', true);
+    await fixture.whenStable();
+    expect(el.querySelector('.interior-hit')?.classList).toContain('interior-hit--selected');
+    const handle = el.querySelector<SVGPolygonElement>('.interior-hit');
+    handle?.dispatchEvent(at('pointerdown', 1000, 700));
+    svg.dispatchEvent(at('pointermove', 1504, 703));
+    svg.dispatchEvent(at('pointerup', 1504, 703));
+    handle?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
+    expect(moved).toEqual([
+      { id: 'i1', dx: 500, dy: 0, phase: 'move' },
+      { id: 'i1', dx: 500, dy: 0, phase: 'end' },
+      { id: 'i1', dx: 0, dy: 100, phase: 'move' },
+      { id: 'i1', dx: 0, dy: 100, phase: 'end' },
+    ]);
+  });
+
   it('draws interior walls click by click, snapped, with the length showing (PLAN 18.4)', async () => {
     const { fixture, el, svg, at } = await planView(emptyScene(), { drawingWalls: true });
     const drawn: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
@@ -920,9 +973,10 @@ describe('DesignPlanView', () => {
       { wallId: eastId, offsetMm: -100, phase: 'end' },
     ]);
 
+    // Outside Build the walls stay selectable but no longer offer dragging.
     fixture.componentRef.setInput('roomEditing', false);
     await fixture.whenStable();
-    expect(el.querySelector('.wall-hit')).toBeNull();
+    expect(el.querySelector('.wall-hit')?.getAttribute('aria-label')).toMatch(/Press Enter to select it\.$/);
   });
 
   it('draws a dimension line snapped to corners, shows its length and removes it with Delete', async () => {
@@ -1147,6 +1201,71 @@ describe('DesignPlanner', () => {
     key('Escape');
     await fixture.whenStable();
     expect(button('sc-build-panel button', 'Draw walls')?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows a wall bar and a room bar for what is clicked, and edits through them (ADR-132)', async () => {
+    const planView = () =>
+      fixture.debugElement.query((d) => d.componentInstance instanceof DesignPlanView)
+        ?.componentInstance as DesignPlanView;
+    [...el().querySelectorAll<HTMLButtonElement>('[role=radio]')]
+      .find((b) => b.textContent?.includes('Plan'))
+      ?.click();
+    await fixture.whenStable();
+    const firstWall = store().geometry()?.walls[0].id ?? '';
+
+    planView().wallSelected.emit(firstWall);
+    await fixture.whenStable();
+    const bar = () => el().querySelector('aside.inspector');
+    expect(bar()?.getAttribute('aria-label')).toBe('Selected wall');
+    expect(bar()?.querySelector('h2')?.textContent).toContain('Wall 1');
+    const fields = () => [...(bar()?.querySelectorAll<HTMLInputElement>('sc-length-field input') ?? [])];
+    expect(fields()).toHaveLength(3);
+    const commit = async (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await fixture.whenStable();
+    };
+    await commit(fields()[0], '5');
+    expect(Math.round(wallFrames(store().geometry() as RoomGeometry)[0].length)).toBe(5000);
+
+    const hide = button('aside.inspector button', 'Hide in 3D');
+    hide?.click();
+    await fixture.whenStable();
+    expect(button('aside.inspector button', 'Show in 3D')?.getAttribute('aria-pressed')).toBe('true');
+
+    // An inside wall can be deleted, with Delete or its button; Ctrl+Z brings it back.
+    rail('Build').click();
+    await fixture.whenStable();
+    button('sc-build-panel button', 'Add a wall')?.click();
+    await fixture.whenStable();
+    planView().wallSelected.emit('i1');
+    await fixture.whenStable();
+    expect(bar()?.querySelector('h2')?.textContent).toContain('Inside wall 1');
+    // Dragged from where it started, as one undo step.
+    const before = store().geometry()?.interiorWalls?.[0];
+    planView().interiorWallMoved.emit({ id: 'i1', dx: 100, dy: 0, phase: 'move' });
+    planView().interiorWallMoved.emit({ id: 'i1', dx: 300, dy: 0, phase: 'end' });
+    await fixture.whenStable();
+    expect(store().geometry()?.interiorWalls?.[0].from.x).toBe((before?.from.x ?? 0) + 300);
+    store().undo();
+    expect(store().geometry()?.interiorWalls?.[0].from.x).toBe(before?.from.x);
+    key('Delete');
+    await fixture.whenStable();
+    expect(store().geometry()?.interiorWalls ?? []).toHaveLength(0);
+    expect(bar()).toBeNull();
+
+    planView().roomClicked.emit();
+    await fixture.whenStable();
+    expect(bar()?.getAttribute('aria-label')).toBe('Room');
+    await commit(fields()[0], '2.8');
+    expect(store().geometry()?.ceilingHeightMm).toBe(2800);
+    button('aside.inspector button', 'Paint all walls')?.click();
+    await fixture.whenStable();
+    expect(el().querySelector('#sc-tool-panel-title')?.textContent).toContain('Finishes');
+    key('Escape');
+    await fixture.whenStable();
+    expect(bar()).toBeNull();
   });
 
   it('finds Build entries in Search and acts on them', async () => {

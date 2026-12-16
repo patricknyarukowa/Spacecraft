@@ -43,9 +43,17 @@ import { rasteriseSvg } from './image-export';
 const MARGIN_MM = 900;
 const HANDLE_GAP_MM = 300;
 
+/** Arrow keys as plan directions (plan y runs north, up the screen). */
+const ARROWS: Readonly<Record<string, Point>> = {
+  ArrowUp: { x: 0, y: 1 },
+  ArrowDown: { x: 0, y: -1 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowLeft: { x: -1, y: 0 },
+};
+
 interface Gesture {
   readonly pointerId: number;
-  readonly kind: 'drag' | 'rotate' | 'wall' | 'measure' | 'measure-end';
+  readonly kind: 'drag' | 'rotate' | 'wall' | 'interior' | 'measure' | 'measure-end';
   /** The item, wall or dimension line being dragged. */
   readonly id: string;
   /** Drag: pointer-to-centre offset. Wall: its outward normal. Measure end: which end (x 0 for a, 1 for b). */
@@ -53,6 +61,8 @@ interface Gesture {
   readonly start: Point;
   moved: boolean;
   lastOffset?: number;
+  /** Interior wall drag: how far it has moved, in mm. */
+  lastMove?: Point;
   /** Wall drag: where the pointer went down, in screen pixels. */
   readonly client?: Point;
 }
@@ -104,6 +114,9 @@ interface ItemView {
     }
     .floor {
       fill: var(--sc-color-surface-sunken);
+    }
+    .floor--selected {
+      fill: color-mix(in srgb, var(--sc-color-accent) 14%, var(--sc-color-surface-sunken));
     }
     .wall {
       fill: none;
@@ -186,14 +199,31 @@ interface ItemView {
       stroke-width: 1.5;
       vector-effect: non-scaling-stroke;
     }
-    .wall-hit {
+    .wall-hit,
+    .interior-hit {
       stroke: transparent;
-      cursor: move;
+      fill: transparent;
+      cursor: pointer;
       outline: none;
+      pointer-events: all;
     }
-    .wall-hit:hover,
-    .wall-hit:focus-visible {
+    .room-editing .wall-hit,
+    .room-editing .interior-hit {
+      cursor: move;
+    }
+    .wall-hit:focus-visible,
+    .interior-hit:focus-visible {
       stroke: color-mix(in srgb, var(--sc-color-accent) 35%, transparent);
+    }
+    @media (hover: hover) {
+      .wall-hit:hover,
+      .interior-hit:hover {
+        stroke: color-mix(in srgb, var(--sc-color-accent) 35%, transparent);
+      }
+    }
+    .wall-hit--selected,
+    .interior-hit--selected {
+      stroke: color-mix(in srgb, var(--sc-color-accent-strong) 55%, transparent);
     }
     .measure__line {
       stroke: var(--sc-color-text);
@@ -286,7 +316,7 @@ interface ItemView {
             [attr.y2]="line[3]"
           />
         }
-        <polygon class="floor" [attr.points]="floorPoints()" />
+        <polygon class="floor" [class.floor--selected]="roomSelected()" [attr.points]="floorPoints()" />
         @for (w of walls(); track w.id) {
           <line
             class="wall"
@@ -372,14 +402,21 @@ interface ItemView {
         </g>
       }
 
-      @if (interactive() && roomEditing() && !measuring() && !drawingWalls()) {
-        <g class="wall-handles">
+      @if (interactive() && !measuring() && !drawingWalls()) {
+        <g class="wall-handles" [class.room-editing]="roomEditing()">
           @for (w of walls(); track w.id) {
             <line
               class="wall-hit"
+              [class.wall-hit--selected]="w.id === selectedWallId()"
               role="button"
               tabindex="0"
-              [attr.aria-label]="w.name + '. Drag, or use the arrow keys, to move it in or out.'"
+              [attr.aria-pressed]="w.id === selectedWallId()"
+              [attr.aria-label]="
+                w.name +
+                (roomEditing()
+                  ? '. Drag, or use the arrow keys, to move it in or out. Enter selects it.'
+                  : '. Press Enter to select it.')
+              "
               [attr.x1]="w.a.x"
               [attr.y1]="-w.a.y"
               [attr.x2]="w.b.x"
@@ -388,6 +425,25 @@ interface ItemView {
               [attr.transform]="w.offset"
               (pointerdown)="onWallDown($event, w)"
               (keydown)="onWallKey($event, w)"
+            />
+          }
+          @for (w of interiorWalls(); track w.id) {
+            <polygon
+              class="interior-hit"
+              [class.interior-hit--selected]="w.id === selectedWallId()"
+              role="button"
+              tabindex="0"
+              [attr.aria-pressed]="w.id === selectedWallId()"
+              [attr.aria-label]="
+                w.name +
+                (roomEditing()
+                  ? '. Drag, or use the arrow keys, to move it. Enter selects it.'
+                  : '. Press Enter to select it.')
+              "
+              [attr.points]="w.points"
+              [attr.stroke-width]="fontSize()"
+              (pointerdown)="onInteriorDown($event, w.id)"
+              (keydown)="onInteriorKey($event, w.id)"
             />
           }
         </g>
@@ -577,6 +633,10 @@ export class DesignPlanView {
   );
   /** The Room tab is open: walls drag in or out, and arrow keys move a focused wall (ADR-121). */
   readonly roomEditing = input(false);
+  /** The selected room wall or interior wall, outlined (ADR-132). */
+  readonly selectedWallId = input<string | null>(null);
+  /** The room is selected: the floor is tinted. */
+  readonly roomSelected = input(false);
   /** The dimension-line tool is on: drag across the plan to add a line, drag its ends to move it (ADR-126). */
   readonly measuring = input(false);
   /**
@@ -587,6 +647,12 @@ export class DesignPlanView {
 
   readonly selected = output<string | null>();
   readonly wallMoved = output<WallMoveEvent>();
+  /** A room wall or interior wall was clicked, or chosen with Enter. */
+  readonly wallSelected = output<string>();
+  /** The empty floor was clicked. */
+  readonly roomClicked = output<void>();
+  /** An interior wall dragged (Build open): how far it has moved since the press, in mm. */
+  readonly interiorWallMoved = output<{ id: string; dx: number; dy: number; phase: 'move' | 'end' }>();
   /** A dimension line was drawn (id null) or one was moved. */
   readonly measured = output<MeasureEvent>();
   readonly measureRemoved = output<string>();
@@ -721,8 +787,9 @@ export class DesignPlanView {
 
   /** Interior walls (ADR-130), solid like the room's walls. */
   protected readonly interiorWalls = computed(() =>
-    (this.geometry().interiorWalls ?? []).map((w) => ({
+    (this.geometry().interiorWalls ?? []).map((w, i) => ({
       id: w.id,
+      name: `Inside wall ${i + 1}, ${formatLength(Math.hypot(w.to.x - w.from.x, w.to.y - w.from.y), this.units())}`,
       points: interiorWallOutline(w)
         .map((p) => `${p.x},${-p.y}`)
         .join(' '),
@@ -907,13 +974,18 @@ export class DesignPlanView {
       };
       return;
     }
+    if ((event.target as Element).classList?.contains('floor')) {
+      this.roomClicked.emit();
+      return;
+    }
     if (event.target === this.svg().nativeElement || (event.target as Element).closest('g[aria-hidden]')) {
       this.selected.emit(null);
     }
   }
 
   protected onWallDown(event: PointerEvent, wall: { id: string; outward: Point }): void {
-    if (!this.interactive() || !this.roomEditing() || this.measuring() || event.button > 0) return;
+    // A click selects the wall; with Build open, a drag moves it.
+    if (!this.interactive() || this.measuring() || event.button > 0) return;
     event.stopPropagation();
     const p = this.planPoint(event);
     if (!p) return;
@@ -931,8 +1003,49 @@ export class DesignPlanView {
     };
   }
 
+  /** A press on an interior wall: a click selects it, a drag (Build open) moves it. */
+  protected onInteriorDown(event: PointerEvent, id: string): void {
+    if (!this.interactive() || this.measuring() || event.button > 0) return;
+    event.stopPropagation();
+    const p = this.planPoint(event);
+    if (!p) return;
+    this.svg().nativeElement.setPointerCapture?.(event.pointerId);
+    this.heldBounds.set(this.bounds());
+    this.gesture = {
+      pointerId: event.pointerId,
+      kind: 'interior',
+      id,
+      offset: { x: 0, y: 0 },
+      start: p,
+      client: { x: event.clientX, y: event.clientY },
+      moved: false,
+    };
+  }
+
+  /** Enter selects a focused interior wall; with Build open, arrow keys move it 10 mm (100 mm with Shift). */
+  protected onInteriorKey(event: KeyboardEvent, id: string): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.wallSelected.emit(id);
+      return;
+    }
+    const d = ARROWS[event.key];
+    if (!d || !this.roomEditing()) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 100 : 10;
+    for (const phase of ['move', 'end'] as const) {
+      this.interiorWallMoved.emit({ id, dx: d.x * step, dy: d.y * step, phase });
+    }
+  }
+
   /** Arrow keys move a focused wall out or in along the arrow nearest its normal: 10 mm, 100 mm with Shift. */
   protected onWallKey(event: KeyboardEvent, wall: { id: string; outward: Point }): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.wallSelected.emit(wall.id);
+      return;
+    }
+    if (!this.roomEditing()) return;
     const arrows: Record<string, Point> = {
       ArrowUp: { x: 0, y: 1 },
       ArrowDown: { x: 0, y: -1 },
@@ -1039,6 +1152,8 @@ export class DesignPlanView {
     const p = this.planPoint(event);
     if (!p) return;
     if (!g.moved && Math.hypot(p.x - g.start.x, p.y - g.start.y) < this.fontSize() * 0.4) return;
+    // Walls move only with Build open; elsewhere a press on one just selects it.
+    if ((g.kind === 'wall' || g.kind === 'interior') && !this.roomEditing()) return;
     g.moved = true;
     this.dragging.set(true);
     if (g.kind === 'wall') {
@@ -1047,6 +1162,11 @@ export class DesignPlanView {
       const offset = Math.round((d.x * g.offset.x + d.y * g.offset.y) / 10) * 10;
       g.lastOffset = offset;
       this.wallMoved.emit({ wallId: g.id, offsetMm: offset, phase: 'move' });
+    } else if (g.kind === 'interior') {
+      const d = this.planDelta(event.clientX - (g.client?.x ?? 0), event.clientY - (g.client?.y ?? 0));
+      const moved = { x: Math.round(d.x / 10) * 10, y: Math.round(d.y / 10) * 10 };
+      g.lastMove = moved;
+      this.interiorWallMoved.emit({ id: g.id, dx: moved.x, dy: moved.y, phase: 'move' });
     } else if (g.kind === 'measure') {
       this.draft.set({ id: null, a: g.offset, b: this.snap(p) });
     } else if (g.kind === 'measure-end') {
@@ -1071,13 +1191,21 @@ export class DesignPlanView {
     if (!g || g.pointerId !== event.pointerId) return;
     this.gesture = null;
     this.dragging.set(false);
-    if (g.kind === 'wall' || g.kind === 'measure' || g.kind === 'measure-end') {
+    if (g.kind === 'wall' || g.kind === 'interior' || g.kind === 'measure' || g.kind === 'measure-end') {
       const draft = this.draft();
       this.draft.set(null);
       this.heldBounds.set(null);
-      if (!g.moved) return;
+      if (!g.moved) {
+        if ((g.kind === 'wall' || g.kind === 'interior') && event.type !== 'pointercancel') {
+          this.wallSelected.emit(g.id);
+        }
+        return;
+      }
       if (g.kind === 'wall') this.wallMoved.emit({ wallId: g.id, offsetMm: g.lastOffset ?? 0, phase: 'end' });
-      else if (draft && event.type !== 'pointercancel') this.measured.emit(draft);
+      else if (g.kind === 'interior') {
+        const m = g.lastMove ?? { x: 0, y: 0 };
+        this.interiorWallMoved.emit({ id: g.id, dx: m.x, dy: m.y, phase: 'end' });
+      } else if (draft && event.type !== 'pointercancel') this.measured.emit(draft);
       return;
     }
     if (!g.moved) return;
