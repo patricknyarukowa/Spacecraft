@@ -24,7 +24,10 @@ async function plannerPage(page: Page): Promise<void> {
 }
 
 /** On narrow screens the tools are a bottom sheet: opening a tab opens it. */
-async function openTool(page: Page, name: 'Furniture' | 'Paint' | 'Floor' | 'Ceiling'): Promise<void> {
+async function openTool(
+  page: Page,
+  name: 'Furniture' | 'Paint' | 'Floor' | 'Ceiling' | 'Room',
+): Promise<void> {
   const close = page.getByRole('button', { name: 'Close item properties' });
   if (await close.isVisible()) await close.click();
   await page.getByRole('tab', { name }).click();
@@ -97,6 +100,59 @@ test.describe('Phase 6 planner', () => {
       .exclude('sc-design-view-3d canvas')
       .analyze();
     expect(results.violations).toEqual([]);
+
+    // The Room tab (ADR-121, ADR-126), with the dimension-line tool on in the plan view.
+    await openTool(page, 'Room');
+    await page.getByRole('button', { name: 'Draw dimension lines' }).click();
+    await expect(page.locator('sc-design-plan-view svg.measuring')).toBeVisible();
+    const room = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .exclude('sc-design-view-3d canvas')
+      .analyze();
+    expect(room.violations).toEqual([]);
+  });
+
+  test('resize the room from the planner, draw a dimension line, and reload the same room @desktop-only', async ({
+    page,
+  }) => {
+    await plannerPage(page);
+    await openTool(page, 'Room');
+    const width = page.getByLabel('Width, west to east');
+    const before = Number(await width.inputValue());
+    const roomSaved = page.waitForResponse(
+      (r) => r.request().method() === 'PUT' && /\/api\/v1\/designs\/[^/]+\/room$/.test(r.url()),
+    );
+    await width.fill(String(before + 0.5));
+    await width.press('Enter');
+    expect((await roomSaved).status()).toBe(200);
+    await expect(saveState(page)).toHaveText('Saved');
+
+    // A dimension line across the plan, snapped to the room's south-west and south-east corners.
+    await page.getByRole('button', { name: 'Draw dimension lines' }).click();
+    const floor = page.locator('sc-design-plan-view polygon.floor');
+    const area = await floor.boundingBox();
+    expect(area, 'floor drawn in the plan').not.toBeNull();
+    const box = area as NonNullable<typeof area>;
+    const sceneSaved = page.waitForResponse(
+      (r) => r.request().method() === 'PUT' && /\/api\/v1\/designs\/[^/]+\/scene$/.test(r.url()),
+    );
+    await page.mouse.move(box.x + 3, box.y + box.height - 3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 3, { steps: 4 });
+    await page.mouse.move(box.x + box.width - 3, box.y + box.height - 3, { steps: 4 });
+    await page.mouse.up();
+    const line = page.locator('sc-design-plan-view g.measure');
+    await expect(line).toHaveCount(1);
+    const expected = `${(before + 0.5).toFixed(2)} m`;
+    await expect(line.locator('.measure__text')).toHaveText(expected);
+    expect((await sceneSaved).status()).toBe(200);
+
+    await page.reload();
+    await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible();
+    await openTool(page, 'Room');
+    await expect(page.getByLabel('Width, west to east')).toHaveValue(String(before + 0.5));
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    await expect(page.locator('sc-design-plan-view .measure__text')).toHaveText(expected);
   });
 
   test('move, turn and delete with the plan view and keyboard, then undo @desktop-only', async ({ page }) => {

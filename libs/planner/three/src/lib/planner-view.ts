@@ -1,5 +1,5 @@
 import type { RoomGeometry, SceneDocument } from '@spacecraft/shared/models';
-import { footprint, insideRoom, type Point, roomCentre } from '@spacecraft/planner/engine';
+import { footprint, insideRoom, type Point, roomCentre, wallFrame } from '@spacecraft/planner/engine';
 import {
   Mesh,
   PerspectiveCamera,
@@ -30,6 +30,11 @@ export interface PlannerViewEvents {
   rotate(itemId: string, rotationDeg: number, phase: GesturePhase, free: boolean): void;
   /** How many furniture models are still loading (0: every item shows its model, or its placeholder box). */
   modelsPending?(count: number): void;
+  /**
+   * While editing the room: a wall is being dragged `offsetMm` out of the room (negative: in) from where it was
+   * when the drag began (ADR-121).
+   */
+  wall?(wallId: string, offsetMm: number, phase: GesturePhase): void;
 }
 
 export interface PlannerViewOptions {
@@ -50,13 +55,16 @@ interface Gesture {
   readonly pointerId: number;
   readonly start: Vector2;
   readonly last: Vector2;
-  kind: 'pending' | 'drag' | 'rotate' | 'look';
+  kind: 'pending' | 'drag' | 'rotate' | 'look' | 'wall';
   readonly itemId: string | null;
   readonly plane: Plane;
   /** Drag: pointer-to-centre offset in plan mm. Rotate: pointer angle minus the item's rotation, in degrees. */
   readonly offset: Point;
   readonly angleOffset: number;
+  /** Wall drag: the wall and its outward normal in plan coordinates, and where the pointer first met the wall. */
+  readonly wall?: { readonly id: string; readonly nx: number; readonly ny: number; readonly from: Point };
   moved: boolean;
+  lastOffset?: number;
 }
 
 /**
@@ -78,6 +86,7 @@ export class PlannerView {
   private roomShown = false;
   private mode: CameraMode = 'orbit';
   private gesture: Gesture | null = null;
+  private roomEditing = false;
   private readonly activePointers = new Set<number>();
   private frame = 0;
   private lastFrame = 0;
@@ -123,6 +132,12 @@ export class PlannerView {
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(container);
     this.fit();
+  }
+
+  /** While on, a wall pressed in the orbit view drags in or out (ADR-121); otherwise walls only orbit. */
+  setRoomEditing(on: boolean): void {
+    this.roomEditing = on;
+    this.canvas.classList.toggle('room-editing', on);
   }
 
   /** Builds the room shell. `wallTextureUrls` maps wall ids to signed photo-texture URLs (cached by URL). */
@@ -363,6 +378,28 @@ export class PlannerView {
     }
 
     const itemId = this.itemAt(event);
+    if (!itemId && this.roomEditing) {
+      const wall = this.stage.wallAt(this.raycaster);
+      const frame = wall && this.stage.geometry ? wallFrame(this.stage.geometry, wall.wallId) : undefined;
+      if (wall && frame) {
+        // Dragged across the floor's plane at the height the wall was grabbed, so the wall follows the pointer.
+        const plane = new Plane(new Vector3(0, 1, 0), -wall.point.y);
+        this.controls.enabled = false;
+        this.beginGesture(event, {
+          kind: 'wall',
+          itemId: null,
+          start,
+          plane,
+          wall: {
+            id: wall.wallId,
+            nx: frame.nx,
+            ny: frame.ny,
+            from: { x: wall.point.x / MM, y: -wall.point.z / MM },
+          },
+        });
+        return;
+      }
+    }
     const picked = this.design?.items.find((i) => i.id === itemId);
     if (picked && !picked.locked) {
       const plane = new Plane(new Vector3(0, 1, 0), -picked.position.elevationMm * MM);
@@ -391,6 +428,14 @@ export class PlannerView {
 
     if (g.kind === 'look') {
       this.walk.look(dx, dy);
+    } else if (g.kind === 'wall' && g.wall) {
+      const p = this.planPointOnPlane(event, g.plane);
+      if (p) {
+        const offset =
+          Math.round(((p.x - g.wall.from.x) * g.wall.nx + (p.y - g.wall.from.y) * g.wall.ny) / 10) * 10;
+        g.lastOffset = offset;
+        this.options.events.wall?.(g.wall.id, offset, 'move');
+      }
     } else if (g.kind === 'rotate' && g.itemId) {
       const item = this.design?.items.find((i) => i.id === g.itemId);
       const p = this.planPointOnPlane(event, g.plane);
@@ -412,7 +457,10 @@ export class PlannerView {
     this.gesture = null;
     this.controls.enabled = this.mode === 'orbit';
     if (event.type === 'pointercancel') return;
-    if (!g.moved) {
+    if (g.kind === 'wall' && g.wall) {
+      if (g.moved) this.options.events.wall?.(g.wall.id, g.lastOffset ?? 0, 'end');
+      else this.options.events.select(null);
+    } else if (!g.moved) {
       this.options.events.select(g.itemId);
     } else if (g.kind === 'drag' && g.itemId) {
       const p = this.planPointOnPlane(event, g.plane);
@@ -447,7 +495,7 @@ export class PlannerView {
 
   private beginGesture(
     event: PointerEvent,
-    init: Partial<Pick<Gesture, 'plane' | 'offset' | 'angleOffset'>> &
+    init: Partial<Pick<Gesture, 'plane' | 'offset' | 'angleOffset' | 'wall'>> &
       Pick<Gesture, 'kind' | 'itemId' | 'start'>,
   ): void {
     this.gesture = {
@@ -465,6 +513,8 @@ export class PlannerView {
     const g = this.gesture;
     this.gesture = null;
     this.controls.enabled = this.mode === 'orbit';
+    if (g?.kind === 'wall' && g.wall && g.moved)
+      this.options.events.wall?.(g.wall.id, g.lastOffset ?? 0, 'end');
     if (g?.moved && g.itemId) {
       const item = this.design?.items.find((i) => i.id === g.itemId);
       if (item && g.kind === 'drag')

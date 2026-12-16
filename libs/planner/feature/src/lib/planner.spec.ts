@@ -1,6 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { buildGeometry, emptyScene, findItem } from '@spacecraft/planner/engine';
+import { buildGeometry, emptyScene, findItem, roomSize, wallFrames } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
 import type {
@@ -129,6 +129,13 @@ function design(
   };
 }
 
+let designCount = 1;
+let roomVersions = 1;
+
+/** The id of the wall whose outward side faces `direction` (east: x 1). */
+const wallFacing = (g: RoomGeometry, nx: number, ny: number): string =>
+  wallFrames(g).find((f) => Math.round(f.nx) === nx && Math.round(f.ny) === ny)?.wall.id ?? '';
+
 function room(): RoomResponse {
   const g = geometry();
   return {
@@ -141,7 +148,7 @@ function room(): RoomResponse {
     geometry: g,
     templateId: null,
     photoCount: 0,
-    designCount: 1,
+    designCount,
     currentDesignId: 'd1',
     coverThumbnailUrl: null,
     createdAt: '2026-12-03T10:00:00Z',
@@ -161,6 +168,10 @@ function apiMock() {
     listWholeCatalogue: vi.fn(async () => [SOFA, RUG, LAMP]),
     listWallTextures: vi.fn(async () => []),
     saveScene: vi.fn<ProjectsApi['saveScene']>(async (_id, scene) => design(scene, `v${++versions}`, [])),
+    saveDesignRoom: vi.fn<ProjectsApi['saveDesignRoom']>(async (_id, request) => ({
+      room: { ...room(), geometry: request.geometry, version: `r-v${++roomVersions}` },
+      design: design(request.scene, `v${++versions}`, []),
+    })),
     saveRecentColours: vi.fn(async (_id: string, colours: readonly string[]) => [...colours]),
     mediaUrl: vi.fn((path: string | null) => path),
   };
@@ -170,6 +181,8 @@ let api: ReturnType<typeof apiMock>;
 
 beforeEach(() => {
   versions = 1;
+  roomVersions = 1;
+  designCount = 1;
   initial = design();
   api = apiMock();
   TestBed.configureTestingModule({
@@ -636,6 +649,134 @@ describe('ItemInspector labels (ADR-119)', () => {
   });
 });
 
+describe('DesignPlannerStore room editing (ADR-121)', () => {
+  const east = () => wallFacing(geometry(), 1, 0);
+
+  it('drags a wall out with the furniture against it, as one undo step for room and furniture', async () => {
+    // The lamp stands against the east wall (x = 4000); the sofa stands in the middle.
+    initial = design({
+      ...emptyScene(),
+      items: [placed('lamp', LAMP, 3800, 1500), placed('sofa', SOFA, 2000, 1500)],
+    });
+    const store = await loadedStore();
+
+    store.moveWall(east(), 200, 'move');
+    store.moveWall(east(), 500, 'move');
+    store.moveWall(east(), 500, 'end');
+
+    expect(roomSize(store.geometry() as RoomGeometry).widthMm).toBe(4500);
+    expect(findItem(store.scene() as SceneDocument, 'lamp')?.position.x).toBe(4300);
+    expect(findItem(store.scene() as SceneDocument, 'sofa')?.position.x).toBe(2000);
+    expect(store.notice()).toBe('Moved with the wall: Floor lamp.');
+    expect(store.dirty()).toBe(true);
+
+    store.undo();
+    expect(roomSize(store.geometry() as RoomGeometry).widthMm).toBe(4000);
+    expect(findItem(store.scene() as SceneDocument, 'lamp')?.position.x).toBe(3800);
+    expect(store.dirty()).toBe(false);
+    store.redo();
+    expect(roomSize(store.geometry() as RoomGeometry).widthMm).toBe(4500);
+  });
+
+  it('saves a changed room with the scene in one request, both versions checked, then scenes alone again', async () => {
+    const store = await loadedStore();
+    expect(store.setRoomSize('length', 3600)).toBe(true);
+
+    expect(await store.save()).toBe(true);
+    expect(api.saveScene).not.toHaveBeenCalled();
+    expect(api.saveDesignRoom).toHaveBeenCalledTimes(1);
+    const [id, request, version] = api.saveDesignRoom.mock.calls[0];
+    expect([id, request.roomVersion, version]).toEqual(['d1', 'r-v1', 'v1']);
+    expect(roomSize(request.geometry).lengthMm).toBe(3600);
+    expect(store.room()?.version).toBe('r-v2');
+    expect(store.dirty()).toBe(false);
+
+    store.setLighting('evening');
+    expect(await store.save()).toBe(true);
+    expect(api.saveScene).toHaveBeenCalledTimes(1);
+    expect(api.saveDesignRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a size the room cannot take and leaves it unchanged', async () => {
+    const store = await loadedStore();
+    expect(store.setRoomSize('width', 50)).toBe(false);
+    expect(roomSize(store.geometry() as RoomGeometry).widthMm).toBe(4000);
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('says once that other designs share the shape but keep their furniture', async () => {
+    designCount = 3;
+    const store = await loadedStore();
+    store.setRoomSize('width', 4200);
+    expect(store.notice()).toBe(
+      'This room has 3 designs. The new shape is theirs too, but their furniture is not moved.',
+    );
+    store.setRoomSize('width', 4400);
+    expect(store.notice()).toBeNull();
+  });
+
+  it('on a room conflict, keeps mine by saving over the newer room and design versions', async () => {
+    const store = await loadedStore();
+    store.setRoomSize('width', 4500);
+    api.saveDesignRoom.mockRejectedValueOnce(new ApiError(412, 'precondition_failed', 'Stale', null, {}));
+    expect(await store.save()).toBe(false);
+    expect(store.conflict()).toBe(true);
+
+    api.getDesign.mockResolvedValueOnce(design(emptyScene(), 'v7'));
+    api.getRoom.mockResolvedValueOnce({ ...room(), version: 'r-v5' });
+    expect(await store.overwrite()).toBe(true);
+    const [, request, version] = api.saveDesignRoom.mock.calls[1];
+    expect([request.roomVersion, version]).toEqual(['r-v5', 'v7']);
+    expect(roomSize(request.geometry).widthMm).toBe(4500);
+  });
+
+  it('moves furniture standing outside the walls back inside, and says which', async () => {
+    initial = design({
+      ...emptyScene(),
+      items: [placed('lamp', LAMP, 4300, 1500), placed('sofa', SOFA, 2000, 1500)],
+    });
+    const store = await loadedStore();
+    expect([...store.outsideIds()]).toEqual(['lamp']);
+
+    expect(store.moveAllInside()).toBe(1);
+    expect(findItem(store.scene() as SceneDocument, 'lamp')?.position.x).toBe(3800);
+    expect(store.outsideIds().size).toBe(0);
+    expect(store.notice()).toBe('Moved inside: Floor lamp.');
+  });
+
+  it('removes the extra copies of an item placed more than once in nearly one spot', async () => {
+    initial = design({
+      ...emptyScene(),
+      items: [
+        placed('a', SOFA, 2000, 1500),
+        placed('b', SOFA, 2100, 1500),
+        placed('c', SOFA, 2000, 1600),
+        placed('far', SOFA, 2000, 500),
+      ],
+    });
+    const store = await loadedStore();
+    expect(store.duplicates()).toEqual([['a', 'b', 'c']]);
+
+    expect(store.tidyDuplicates()).toBe(2);
+    expect(store.scene()?.items.map((i) => i.id)).toEqual(['a', 'far']);
+    expect(store.notice()).toBe('Removed 2 duplicate items.');
+    store.undo();
+    expect(store.scene()?.items).toHaveLength(4);
+  });
+
+  it('adds, moves and removes dimension lines as undoable edits', async () => {
+    const store = await loadedStore();
+    expect(store.addMeasure({ x: 0, y: 0 }, { x: 4000, y: 0 })).toBe(true);
+    store.moveMeasure('m1', { x: 0, y: 0 }, { x: 2000, y: 0 });
+    expect(store.scene()?.measures).toEqual([{ id: 'm1', a: { x: 0, y: 0 }, b: { x: 2000, y: 0 } }]);
+    store.removeMeasure('m1');
+    expect(store.scene()?.measures).toBeUndefined();
+    store.undo();
+    expect(store.scene()?.measures).toHaveLength(1);
+    expect(store.addMeasure({ x: 0, y: 0 }, { x: 5, y: 0 })).toBe(false);
+  });
+});
+
 describe('DesignPlanView', () => {
   it('draws walls with lengths, items as buttons and the selected item with its clearances', async () => {
     const fixture = TestBed.createComponent(DesignPlanView);
@@ -690,6 +831,85 @@ describe('DesignPlanView', () => {
     expect(rasterise).toHaveBeenCalledOnce();
     expect(atExport).toBe(0);
     expect(marks()).toBeGreaterThan(0);
+  });
+
+  /** A plan view with SVG units equal to screen pixels: client (x, y) is plan (x, -y). */
+  async function planView(scene: SceneDocument, inputs: Record<string, unknown> = {}) {
+    const fixture = TestBed.createComponent(DesignPlanView);
+    fixture.componentRef.setInput('geometry', geometry());
+    fixture.componentRef.setInput('scene', scene);
+    fixture.componentRef.setInput('catalogue', new Map([SOFA, LAMP].map((c) => [c.id, c])));
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const svg = el.querySelector('svg') as SVGSVGElement;
+    const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    svg.getScreenCTM = () => ({ inverse: () => identity }) as unknown as DOMMatrix;
+    const at = (type: string, x: number, y: number) =>
+      new PointerEvent(type, { clientX: x, clientY: -y, pointerId: 1, bubbles: true });
+    return { fixture, el, svg, at };
+  }
+
+  it('drags a wall in the Room tab, and moves a focused wall with the arrow keys', async () => {
+    const { fixture, el, svg, at } = await planView(emptyScene(), { roomEditing: true });
+    const moves: { wallId: string; offsetMm: number; phase: string }[] = [];
+    fixture.componentInstance.wallMoved.subscribe((m) => moves.push(m));
+    const eastId = wallFacing(geometry(), 1, 0);
+    const walls = [...el.querySelectorAll<SVGLineElement>('.wall-hit')];
+    const eastWall = walls.find((w) => w.getAttribute('x1') === '4000' && w.getAttribute('x2') === '4000');
+    expect(eastWall?.getAttribute('aria-label')).toMatch(/^Wall \d, 3.00 m\. Drag/);
+
+    eastWall?.dispatchEvent(at('pointerdown', 4000, 1500));
+    svg.dispatchEvent(at('pointermove', 4304, 1700));
+    svg.dispatchEvent(at('pointerup', 4304, 1700));
+    expect(moves).toEqual([
+      { wallId: eastId, offsetMm: 300, phase: 'move' },
+      { wallId: eastId, offsetMm: 300, phase: 'end' },
+    ]);
+
+    moves.length = 0;
+    eastWall?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }),
+    );
+    eastWall?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(moves).toEqual([
+      { wallId: eastId, offsetMm: -100, phase: 'move' },
+      { wallId: eastId, offsetMm: -100, phase: 'end' },
+    ]);
+
+    fixture.componentRef.setInput('roomEditing', false);
+    await fixture.whenStable();
+    expect(el.querySelector('.wall-hit')).toBeNull();
+  });
+
+  it('draws a dimension line snapped to corners, shows its length and removes it with Delete', async () => {
+    const scene = { ...emptyScene(), measures: [{ id: 'm1', a: { x: 0, y: 0 }, b: { x: 0, y: 3000 } }] };
+    const { fixture, el, svg, at } = await planView(scene, { measuring: true });
+    const drawn: { id: string | null; a: unknown; b: unknown }[] = [];
+    const removed: string[] = [];
+    fixture.componentInstance.measured.subscribe((m) => drawn.push(m));
+    fixture.componentInstance.measureRemoved.subscribe((id) => removed.push(id));
+    expect(el.querySelector('.measure__text')?.textContent?.trim()).toBe('3.00 m');
+
+    svg.dispatchEvent(at('pointerdown', 30, 3020));
+    svg.dispatchEvent(at('pointermove', 2000, 3010));
+    svg.dispatchEvent(at('pointermove', 3990, 2970));
+    svg.dispatchEvent(at('pointerup', 3990, 2970));
+    expect(drawn).toEqual([{ id: null, a: { x: 0, y: 3000 }, b: { x: 4000, y: 3000 } }]);
+
+    const line = el.querySelector<SVGGElement>('g.measure');
+    expect(line?.getAttribute('aria-label')).toBe('Dimension line, 3.00 m. Press Delete to remove it.');
+    line?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    expect(removed).toEqual(['m1']);
+  });
+
+  it('shows the gap to the nearest furniture when it is nearer than the wall', async () => {
+    // The lamp is 500 mm east of the sofa's right side (x = 3000); the east wall is 1000 mm away.
+    const { el } = await planView(
+      { ...emptyScene(), items: [placed('sofa', SOFA, 2000, 1500), placed('lamp', LAMP, 3700, 1500)] },
+      { selectedId: 'sofa' },
+    );
+    expect([...el.querySelectorAll('.clearance-text')].map((t) => t.textContent?.trim())).toContain('0.50 m');
   });
 });
 
@@ -806,5 +1026,29 @@ describe('DesignPlanner', () => {
     await fixture.whenStable();
     (el().querySelector('[aria-label="#8A9E8B"]') as HTMLButtonElement).click();
     expect(store().scene()?.finishes.wallDefault).toMatchObject({ kind: 'paint', colour: '#8A9E8B' });
+  });
+
+  it('types the room size in the Room tab, and turns on the dimension-line tool in the plan view', async () => {
+    const roomTab = [...el().querySelectorAll<HTMLButtonElement>('[role=tab]')].find(
+      (b) => b.textContent?.trim() === 'Room',
+    );
+    roomTab?.click();
+    await fixture.whenStable();
+    const width = el().querySelector('sc-room-panel sc-length-field input') as HTMLInputElement;
+    expect(width.value).toBe('4');
+    width.value = '4.6';
+    width.dispatchEvent(new Event('input'));
+    width.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    expect(roomSize(store().geometry() as RoomGeometry).widthMm).toBe(4600);
+    expect(store().dirty()).toBe(true);
+
+    const draw = [...el().querySelectorAll<HTMLButtonElement>('sc-room-panel button')].find(
+      (b) => b.textContent?.trim() === 'Draw dimension lines',
+    );
+    draw?.click();
+    await fixture.whenStable();
+    expect(el().querySelector('sc-design-plan-view svg')?.classList.contains('measuring')).toBe(true);
+    expect(draw?.getAttribute('aria-pressed')).toBe('true');
   });
 });

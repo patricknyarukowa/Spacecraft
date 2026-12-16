@@ -8,12 +8,14 @@ import type {
   CreateRoomRequest,
   CreateWallTextureRequest,
   DesignResponse,
+  DesignRoomResponse,
   DesignSummary,
   PagedResponseOfCatalogueItemResponse,
   PagedResponseOfProjectResponse,
   PhotoResponse,
   ProjectResponse,
   ProjectType,
+  UpdateDesignRoomRequest,
   RecentColoursResponse,
   RoomGeometry,
   RoomResponse,
@@ -188,6 +190,18 @@ export class ProjectsApi {
   saveScene(id: string, scene: SceneDocument, version: string): Promise<DesignResponse> {
     return this.call(
       this.http.put<DesignResponse>(this.url(`/designs/${enc(id)}/scene`), scene, {
+        headers: ifMatch(version),
+      }),
+    );
+  }
+
+  /**
+   * Saves a new room shape together with this design's scene, in one transaction (ADR-121). `version` is the design's
+   * and `request.roomVersion` the room's: either stale fails with 412.
+   */
+  saveDesignRoom(id: string, request: UpdateDesignRoomRequest, version: string): Promise<DesignRoomResponse> {
+    return this.call(
+      this.http.put<DesignRoomResponse>(this.url(`/designs/${enc(id)}/room`), request, {
         headers: ifMatch(version),
       }),
     );

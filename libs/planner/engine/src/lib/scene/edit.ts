@@ -1,4 +1,10 @@
-import type { SceneDocument, SceneDimensions, SceneItem, WallFinish } from '@spacecraft/shared/models';
+import type {
+  SceneDimensions,
+  SceneDocument,
+  SceneItem,
+  SceneMeasure,
+  WallFinish,
+} from '@spacecraft/shared/models';
 import type { Point } from '../geometry/math';
 import { type CatalogueBounds, type LightingMode, SCENE_LIMITS } from './limits';
 import { labelProblem, scaleRange } from './validate';
@@ -276,4 +282,65 @@ function updateUnlocked(
   change: (item: SceneItem) => SceneItem,
 ): SceneDocument {
   return updateItem(scene, id, (item) => (item.locked ? item : change(item)));
+}
+
+/**
+ * Adds a dimension line from `a` to `b` on the plan (ADR-126), in whole millimetres within the plan's limits. Null
+ * when the design already has the most it can hold or the line is too short to mean anything.
+ */
+export function addMeasure(
+  scene: SceneDocument,
+  a: Point,
+  b: Point,
+): { scene: SceneDocument; id: string } | null {
+  const measures = scene.measures ?? [];
+  const from = clampPoint(a);
+  const to = clampPoint(b);
+  if (
+    measures.length >= SCENE_LIMITS.maxMeasures ||
+    Math.hypot(to.x - from.x, to.y - from.y) < SCENE_LIMITS.minMeasureLengthMm
+  ) {
+    return null;
+  }
+  const used = new Set(measures.map((m) => m.id));
+  let n = 1;
+  while (used.has(`m${n}`)) {
+    n++;
+  }
+  const measure: SceneMeasure = { id: `m${n}`, a: from, b: to };
+  return { scene: { ...scene, measures: [...measures, measure] }, id: measure.id };
+}
+
+/** Moves a dimension line's ends; the same document when it would get too short. */
+export function updateMeasure(scene: SceneDocument, id: string, a: Point, b: Point): SceneDocument {
+  const from = clampPoint(a);
+  const to = clampPoint(b);
+  if (Math.hypot(to.x - from.x, to.y - from.y) < SCENE_LIMITS.minMeasureLengthMm) {
+    return scene;
+  }
+  const measures = scene.measures ?? [];
+  const current = measures.find((m) => m.id === id);
+  if (!current || (sameAs(current.a, from) && sameAs(current.b, to))) {
+    return scene;
+  }
+  return { ...scene, measures: measures.map((m) => (m.id === id ? { id, a: from, b: to } : m)) };
+}
+
+export function removeMeasure(scene: SceneDocument, id: string): SceneDocument {
+  const measures = scene.measures ?? [];
+  if (!measures.some((m) => m.id === id)) {
+    return scene;
+  }
+  const rest = measures.filter((m) => m.id !== id);
+  if (rest.length) {
+    return { ...scene, measures: rest };
+  }
+  // The last one gone: the field goes too, so the document reads as one that never had any.
+  const without: SceneDocument = { ...scene };
+  delete without.measures;
+  return without;
+}
+
+function sameAs(p: { x: number; y: number }, q: { x: number; y: number }): boolean {
+  return p.x === q.x && p.y === q.y;
 }

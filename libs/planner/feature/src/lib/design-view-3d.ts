@@ -40,6 +40,13 @@ export interface DragEvent3d {
   readonly phase: 'move' | 'end';
 }
 
+/** A wall drag step (ADR-121): `offsetMm` out of the room (negative: in) from where the wall was at the start. */
+export interface WallMoveEvent {
+  readonly wallId: string;
+  readonly offsetMm: number;
+  readonly phase: 'move' | 'end';
+}
+
 export interface RotateEvent3d {
   readonly id: string;
   readonly degrees: number;
@@ -169,8 +176,12 @@ export class DesignView3d {
   readonly mode = input<CameraMode>('orbit');
   /** Turns server-relative media paths into loadable URLs (the Android app needs the API origin). */
   readonly resolveUrl = input<(path: string) => string | null>((path) => path);
+  /** The Room tab is open: dragging a wall in the orbit view moves it (ADR-121). */
+  readonly roomEditing = input(false);
 
   readonly selected = output<string | null>();
+  /** A wall drag step: `offsetMm` out of the room from where the wall was when the drag began. */
+  readonly wallMoved = output<WallMoveEvent>();
   readonly dragged = output<DragEvent3d>();
   readonly rotated = output<RotateEvent3d>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
@@ -188,7 +199,9 @@ export class DesignView3d {
   protected readonly label = () =>
     this.mode() === 'walk'
       ? '3D walkthrough of the design. Drag to look around; walk with the arrow keys, WASD or the on-screen pad.'
-      : '3D view of the design. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it.';
+      : this.roomEditing()
+        ? '3D view of the design. Drag a wall to move it in or out; drag empty space to orbit, scroll or pinch to zoom.'
+        : '3D view of the design. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it.';
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -210,6 +223,7 @@ export class DesignView3d {
               drag: (id, centre, phase) => this.dragged.emit({ id, centre, phase }),
               rotate: (id, degrees, phase, free) => this.rotated.emit({ id, degrees, phase, free }),
               modelsPending: (count) => this.onModelsPending(count),
+              wall: (wallId, offsetMm, phase) => this.wallMoved.emit({ wallId, offsetMm, phase }),
             },
           }),
         );
@@ -246,6 +260,7 @@ export class DesignView3d {
     });
 
     effect(() => this.view()?.setCameraMode(this.mode()));
+    effect(() => this.view()?.setRoomEditing(this.roomEditing()));
   }
 
   /**

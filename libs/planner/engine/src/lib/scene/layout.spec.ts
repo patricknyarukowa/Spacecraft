@@ -12,6 +12,7 @@ import {
   roomPolygon,
   roomWalls,
   snapToWalls,
+  itemClearances,
   wallClearances,
   warnedItemIds,
 } from './layout';
@@ -149,6 +150,24 @@ describe('wall clearances', () => {
       back: 750,
       front: 2750,
     });
+  });
+});
+
+describe('gaps to other furniture', () => {
+  it('measures from each face to the nearest item straight ahead', () => {
+    const sofa = item('s', 1000, 1000, 1000, 500);
+    const scene = {
+      ...emptyScene(),
+      items: [
+        sofa,
+        item('t', 1000, 2000, 600, 400), // north: the table's front edge is at y = 1800
+        item('c', 2500, 1000, 500, 500), // east: the chair's west edge is at x = 2250
+        item('r', 1000, 500, 2000, 1000, 10), // a rug under it all: not in the way
+        item('w', 100, 1000, 200, 200, 300, 0, 1500), // a shelf above, to the west: not in the way
+      ],
+    };
+
+    expect(itemClearances(sofa, scene)).toEqual({ back: 550, front: null, right: 750, left: null });
   });
 });
 

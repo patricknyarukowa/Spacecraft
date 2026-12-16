@@ -1,6 +1,14 @@
 import type { RoomGeometry, SceneDocument, SceneFinishes } from '@spacecraft/shared/models';
 import { roomPolygon, type Point } from '@spacecraft/planner/engine';
-import { Mesh, Scene, type Group, type Texture, type Vector3, type WebGLRenderer } from 'three';
+import {
+  Mesh,
+  Scene,
+  type Group,
+  type Raycaster,
+  type Texture,
+  type Vector3,
+  type WebGLRenderer,
+} from 'three';
 import type { AssetCache, FloorTextures } from './assets';
 import { Backdrop } from './backdrop';
 import { applyFinishes } from './finishes';
@@ -8,6 +16,8 @@ import { FurnitureLayer, type FurnitureLookup } from './furniture';
 import { LightingRig } from './lighting';
 import { buildRoom, disposeObject, PART, roomBounds } from './room-builder';
 import { wallsFacingCamera } from './view-helpers';
+
+const WALL_FACE_PREFIX = PART.wallFace('');
 
 export interface DesignStageOptions {
   readonly renderer: WebGLRenderer;
@@ -157,6 +167,18 @@ export class DesignStage {
     const ceiling = room.getObjectByName(PART.ceiling);
     if (ceiling) ceiling.visible = !orbit;
     this.backdrop.mesh.visible = !orbit;
+  }
+
+  /**
+   * The visible wall face the ray meets first, with where it meets it (scene units); null when it meets none or
+   * furniture is in front. For dragging walls in the 3D view (ADR-121).
+   */
+  wallAt(raycaster: Raycaster): { wallId: string; point: Vector3 } | null {
+    const room = this.room;
+    if (!room) return null;
+    const faces = room.children.filter((o) => o.visible && o.name.startsWith(WALL_FACE_PREFIX));
+    const hit = raycaster.intersectObjects(faces, false)[0];
+    return hit ? { wallId: hit.object.name.slice(WALL_FACE_PREFIX.length), point: hit.point } : null;
   }
 
   dispose(): void {

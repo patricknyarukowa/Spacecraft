@@ -4,14 +4,19 @@ import {
   addItem,
   type CatalogueBounds,
   createHistory,
+  addMeasure,
+  duplicateGroups,
   duplicateItem,
   findItem,
+  followRoomChange,
   freeSpot,
   type History,
   layoutWarnings,
   type LengthUnits,
   type LightingMode,
+  moveInside,
   moveItem,
+  removeMeasure,
   normaliseDegrees,
   type Point,
   pushRecentColour,
@@ -34,7 +39,11 @@ import {
   setWallFinish,
   snapDegrees,
   snapToWalls,
+  tryMoveWall,
+  trySetRoomSize,
   undo,
+  updateMeasure,
+  validateGeometry,
   validateScene,
   warnedItemIds,
 } from '@spacecraft/planner/engine';
@@ -44,6 +53,7 @@ import { ApiError } from '@spacecraft/shared/data-access';
 import type {
   CatalogueItemResponse,
   DesignResponse,
+  RoomGeometry,
   RoomResponse,
   SceneDimensions,
   SceneDocument,
@@ -56,6 +66,15 @@ export const AUTOSAVE_DELAY_MS = 1500;
 const RECENT_COLOURS_DELAY_MS = 1000;
 const EMPTY: readonly string[] = [];
 
+/**
+ * What one undo step holds: the design's furniture and finishes, and the room's shape. A room change and the
+ * furniture it moves undo together (ADR-121).
+ */
+export interface PlannerDocument {
+  readonly scene: SceneDocument;
+  readonly geometry: RoomGeometry;
+}
+
 interface DesignPlannerState {
   readonly design: DesignResponse | null;
   readonly room: RoomResponse | null;
@@ -66,9 +85,15 @@ interface DesignPlannerState {
   /** Items the design already places, retired ones included (from the design response). */
   readonly placed: readonly CatalogueItemResponse[];
   readonly textures: readonly WallTextureResponse[];
-  readonly history: History<SceneDocument> | null;
+  readonly history: History<PlannerDocument> | null;
   /** The scene as last loaded or saved (JSON), to tell whether there are unsaved changes. */
   readonly savedJson: string | null;
+  /** The room's shape as last loaded or saved (JSON): a change is saved with the scene (ADR-121). */
+  readonly savedGeometryJson: string | null;
+  /** What the last room change did to the furniture, or the shared-shape notice; cleared on the next edit. */
+  readonly notice: string | null;
+  /** The shared-shape notice has been shown in this session (ADR-121). */
+  readonly sharedNoticeShown: boolean;
   readonly selectedId: string | null;
   /** An item is being dragged or turned: autosave waits for the gesture to end. */
   readonly gesture: boolean;
@@ -100,6 +125,9 @@ export const DesignPlannerStore = signalStore(
     textures: [],
     history: null,
     savedJson: null,
+    savedGeometryJson: null,
+    notice: null,
+    sharedNoticeShown: false,
     selectedId: null,
     gesture: false,
     loading: false,
@@ -111,7 +139,8 @@ export const DesignPlannerStore = signalStore(
     units: 'metric',
   }),
   withComputed((store) => {
-    const scene = computed(() => store.history()?.present ?? null);
+    const scene = computed(() => store.history()?.present.scene ?? null);
+    const geometry = computed(() => store.history()?.present.geometry ?? store.room()?.geometry ?? null);
     const catalogueById = computed(() => {
       const map = new Map<string, CatalogueItemResponse>();
       for (const item of store.placed()) map.set(item.id, item);
@@ -136,22 +165,45 @@ export const DesignPlannerStore = signalStore(
     });
     const warnings = computed(() => {
       const s = scene();
-      const room = store.room();
-      return s && room ? layoutWarnings(s, room.geometry) : [];
+      const g = geometry();
+      return s && g ? layoutWarnings(s, g) : [];
+    });
+    const roomDirty = computed(() => {
+      const g = geometry();
+      return !!g && store.savedGeometryJson() !== null && JSON.stringify(g) !== store.savedGeometryJson();
     });
     return {
       scene,
+      /** The room's shape as edited in this planner (saved with the design, ADR-121). */
+      geometry,
+      roomDirty,
       catalogueById,
       boundsOf,
       warnings,
       warnedIds: computed(() => warnedItemIds(warnings())),
       problems: computed(() => {
         const s = scene();
-        return s ? validateScene(s, boundsOf()) : EMPTY;
+        const g = geometry();
+        const roomProblems = g && roomDirty() ? validateGeometry(g) : EMPTY;
+        return s ? [...roomProblems, ...validateScene(s, boundsOf())] : roomProblems;
       }),
       dirty: computed(() => {
         const s = scene();
-        return !!s && store.savedJson() !== null && JSON.stringify(s) !== store.savedJson();
+        return (!!s && store.savedJson() !== null && JSON.stringify(s) !== store.savedJson()) || roomDirty();
+      }),
+      /** Items that stand outside the walls (after a room change, say): Move inside puts them back. */
+      outsideIds: computed(
+        () =>
+          new Set(
+            warnings()
+              .filter((w) => w.kind === 'outside')
+              .map((w) => w.itemId),
+          ),
+      ),
+      /** Same model placed more than once in nearly one spot (ADR-125): Tidy duplicates removes the extras. */
+      duplicates: computed(() => {
+        const s = scene();
+        return s ? duplicateGroups(s) : [];
       }),
       canUndo: computed(() => (store.history()?.past.length ?? 0) > 0),
       canRedo: computed(() => (store.history()?.future.length ?? 0) > 0),
@@ -162,7 +214,7 @@ export const DesignPlannerStore = signalStore(
       }),
       /** "Wall 1".. in plan order, as on the photos and floor-plan pages. */
       wallLabels: computed(
-        () => new Map((store.room()?.geometry.walls ?? []).map((w, i) => [w.id, `Wall ${i + 1}`] as const)),
+        () => new Map((geometry()?.walls ?? []).map((w, i) => [w.id, `Wall ${i + 1}`] as const)),
       ),
       textureByWall: computed(() => new Map(store.textures().map((t) => [t.wallId, t] as const))),
     };
@@ -175,27 +227,51 @@ export const DesignPlannerStore = signalStore(
     const message = (error: unknown, fallback: string): string =>
       error instanceof ApiError ? (Object.values(error.fieldErrors)[0]?.[0] ?? error.userMessage) : fallback;
 
-    const adopt = (design: DesignResponse): void => {
+    const adopt = (design: DesignResponse, room: RoomResponse): void => {
       patchState(store, {
         design,
+        room,
         placed: design.catalogue,
         savedJson: JSON.stringify(design.scene),
-        history: createHistory(design.scene),
+        savedGeometryJson: JSON.stringify(room.geometry),
+        history: createHistory({ scene: design.scene, geometry: room.geometry }),
         conflict: false,
+        notice: null,
       });
     };
 
     const doSave = async (version: string): Promise<boolean> => {
       const design = store.design();
       const scene = store.scene();
-      if (!design || !scene) return false;
+      const room = store.room();
+      const geometry = store.geometry();
+      if (!design || !scene || !room || !geometry) return false;
       if (store.problems().length > 0) {
         patchState(store, { error: store.problems()[0] });
         return false;
       }
       const json = JSON.stringify(scene);
+      const geometryJson = JSON.stringify(geometry);
       patchState(store, { saving: true, error: null });
       try {
+        // A changed room is saved with the scene in one transaction, both versions checked (ADR-121).
+        if (store.roomDirty()) {
+          const saved = await api.saveDesignRoom(
+            design.id,
+            { geometry, roomVersion: room.version, scene },
+            version,
+          );
+          patchState(store, {
+            design: saved.design,
+            room: saved.room,
+            placed: saved.design.catalogue,
+            savedJson: json,
+            savedGeometryJson: geometryJson,
+            lastSavedAt: Date.now(),
+          });
+          if (store.dirty()) schedule();
+          return true;
+        }
         const saved = await api.saveScene(design.id, scene, version);
         // The baseline is what was sent: edits made while the request was in flight stay unsaved and are picked
         // up by the next autosave.
@@ -239,10 +315,58 @@ export const DesignPlannerStore = signalStore(
     /** Records an edit; steps of one gesture share a merge key and save once the gesture ends. */
     const apply = (next: SceneDocument, mergeKey: string | null = null): void => {
       const history = store.history();
-      if (!history || next === history.present) return;
-      patchState(store, { history: record(history, next, mergeKey), error: null });
+      if (!history || next === history.present.scene) return;
+      patchState(store, {
+        history: record(history, { ...history.present, scene: next }, mergeKey),
+        error: null,
+        notice: null,
+      });
       // During a drag or turn, autosave waits for endGesture().
       if (!store.gesture()) schedule();
+    };
+
+    /** The room before the current wall drag began, so each step is measured from it. */
+    let wallDrag: { wallId: string; base: PlannerDocument } | null = null;
+
+    const itemNames = (scene: SceneDocument, ids: readonly string[]): string => {
+      const names = ids.map((id) => {
+        const item = findItem(scene, id);
+        return item?.label ?? store.catalogueById().get(item?.catalogueItemId ?? '')?.name ?? 'an item';
+      });
+      return names.length > 3
+        ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
+        : names.join(', ');
+    };
+
+    /** Records a new room shape with the furniture following it (ADR-121), and says what moved. */
+    const applyRoom = (base: PlannerDocument, next: RoomGeometry, mergeKey: string | null): void => {
+      const history = store.history();
+      if (!history) return;
+      const change = followRoomChange(base.scene, base.geometry, next);
+      patchState(store, {
+        history: record(history, { scene: change.scene, geometry: next }, mergeKey),
+        error: null,
+        notice: roomNotice(change.scene, change.followed, change.movedInside),
+      });
+      if (!store.gesture()) schedule();
+    };
+
+    const roomNotice = (
+      scene: SceneDocument,
+      followed: readonly string[],
+      inside: readonly string[],
+    ): string | null => {
+      const parts: string[] = [];
+      const designs = store.room()?.designCount ?? 1;
+      if (designs > 1 && !store.sharedNoticeShown()) {
+        parts.push(
+          `This room has ${designs} designs. The new shape is theirs too, but their furniture is not moved.`,
+        );
+        patchState(store, { sharedNoticeShown: true });
+      }
+      if (followed.length) parts.push(`Moved with the wall: ${itemNames(scene, followed)}.`);
+      if (inside.length) parts.push(`Moved inside: ${itemNames(scene, inside)}.`);
+      return parts.length ? parts.join(' ') : null;
     };
 
     const edit = (change: (scene: SceneDocument) => SceneDocument, mergeKey: string | null = null): void => {
@@ -250,7 +374,7 @@ export const DesignPlannerStore = signalStore(
       if (scene) apply(change(scene), mergeKey);
     };
 
-    const geometry = () => store.room()?.geometry ?? null;
+    const geometry = () => store.geometry();
 
     return {
       async load(designId: string): Promise<void> {
@@ -269,8 +393,8 @@ export const DesignPlannerStore = signalStore(
             api.listWholeCatalogue(),
             api.listWallTextures(design.roomId),
           ]);
-          patchState(store, { room, catalogue, textures });
-          adopt(design);
+          patchState(store, { catalogue, textures });
+          adopt(design, room);
           markOnce(DESIGN_MARK);
           api.getProject(design.projectId).then(
             (p) => patchState(store, { projectName: p.name, recentColours: p.recentColours }),
@@ -288,6 +412,97 @@ export const DesignPlannerStore = signalStore(
       },
 
       apply,
+
+      /**
+       * A wall-drag step: moves the wall `offsetMm` out of the room (negative: in) from where it was when the drag
+       * began, furniture against it following (ADR-121). A position the room cannot take is skipped.
+       */
+      moveWall(wallId: string, offsetMm: number, phase: 'move' | 'end'): void {
+        const history = store.history();
+        if (!history) return;
+        if (!wallDrag || wallDrag.wallId !== wallId) wallDrag = { wallId, base: history.present };
+        const base = wallDrag.base;
+        patchState(store, { gesture: phase === 'move' });
+        const next = tryMoveWall(base.geometry, wallId, Math.round(offsetMm));
+        if (next) applyRoom(base, next, `wall:${wallId}`);
+        if (phase === 'end') {
+          wallDrag = null;
+          this.endGesture();
+        }
+      },
+
+      /** Sets the room's width (west to east) or length (south to north). False when the room cannot take it. */
+      setRoomSize(axis: 'width' | 'length', sizeMm: number): boolean {
+        const present = store.history()?.present;
+        const next = present ? trySetRoomSize(present.geometry, axis, sizeMm) : null;
+        if (!present || !next) return false;
+        applyRoom(present, next, null);
+        return true;
+      },
+
+      /** Moves everything outside the walls just inside them. Returns how many moved. */
+      moveAllInside(): number {
+        const present = store.history()?.present;
+        if (!present) return 0;
+        const result = moveInside(present.scene, present.geometry);
+        if (result.moved.length) apply(result.scene);
+        const left = store.outsideIds().size;
+        patchState(store, {
+          notice: result.moved.length
+            ? `Moved inside: ${itemNames(result.scene, result.moved)}.${left ? ` ${left} too big to fit stayed put.` : ''}`
+            : 'Nothing could be moved inside.',
+        });
+        return result.moved.length;
+      },
+
+      /** Removes the extra copies of items placed more than once in nearly one spot. Returns how many went. */
+      tidyDuplicates(): number {
+        const scene = store.scene();
+        if (!scene) return 0;
+        const extras = new Set(store.duplicates().flatMap((group) => group.slice(1)));
+        if (!extras.size) return 0;
+        apply({ ...scene, items: scene.items.filter((i) => !extras.has(i.id)) });
+        if (store.selectedId() && extras.has(store.selectedId() as string))
+          patchState(store, { selectedId: null });
+        patchState(store, {
+          notice: `Removed ${extras.size} duplicate ${extras.size === 1 ? 'item' : 'items'}.`,
+        });
+        return extras.size;
+      },
+
+      dismissNotice(): void {
+        patchState(store, { notice: null });
+      },
+
+      /** Shows a message in the notice strip (a typed size the room could not take, say). */
+      say(text: string): void {
+        patchState(store, { notice: text });
+      },
+
+      /** Adds a dimension line to the design (ADR-126). False when it is too short or the design has the most. */
+      addMeasure(a: Point, b: Point): boolean {
+        const scene = store.scene();
+        const result = scene ? addMeasure(scene, a, b) : null;
+        if (!result) {
+          if (scene)
+            patchState(store, {
+              notice: 'That line is too short, or this design has as many as it can hold.',
+            });
+          return false;
+        }
+        apply(result.scene);
+        return true;
+      },
+
+      moveMeasure(id: string, a: Point, b: Point): void {
+        const scene = store.scene();
+        if (scene) apply(updateMeasure(scene, id, a, b));
+      },
+
+      removeMeasure(id: string): void {
+        const scene = store.scene();
+        if (scene) apply(removeMeasure(scene, id));
+      },
 
       endGesture(): void {
         const history = store.history();
@@ -511,13 +726,21 @@ export const DesignPlannerStore = signalStore(
         if (design) await this.load(design.id);
       },
 
-      /** Conflict: save this version over the newer one. */
+      /** Conflict: save this version over the newer one (and this room shape, when it changed). */
       async overwrite(): Promise<boolean> {
         const design = store.design();
-        if (!design) return false;
+        const room = store.room();
+        if (!design || !room) return false;
         try {
-          const latest = await api.getDesign(design.id);
-          patchState(store, { design: { ...design, version: latest.version }, conflict: false });
+          const [latest, latestRoom] = await Promise.all([
+            api.getDesign(design.id),
+            store.roomDirty() ? api.getRoom(room.id) : Promise.resolve(room),
+          ]);
+          patchState(store, {
+            design: { ...design, version: latest.version },
+            room: { ...room, version: latestRoom.version },
+            conflict: false,
+          });
           return await saveNow();
         } catch (error) {
           patchState(store, { error: message(error, 'The design could not be saved.') });

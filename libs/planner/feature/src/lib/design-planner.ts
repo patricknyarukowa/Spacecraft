@@ -22,27 +22,30 @@ import {
   LucideUndo2,
   LucideX,
 } from '@lucide/angular';
-import type { LengthUnits } from '@spacecraft/planner/engine';
+import { formatLength, type LengthUnits } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button } from '@spacecraft/shared/ui';
 import { CataloguePanel } from './catalogue-panel';
 import { DesignPlanView } from './design-plan-view';
 import { DesignPlannerStore } from './design-planner.store';
-import { DesignView3d, type DragEvent3d, type RotateEvent3d } from './design-view-3d';
+import { type MeasureEvent } from './design-plan-view';
+import { DesignView3d, type DragEvent3d, type RotateEvent3d, type WallMoveEvent } from './design-view-3d';
 import { FinishesPanel } from './finishes-panel';
 import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
 import { ItemInspector } from './item-inspector';
+import { RoomPanel } from './room-panel';
 import type { FlushesChanges } from './unsaved-design.guard';
 
 export type PlannerViewMode = 'orbit' | 'walk' | 'plan';
-type ToolTab = 'furniture' | 'paint' | 'floor' | 'ceiling';
+type ToolTab = 'furniture' | 'paint' | 'floor' | 'ceiling' | 'room';
 
 const TOOL_TABS: readonly { readonly id: ToolTab; readonly label: string }[] = [
   { id: 'furniture', label: 'Furniture' },
   { id: 'paint', label: 'Paint' },
   { id: 'floor', label: 'Floor' },
   { id: 'ceiling', label: 'Ceiling' },
+  { id: 'room', label: 'Room' },
 ];
 
 const NARROW_QUERY = '(max-width: 1099px)';
@@ -65,6 +68,7 @@ const NUDGE_FAR_MM = 100;
     DesignView3d,
     FinishesPanel,
     ItemInspector,
+    RoomPanel,
     LucideBox,
     LucideDownload,
     LucideFootprints,
@@ -256,7 +260,20 @@ const NUDGE_FAR_MM = 100;
                 role="tabpanel"
                 [attr.aria-labelledby]="'sc-tool-tab-' + tab()"
               >
-                @if (tab() === 'furniture') {
+                @if (tab() === 'room') {
+                  <sc-room-panel
+                    [geometry]="store.geometry() ?? room.geometry"
+                    [units]="store.units()"
+                    [measuring]="measuring()"
+                    [measureCount]="scene.measures?.length ?? 0"
+                    [outsideCount]="store.outsideIds().size"
+                    [duplicateCount]="duplicateCount()"
+                    (resized)="resizeRoom($event.axis, $event.sizeMm)"
+                    (measuringChange)="setMeasuring($event)"
+                    (moveInside)="moveInside()"
+                    (tidy)="tidy()"
+                  />
+                } @else if (tab() === 'furniture') {
                   <sc-catalogue-panel
                     [items]="store.catalogue()"
                     [units]="store.units()"
@@ -283,7 +300,9 @@ const NUDGE_FAR_MM = 100;
             @if (view() === 'plan') {
               <sc-design-plan-view
                 class="stage"
-                [geometry]="room.geometry"
+                [geometry]="store.geometry() ?? room.geometry"
+                [roomEditing]="tab() === 'room'"
+                [measuring]="measuring()"
                 [scene]="scene"
                 [catalogue]="store.catalogueById()"
                 [selectedId]="store.selectedId()"
@@ -293,11 +312,15 @@ const NUDGE_FAR_MM = 100;
                 (dragged)="onDrag($event)"
                 (rotated)="onRotate($event)"
                 (dropped)="onDrop($event)"
+                (wallMoved)="onWall($event)"
+                (measured)="onMeasure($event)"
+                (measureRemoved)="removeMeasure($event)"
               />
             } @else {
               <sc-design-view-3d
                 class="stage"
-                [geometry]="room.geometry"
+                [geometry]="store.geometry() ?? room.geometry"
+                [roomEditing]="tab() === 'room'"
                 [scene]="scene"
                 [catalogue]="store.catalogueById()"
                 [selectedId]="store.selectedId()"
@@ -309,7 +332,22 @@ const NUDGE_FAR_MM = 100;
                 (dragged)="onDrag($event)"
                 (rotated)="onRotate($event)"
                 (dropped)="onDrop($event)"
+                (wallMoved)="onWall($event)"
               />
+            }
+            @if (store.notice(); as notice) {
+              <div class="notice" role="status">
+                <p>{{ notice }}</p>
+                <button
+                  scButton="ghost"
+                  size="sm"
+                  type="button"
+                  aria-label="Dismiss this message"
+                  (click)="store.dismissNotice()"
+                >
+                  <svg lucideX aria-hidden="true"></svg>
+                </button>
+              </div>
             }
             @if (store.warnings().length > 0) {
               <p class="badge" role="status">
@@ -383,6 +421,11 @@ export class DesignPlanner implements FlushesChanges {
   protected readonly narrow = signal(false);
   protected readonly announcement = signal('');
   protected readonly exporting = signal(false);
+  /** The plan's dimension-line tool (Room tab). */
+  protected readonly measuring = signal(false);
+  protected readonly duplicateCount = computed(() =>
+    this.store.duplicates().reduce((sum, group) => sum + group.length - 1, 0),
+  );
   private readonly view3d = viewChild(DesignView3d);
   private readonly planView = viewChild(DesignPlanView);
   private readonly saver = inject(IMAGE_SAVER);
@@ -393,7 +436,7 @@ export class DesignPlanner implements FlushesChanges {
   protected readonly resolveMedia = (path: string): string | null => this.api.mediaUrl(path);
 
   protected readonly walls = computed(() =>
-    (this.store.room()?.geometry.walls ?? []).map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
+    (this.store.geometry()?.walls ?? []).map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
   );
 
   protected readonly photoWalls = computed(() => {
@@ -539,7 +582,53 @@ export class DesignPlanner implements FlushesChanges {
 
   protected openTab(tab: ToolTab): void {
     this.tab.set(tab);
+    if (tab !== 'room') this.measuring.set(false);
     if (this.narrow()) this.sheetOpen.set(true);
+  }
+
+  protected onWall(event: WallMoveEvent): void {
+    this.store.moveWall(event.wallId, event.offsetMm, event.phase);
+    if (event.phase === 'end') this.announce(this.store.notice() ?? 'Wall moved.');
+  }
+
+  protected resizeRoom(axis: 'width' | 'length', sizeMm: number): void {
+    if (this.store.setRoomSize(axis, sizeMm)) {
+      this.announce(this.store.notice() ?? 'Room resized.');
+    } else {
+      this.store.say(
+        `The room cannot be ${formatLength(sizeMm, this.store.units())} ${axis === 'width' ? 'wide' : 'long'}: walls would cross.`,
+      );
+    }
+  }
+
+  /** Measuring happens on the plan, so turning the tool on shows it. */
+  protected setMeasuring(on: boolean): void {
+    this.measuring.set(on);
+    if (on) this.view.set('plan');
+    if (on && this.narrow()) this.sheetOpen.set(false);
+  }
+
+  protected onMeasure(event: MeasureEvent): void {
+    if (event.id === null) {
+      if (this.store.addMeasure(event.a, event.b)) this.announce('Dimension line added.');
+    } else {
+      this.store.moveMeasure(event.id, event.a, event.b);
+    }
+  }
+
+  protected removeMeasure(id: string): void {
+    this.store.removeMeasure(id);
+    this.announce('Dimension line removed. Press Ctrl+Z to undo.');
+  }
+
+  protected moveInside(): void {
+    this.store.moveAllInside();
+    this.announce(this.store.notice() ?? '');
+  }
+
+  protected tidy(): void {
+    this.store.tidyDuplicates();
+    this.announce(this.store.notice() ?? '');
   }
 
   protected addItem(catalogueItemId: string, at?: { x: number; y: number }): void {
@@ -603,6 +692,8 @@ export class DesignPlanner implements FlushesChanges {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    // A wall or dimension line in the plan already handled it.
+    if (event.defaultPrevented) return;
     const target = event.target;
     if (
       target instanceof Element &&

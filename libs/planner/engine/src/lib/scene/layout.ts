@@ -320,6 +320,50 @@ export function wallClearances(
   };
 }
 
+/**
+ * Distance from the middle of each face to the nearest other item straight ahead of it (the gaps shown while
+ * dragging, ADR-126's companion in PLAN 17.5); null where nothing is in the way. Items above or below this one
+ * (a wall cabinet over a counter) and floor coverings such as rugs don't count.
+ */
+export function itemClearances(
+  item: Pick<SceneItem, 'id' | 'position' | 'rotationDeg' | 'dimensionsMm'>,
+  scene: SceneDocument,
+): Clearances {
+  const f = footprint(item.position, item.rotationDeg, item.dimensionsMm.w, item.dimensionsMm.d);
+  const bottom = item.position.elevationMm;
+  const top = bottom + item.dimensionsMm.h;
+  const edges = scene.items
+    .filter(
+      (other) =>
+        other.id !== item.id &&
+        other.dimensionsMm.h > FLOOR_COVERING_MAX_HEIGHT_MM &&
+        other.position.elevationMm < top &&
+        other.position.elevationMm + other.dimensionsMm.h > bottom,
+    )
+    .flatMap((other) => {
+      const c = footprintCorners(itemFootprint(other));
+      return c.map((a, i) => [a, c[(i + 1) % c.length]] as const);
+    });
+  const ray = (dir: Point, half: number) => {
+    const origin = { x: f.centre.x + dir.x * half, y: f.centre.y + dir.y * half };
+    let best: number | null = null;
+    for (const [a, b] of edges) {
+      const t = rayHit(origin, dir, a, b);
+      if (t !== null && t > 0 && (best === null || t < best)) {
+        best = t;
+      }
+    }
+    return best === null ? null : Math.round(best);
+  };
+  const neg = (p: Point): Point => ({ x: -p.x, y: -p.y });
+  return {
+    back: ray(f.v, f.halfD),
+    front: ray(neg(f.v), f.halfD),
+    right: ray(f.u, f.halfW),
+    left: ray(neg(f.u), f.halfW),
+  };
+}
+
 interface SnapCandidate {
   readonly centre: Point;
   readonly rotation: number;

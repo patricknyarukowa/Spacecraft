@@ -14,5 +14,6 @@ export * from './lib/scene/edit';
 export * from './lib/scene/floor-materials';
 export * from './lib/scene/layout';
 export * from './lib/scene/limits';
+export * from './lib/scene/measure';
 export * from './lib/scene/room-change';
 export * from './lib/scene/validate';

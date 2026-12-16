@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   addItem,
+  addMeasure,
   duplicateItem,
   moveItem,
   nextItemId,
   type PlaceableItem,
   pushRecentColour,
   removeItem,
+  removeMeasure,
   replaceItem,
   resetItemSize,
   resizeItem,
@@ -20,6 +22,7 @@ import {
   setVariant,
   setWallFinish,
   snapDegrees,
+  updateMeasure,
   wallFinishFor,
 } from './edit';
 import { emptyScene, SCENE_LIMITS } from './limits';
@@ -204,5 +207,35 @@ describe('labels and replacing (ADR-119)', () => {
     const { scene } = withSofa();
     expect(validateScene({ ...scene, schemaVersion: 1 }, lookup)).toEqual([]);
     expect(validateScene({ ...scene, schemaVersion: 3 }, lookup)).toEqual(['schemaVersion must be 1 or 2.']);
+  });
+});
+
+describe('dimension lines (ADR-126)', () => {
+  it('add, move and remove lines in whole millimetres, numbering them m1, m2', () => {
+    const first = addMeasure(emptyScene(), { x: 0.4, y: 0 }, { x: 2400.6, y: 0 });
+    expect(first?.scene.measures).toEqual([{ id: 'm1', a: { x: 0, y: 0 }, b: { x: 2401, y: 0 } }]);
+    const second = addMeasure(first?.scene ?? emptyScene(), { x: 0, y: 0 }, { x: 0, y: 3000 });
+    expect(second?.id).toBe('m2');
+    expect(validateScene(second?.scene ?? emptyScene(), lookup)).toEqual([]);
+
+    const moved = updateMeasure(second?.scene ?? emptyScene(), 'm1', { x: 0, y: 0 }, { x: 3000, y: 0 });
+    expect(moved.measures?.[0]?.b).toEqual({ x: 3000, y: 0 });
+    expect(updateMeasure(moved, 'm1', { x: 0, y: 0 }, { x: 5, y: 0 })).toBe(moved);
+    expect(updateMeasure(moved, 'm9', { x: 0, y: 0 }, { x: 900, y: 0 })).toBe(moved);
+
+    const one = removeMeasure(moved, 'm1');
+    expect(one.measures?.map((m) => m.id)).toEqual(['m2']);
+    expect('measures' in removeMeasure(one, 'm2')).toBe(false);
+    expect(removeMeasure(one, 'm9')).toBe(one);
+  });
+
+  it('refuse a line too short to mean anything and a design already full of them', () => {
+    expect(addMeasure(emptyScene(), { x: 0, y: 0 }, { x: 9, y: 0 })).toBeNull();
+    let scene = emptyScene();
+    for (let i = 0; i < SCENE_LIMITS.maxMeasures; i++) {
+      scene = addMeasure(scene, { x: 0, y: i * 10 }, { x: 1000, y: i * 10 })?.scene ?? scene;
+    }
+    expect(scene.measures).toHaveLength(SCENE_LIMITS.maxMeasures);
+    expect(addMeasure(scene, { x: 0, y: 0 }, { x: 1000, y: 0 })).toBeNull();
   });
 });

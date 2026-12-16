@@ -147,6 +147,24 @@
   }
 }
 
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-2) var(--sc-space-2) var(--sc-space-2) var(--sc-space-3);
+  border-radius: var(--sc-radius-md);
+  border: 1px solid var(--sc-color-border);
+  background: var(--sc-color-surface);
+  box-shadow: var(--sc-shadow-sm, none);
+  font-size: var(--sc-text-sm, 0.875rem);
+
+  p {
+    flex: 1;
+    margin: 0;
+    padding-block: var(--sc-space-1);
+  }
+}
+
 .badge {
   margin: 0;
   padding: var(--sc-space-2) var(--sc-space-3);

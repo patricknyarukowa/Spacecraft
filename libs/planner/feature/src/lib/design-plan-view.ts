@@ -13,10 +13,12 @@ import {
 import {
   FLOOR_COVERING_MAX_HEIGHT_MM,
   formatLength,
+  itemClearances,
   type LengthUnits,
   type Point,
   openingSymbol,
   roomWalls,
+  snapMeasurePoint,
   svgArcPath,
   wallClearances,
   wallFrames,
@@ -27,7 +29,12 @@ import type {
   SceneDocument,
   SceneItem,
 } from '@spacecraft/shared/models';
-import { CATALOGUE_DRAG_TYPE, type DragEvent3d, type RotateEvent3d } from './design-view-3d';
+import {
+  CATALOGUE_DRAG_TYPE,
+  type DragEvent3d,
+  type RotateEvent3d,
+  type WallMoveEvent,
+} from './design-view-3d';
 import { rasteriseSvg } from './image-export';
 
 const MARGIN_MM = 900;
@@ -35,11 +42,21 @@ const HANDLE_GAP_MM = 300;
 
 interface Gesture {
   readonly pointerId: number;
-  readonly kind: 'drag' | 'rotate';
+  readonly kind: 'drag' | 'rotate' | 'wall' | 'measure' | 'measure-end';
+  /** The item, wall or dimension line being dragged. */
   readonly id: string;
+  /** Drag: pointer-to-centre offset. Wall: its outward normal. Measure end: which end (x 0 for a, 1 for b). */
   readonly offset: Point;
   readonly start: Point;
   moved: boolean;
+  lastOffset?: number;
+}
+
+/** A dimension line as drawn (ADR-126). */
+export interface MeasureEvent {
+  readonly id: string | null;
+  readonly a: Point;
+  readonly b: Point;
 }
 
 interface ItemView {
@@ -159,6 +176,53 @@ interface ItemView {
       stroke-width: 1.5;
       vector-effect: non-scaling-stroke;
     }
+    .wall-hit {
+      stroke: transparent;
+      cursor: move;
+      outline: none;
+    }
+    .wall-hit:hover,
+    .wall-hit:focus-visible {
+      stroke: color-mix(in srgb, var(--sc-color-accent) 35%, transparent);
+    }
+    .measure__line {
+      stroke: var(--sc-color-text);
+      stroke-width: 1.25;
+      vector-effect: non-scaling-stroke;
+    }
+    .measure__text {
+      font-family: var(--sc-font-sans, sans-serif);
+      font-weight: 600;
+      fill: var(--sc-color-text);
+      paint-order: stroke;
+      stroke: var(--sc-color-surface);
+      stroke-width: 0.3em;
+    }
+    .measure--editable {
+      cursor: pointer;
+      outline: none;
+    }
+    .measure--editable:focus-visible .measure__line,
+    .measure--selected .measure__line {
+      stroke: var(--sc-color-accent);
+      stroke-width: 2.5;
+    }
+    .measure__remove circle {
+      fill: var(--sc-color-surface);
+      stroke: var(--sc-color-danger, #c0503a);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+      cursor: pointer;
+    }
+    .measure__remove path {
+      stroke: var(--sc-color-danger, #c0503a);
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+      pointer-events: none;
+    }
+    svg.measuring {
+      cursor: crosshair;
+    }
     .clearance {
       stroke: var(--sc-color-accent);
       stroke-width: 1;
@@ -179,6 +243,7 @@ interface ItemView {
       #svg
       [attr.viewBox]="viewBox()"
       [attr.role]="interactive() ? 'group' : 'img'"
+      [class.measuring]="measuring()"
       [attr.aria-label]="label()"
       (pointerdown)="onBackgroundDown($event)"
       (pointermove)="onPointerMove($event)"
@@ -239,6 +304,27 @@ interface ItemView {
         }
       </g>
 
+      @if (interactive() && roomEditing() && !measuring()) {
+        <g class="wall-handles">
+          @for (w of walls(); track w.id) {
+            <line
+              class="wall-hit"
+              role="button"
+              tabindex="0"
+              [attr.aria-label]="w.name + '. Drag, or use the arrow keys, to move it in or out.'"
+              [attr.x1]="w.a.x"
+              [attr.y1]="-w.a.y"
+              [attr.x2]="w.b.x"
+              [attr.y2]="-w.b.y"
+              [attr.stroke-width]="w.thickness + fontSize() * 1.2"
+              [attr.transform]="w.offset"
+              (pointerdown)="onWallDown($event, w)"
+              (keydown)="onWallKey($event, w)"
+            />
+          }
+        </g>
+      }
+
       @for (v of items(); track v.item.id) {
         <g
           class="item"
@@ -282,6 +368,85 @@ interface ItemView {
             >
               {{ v.name }}
             </text>
+          }
+        </g>
+      }
+
+      @for (m of measures(); track m.id) {
+        <g
+          class="measure"
+          [class.measure--selected]="m.selected"
+          [class.measure--editable]="measuring() && !!m.id"
+          [attr.role]="measuring() && m.id ? 'button' : null"
+          [attr.tabindex]="measuring() && m.id ? 0 : null"
+          [attr.aria-label]="'Dimension line, ' + m.text + '. Press Delete to remove it.'"
+          [attr.aria-hidden]="measuring() && m.id ? null : 'true'"
+          (pointerdown)="onMeasureDown($event, m.id)"
+          (keydown)="onMeasureKey($event, m.id)"
+        >
+          <line
+            class="measure__line"
+            [attr.x1]="m.a.x"
+            [attr.y1]="m.a.y"
+            [attr.x2]="m.b.x"
+            [attr.y2]="m.b.y"
+          />
+          @for (t of m.ticks; track $index) {
+            <line class="measure__line" [attr.x1]="t[0]" [attr.y1]="t[1]" [attr.x2]="t[2]" [attr.y2]="t[3]" />
+          }
+          <text
+            class="measure__text"
+            text-anchor="middle"
+            dominant-baseline="central"
+            [attr.x]="m.label.x"
+            [attr.y]="m.label.y"
+            [attr.transform]="m.label.rotate"
+            [attr.font-size]="fontSize()"
+          >
+            {{ m.text }}
+          </text>
+          @if (m.selected) {
+            <circle
+              class="handle"
+              [attr.cx]="m.a.x"
+              [attr.cy]="m.a.y"
+              [attr.r]="fontSize() * 0.6"
+              (pointerdown)="onMeasureEndDown($event, m.id, 0)"
+            />
+            <circle
+              class="handle"
+              [attr.cx]="m.b.x"
+              [attr.cy]="m.b.y"
+              [attr.r]="fontSize() * 0.6"
+              (pointerdown)="onMeasureEndDown($event, m.id, 1)"
+            />
+            <g
+              class="measure__remove"
+              [attr.transform]="'translate(' + (m.a.x + m.b.x) / 2 + ',' + (m.a.y + m.b.y) / 2 + ')'"
+              (pointerdown)="removeSelectedMeasure($event, m.id)"
+            >
+              <circle [attr.r]="fontSize() * 0.7" />
+              <path
+                [attr.d]="
+                  'M' +
+                  -fontSize() * 0.3 +
+                  ',' +
+                  -fontSize() * 0.3 +
+                  'L' +
+                  fontSize() * 0.3 +
+                  ',' +
+                  fontSize() * 0.3 +
+                  'M' +
+                  -fontSize() * 0.3 +
+                  ',' +
+                  fontSize() * 0.3 +
+                  'L' +
+                  fontSize() * 0.3 +
+                  ',' +
+                  -fontSize() * 0.3
+                "
+              />
+            </g>
           }
         </g>
       }
@@ -342,8 +507,16 @@ export class DesignPlanView {
   readonly label = input(
     'Plan view of the design. Select furniture to move it; arrow keys nudge the selected item.',
   );
+  /** The Room tab is open: walls drag in or out, and arrow keys move a focused wall (ADR-121). */
+  readonly roomEditing = input(false);
+  /** The dimension-line tool is on: drag across the plan to add a line, drag its ends to move it (ADR-126). */
+  readonly measuring = input(false);
 
   readonly selected = output<string | null>();
+  readonly wallMoved = output<WallMoveEvent>();
+  /** A dimension line was drawn (id null) or one was moved. */
+  readonly measured = output<MeasureEvent>();
+  readonly measureRemoved = output<string>();
   readonly dragged = output<DragEvent3d>();
   readonly rotated = output<RotateEvent3d>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
@@ -376,6 +549,9 @@ export class DesignPlanView {
   private gesture: Gesture | null = null;
   /** Items keep their place while dragged; re-render only follows the scene input. */
   protected readonly dragging = signal(false);
+  /** The dimension line being drawn or moved, before it is committed. */
+  protected readonly draft = signal<{ id: string | null; a: Point; b: Point } | null>(null);
+  protected readonly selectedMeasure = signal<string | null>(null);
 
   private readonly bounds = computed(() => {
     const xs = this.geometry().corners.map((c) => c.x);
@@ -415,7 +591,7 @@ export class DesignPlanView {
 
   protected readonly walls = computed(() => {
     const thickness = new Map(this.geometry().walls.map((w) => [w.id, w.thicknessMm]));
-    return roomWalls(this.geometry()).map((w) => {
+    return roomWalls(this.geometry()).map((w, i) => {
       const t = thickness.get(w.id) ?? 100;
       // Walls extrude outward from the interior line: shift the stroke out by half its thickness.
       const dx = (w.outward.x * t) / 2;
@@ -431,6 +607,8 @@ export class DesignPlanView {
         id: w.id,
         a: w.a,
         b: w.b,
+        outward: w.outward,
+        name: `Wall ${i + 1}, ${formatLength(w.length, this.units())}`,
         thickness: t,
         offset: `translate(${dx},${dy})`,
         length: formatLength(w.length, this.units()),
@@ -458,6 +636,41 @@ export class DesignPlanView {
     });
   });
 
+  /** The design's dimension lines (ADR-126), with the one being drawn or moved in place of its saved self. */
+  protected readonly measures = computed(() => {
+    const draft = this.draft();
+    const saved = (this.scene().measures ?? []).map((m) =>
+      draft && draft.id === m.id ? { ...draft, id: m.id } : m,
+    );
+    const all = draft && draft.id === null ? [...saved, { ...draft, id: '' }] : saved;
+    const tick = this.fontSize() * 0.35;
+    return all.map((m) => {
+      const length = Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y);
+      const ux = length ? (m.b.x - m.a.x) / length : 1;
+      const uy = length ? (m.b.y - m.a.y) / length : 0;
+      // Ticks across each end, and the label just off the middle on the left of a to b (turned to read upright).
+      const nx = -uy;
+      const ny = ux;
+      let angle = (Math.atan2(-(m.b.y - m.a.y), m.b.x - m.a.x) * 180) / Math.PI;
+      if (angle >= 90) angle -= 180;
+      if (angle < -90) angle += 180;
+      const lx = (m.a.x + m.b.x) / 2 + nx * this.fontSize() * 0.6;
+      const ly = -((m.a.y + m.b.y) / 2 + ny * this.fontSize() * 0.6);
+      const text = formatLength(Math.round(length), this.units());
+      return {
+        id: m.id,
+        a: { x: m.a.x, y: -m.a.y },
+        b: { x: m.b.x, y: -m.b.y },
+        ticks: [m.a, m.b].map(
+          (p) => [p.x - nx * tick, -(p.y - ny * tick), p.x + nx * tick, -(p.y + ny * tick)] as const,
+        ),
+        text,
+        label: { x: lx, y: ly, rotate: `rotate(${Math.round(angle * 10) / 10} ${lx} ${ly})` },
+        selected: !this.picture() && m.id !== '' && m.id === this.selectedMeasure(),
+      };
+    });
+  });
+
   protected readonly items = computed<ItemView[]>(() => {
     const catalogue = this.catalogue();
     const selected = this.shownSelectedId();
@@ -481,7 +694,16 @@ export class DesignPlanView {
     const id = this.shownSelectedId();
     const item = id ? this.scene().items.find((i) => i.id === id) : undefined;
     if (!item) return null;
-    const clear = wallClearances(item, this.geometry());
+    // The nearer of the wall and the nearest furniture straight ahead of each face (PLAN 17.5).
+    const walls = wallClearances(item, this.geometry());
+    const others = itemClearances(item, this.scene());
+    const nearer = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.min(a, b));
+    const clear = {
+      back: nearer(walls.back, others.back),
+      front: nearer(walls.front, others.front),
+      right: nearer(walls.right, others.right),
+      left: nearer(walls.left, others.left),
+    };
     const r = (item.rotationDeg * Math.PI) / 180;
     const u = { x: Math.cos(r), y: Math.sin(r) };
     const v = { x: -u.y, y: u.x };
@@ -513,7 +735,8 @@ export class DesignPlanView {
   });
 
   protected onItemDown(event: PointerEvent, item: SceneItem): void {
-    if (!this.interactive()) return;
+    // With the dimension-line tool on, a press on furniture starts a line (it snaps to the item's corners).
+    if (!this.interactive() || this.measuring()) return;
     event.stopPropagation();
     this.selected.emit(item.id);
     if (item.locked || event.button > 0) return;
@@ -547,9 +770,105 @@ export class DesignPlanView {
 
   protected onBackgroundDown(event: PointerEvent): void {
     if (!this.interactive()) return;
+    if (this.measuring() && event.button === 0) {
+      const p = this.planPoint(event);
+      if (!p) return;
+      const a = this.snap(p);
+      this.svg().nativeElement.setPointerCapture?.(event.pointerId);
+      this.selectedMeasure.set(null);
+      this.gesture = {
+        pointerId: event.pointerId,
+        kind: 'measure',
+        id: '',
+        offset: a,
+        start: p,
+        moved: false,
+      };
+      return;
+    }
     if (event.target === this.svg().nativeElement || (event.target as Element).closest('g[aria-hidden]')) {
       this.selected.emit(null);
     }
+  }
+
+  protected onWallDown(event: PointerEvent, wall: { id: string; outward: Point }): void {
+    if (!this.interactive() || !this.roomEditing() || this.measuring() || event.button > 0) return;
+    event.stopPropagation();
+    const p = this.planPoint(event);
+    if (!p) return;
+    this.svg().nativeElement.setPointerCapture?.(event.pointerId);
+    this.selected.emit(null);
+    this.gesture = {
+      pointerId: event.pointerId,
+      kind: 'wall',
+      id: wall.id,
+      offset: wall.outward,
+      start: p,
+      moved: false,
+    };
+  }
+
+  /** Arrow keys move a focused wall out or in along the arrow nearest its normal: 10 mm, 100 mm with Shift. */
+  protected onWallKey(event: KeyboardEvent, wall: { id: string; outward: Point }): void {
+    const arrows: Record<string, Point> = {
+      ArrowUp: { x: 0, y: 1 },
+      ArrowDown: { x: 0, y: -1 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowLeft: { x: -1, y: 0 },
+    };
+    const d = arrows[event.key];
+    if (!d) return;
+    const along = d.x * wall.outward.x + d.y * wall.outward.y;
+    if (Math.abs(along) < 0.5) return;
+    event.preventDefault();
+    const step = (event.shiftKey ? 100 : 10) * Math.sign(along);
+    this.wallMoved.emit({ wallId: wall.id, offsetMm: step, phase: 'move' });
+    this.wallMoved.emit({ wallId: wall.id, offsetMm: step, phase: 'end' });
+  }
+
+  protected onMeasureDown(event: PointerEvent, id: string): void {
+    if (!this.measuring() || !id) return;
+    event.stopPropagation();
+    this.selectedMeasure.set(id);
+  }
+
+  protected onMeasureEndDown(event: PointerEvent, id: string, end: 0 | 1): void {
+    if (!this.measuring()) return;
+    event.stopPropagation();
+    const p = this.planPoint(event);
+    if (!p) return;
+    this.svg().nativeElement.setPointerCapture?.(event.pointerId);
+    this.selectedMeasure.set(id);
+    this.gesture = {
+      pointerId: event.pointerId,
+      kind: 'measure-end',
+      id,
+      offset: { x: end, y: 0 },
+      start: p,
+      moved: false,
+    };
+  }
+
+  protected onMeasureKey(event: KeyboardEvent, id: string): void {
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.selectedMeasure.set(null);
+      this.measureRemoved.emit(id);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.selectedMeasure.set(id);
+    }
+  }
+
+  protected removeSelectedMeasure(event: Event, id: string): void {
+    event.stopPropagation();
+    this.selectedMeasure.set(null);
+    this.measureRemoved.emit(id);
+  }
+
+  private snap(p: Point): Point {
+    return snapMeasurePoint(p, this.geometry(), this.scene(), this.fontSize() * 0.8).point;
   }
 
   protected onPointerMove(event: PointerEvent): void {
@@ -560,7 +879,19 @@ export class DesignPlanView {
     if (!g.moved && Math.hypot(p.x - g.start.x, p.y - g.start.y) < this.fontSize() * 0.4) return;
     g.moved = true;
     this.dragging.set(true);
-    if (g.kind === 'drag') {
+    if (g.kind === 'wall') {
+      const offset = Math.round(((p.x - g.start.x) * g.offset.x + (p.y - g.start.y) * g.offset.y) / 10) * 10;
+      g.lastOffset = offset;
+      this.wallMoved.emit({ wallId: g.id, offsetMm: offset, phase: 'move' });
+    } else if (g.kind === 'measure') {
+      this.draft.set({ id: null, a: g.offset, b: this.snap(p) });
+    } else if (g.kind === 'measure-end') {
+      const m = this.scene().measures?.find((x) => x.id === g.id);
+      if (m) {
+        const moved = this.snap(p);
+        this.draft.set(g.offset.x === 0 ? { id: g.id, a: moved, b: m.b } : { id: g.id, a: m.a, b: moved });
+      }
+    } else if (g.kind === 'drag') {
       this.dragged.emit({ id: g.id, centre: { x: p.x + g.offset.x, y: p.y + g.offset.y }, phase: 'move' });
     } else {
       const item = this.scene().items.find((i) => i.id === g.id);
@@ -576,6 +907,14 @@ export class DesignPlanView {
     if (!g || g.pointerId !== event.pointerId) return;
     this.gesture = null;
     this.dragging.set(false);
+    if (g.kind === 'wall' || g.kind === 'measure' || g.kind === 'measure-end') {
+      const draft = this.draft();
+      this.draft.set(null);
+      if (!g.moved) return;
+      if (g.kind === 'wall') this.wallMoved.emit({ wallId: g.id, offsetMm: g.lastOffset ?? 0, phase: 'end' });
+      else if (draft && event.type !== 'pointercancel') this.measured.emit(draft);
+      return;
+    }
     if (!g.moved) return;
     const item = this.scene().items.find((i) => i.id === g.id);
     if (!item) return;
@@ -604,8 +943,11 @@ export class DesignPlanView {
     const svg = this.svg().nativeElement;
     const matrix = svg.getScreenCTM?.();
     if (!matrix) return null;
-    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    return { x: Math.round(p.x), y: Math.round(-p.y) };
+    // Screen to SVG units by the inverse matrix's affine terms (no DOMPoint needed).
+    const m = matrix.inverse();
+    const x = m.a * event.clientX + m.c * event.clientY + m.e;
+    const y = m.b * event.clientX + m.d * event.clientY + m.f;
+    return { x: Math.round(x), y: Math.round(-y) };
   }
 }
 
