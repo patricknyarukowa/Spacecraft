@@ -21,7 +21,9 @@ async function plannerPage(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Bedroom' }).click();
   await page.getByRole('link', { name: 'Furnish and decorate' }).click();
   await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/);
-  await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible();
+  // Drawing the first 3D frames in software can freeze the page for several seconds just after the planner shows,
+  // longer than the default wait (seen in a trace: no frames painted for 4.7 s).
+  await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible({ timeout: 20_000 });
 }
 
 const saveState = (page: Page) => page.getByTestId('save-state');
@@ -262,5 +264,170 @@ test.describe('Phase 6 planner', () => {
     // Models arrive within about a second; on software WebGL drawing the first frames delays placing them. This is a
     // regression guard; the device target is checked on a phone in the Phase 8 performance pass, with the same marks.
     expect(loaded).toBeLessThan(8_000);
+  });
+});
+
+test.describe('Phase 12 planner tools', () => {
+  test.describe.configure({ mode: 'default', timeout: 90_000 });
+
+  const roomSaved = (page: Page) =>
+    page.waitForResponse(
+      (r) => r.request().method() === 'PUT' && /\/api\/v1\/designs\/[^/]+\/room$/.test(r.url()),
+    );
+
+  test('draw an inside wall and size it, add an entry door and a column, and reload the same room @desktop-only', async ({
+    page,
+  }) => {
+    await plannerPage(page);
+    await openPanel(page, 'Build');
+    await page.getByRole('button', { name: 'Draw walls' }).click();
+    await expect(page.locator('sc-design-plan-view svg.measuring')).toBeVisible();
+
+    // From the south wall's face to the middle of the room, then a double-click stops.
+    const floor = page.locator('sc-design-plan-view polygon.floor');
+    const box = (await floor.boundingBox()) as NonNullable<Awaited<ReturnType<typeof floor.boundingBox>>>;
+    const drawn = roomSaved(page);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+    await expect(page.locator('sc-design-plan-view .wall-draft .measure__text')).toHaveText('2.00 m');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+    expect((await drawn).status()).toBe(200);
+    await expect(page.getByRole('button', { name: 'Draw walls' })).toHaveAttribute('aria-pressed', 'false');
+
+    // Select it and give it an exact length.
+    const inside = page.locator('sc-design-plan-view .interior-hit');
+    await expect(inside).toHaveCount(1);
+    await inside.focus();
+    await page.keyboard.press('Enter');
+    const bar = page.getByRole('complementary', { name: 'Selected wall' });
+    await expect(bar.getByRole('heading', { level: 2 })).toHaveText('Inside wall 1');
+    const sized = roomSaved(page);
+    await bar.getByLabel('Length').fill('1.5');
+    await bar.getByLabel('Length').press('Enter');
+    expect((await sized).status()).toBe(200);
+
+    await page.getByRole('button', { name: /^Entry door/ }).click();
+    await page.getByRole('button', { name: /^Add Round column / }).click();
+    await expect(page.getByRole('complementary', { name: 'Selected item' })).toBeVisible();
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+
+    await page.reload();
+    await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    await expect(page.locator('sc-design-plan-view .interior-hit')).toHaveAttribute(
+      'aria-label',
+      /^Inside wall 1, 1\.50 m\./,
+    );
+    await expect(page.locator('sc-design-plan-view .opening')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Round column', exact: true })).toBeVisible();
+  });
+
+  test('favourite an item, find it and recent items in My items after a reload', async ({ page }) => {
+    await plannerPage(page);
+    await openTool(page, 'Furniture');
+    await page.getByLabel('Search furniture').fill('armchair');
+    const favourite = page.getByRole('button', { name: /^Favourite Armchair/ }).first();
+    const name = ((await favourite.getAttribute('aria-label')) ?? '').replace(/^Favourite /, '');
+    const listed = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'PUT' && /\/api\/v1\/account\/catalogue-lists\/favourites\//.test(r.url()),
+    );
+    await favourite.click();
+    expect((await listed).status()).toBe(204);
+    await expect(favourite).toHaveAttribute('aria-pressed', 'true');
+    await page
+      .getByRole('button', { name: `Add ${name}`, exact: false })
+      .first()
+      .click();
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+
+    await page.reload();
+    await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible({ timeout: 20_000 });
+    const close = page.getByRole('button', { name: 'Close item properties' });
+    if (await close.isVisible()) await close.click();
+    await openPanel(page, 'My items');
+    await expect(
+      page.getByRole('list', { name: 'Favourites' }).getByRole('button', { name: `Favourite ${name}` }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByRole('list', { name: 'Recent' }).getByRole('button', { name: new RegExp(`^Add ${name}`) }),
+    ).toBeVisible();
+  });
+
+  test('set the ceiling from the room bar and keep it after a reload @desktop-only', async ({ page }) => {
+    await plannerPage(page);
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    const floor = page.locator('sc-design-plan-view polygon.floor');
+    await floor.click({ position: { x: 40, y: 40 } });
+    const bar = page.getByRole('complementary', { name: 'Room' });
+    await expect(bar.getByRole('heading', { level: 2 })).toHaveText('Bedroom');
+    const saved = roomSaved(page);
+    await bar.getByLabel('Ceiling height').fill('2.7');
+    await bar.getByLabel('Ceiling height').press('Enter');
+    expect((await saved).status()).toBe(200);
+
+    await page.reload();
+    await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    await page.locator('sc-design-plan-view polygon.floor').click({ position: { x: 40, y: 40 } });
+    await expect(page.getByRole('complementary', { name: 'Room' }).getByLabel('Ceiling height')).toHaveValue(
+      '2.7',
+    );
+  });
+
+  test('every panel, the wall bar and the room bar have no accessibility violations, down to 360 px', async ({
+    page,
+  }) => {
+    // Panels fade their rail buttons for 150 ms; axe must not sample a colour halfway (reduced motion turns it off).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await plannerPage(page);
+    const check = async (where: string) => {
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .exclude('sc-design-view-3d canvas')
+        .analyze();
+      expect(results.violations, where).toEqual([]);
+    };
+    await openPanel(page, 'Search');
+    await page
+      .getByRole('searchbox')
+      .or(page.getByLabel('Search furniture and building parts'))
+      .first()
+      .fill('door');
+    await check('Search');
+    await openPanel(page, 'Build');
+    await check('Build');
+    await openPanel(page, 'Furnish');
+    await check('Furnish rooms');
+    await page
+      .getByRole('button', { name: /Living room/ })
+      .first()
+      .click();
+    await check('Furnish, a room');
+    await openPanel(page, 'Finishes');
+    await check('Finishes');
+    await openPanel(page, 'My items');
+    await check('My items');
+
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    const close = page.getByRole('button', { name: 'Close the panel' });
+    if (await close.isVisible()) await close.click();
+    await page.locator('sc-design-plan-view .wall-hit').first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('complementary', { name: 'Selected wall' })).toBeVisible();
+    await check('wall bar');
+    await page.keyboard.press('Escape');
+    await page.locator('sc-design-plan-view polygon.floor').click({ position: { x: 40, y: 40 } });
+    await expect(page.getByRole('complementary', { name: 'Room' })).toBeVisible();
+    await check('room bar');
+
+    // The smallest phone the brief names: nothing wider than the screen.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openPanel(page, 'Build');
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(360);
+    await check('Build at 360 px');
   });
 });
