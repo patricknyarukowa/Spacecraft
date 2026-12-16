@@ -2,6 +2,7 @@
 export * from './lib/geometry/edit';
 export * from './lib/geometry/limits';
 export * from './lib/geometry/math';
+export * from './lib/geometry/opening-symbols';
 export * from './lib/geometry/resize';
 export * from './lib/geometry/right-angle';
 export * from './lib/geometry/shapes';

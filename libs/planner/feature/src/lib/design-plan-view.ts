@@ -15,8 +15,11 @@ import {
   formatLength,
   type LengthUnits,
   type Point,
+  openingSymbol,
   roomWalls,
+  svgArcPath,
   wallClearances,
+  wallFrames,
 } from '@spacecraft/planner/engine';
 import type {
   CatalogueItemResponse,
@@ -85,12 +88,21 @@ interface ItemView {
       stroke: var(--sc-color-text);
       stroke-linecap: square;
     }
-    .opening {
-      stroke: var(--sc-color-surface);
-      stroke-linecap: butt;
+    .opening__gap {
+      fill: var(--sc-color-surface);
     }
-    .window {
-      stroke: #8fb0c9;
+    .opening__line,
+    .opening__arc {
+      fill: none;
+      stroke: var(--sc-color-text-muted);
+      stroke-width: 1.25;
+      vector-effect: non-scaling-stroke;
+    }
+    .opening__arc {
+      stroke-dasharray: 4 3;
+    }
+    .window .opening__line {
+      stroke: #6f93ad;
     }
     .dim {
       font-family: var(--sc-font-sans, sans-serif);
@@ -209,15 +221,21 @@ interface ItemView {
           </text>
         }
         @for (o of openings(); track o.id) {
-          <line
-            class="opening"
-            [class.window]="o.window"
-            [attr.x1]="o.a.x"
-            [attr.y1]="o.a.y"
-            [attr.x2]="o.b.x"
-            [attr.y2]="o.b.y"
-            [attr.stroke-width]="o.thickness"
-          />
+          <g class="opening" [class.window]="o.window">
+            <polygon class="opening__gap" [attr.points]="o.gap" />
+            @for (line of o.lines; track $index) {
+              <line
+                class="opening__line"
+                [attr.x1]="line[0]"
+                [attr.y1]="line[1]"
+                [attr.x2]="line[2]"
+                [attr.y2]="line[3]"
+              />
+            }
+            @for (arc of o.arcs; track $index) {
+              <path class="opening__arc" [attr.d]="arc" />
+            }
+          </g>
         }
       </g>
 
@@ -421,32 +439,20 @@ export class DesignPlanView {
     });
   });
 
+  /** Doors, windows and passages drawn as on the floor-plan editor (ADR-123). */
   protected readonly openings = computed(() => {
-    const walls = new Map(roomWalls(this.geometry()).map((w) => [w.id, w]));
-    const thickness = new Map(this.geometry().walls.map((w) => [w.id, w.thicknessMm]));
-    const stored = new Map(this.geometry().walls.map((w) => [w.id, w]));
-    const corners = new Map(this.geometry().corners.map((c) => [c.id, c]));
+    const frames = new Map(wallFrames(this.geometry()).map((f) => [f.wall.id, f]));
     return this.geometry().openings.flatMap((o) => {
-      const wall = walls.get(o.wallId);
-      const raw = stored.get(o.wallId);
-      if (!wall || !raw) return [];
-      // Offsets run from the stored wall's `from` corner, whatever the winding.
-      const from = corners.get(raw.from);
-      const to = corners.get(raw.to);
-      if (!from || !to) return [];
-      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-      const ux = (to.x - from.x) / length;
-      const uy = (to.y - from.y) / length;
-      const t = thickness.get(o.wallId) ?? 100;
-      const shift = { x: (wall.outward.x * t) / 2, y: (wall.outward.y * t) / 2 };
-      const at = (d: number) => ({ x: from.x + ux * d + shift.x, y: -(from.y + uy * d + shift.y) });
+      const frame = frames.get(o.wallId);
+      if (!frame) return [];
+      const symbol = openingSymbol(o, frame);
       return [
         {
           id: o.id,
           window: o.type === 'window',
-          a: at(o.offsetMm),
-          b: at(o.offsetMm + o.widthMm),
-          thickness: t + 4,
+          gap: symbol.gap.map((p) => `${p.x},${-p.y}`).join(' '),
+          lines: symbol.lines.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
+          arcs: symbol.arcs.map(svgArcPath),
         },
       ];
     });

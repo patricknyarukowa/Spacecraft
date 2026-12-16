@@ -20,9 +20,12 @@ import {
   moveCorner,
   moveOpening,
   neighbourCorners,
+  openingName,
+  openingSymbol,
   removeCorner,
   removeOpening,
   snapPoint,
+  svgArcPath,
   wallFrames,
   type LengthUnits,
   type Point,
@@ -158,8 +161,8 @@ let serial = 0;
                 [attr.y2]="line[3]"
               />
             }
-            @if (o.arc) {
-              <path class="opening__arc" [attr.d]="o.arc" />
+            @for (arc of o.arcs; track $index) {
+              <path class="opening__arc" [attr.d]="arc" />
             }
           </g>
         }
@@ -733,53 +736,33 @@ interface OpeningShape {
   readonly label: string;
   readonly gap: string;
   readonly lines: readonly (readonly [number, number, number, number])[];
-  readonly arc: string | null;
+  readonly arcs: readonly string[];
 }
 
-/** Plan symbols: a door leaf and swing arc, a double line for a window, an open gap for a passage. */
+/** Plan symbols (ADR-123): door leaves and swings by style, window faces and glass, an open gap for a passage. */
 function openingShape(o: RoomGeometry['openings'][number], frame: WallFrame, width: string): OpeningShape {
-  const t = frame.wall.thicknessMm;
-  const at = (s: number, n: number): Point => ({
-    x: frame.from.x + frame.ux * s + frame.nx * n,
-    y: frame.from.y + frame.uy * s + frame.ny * n,
-  });
-  const start = o.offsetMm;
-  const end = o.offsetMm + o.widthMm;
-  const gap = svgPoints([at(start, -1), at(end, -1), at(end, t + 1), at(start, t + 1)]);
-  const seg = (a: Point, b: Point): readonly [number, number, number, number] => [a.x, -a.y, b.x, -b.y];
-  const name = o.type.charAt(0).toUpperCase() + o.type.slice(1);
-  const label = `${name}, ${width} wide`;
-
-  if (o.type === 'window') {
-    return {
-      id: o.id,
-      type: o.type,
-      label,
-      gap,
-      lines: [seg(at(start, t * 0.35), at(end, t * 0.35)), seg(at(start, t * 0.65), at(end, t * 0.65))],
-      arc: null,
-    };
-  }
-  if (o.type === 'door') {
-    const hingeAtStart = (o.door?.hinge ?? 'left') === 'left';
-    const inward = (o.door?.swing ?? 'in') === 'in';
-    const hingeS = hingeAtStart ? start : end;
-    const freeS = hingeAtStart ? end : start;
-    const side = inward ? -o.widthMm : t + o.widthMm;
-    const base = inward ? 0 : t;
-    const hinge = at(hingeS, base);
-    const leafEnd = at(hingeS, side);
-    const free = at(freeS, base);
-    // The swing arc runs from the open leaf's tip back to the closed position.
-    const sweep = (hingeAtStart ? 1 : 0) ^ (inward ? 1 : 0) ? 1 : 0;
-    return {
-      id: o.id,
-      type: o.type,
-      label: `${label}, hinged ${o.door?.hinge ?? 'left'}, opens ${o.door?.swing ?? 'in'}`,
-      gap,
-      lines: [seg(hinge, leafEnd)],
-      arc: `M ${leafEnd.x} ${-leafEnd.y} A ${o.widthMm} ${o.widthMm} 0 0 ${sweep} ${free.x} ${-free.y}`,
-    };
-  }
-  return { id: o.id, type: o.type, label, gap, lines: [], arc: null };
+  const symbol = openingSymbol(o, frame);
+  const seg = ([a, b]: readonly [Point, Point]): readonly [number, number, number, number] => [
+    a.x,
+    -a.y,
+    b.x,
+    -b.y,
+  ];
+  const name = openingName(o);
+  const door =
+    o.type !== 'door'
+      ? ''
+      : o.style === 'sliding'
+        ? `, slides ${o.door?.hinge ?? 'left'}`
+        : o.style === 'double'
+          ? `, opens ${o.door?.swing ?? 'in'}`
+          : `, hinged ${o.door?.hinge ?? 'left'}, opens ${o.door?.swing ?? 'in'}`;
+  return {
+    id: o.id,
+    type: o.type,
+    label: `${name}, ${width} wide${door}`,
+    gap: svgPoints(symbol.gap),
+    lines: symbol.lines.map(seg),
+    arcs: symbol.arcs.map(svgArcPath),
+  };
 }
