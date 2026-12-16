@@ -49,6 +49,6 @@ export const STYLE_WIDTHS: Readonly<Partial<Record<DoorStyle | WindowStyle, numb
 };
 
 /** The style an opening of this type has when none is stored (passages have none). */
-export function defaultStyle(type: OpeningType): DoorStyle | WindowStyle | null {
+export function defaultStyle(type: string): DoorStyle | WindowStyle | null {
   return type === 'door' ? 'single' : type === 'window' ? 'casement' : null;
 }
