@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phases 10 and 11 built and through the full gate; waiting for the owner's approval.** Written 2026-11-30, updated 2026-12-16. Plan approved 2026-12-01.
+> Status: **Phase 12 (planner tool rail, Build and Furnish menus, interior walls, wall and room selection) in progress.** Written 2026-11-30, updated 2026-12-16. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -1015,7 +1015,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Tests: 739 server (Domain 97.8%, Application 97.0% coverage), 158 engine, 23 three, 42 planner-feature, 17 floorplan, 25 projects-state, 13 reconstruction, 18 admin-state, 59 data-access, 32 util, 20 UI, 2 models, 74 web, 40 mobile, 87 Playwright E2E (the photo flow green twice in a row, at 1280 px and 360 px, with axe at every step). Real-model test on the owner's bedroom, kitchen (Kitchen3 flagged blurry) and bathroom photos, locally. gitleaks clean on the phase's commits; npm audit and the NuGet check clean at high/critical; `gen-api-types -Check` and `dotnet format` clean; Android debug build.
   - [ ] Gaps: no Android device, so guided capture is checked by unit tests and the browser fallback, not a real camera. The web's photo check offers "Change photos" (back to choosing, choices kept, add photos there) rather than a per-photo Replace button. Detection still proposes some wrong items (a bed in a kitchen, bathroom fittings seen through a door); low scores start unticked and the review is where they're removed. Real job timings on App Service are measured at the first production jobs (PRODUCTION.md §2).
   - *Exit:* a user can go from photos to an editable 3D room with movable furniture on web and Android; the photo check gives specific advice; the §15.2 assisted-mode target holds on the owner's rooms; every Definition of Done item holds.
-- [ ] **Phase 10: Owner feedback from first use.** (requested 2026-12-11; design in §16, ADR-117 to ADR-120) Password guidance, about 150 catalogue items with matching detection labels and labelled boxes for anything unmatched, and right-angled room shapes in the photo flow.
+- [x] **Phase 10: Owner feedback from first use.** (requested 2026-12-11; design in §16, ADR-117 to ADR-120) Password guidance, about 150 catalogue items with matching detection labels and labelled boxes for anything unmatched, and right-angled room shapes in the photo flow.
   - [x] Password guidance (web, Android, server messages).
   - [x] Room shapes: rectangle, L-shape and custom with recesses and box-outs; N-wall photos and capture; placement inside the polygon.
   - [x] Labelled boxes and scene schema v2.
@@ -1024,7 +1024,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Tests and full gate (run with Phase 11's, 2026-12-16; results under Phase 11).
   - *Exit:* every new-password screen says what makes a good password; an L-shaped or boxed-out room can be built from photos and nothing lands outside it; everything found in the owner's photos becomes a catalogue item or a labelled box; every Definition of Done item holds.
   - *Note (2026-12-16):* the owner tested this build and moved on to Phase 11, so the Phase 10 tests and full gate run together with Phase 11's.
-- [ ] **Phase 11: Resize rooms, real doors and windows, stricter detection.** (requested and approved 2026-12-16; design in §17, ADR-121 to ADR-126)
+- [x] **Phase 11: Resize rooms, real doors and windows, stricter detection.** (requested and approved 2026-12-16; design in §17, ADR-121 to ADR-126)
   - [x] Engine and schemas: wall drag, room size, furniture follows and stays inside, door and window styles, dimension lines in the scene.
   - [x] Server: `PUT /designs/{id}/room`, stricter doors, measured windows, collapsed duplicates, real-model run.
   - [x] 3D and 2D: door frames and leaves, see-through framed windows, backdrop, plan symbols.
@@ -1033,7 +1033,21 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Tests and the full gate (with Phase 10's), 2026-12-16: 825 server tests (coverage 98.6% Domain, 98.4% Application), every front-end project's lint, tests and build, two consecutive full E2E runs (90/90 each, no retries), gitleaks over 152 commits, npm and NuGet audits clean, API types current, debug APK built. Bugs found while checking in a real browser are fixed (wall drag going the wrong way when the item panel closed, cut-off tool tabs, an `aria-controls` pointing at a closed panel on phones, a strict-template type error only the Android build caught).
   - [ ] Gaps: no Android device, so the review crops, the plan taps and the Room tab are checked in the Pixel 7 emulation and unit tests, not on a phone. Dragging walls in 3D is checked by hand in a desktop browser, with no E2E test. The 30-item load budget test passes, but its room has no doors or windows, so the opening meshes weren't timed. The owner's crowded room and its re-run from photos need the owner's own data (the spike rooms' photos aren't on this machine; ADR-124 has the results for the rooms that are).
   - *Exit:* the owner's crowded room can be made bigger from the planner without changing any item's size; rebuilt from the same photos it has no doors on cupboards and one item per real object; windows are see-through with frames and doors have a frame and leaf in 3D; every Definition of Done item holds.
-- [ ] **Phase 12: Rooms from video.** (owner's choice for the phase after 11, 2026-12-16) Not designed yet. Planned with a spike, as Phase 9 was, after Phase 11 is approved.
+  - *Approved:* Phases 10 and 11 approved by the owner on 2026-12-16 (moving on to the Planner 5D-style phases).
+- [ ] **Phase 12: Planner tool rail, Build and Furnish menus, interior walls, wall and room selection.** (requested 2026-12-16 after watching Planner 5D's editor; design in §18, ADR-127 to ADR-132)
+  - [ ] Docs: §18, ADRs, CLAUDE.md.
+  - [ ] Engine and schemas: interior walls, wall length, room shapes on an existing room, entry and garage doors, arched doorways (C#, TS, fixtures).
+  - [ ] Server: catalogue lists (favourites and recent) with tests; the Construction category; the new build items in the seed.
+  - [ ] Catalogue: columns, fireplaces, a partition screen and five forms, drawn by our script; room photos with licences in ASSETS.md.
+  - [ ] 3D and 2D: interior walls, entry and garage doors, arches; hide a wall or the ceiling.
+  - [ ] Planner: tool rail and panels, Furnish by room, My items, Build panel, draw walls, wall and room bars, Measure on the toolbar. Web and Android.
+  - [ ] Tests and the full gate.
+  - *Exit:* every Build and Furnish entry the owner listed (except outdoor, stairs and roofs, which are Phases 14 and 15) can be found from the rail and placed; a wall or the room can be selected and edited in 2D and 3D; favourites follow the user between the web and Android; every Definition of Done item holds.
+- [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan.** Designed at the end of Phase 12 (§19).
+- [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs.**
+- [ ] **Phase 15: Outdoors: plot, paths, lawns, fences, trees, pools and garden.**
+- [ ] **Phase 16: Automatic floor-plan recognition from an image** (spike first).
+- [ ] **Phase 17: Rooms from video.** (owner's choice, 2026-12-16; moved after Phases 12 to 16 the same day) Not designed yet. Planned with a spike, as Phase 9 was.
 
 ---
 
@@ -1503,3 +1517,63 @@ Rooms by video is the next phase after this one, not this one (CLAUDE.md section
   - add a dimension line;
   - 360 px and axe on the new panels.
 - **Look at the result:** 3D screenshots of each door and window style, the owner's two rooms re-built, the exported PNG.
+
+## 18. Phase 12 design: planner tool rail, Build and Furnish menus, interior walls, wall and room selection (2026-12-16)
+
+The owner had me watch Planner 5D's editor in a browser (their own project, observation and screenshots only; nothing saved) and asked for its workflows in Spacecraft. CLAUDE.md rule 8 stands: behaviour only, our own code, open-licence models and photos. The owner chose (2026-12-16): a whole house and outdoors across several phases, tracing a floor plan before automatic recognition, open-licence photos for the room tiles, and all of this before rooms from video. Phase 12 is the editor itself; the wizard and tracing (13), the house (14), outdoors (15) and automatic recognition (16) follow.
+
+**What Planner 5D does that we don't:** a slim icon rail opens one panel at a time (Search, Build, Furnish, Outdoor, My items), each with its own search and an expand button. Build holds Draw walls, room shapes, a room wizard and the construction items (doors by kind, windows, archways, partitions, columns, fireplaces, simple forms). Furnish starts from rooms shown as photos. Clicking a wall or the floor selects it and shows a bar to edit its length, thickness or the room's height, in 2D and 3D alike.
+
+### 18.1 Tool rail and panels (ADR-127)
+
+- The planner's five tabs become a **rail**: Search, Build, Furnish, Finishes (paint, floor, ceiling) and My items. One panel is open at a time; it has a title, an Expand button (wider, three columns of cards on wide screens) and a Close button, so the canvas can use the whole width. Outdoors joins the rail in Phase 15, when there is something in it.
+- **Phones:** the rail is a row of icons along the bottom and the panel is the existing bottom sheet.
+- **Keyboard and screen readers:** the rail is a vertical toolbar (arrow keys move between its buttons); each button says what it opens and whether it is open (`aria-expanded`), and points at the panel only while the panel exists.
+- **Search** looks through the furniture catalogue and the Build entries at once, grouped by where they come from.
+- The Room tab's size fields, Move inside and Tidy duplicates move to Build → Room. Dimension lines get a **Measure** button on the toolbar.
+
+### 18.2 Furnish by room (ADR-128)
+
+- **Rooms** (the default) shows photo tiles: Living room, Kitchen, Dining room, Bedroom, Kids' room, Bathroom, Hallway, Office and Decor. A tile opens that room's furniture, with "All rooms" to go back. **Categories** is the existing catalogue view (search, category chips, size).
+- A room's list is curated by catalogue item (an item can be in several rooms) in `scripts/catalogue/items.mjs`, and the catalogue script writes it to a generated file in the planner. Items added later from the admin console appear in the room that matches their category.
+- **Photos:** nine open-licence photographs (CC0 preferred, CC-BY with credit), re-encoded to small WebP with no metadata, each recorded in `ASSETS.md`. No people, brands or logos.
+
+### 18.3 Favourites and recent items (ADR-129)
+
+- Every catalogue card gets a heart. **My items** has Recent (the last 24 items added to any design) and Favourites (up to 200).
+- Both are stored per user on the server, so they follow the user between the web and Android: `GET /account/catalogue-lists`, `PUT` and `DELETE /account/catalogue-lists/favourites/{itemId}`, and `PUT /account/catalogue-lists/recent/{itemId}`. Each change is one row, so two devices saving at once can't lose a change. Unknown items give 404; a 201st favourite gives 409. Rows are deleted with the account.
+
+### 18.4 Build panel
+
+- **Room:** width and length (as the Room tab had), ceiling height, floor area, Move inside, Tidy duplicates, and **shapes** (rectangle, L, T, U, cut corner, angled). A shape keeps the room's width and length; doors and windows move to the wall on the same side, and any that don't fit are listed and dropped. Undo puts it all back.
+- **Walls:** **Draw walls** adds interior walls (ADR-130): click to start, the length shows as you move, click to finish one wall and start the next from its end; Esc or a double-click stops. Ends snap to corners, other walls and a 10 mm grid; directions snap to 15° steps (Shift draws freely). For a keyboard, "Add a wall" puts a 1 m wall in the middle of the room, which the wall bar then sizes and moves.
+- **Doors:** room door, double, sliding, **entry** and **garage** (ADR-131). **Windows:** casement, sliding, fixed. **Archways:** a plain doorway and an **arched** one. Pressing one adds it to the selected wall, or to the longest wall with space; it can then be dragged along the wall and resized in the plan, and its bar edits style, width, height, sill, hinge and swing, as the floor-plan editor does.
+- **Construction items:** round and square columns, a fireplace and a wood stove, a folding-screen partition, and five forms (box, cylinder, sphere, cone, pyramid). They are catalogue items in a new **Construction** category, drawn by our catalogue script in the same style, placed and resized like furniture (forms resize widely).
+
+### 18.5 Selecting a wall or the room (ADR-132)
+
+- **A wall** (outer or interior) is selected by clicking it in the plan or in 3D. It is outlined, and a **wall bar** shows its inside length (editable), its outside length, its thickness (editable), Paint, **Hide in 3D** (for this visit only) and, for interior walls, Delete. A selected wall can be dragged; an unselected one still orbits in 3D, as now. While dragging, the inside and outside lengths show beside the wall.
+- Changing an outer wall's length moves the next wall, keeping every angle (the same rule as the wall drag, ADR-121). Room changes still save with the design in one request (`PUT /designs/{id}/room`).
+- **The room** is selected by clicking empty floor. Its bar shows the room name, floor area, ceiling height (editable), Floor and Paint all walls.
+- Esc clears any selection. Arrow keys move a selected wall by 10 mm (Shift: 100 mm), as in the plan today.
+
+### 18.6 Order of work
+
+1. Docs: this section, ADRs 127–132, CLAUDE.md.
+2. Engine and schemas: interior walls (C#, TS, fixtures), wall length, shapes on an existing room with openings kept, door styles `entry` and `garage`, passage style `arch`.
+3. Server: catalogue lists (table, migration, endpoints, tests, security matrix), the Construction category, seeding the new items.
+4. Catalogue: the new models and thumbnails, room collections, room photos, ASSETS.md.
+5. 3D and 2D: interior walls, entry and garage doors, arches, hidden walls; plan symbols.
+6. Planner: rail and panels, Furnish, My items, Search, Build, draw walls, wall, room and opening bars, Measure. Web and Android.
+7. Docs and the full gate.
+
+### 18.7 Testing
+
+- **Unit:**
+  - engine: interior wall validation and editing, wall length keeps angles and refuses crossings, shapes keep width and length and re-attach openings, door and passage styles (both languages, shared fixture);
+  - server: catalogue lists (limits, order, trimming recent to 24, unknown items).
+- **Integration:** the catalogue-list endpoints need a full session; one user never sees another's lists; parallel toggles of one favourite leave one row; account deletion removes the rows; added to the route-discovered security matrix.
+- **Components:** the rail's keyboard and `aria-expanded`, Furnish rooms and back, the heart, the wall bar's length and thickness, drawing a wall, the room bar's height, Build adding a door to the selected wall.
+- **3D:** builder tests for interior walls, arches and the new doors, and disposal.
+- **E2E:** draw an interior wall and set its length; add an entry door and a column; favourite an item and find it in My items after a reload; set the ceiling height from the room bar; axe on every panel; 360 px.
+- **Look at the result:** screenshots of every panel, the room photos, each new door and the arch in 3D, at desktop and 360 px.

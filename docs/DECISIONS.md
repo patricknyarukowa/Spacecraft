@@ -862,3 +862,45 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** Room planners such as Planner 5D let you add your own measurement lines to the plan. The owner asked for its ideas to be brought in.
 - **Decision:** The scene gets an optional `measures` list: at most 50 lines, each `{ id, a: {x, y}, b: {x, y} }` in plan millimetres within ±100 m, validated on the server and client. They belong to a design, are drawn on the 2D plan with their length, and are edited there. As with ADR-122, the field is optional and additive, so the scene stays at schema version 2.
 - **Consequences:** One more list for both scene validators, with tests.
+
+### ADR-127: A tool rail with one panel at a time
+**Status:** Accepted (2026-12-16)
+- **Context:** The planner's five text tabs had already outgrown one row (Phase 11 made them wrap). Phase 12 adds Build, Search and My items, and Phases 14 and 15 add more. The owner liked Planner 5D's slim icon rail.
+- **Decision:** A vertical rail of labelled icons (Search, Build, Furnish, Finishes, My items) opens one panel at a time. The panel can be expanded or closed. On phones the rail is a bottom row and the panel the existing bottom sheet. The rail is a toolbar for assistive technology; each button is a disclosure with `aria-expanded`, and `aria-controls` only while its panel exists (the Phase 11 lesson).
+- **Rejected:** more tabs (they don't fit and can't be closed); a menu bar (hides the choices behind another click).
+- **Consequences:** The Room tab's tools move into Build; dimension lines get a toolbar button. E2E helpers that open tabs change.
+
+### ADR-128: Furniture by room, with open-licence photos
+**Status:** Accepted (2026-12-16)
+- **Context:** People think in rooms ("what goes in a kids' room"), and the catalogue's six categories don't include dining, kids' rooms or hallways. The owner asked for photo tiles and chose open-licence photos.
+- **Decision:** Nine room collections, curated per catalogue item in `scripts/catalogue/items.mjs` (an item may be in several) and written by the catalogue script to a generated TypeScript file. Items without a curated room fall back to the room of their category. The tiles use CC0 photos where possible (CC-BY with credit otherwise), re-encoded to WebP without metadata, listed in ASSETS.md, with no people, brands or logos.
+- **Rejected:** a `rooms` column on catalogue items (a migration and an admin form for what is presentation); renders of our own models (the owner chose photos).
+- **Consequences:** Admin-added items appear by category until the script's list is updated. Nine more files in ASSETS.md.
+
+### ADR-129: Favourites and recent items per user, one row per change
+**Status:** Accepted (2026-12-16)
+- **Context:** My items needs favourites and recently used items that follow the user between the web and Android.
+- **Decision:** A `CatalogueListEntries` table keyed by user, list (favourite or recent) and catalogue item, with the time it was added. Favouriting is an insert, unfavouriting a delete, and using an item updates its time and trims recent to 24, in one transaction. Endpoints sit under `/account/catalogue-lists` and act only on the signed-in user, so there is no other user's id to guess. Favourites stop at 200 (409). Rows cascade with the user and the catalogue item.
+- **Rejected:** a JSON list on the user, like recent colours on a project (a whole-list PUT from two devices at once loses one change); device storage (doesn't follow the user, and lingers after sign-out on a shared device).
+- **Consequences:** One table and migration, four endpoints in the security matrix.
+
+### ADR-130: Interior walls in RoomGeometry
+**Status:** Accepted (2026-12-16)
+- **Context:** Planner 5D's Draw walls adds walls anywhere. Spacecraft's room is one polygon, so there was no way to split a space or build a nib wall.
+- **Decision:** `RoomGeometry` gets an optional `interiorWalls` list: at most 64, each `{ id, from: {x, y}, to: {x, y}, thicknessMm }`, at least 100 mm long, 50 to 1000 mm thick, within ±100 m, full ceiling height, with ids unique in the document. Both validators check it against the shared fixture cases. As with ADR-122 the field is optional and additive, so the schema stays at version 1. Interior walls are room geometry, shared by the room's designs, and save with the design through `PUT /designs/{id}/room`. They have no openings yet; a wall with a doorway is two walls with a gap.
+- **Consequences:** The 3D builder, both plans and the layout warnings treat them as walls. Joining rooms through them belongs to the whole-house phase (14).
+
+### ADR-131: Construction items and more opening styles
+**Status:** Accepted (2026-12-16)
+- **Context:** The Build menu the owner listed has entry and garage doors, archways, columns, fireplaces, partitions and simple forms.
+- **Decision:**
+  - **Openings:** door styles `entry` (a panelled front door with a glass light) and `garage` (a sectional door); passages may take style `arch` (an arched head). Leaving the style out still means a single door, a casement window or a plain doorway (ADR-122).
+  - **Items:** columns, fireplaces, a folding-screen partition and five forms are catalogue items in a new `Construction` category, drawn by `scripts/catalogue/shapes.mjs` (original work, no new licences). They are offered by Build and Search rather than in Furnish.
+- **Rejected:** forms as a new scene object type (catalogue items already resize, colour, rotate, lock, undo and save).
+- **Consequences:** `CatalogueCategory` gains a value (the admin console offers it); the seed gains the items.
+
+### ADR-132: Select a wall or the room to edit it
+**Status:** Accepted (2026-12-16)
+- **Context:** Walls could only be dragged with the Room tab open, and their length and thickness, the room's ceiling height and doors and windows could only be changed in the separate floor-plan editor.
+- **Decision:** Clicking a wall (plan or 3D) or empty floor selects it, and a bar under the canvas edits it: a wall's inside length and thickness (outside length shown), Paint, Hide in 3D and Delete for interior walls; the room's ceiling height, Floor and Paint all walls; an opening's style, size and door hinge and swing. A selected wall drags; dragging an unselected wall in 3D still orbits. Changing a wall's length moves the next wall, keeping angles. Hiding a wall lasts for the visit and is not saved.
+- **Consequences:** The planner's selection becomes item, wall, opening or room. Every change is undoable and saves with the design.
