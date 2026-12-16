@@ -3,6 +3,7 @@ import type { Download, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { newAccount, signIn } from './support/accounts';
 import { expect, test } from './support/fixtures';
+import { openTool } from './support/planner';
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -22,13 +23,6 @@ async function roomPage(page: Page): Promise<void> {
   await add.getByRole('button', { name: 'Add room' }).click();
   await page.getByRole('link', { name: 'Lounge' }).click();
   await expect(page.getByRole('heading', { name: 'Designs' })).toBeVisible();
-}
-
-/** On narrow screens the tools are a bottom sheet: opening a tab opens it. */
-async function openTool(page: Page, name: 'Furniture' | 'Paint'): Promise<void> {
-  const close = page.getByRole('button', { name: 'Close item properties' });
-  if (await close.isVisible()) await close.click();
-  await page.getByRole('tab', { name }).click();
 }
 
 const saveState = (page: Page) => page.getByTestId('save-state');

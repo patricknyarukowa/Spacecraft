@@ -104,25 +104,119 @@
   margin-inline-start: var(--sc-space-2);
 }
 
+// The rail (ADR-127), the open panel (narrow or widened), the canvas and the selected item's properties.
 .workspace {
+  --sc-rail-width: 4.75rem;
+  --sc-panel-width: 20rem;
+  --sc-panel-wide-width: 31rem;
+  --sc-rail-height: 3.75rem;
   display: grid;
-  grid-template-columns: 20rem minmax(0, 1fr);
-  grid-template-areas: 'tools canvas';
+  grid-template-columns: var(--sc-rail-width) minmax(0, 1fr);
+  grid-template-areas: 'rail canvas';
   gap: var(--sc-space-3);
 
-  &--selected {
-    grid-template-columns: 20rem minmax(0, 1fr) 18rem;
-    grid-template-areas: 'tools canvas inspector';
+  &--panel {
+    grid-template-columns: var(--sc-rail-width) var(--sc-panel-width) minmax(0, 1fr);
+    grid-template-areas: 'rail tools canvas';
   }
 
-  // Phones and small tablets: the canvas takes the width; tools and properties are sheets over its bottom edge.
+  &--wide-panel {
+    grid-template-columns: var(--sc-rail-width) var(--sc-panel-wide-width) minmax(0, 1fr);
+  }
+
+  &--selected {
+    grid-template-columns: var(--sc-rail-width) minmax(0, 1fr) 18rem;
+    grid-template-areas: 'rail canvas inspector';
+  }
+
+  &--panel.workspace--selected {
+    grid-template-columns: var(--sc-rail-width) var(--sc-panel-width) minmax(0, 1fr) 18rem;
+    grid-template-areas: 'rail tools canvas inspector';
+  }
+
+  &--wide-panel.workspace--selected {
+    grid-template-columns: var(--sc-rail-width) var(--sc-panel-wide-width) minmax(0, 1fr) 18rem;
+  }
+
+  // Phones and small tablets: the canvas takes the width with the rail as a row of icons under it; the open panel
+  // and the item's properties are sheets over the canvas's bottom edge.
   &--narrow,
   &--narrow.workspace--selected {
     position: relative;
-    // Overlays inside the 3D view (walk pad, hints) sit above the collapsed tools sheet.
-    --sc-planner-overlay-bottom: 5rem;
+    --sc-planner-overlay-bottom: var(--sc-space-3);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'canvas';
+    grid-template-areas:
+      'canvas'
+      'rail';
+  }
+}
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  align-self: start;
+  padding: var(--sc-space-1);
+  border: var(--sc-border-width) solid var(--sc-color-border);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-color-surface);
+
+  &__button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 3.5rem;
+    padding: var(--sc-space-1) 0;
+    border: none;
+    border-radius: var(--sc-radius-md);
+    background: none;
+    color: var(--sc-color-text-muted);
+    font: inherit;
+    font-size: var(--sc-text-xs, 0.75rem);
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease-out,
+      color 150ms ease-out;
+
+    svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+
+    // Touch screens keep :hover on the last button pressed; only real pointers get it.
+    @media (hover: hover) {
+      &:hover {
+        background: var(--sc-color-surface-sunken);
+        color: var(--sc-color-text);
+      }
+    }
+
+    &[aria-expanded='true'] {
+      background: var(--sc-color-text);
+      color: var(--sc-color-text-inverse);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--sc-focus-ring);
+    }
+  }
+
+  .workspace--narrow & {
+    flex-direction: row;
+    align-self: stretch;
+    min-height: var(--sc-rail-height);
+
+    .rail__button {
+      flex: 1;
+      min-width: 0;
+    }
   }
 }
 
@@ -142,8 +236,8 @@
   overflow: hidden;
 
   .workspace--narrow & {
-    height: calc(100dvh - 12rem);
-    min-height: 420px;
+    height: calc(100dvh - 16rem);
+    min-height: 400px;
   }
 }
 
@@ -210,13 +304,39 @@
 
 .tools {
   grid-area: tools;
-  // The tabs stay in view; only the panel below them scrolls.
+  // The title stays in view; only the panel below it scrolls.
   overflow: hidden;
 
   &__head {
     display: flex;
     align-items: center;
-    gap: var(--sc-space-2);
+    gap: var(--sc-space-1);
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  &__title {
+    flex: 1;
+    margin: 0;
+    font-family: var(--sc-font-display, serif);
+    font-size: var(--sc-text-lg, 1.125rem);
+    font-weight: 500;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--sc-focus-ring);
+    }
+  }
+
+  &__error {
+    margin: 0;
+    padding: var(--sc-space-2) var(--sc-space-3);
+    border-radius: var(--sc-radius-md);
+    background: var(--sc-color-danger-soft, var(--sc-color-warning-soft));
+    font-size: var(--sc-text-sm, 0.875rem);
   }
 
   &__panel {
@@ -250,7 +370,8 @@
   .inspector {
     position: absolute;
     inset-inline: 0;
-    inset-block-end: 0;
+    // Above the rail, which stays in reach under the sheet.
+    inset-block-end: calc(var(--sc-rail-height) + var(--sc-space-3));
     z-index: 2;
     max-height: 60%;
     padding: var(--sc-space-3);
@@ -262,11 +383,6 @@
   // Furniture usually stands mid-room: a lower item sheet keeps the selected piece in view.
   .inspector {
     max-height: 45%;
-  }
-
-  .tools:not(.tools--open) {
-    max-height: none;
-    overflow: visible;
   }
 }
 
@@ -282,14 +398,17 @@
   .workspace--narrow .inspector {
     animation: none;
   }
+
+  .rail__button {
+    transition: none;
+  }
 }
 
-// Five tabs (Room added in Phase 11) don't fit the 20rem panel in one row at full size: smaller type, and they wrap
-// rather than scroll, so no tab is ever hidden off the edge.
+// Paint, Floor and Ceiling inside Finishes.
 .tabs {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
+  margin-bottom: var(--sc-space-3);
   column-gap: var(--sc-space-1);
   border-bottom: var(--sc-border-width) solid var(--sc-color-border);
 }

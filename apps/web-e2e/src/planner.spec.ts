@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { newAccount, signIn } from './support/accounts';
 import { expect, test } from './support/fixtures';
+import { openPanel, openTool } from './support/planner';
 
 /** A signed-in user with a one-room project ("Bedroom", the default 3 m x 4 m), its planner open. */
 async function plannerPage(page: Page): Promise<void> {
@@ -21,16 +22,6 @@ async function plannerPage(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Furnish and decorate' }).click();
   await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/);
   await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible();
-}
-
-/** On narrow screens the tools are a bottom sheet: opening a tab opens it. */
-async function openTool(
-  page: Page,
-  name: 'Furniture' | 'Paint' | 'Floor' | 'Ceiling' | 'Room',
-): Promise<void> {
-  const close = page.getByRole('button', { name: 'Close item properties' });
-  if (await close.isVisible()) await close.click();
-  await page.getByRole('tab', { name }).click();
 }
 
 const saveState = (page: Page) => page.getByTestId('save-state');
@@ -101,9 +92,9 @@ test.describe('Phase 6 planner', () => {
       .analyze();
     expect(results.violations).toEqual([]);
 
-    // The Room tab (ADR-121, ADR-126), with the dimension-line tool on in the plan view.
+    // Build (ADR-121, ADR-127), with Measure on in the plan view.
     await openTool(page, 'Room');
-    await page.getByRole('button', { name: 'Draw dimension lines' }).click();
+    await page.getByRole('button', { name: 'Measure', exact: true }).click();
     await expect(page.locator('sc-design-plan-view svg.measuring')).toBeVisible();
     const room = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -128,7 +119,7 @@ test.describe('Phase 6 planner', () => {
     await expect(saveState(page)).toHaveText('Saved');
 
     // A dimension line across the plan, snapped to the room's south-west and south-east corners.
-    await page.getByRole('button', { name: 'Draw dimension lines' }).click();
+    await page.getByRole('button', { name: 'Measure', exact: true }).click();
     const floor = page.locator('sc-design-plan-view polygon.floor');
     const area = await floor.boundingBox();
     expect(area, 'floor drawn in the plan').not.toBeNull();
@@ -159,7 +150,7 @@ test.describe('Phase 6 planner', () => {
     await openTool(page, 'Furniture');
     await page.getByRole('button', { name: /^Add Floor lamp / }).click();
     await expect(page.getByRole('complementary', { name: 'Selected item' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Room' }).click();
+    await openPanel(page, 'Build');
     const plan = page.locator('sc-design-plan-view polygon.floor');
     const room = (await plan.boundingBox()) as NonNullable<Awaited<ReturnType<typeof plan.boundingBox>>>;
     await page.mouse.move(room.x + room.width + 2, room.y + room.height / 2);
@@ -174,6 +165,7 @@ test.describe('Phase 6 planner', () => {
 
   test('move, turn and delete with the plan view and keyboard, then undo @desktop-only', async ({ page }) => {
     await plannerPage(page);
+    await openTool(page, 'Furniture');
     await page.getByRole('button', { name: /^Add Floor lamp / }).click();
     await page.getByRole('radio', { name: 'Plan', exact: true }).click();
     const lamp = page.getByRole('button', { name: /^Floor lamp(, locked)?$/ });
@@ -211,6 +203,7 @@ test.describe('Phase 6 planner', () => {
     context,
   }) => {
     await plannerPage(page);
+    await openTool(page, 'Furniture');
     await page.getByRole('button', { name: /^Add Floor lamp / }).click();
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
 
@@ -218,6 +211,7 @@ test.describe('Phase 6 planner', () => {
     const other = await context.newPage();
     await other.goto(page.url());
     await expect(other.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible();
+    await openTool(other, 'Furniture');
     await other
       .getByRole('button', { name: /^Add Sofa / })
       .first()
@@ -241,6 +235,7 @@ test.describe('Phase 6 planner', () => {
   test('a room with 30 items loads within the budget @desktop-only', async ({ page }) => {
     test.setTimeout(120_000);
     await plannerPage(page);
+    await openTool(page, 'Furniture');
     await page.getByLabel('Search furniture').fill('lamp');
     const lamps = page.getByRole('button', { name: /^Add .*lamp /i });
     const kinds = await lamps.count();

@@ -4,6 +4,7 @@ import { API_CONFIG, ApiError, apiUrl, toParams } from '@spacecraft/shared/data-
 import type {
   CatalogueCategory,
   CatalogueItemResponse,
+  CatalogueListsResponse,
   CreateProjectRequest,
   CreateRoomRequest,
   CreateWallTextureRequest,
@@ -272,6 +273,27 @@ export class ProjectsApi {
       if (items.length >= result.totalCount || result.items.length === 0) break;
     }
     return items;
+  }
+
+  // ---- My items (ADR-129): the caller's favourites and recently added catalogue items
+  getCatalogueLists(): Promise<CatalogueListsResponse> {
+    return this.call(this.http.get<CatalogueListsResponse>(this.url('/account/catalogue-lists')));
+  }
+
+  /** Idempotent. 404 for an unknown or retired item; 409 at the favourites limit. */
+  addFavourite(itemId: string): Promise<void> {
+    return this.call(
+      this.http.put<void>(this.url(`/account/catalogue-lists/favourites/${enc(itemId)}`), null),
+    );
+  }
+
+  removeFavourite(itemId: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/account/catalogue-lists/favourites/${enc(itemId)}`)));
+  }
+
+  /** Moves the item to the top of the recent list (the server keeps the last 24). */
+  touchRecent(itemId: string): Promise<void> {
+    return this.call(this.http.put<void>(this.url(`/account/catalogue-lists/recent/${enc(itemId)}`), null));
   }
 
   /**

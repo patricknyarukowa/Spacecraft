@@ -21,6 +21,7 @@ import { FinishesPanel } from './finishes-panel';
 import * as imageExport from './image-export';
 import { downloadImage } from './image-export';
 import { ItemInspector } from './item-inspector';
+import { MAX_FAVOURITES, MAX_RECENT, MyItemsStore } from './my-items.store';
 import { unsavedDesignGuard } from './unsaved-design.guard';
 
 // jsdom has no WebGL: the 3D view must fall back without taking the page down.
@@ -174,6 +175,10 @@ function apiMock() {
     })),
     saveRecentColours: vi.fn(async (_id: string, colours: readonly string[]) => [...colours]),
     mediaUrl: vi.fn((path: string | null) => path),
+    getCatalogueLists: vi.fn(async () => ({ favourites: [RUG], recent: [] as CatalogueItemResponse[] })),
+    addFavourite: vi.fn<(id: string) => Promise<undefined>>(async () => undefined),
+    removeFavourite: vi.fn<(id: string) => Promise<undefined>>(async () => undefined),
+    touchRecent: vi.fn<(id: string) => Promise<undefined>>(async () => undefined),
   };
 }
 
@@ -936,6 +941,16 @@ describe('DesignPlanner', () => {
   const key = (k: string, init: KeyboardEventInit = {}) =>
     document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...init }));
 
+  const button = (selector: string, text: string) =>
+    [...el().querySelectorAll<HTMLButtonElement>(selector)].find((b) =>
+      b.textContent?.trim().startsWith(text),
+    );
+  const rail = (label: string) => button('.rail__button', label) as HTMLButtonElement;
+  async function categories(): Promise<void> {
+    button('.mode', 'Categories')?.click();
+    await fixture.whenStable();
+  }
+
   beforeEach(async () => {
     initial = design({ ...emptyScene(), items: [placed('i1', LAMP, 1000, 1000)] });
     fixture = TestBed.createComponent(PlannerHost);
@@ -944,8 +959,11 @@ describe('DesignPlanner', () => {
     await fixture.whenStable();
   });
 
-  it('shows the toolbar, catalogue and a fallback when 3D is unavailable', async () => {
-    expect(el().querySelector('[role=toolbar]')).not.toBeNull();
+  it('shows the toolbar, Furnish by room and a fallback when 3D is unavailable', async () => {
+    expect(el().querySelector('[role=toolbar][aria-label="Planner tools"]')).not.toBeNull();
+    expect(el().querySelector('#sc-tool-panel-title')?.textContent).toBe('Furnish');
+    expect(el().querySelectorAll('.room').length).toBe(9);
+    await categories();
     expect(el().querySelectorAll('.card').length).toBe(3);
     await settle();
     await fixture.whenStable();
@@ -953,8 +971,10 @@ describe('DesignPlanner', () => {
   });
 
   it('adds from the catalogue and edits the selection with the keyboard', async () => {
+    await categories();
     (el().querySelector('.card') as HTMLButtonElement).click();
     await fixture.whenStable();
+    expect(api.touchRecent).toHaveBeenCalledWith(LAMP.id);
     expect(store().scene()?.items).toHaveLength(2);
     expect(el().querySelector('sc-item-inspector h2')?.textContent).toContain('Floor lamp');
 
@@ -1025,21 +1045,16 @@ describe('DesignPlanner', () => {
     save.mockRestore();
   });
 
-  it('opens the paint tab and paints every wall', async () => {
-    const paintTab = [...el().querySelectorAll<HTMLButtonElement>('[role=tab]')].find((b) =>
-      b.textContent?.includes('Paint'),
-    );
-    paintTab?.click();
+  it('opens Finishes on Paint and paints every wall', async () => {
+    rail('Finishes').click();
     await fixture.whenStable();
+    expect(button('[role=tab]', 'Paint')?.getAttribute('aria-selected')).toBe('true');
     (el().querySelector('[aria-label="#8A9E8B"]') as HTMLButtonElement).click();
     expect(store().scene()?.finishes.wallDefault).toMatchObject({ kind: 'paint', colour: '#8A9E8B' });
   });
 
-  it('types the room size in the Room tab, and turns on the dimension-line tool in the plan view', async () => {
-    const roomTab = [...el().querySelectorAll<HTMLButtonElement>('[role=tab]')].find(
-      (b) => b.textContent?.trim() === 'Room',
-    );
-    roomTab?.click();
+  it('types the room size in Build, and turns on Measure in the plan view', async () => {
+    rail('Build').click();
     await fixture.whenStable();
     const width = el().querySelector('sc-room-panel sc-length-field input') as HTMLInputElement;
     expect(width.value).toBe('4');
@@ -1050,25 +1065,197 @@ describe('DesignPlanner', () => {
     expect(roomSize(store().geometry() as RoomGeometry).widthMm).toBe(4600);
     expect(store().dirty()).toBe(true);
 
-    const draw = [...el().querySelectorAll<HTMLButtonElement>('sc-room-panel button')].find(
-      (b) => b.textContent?.trim() === 'Draw dimension lines',
-    );
-    draw?.click();
+    const measure = button('[role=toolbar] button', 'Measure');
+    measure?.click();
     await fixture.whenStable();
     expect(el().querySelector('sc-design-plan-view svg')?.classList.contains('measuring')).toBe(true);
-    expect(draw?.getAttribute('aria-pressed')).toBe('true');
+    expect(measure?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('points the tabs at the tools panel only while it is shown (a phone with the sheet closed)', async () => {
-    const tabs = () => [...el().querySelectorAll('[role=tab]')];
-    expect(tabs().every((t) => t.getAttribute('aria-controls') === 'sc-tool-panel')).toBe(true);
-    expect(el().querySelector('#sc-tool-panel')).not.toBeNull();
+  it('opens one panel at a time from the rail, says which is open, and closes it (ADR-127)', async () => {
+    const buttons = () => [...el().querySelectorAll<HTMLButtonElement>('.rail__button')];
+    expect(buttons().map((b) => b.textContent?.trim())).toEqual([
+      'Search',
+      'Build',
+      'Furnish',
+      'Finishes',
+      'My items',
+    ]);
+    expect(rail('Furnish').getAttribute('aria-expanded')).toBe('true');
+    expect(rail('Furnish').getAttribute('aria-controls')).toBe('sc-tool-panel');
+    expect(rail('Build').getAttribute('aria-expanded')).toBe('false');
+    expect(rail('Build').hasAttribute('aria-controls')).toBe(false);
 
-    (fixture.debugElement.children[0].componentInstance as { narrow: { set(v: boolean): void } }).narrow.set(
-      true,
-    );
+    rail('Build').click();
+    await fixture.whenStable();
+    expect(el().querySelector('#sc-tool-panel-title')?.textContent).toBe('Build');
+    expect(rail('Furnish').getAttribute('aria-expanded')).toBe('false');
+
+    // Widen, then close: the canvas gets the width and focus goes back to the rail.
+    const widen = el().querySelector<HTMLButtonElement>('[aria-label="Widen the panel"]');
+    widen?.click();
+    await fixture.whenStable();
+    expect(el().querySelector('.workspace')?.classList.contains('workspace--wide-panel')).toBe(true);
+    el().querySelector<HTMLButtonElement>('[aria-label="Close the panel"]')?.click();
+    await fixture.whenStable();
+    await settle();
+    expect(el().querySelector('#sc-tool-panel')).toBeNull();
+    expect(buttons().some((b) => b.hasAttribute('aria-controls'))).toBe(false);
+    expect(document.activeElement).toBe(rail('Build'));
+
+    // Pressing the open panel's button closes it too.
+    rail('Search').click();
+    await fixture.whenStable();
+    rail('Search').click();
     await fixture.whenStable();
     expect(el().querySelector('#sc-tool-panel')).toBeNull();
-    expect(tabs().some((t) => t.hasAttribute('aria-controls'))).toBe(false);
+  });
+
+  it('moves along the rail with the arrow keys, one tab stop for the whole rail', async () => {
+    const stops = () =>
+      [...el().querySelectorAll('.rail__button')].filter((b) => b.getAttribute('tabindex') === '0');
+    expect(stops().map((b) => b.textContent?.trim())).toEqual(['Furnish']);
+    rail('Furnish').focus();
+    const press = (k: string) =>
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+      );
+    press('ArrowDown');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(rail('Finishes'));
+    press('End');
+    press('ArrowDown');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(rail('Search'));
+    expect(stops().map((b) => b.textContent?.trim())).toEqual(['Search']);
+    // Moving doesn't open anything: Enter or a click does.
+    expect(el().querySelector('#sc-tool-panel-title')?.textContent).toBe('Furnish');
+  });
+
+  it('starts with no panel on a phone, so the canvas has the screen', async () => {
+    TestBed.resetTestingModule();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        DesignPlannerStore,
+        { provide: ProjectsApi, useValue: api },
+      ],
+    });
+    fixture = TestBed.createComponent(PlannerHost);
+    await fixture.whenStable();
+    await settle();
+    await fixture.whenStable();
+    expect(el().querySelector('#sc-tool-panel')).toBeNull();
+    expect(el().querySelector('.rail')?.getAttribute('aria-orientation')).toBe('horizontal');
+    rail('Furnish').click();
+    await fixture.whenStable();
+    expect(el().querySelector('#sc-tool-panel')).not.toBeNull();
+    expect(el().querySelector('[aria-label="Widen the panel"]')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens a room in Furnish with its furniture, and goes back to all rooms (ADR-128)', async () => {
+    (el().querySelector('.room[data-room="living"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    await settle();
+    expect(el().querySelector('#sc-furnish-room')?.textContent).toBe('Living room');
+    expect(document.activeElement?.id).toBe('sc-furnish-room');
+    // The test catalogue's sofa and rug are on the living room's list; the lamp is too.
+    const names = [...el().querySelectorAll('.card .name')].map((n) =>
+      n.textContent?.replace('Add ', '').trim(),
+    );
+    expect(names).toEqual(expect.arrayContaining(['Sofa']));
+    button('.back', 'All rooms')?.click();
+    await fixture.whenStable();
+    await settle();
+    expect(el().querySelectorAll('.room').length).toBe(9);
+    expect(document.activeElement?.getAttribute('data-room')).toBe('living');
+  });
+
+  it('keeps favourites with a heart and lists them in My items (ADR-129)', async () => {
+    await categories();
+    const heart = (name: string) => el().querySelector<HTMLButtonElement>(`[aria-label="Favourite ${name}"]`);
+    // Loaded from the server: the rug is already a favourite.
+    expect(heart('Round rug')?.getAttribute('aria-pressed')).toBe('true');
+    expect(heart('Sofa')?.getAttribute('aria-pressed')).toBe('false');
+    heart('Sofa')?.click();
+    await fixture.whenStable();
+    await settle();
+    expect(api.addFavourite).toHaveBeenCalledWith(SOFA.id);
+    expect(heart('Sofa')?.getAttribute('aria-pressed')).toBe('true');
+    expect(el().textContent).toContain('Sofa added to favourites.');
+
+    rail('My items').click();
+    await fixture.whenStable();
+    const favourites = el().querySelector('[aria-label="Favourites"]');
+    expect(
+      [...(favourites?.querySelectorAll('.card .name') ?? [])].map((n) =>
+        n.textContent?.replace('Add ', '').trim(),
+      ),
+    ).toEqual(['Sofa', 'Round rug']);
+
+    heart('Round rug')?.click();
+    await fixture.whenStable();
+    await settle();
+    expect(api.removeFavourite).toHaveBeenCalledWith(RUG.id);
+  });
+
+  it('puts a heart back and says so when the server refuses it', async () => {
+    api.addFavourite.mockRejectedValueOnce(new ApiError(409, 'favourite_limit_reached', 'Limit', null, {}));
+    await categories();
+    el().querySelector<HTMLButtonElement>('[aria-label="Favourite Sofa"]')?.click();
+    await fixture.whenStable();
+    await settle();
+    await fixture.whenStable();
+    expect(el().querySelector('[aria-label="Favourite Sofa"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(el().querySelector('.tools__error')?.textContent).toContain('up to 200 favourites');
+  });
+});
+
+describe('MyItemsStore (ADR-129)', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [MyItemsStore] });
+  });
+
+  it('sends a quick on-off of one heart in the order it was pressed', async () => {
+    const store = TestBed.inject(MyItemsStore);
+    let finishAdd: () => void = () => undefined;
+    api.addFavourite.mockImplementationOnce(
+      () => new Promise<undefined>((r) => (finishAdd = () => r(undefined))),
+    );
+    const on = store.toggleFavourite('c-sofa');
+    const off = store.toggleFavourite('c-sofa');
+    await settle();
+    expect(api.addFavourite).toHaveBeenCalledTimes(1);
+    expect(api.removeFavourite).not.toHaveBeenCalled();
+    finishAdd();
+    await Promise.all([on, off]);
+    expect(api.removeFavourite).toHaveBeenCalledWith('c-sofa');
+    expect(store.favourites()).toEqual([]);
+  });
+
+  it('keeps the newest 24 recent items, newest first, without repeats', () => {
+    const store = TestBed.inject(MyItemsStore);
+    for (let n = 0; n < 30; n++) store.touchRecent(`c${n}`);
+    store.touchRecent('c10');
+    expect(store.recent()).toHaveLength(MAX_RECENT);
+    expect(store.recent()[0]).toBe('c10');
+    expect(store.recent().filter((id) => id === 'c10')).toHaveLength(1);
+  });
+
+  it('refuses a favourite past the limit without asking the server', async () => {
+    const store = TestBed.inject(MyItemsStore);
+    api.getCatalogueLists.mockResolvedValueOnce({
+      favourites: Array.from({ length: MAX_FAVOURITES }, (_, n) => ({ ...SOFA, id: `f${n}` })),
+      recent: [],
+    });
+    await store.load();
+    expect(await store.toggleFavourite('c-new')).toBe(false);
+    expect(api.addFavourite).not.toHaveBeenCalled();
+    expect(store.error()).toContain('200');
   });
 });

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { formatLength, type LengthUnits } from '@spacecraft/planner/engine';
+import type { LengthUnits } from '@spacecraft/planner/engine';
 import type { CatalogueCategory, CatalogueItemResponse } from '@spacecraft/shared/models';
-import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
+import { CatalogueGrid } from './catalogue-grid';
 
 export const CATEGORY_LABELS: Readonly<Record<CatalogueCategory, string>> = {
   bedroom: 'Bedroom',
@@ -26,13 +26,13 @@ const SIZES = [
 type SizeId = (typeof SIZES)[number]['id'];
 
 /**
- * The furniture catalogue (CLAUDE.md section 5): search by name, filter by category and size, then drag an item
- * onto the plan or 3D view, or press it to add it in the middle of the room. Each card is a button, so the
- * catalogue works with a keyboard and on touch screens where drag and drop does not.
+ * The furniture catalogue by category (CLAUDE.md section 5, Furnish → Categories): search by name, filter by
+ * category and size, then drag an item onto the plan or 3D view, or press it to add it.
  */
 @Component({
   selector: 'sc-catalogue-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CatalogueGrid],
   styles: `
     :host {
       display: flex;
@@ -52,7 +52,6 @@ type SizeId = (typeof SIZES)[number]['id'];
     }
     .search:focus-visible,
     .chip:focus-visible,
-    .card:focus-visible,
     select:focus-visible {
       outline: none;
       box-shadow: var(--sc-focus-ring);
@@ -91,54 +90,6 @@ type SizeId = (typeof SIZES)[number]['id'];
     .count {
       margin: 0;
       font-size: var(--sc-text-sm, 0.875rem);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-      gap: var(--sc-space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .card {
-      display: flex;
-      flex-direction: column;
-      gap: var(--sc-space-1);
-      width: 100%;
-      padding: var(--sc-space-2);
-      border: var(--sc-border-width) solid var(--sc-color-border);
-      border-radius: var(--sc-radius-md);
-      background: var(--sc-color-surface);
-      color: var(--sc-color-text);
-      font: inherit;
-      text-align: start;
-      cursor: grab;
-      transition: border-color 150ms ease-out;
-    }
-    .card:hover {
-      border-color: var(--sc-color-text-muted);
-    }
-    .card img,
-    .card .placeholder {
-      width: 100%;
-      aspect-ratio: 1;
-      object-fit: contain;
-      border-radius: var(--sc-radius-sm);
-      background: var(--sc-color-surface-sunken);
-    }
-    .name {
-      font-size: var(--sc-text-sm, 0.875rem);
-      font-weight: 500;
-      line-height: 1.3;
-    }
-    .size {
-      font-size: var(--sc-text-xs, 0.75rem);
-      color: var(--sc-color-text-muted);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .card {
-        transition: none;
-      }
     }
   `,
   template: `
@@ -179,37 +130,25 @@ type SizeId = (typeof SIZES)[number]['id'];
       {{ shown().length }} {{ shown().length === 1 ? 'item' : 'items' }}. Drag one into the room, or press it
       to add it.
     </p>
-    <ul class="grid">
-      @for (item of shown(); track item.id) {
-        <li>
-          <button
-            class="card"
-            type="button"
-            draggable="true"
-            (dragstart)="onDragStart($event, item)"
-            (click)="added.emit(item.id)"
-          >
-            @if (item.thumbnailUrl && resolveUrl()(item.thumbnailUrl); as src) {
-              <img [src]="src" alt="" loading="lazy" draggable="false" />
-            } @else {
-              <span class="placeholder"></span>
-            }
-            <span class="name"><span class="sc-visually-hidden">Add </span>{{ item.name }}</span>
-            <span class="size">{{ dimensions(item) }}</span>
-          </button>
-        </li>
-      } @empty {
-        <li class="sc-muted">Nothing matches. Try another search or category.</li>
-      }
-    </ul>
+    <sc-catalogue-grid
+      [items]="shown()"
+      [units]="units()"
+      [resolveUrl]="resolveUrl()"
+      [favourites]="favourites()"
+      emptyText="Nothing matches. Try another search or category."
+      (added)="added.emit($event)"
+      (favourite)="favourite.emit($event)"
+    />
   `,
 })
 export class CataloguePanel {
   readonly items = input.required<readonly CatalogueItemResponse[]>();
   readonly units = input<LengthUnits>('metric');
   readonly resolveUrl = input<(path: string) => string | null>((path) => path);
+  readonly favourites = input<ReadonlySet<string>>(new Set());
 
   readonly added = output<string>();
+  readonly favourite = output<string>();
 
   protected readonly categories = CATEGORIES;
   protected readonly labels = CATEGORY_LABELS;
@@ -232,15 +171,4 @@ export class CataloguePanel {
       )
       .sort((a, b) => a.name.localeCompare(b.name));
   });
-
-  protected dimensions(item: CatalogueItemResponse): string {
-    const u = this.units();
-    return `${formatLength(item.widthMm, u)} × ${formatLength(item.depthMm, u)} × ${formatLength(item.heightMm, u)}`;
-  }
-
-  protected onDragStart(event: DragEvent, item: CatalogueItemResponse): void {
-    if (!event.dataTransfer) return;
-    event.dataTransfer.setData(CATALOGUE_DRAG_TYPE, item.id);
-    event.dataTransfer.effectAllowed = 'copy';
-  }
 }

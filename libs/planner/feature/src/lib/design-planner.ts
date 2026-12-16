@@ -14,10 +14,18 @@ import {
   LucideBox,
   LucideDownload,
   LucideFootprints,
+  LucideHammer,
+  LucideHeart,
   LucideMap,
+  LucideMaximize2,
+  LucideMinimize2,
   LucideMoon,
+  LucidePaintRoller,
   LucideRedo2,
+  LucideRuler,
   LucideSave,
+  LucideSearch,
+  LucideSofa,
   LucideSun,
   LucideUndo2,
   LucideX,
@@ -26,26 +34,37 @@ import { formatLength, type LengthUnits } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button } from '@spacecraft/shared/ui';
-import { CataloguePanel } from './catalogue-panel';
 import { DesignPlanView } from './design-plan-view';
 import { DesignPlannerStore } from './design-planner.store';
 import { type MeasureEvent } from './design-plan-view';
 import { DesignView3d, type DragEvent3d, type RotateEvent3d, type WallMoveEvent } from './design-view-3d';
 import { FinishesPanel } from './finishes-panel';
+import { FurnishPanel } from './furnish-panel';
 import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
 import { ItemInspector } from './item-inspector';
+import { MyItemsPanel } from './my-items-panel';
+import { MyItemsStore } from './my-items.store';
 import { RoomPanel } from './room-panel';
+import { SearchPanel } from './search-panel';
 import type { FlushesChanges } from './unsaved-design.guard';
 
 export type PlannerViewMode = 'orbit' | 'walk' | 'plan';
-type ToolTab = 'furniture' | 'paint' | 'floor' | 'ceiling' | 'room';
+/** The rail's panels (ADR-127). */
+export type PlannerPanel = 'search' | 'build' | 'furnish' | 'finishes' | 'mine';
+type FinishTab = 'paint' | 'floor' | 'ceiling';
 
-const TOOL_TABS: readonly { readonly id: ToolTab; readonly label: string }[] = [
-  { id: 'furniture', label: 'Furniture' },
+const PANELS: readonly { readonly id: PlannerPanel; readonly label: string; readonly title: string }[] = [
+  { id: 'search', label: 'Search', title: 'Search' },
+  { id: 'build', label: 'Build', title: 'Build' },
+  { id: 'furnish', label: 'Furnish', title: 'Furnish' },
+  { id: 'finishes', label: 'Finishes', title: 'Finishes' },
+  { id: 'mine', label: 'My items', title: 'My items' },
+];
+
+const FINISH_TABS: readonly { readonly id: FinishTab; readonly label: string }[] = [
   { id: 'paint', label: 'Paint' },
   { id: 'floor', label: 'Floor' },
   { id: 'ceiling', label: 'Ceiling' },
-  { id: 'room', label: 'Room' },
 ];
 
 const NARROW_QUERY = '(max-width: 1099px)';
@@ -53,33 +72,45 @@ const NUDGE_MM = 10;
 const NUDGE_FAR_MM = 100;
 
 /**
- * The planner (CLAUDE.md section 5, PLAN section 7): the design in 3D (orbit or walkthrough) or as a plan, a
- * tools panel with the furniture catalogue, paint, flooring and ceiling, and the selected item's properties. Edits
- * are undoable and saved automatically. On wide screens the panels sit either side of the canvas; on phones the
- * tools are a bottom sheet over it. The host page provides {@link DesignPlannerStore} and sets `designId`.
+ * The planner (CLAUDE.md section 5, PLAN sections 7 and 18): the design in 3D (orbit or walkthrough) or as a plan, a
+ * rail of panels (Search, Build, Furnish, Finishes and My items, ADR-127) and the selected item's properties. Edits
+ * are undoable and saved automatically. On wide screens the rail and its panel sit left of the canvas; on phones the
+ * rail is a row of icons along the bottom and the panel a sheet over the canvas. The host page provides
+ * {@link DesignPlannerStore} and sets `designId`.
  */
 @Component({
   selector: 'sc-design-planner',
   imports: [
     Alert,
     Button,
-    CataloguePanel,
     DesignPlanView,
     DesignView3d,
     FinishesPanel,
+    FurnishPanel,
     ItemInspector,
+    MyItemsPanel,
     RoomPanel,
+    SearchPanel,
     LucideBox,
     LucideDownload,
     LucideFootprints,
+    LucideHammer,
+    LucideHeart,
     LucideMap,
+    LucideMaximize2,
+    LucideMinimize2,
     LucideMoon,
+    LucidePaintRoller,
     LucideRedo2,
+    LucideRuler,
     LucideSave,
+    LucideSearch,
+    LucideSofa,
     LucideSun,
     LucideUndo2,
     LucideX,
   ],
+  providers: [MyItemsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './design-planner.scss',
   host: {
@@ -144,6 +175,17 @@ const NUDGE_FAR_MM = 100;
               <svg lucideMap aria-hidden="true"></svg> Plan
             </button>
           </div>
+
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            title="Draw dimension lines in the plan: drag between any two points"
+            [attr.aria-pressed]="measuring()"
+            (click)="setMeasuring(!measuring())"
+          >
+            <svg lucideRuler aria-hidden="true"></svg> Measure
+          </button>
 
           <button
             scButton="ghost"
@@ -214,94 +256,181 @@ const NUDGE_FAR_MM = 100;
         <div
           class="workspace"
           [class.workspace--narrow]="narrow()"
+          [class.workspace--panel]="panel() !== null && !narrow()"
+          [class.workspace--wide-panel]="panel() !== null && expanded() && !narrow()"
           [class.workspace--selected]="!!store.selectedItem()"
         >
-          <aside
-            class="tools"
-            aria-label="Furniture and finishes"
-            [class.tools--open]="sheetOpen()"
-            [hidden]="narrow() && !!store.selectedItem()"
+          <div
+            class="rail"
+            role="toolbar"
+            aria-label="Panels"
+            [attr.aria-orientation]="narrow() ? 'horizontal' : 'vertical'"
           >
-            <div class="tools__head">
-              <div class="tabs" role="tablist" aria-label="Tools">
-                @for (t of toolTabs; track t.id) {
+            @for (p of panels; track p.id) {
+              <button
+                class="rail__button"
+                type="button"
+                [id]="'sc-rail-' + p.id"
+                [attr.aria-expanded]="panel() === p.id"
+                [attr.aria-controls]="panel() === p.id ? 'sc-tool-panel' : null"
+                [attr.tabindex]="p.id === railFocus() ? 0 : -1"
+                (click)="togglePanel(p.id)"
+                (keydown)="onRailKey($event)"
+              >
+                @switch (p.id) {
+                  @case ('search') {
+                    <svg lucideSearch aria-hidden="true"></svg>
+                  }
+                  @case ('build') {
+                    <svg lucideHammer aria-hidden="true"></svg>
+                  }
+                  @case ('furnish') {
+                    <svg lucideSofa aria-hidden="true"></svg>
+                  }
+                  @case ('finishes') {
+                    <svg lucidePaintRoller aria-hidden="true"></svg>
+                  }
+                  @case ('mine') {
+                    <svg lucideHeart aria-hidden="true"></svg>
+                  }
+                }
+                <span>{{ p.label }}</span>
+              </button>
+            }
+          </div>
+
+          @if (panel(); as open) {
+            <section
+              id="sc-tool-panel"
+              class="tools"
+              [class.tools--expanded]="expanded() && !narrow()"
+              aria-labelledby="sc-tool-panel-title"
+              [hidden]="narrow() && !!store.selectedItem()"
+            >
+              <div class="tools__head">
+                <h2 id="sc-tool-panel-title" class="tools__title" tabindex="-1">{{ panelTitle() }}</h2>
+                @if (!narrow()) {
                   <button
-                    class="tab"
+                    scButton="ghost"
+                    size="sm"
                     type="button"
-                    role="tab"
-                    [id]="'sc-tool-tab-' + t.id"
-                    [attr.aria-controls]="panelShown() ? 'sc-tool-panel' : null"
-                    [attr.aria-selected]="tab() === t.id"
-                    [attr.tabindex]="tab() === t.id ? 0 : -1"
-                    (click)="openTab(t.id)"
-                    (keydown)="onTabKey($event)"
+                    [attr.aria-pressed]="expanded()"
+                    [attr.aria-label]="expanded() ? 'Narrow the panel' : 'Widen the panel'"
+                    [title]="expanded() ? 'Narrow the panel' : 'Widen the panel'"
+                    (click)="expanded.set(!expanded())"
                   >
-                    {{ t.label }}
+                    @if (expanded()) {
+                      <svg lucideMinimize2 aria-hidden="true"></svg>
+                    } @else {
+                      <svg lucideMaximize2 aria-hidden="true"></svg>
+                    }
                   </button>
                 }
-              </div>
-              @if (narrow()) {
                 <button
                   scButton="ghost"
                   size="sm"
                   type="button"
-                  [attr.aria-expanded]="sheetOpen()"
-                  [attr.aria-controls]="panelShown() ? 'sc-tool-panel' : null"
-                  (click)="sheetOpen.set(!sheetOpen())"
+                  aria-label="Close the panel"
+                  title="Close the panel"
+                  (click)="closePanel()"
                 >
-                  {{ sheetOpen() ? 'Hide' : 'Show' }}
+                  <svg lucideX aria-hidden="true"></svg>
                 </button>
+              </div>
+              @if (myItems.error(); as error) {
+                <p class="tools__error" role="alert">{{ error }}</p>
               }
-            </div>
-            @if (panelShown()) {
-              <div
-                id="sc-tool-panel"
-                class="tools__panel"
-                role="tabpanel"
-                [attr.aria-labelledby]="'sc-tool-tab-' + tab()"
-              >
-                @if (tab() === 'room') {
-                  <sc-room-panel
-                    [geometry]="store.geometry() ?? room.geometry"
-                    [units]="store.units()"
-                    [measuring]="measuring()"
-                    [measureCount]="scene.measures?.length ?? 0"
-                    [outsideCount]="store.outsideIds().size"
-                    [duplicateCount]="duplicateCount()"
-                    (resized)="resizeRoom($event.axis, $event.sizeMm)"
-                    (measuringChange)="setMeasuring($event)"
-                    (moveInside)="moveInside()"
-                    (tidy)="tidy()"
-                  />
-                } @else if (tab() === 'furniture') {
-                  <sc-catalogue-panel
-                    [items]="store.catalogue()"
-                    [units]="store.units()"
-                    [resolveUrl]="resolveMedia"
-                    (added)="addItem($event)"
-                  />
-                } @else {
-                  <sc-finishes-panel
-                    [tab]="tab() === 'paint' ? 'paint' : tab() === 'floor' ? 'floor' : 'ceiling'"
-                    [scene]="scene"
-                    [walls]="walls()"
-                    [photoWalls]="photoWalls()"
-                    [recent]="store.recentColours()"
-                    (painted)="paint($event.wallId, $event.finish)"
-                    (floorChanged)="store.setFloor($event.materialId, $event.rotationDeg)"
-                    (ceilingChanged)="store.setCeiling($event)"
-                  />
+              <div class="tools__panel">
+                @switch (open) {
+                  @case ('search') {
+                    <sc-search-panel
+                      [items]="store.catalogue()"
+                      [units]="store.units()"
+                      [resolveUrl]="resolveMedia"
+                      [favourites]="myItems.favouriteIds()"
+                      (added)="addItem($event)"
+                      (favourite)="toggleFavourite($event)"
+                    />
+                  }
+                  @case ('build') {
+                    <sc-room-panel
+                      [geometry]="store.geometry() ?? room.geometry"
+                      [units]="store.units()"
+                      [outsideCount]="store.outsideIds().size"
+                      [duplicateCount]="duplicateCount()"
+                      (resized)="resizeRoom($event.axis, $event.sizeMm)"
+                      (moveInside)="moveInside()"
+                      (tidy)="tidy()"
+                    />
+                  }
+                  @case ('furnish') {
+                    <sc-furnish-panel
+                      [items]="store.catalogue()"
+                      [units]="store.units()"
+                      [resolveUrl]="resolveMedia"
+                      [favourites]="myItems.favouriteIds()"
+                      (added)="addItem($event)"
+                      (favourite)="toggleFavourite($event)"
+                    />
+                  }
+                  @case ('finishes') {
+                    <div class="tabs" role="tablist" aria-label="Finishes">
+                      @for (f of finishTabs; track f.id) {
+                        <button
+                          class="tab"
+                          type="button"
+                          role="tab"
+                          [id]="'sc-finish-tab-' + f.id"
+                          aria-controls="sc-finish-panel"
+                          [attr.aria-selected]="finishTab() === f.id"
+                          [attr.tabindex]="finishTab() === f.id ? 0 : -1"
+                          (click)="finishTab.set(f.id)"
+                          (keydown)="onFinishTabKey($event)"
+                        >
+                          {{ f.label }}
+                        </button>
+                      }
+                    </div>
+                    <div
+                      id="sc-finish-panel"
+                      role="tabpanel"
+                      [attr.aria-labelledby]="'sc-finish-tab-' + finishTab()"
+                    >
+                      <sc-finishes-panel
+                        [tab]="finishTab()"
+                        [scene]="scene"
+                        [walls]="walls()"
+                        [photoWalls]="photoWalls()"
+                        [recent]="store.recentColours()"
+                        (painted)="paint($event.wallId, $event.finish)"
+                        (floorChanged)="store.setFloor($event.materialId, $event.rotationDeg)"
+                        (ceilingChanged)="store.setCeiling($event)"
+                      />
+                    </div>
+                  }
+                  @case ('mine') {
+                    <sc-my-items-panel
+                      [items]="store.catalogue()"
+                      [recent]="myItems.recent()"
+                      [favourites]="myItems.favouriteIds()"
+                      [favouriteOrder]="myItems.favourites()"
+                      [units]="store.units()"
+                      [resolveUrl]="resolveMedia"
+                      (added)="addItem($event)"
+                      (favourite)="toggleFavourite($event)"
+                    />
+                  }
                 }
               </div>
-            }
-          </aside>
+            </section>
+          }
 
           <div class="canvas">
             @if (view() === 'plan') {
               <sc-design-plan-view
                 class="stage"
                 [geometry]="store.geometry() ?? room.geometry"
-                [roomEditing]="tab() === 'room'"
+                [roomEditing]="panel() === 'build'"
                 [measuring]="measuring()"
                 [scene]="scene"
                 [catalogue]="store.catalogueById()"
@@ -320,7 +449,7 @@ const NUDGE_FAR_MM = 100;
               <sc-design-view-3d
                 class="stage"
                 [geometry]="store.geometry() ?? room.geometry"
-                [roomEditing]="tab() === 'room'"
+                [roomEditing]="panel() === 'build'"
                 [scene]="scene"
                 [catalogue]="store.catalogueById()"
                 [selectedId]="store.selectedId()"
@@ -413,17 +542,23 @@ export class DesignPlanner implements FlushesChanges {
   readonly designId = input.required<string>();
 
   protected readonly store = inject(DesignPlannerStore);
+  protected readonly myItems = inject(MyItemsStore);
   private readonly api = inject(ProjectsApi);
-  protected readonly toolTabs = TOOL_TABS;
+  protected readonly panels = PANELS;
+  protected readonly finishTabs = FINISH_TABS;
   protected readonly view = signal<PlannerViewMode>('orbit');
-  protected readonly tab = signal<ToolTab>('furniture');
-  protected readonly sheetOpen = signal(false);
+  /** The open panel; none on phones until one is chosen, so the canvas has the screen. */
+  protected readonly panel = signal<PlannerPanel | null>('furnish');
+  /** The panel is wider (three columns of cards) on wide screens. */
+  protected readonly expanded = signal(false);
+  protected readonly finishTab = signal<FinishTab>('paint');
+  /** The rail button that takes Tab focus (roving tabindex). */
+  protected readonly railFocus = signal<PlannerPanel>('furnish');
   protected readonly narrow = signal(false);
   protected readonly announcement = signal('');
   protected readonly exporting = signal(false);
-  /** The tools panel is in the page (always on wide screens; on phones while the sheet is open). */
-  protected readonly panelShown = computed(() => !this.narrow() || this.sheetOpen());
-  /** The plan's dimension-line tool (Room tab). */
+  protected readonly panelTitle = computed(() => PANELS.find((p) => p.id === this.panel())?.title ?? '');
+  /** The plan's dimension-line tool (Measure on the toolbar). */
   protected readonly measuring = signal(false);
   protected readonly duplicateCount = computed(() =>
     this.store.duplicates().reduce((sum, group) => sum + group.length - 1, 0),
@@ -496,6 +631,7 @@ export class DesignPlanner implements FlushesChanges {
       untracked(() => {
         this.lastCapture = null;
         void this.store.load(id);
+        if (!this.myItems.loaded()) void this.myItems.load();
       });
     });
 
@@ -509,6 +645,7 @@ export class DesignPlanner implements FlushesChanges {
     const query = globalThis.matchMedia?.(NARROW_QUERY);
     if (query) {
       this.narrow.set(query.matches);
+      if (query.matches) this.panel.set(null);
       const listener = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
       query.addEventListener('change', listener);
       inject(DestroyRef).onDestroy(() => query.removeEventListener('change', listener));
@@ -582,10 +719,50 @@ export class DesignPlanner implements FlushesChanges {
     return this.view3d()?.snapshot() ?? null;
   }
 
-  protected openTab(tab: ToolTab): void {
-    this.tab.set(tab);
-    if (tab !== 'room') this.measuring.set(false);
-    if (this.narrow()) this.sheetOpen.set(true);
+  /** Opens a panel, or closes it if it is the open one (ADR-127). */
+  protected togglePanel(panel: PlannerPanel): void {
+    this.railFocus.set(panel);
+    if (this.panel() === panel) {
+      this.closePanel();
+      return;
+    }
+    this.panel.set(panel);
+    // On a phone an open item sheet gives way to the panel.
+    if (this.narrow() && this.store.selectedItem()) this.store.select(null);
+  }
+
+  protected closePanel(): void {
+    const was = this.panel();
+    this.panel.set(null);
+    if (was) queueMicrotask(() => document.getElementById(`sc-rail-${was}`)?.focus());
+  }
+
+  /** The rail is a toolbar: arrow keys move between its buttons, Home and End go to the ends. */
+  protected onRailKey(event: KeyboardEvent): void {
+    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const index = PANELS.findIndex((p) => p.id === this.railFocus());
+    const last = PANELS.length - 1;
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? last
+          : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+            ? (index + last) % PANELS.length
+            : (index + 1) % PANELS.length;
+    const id = PANELS[next].id;
+    this.railFocus.set(id);
+    document.getElementById(`sc-rail-${id}`)?.focus();
+  }
+
+  protected toggleFavourite(itemId: string): void {
+    const name = this.store.catalogueById().get(itemId)?.name ?? 'The item';
+    const on = !this.myItems.favouriteIds().has(itemId);
+    void this.myItems.toggleFavourite(itemId).then((done) => {
+      if (done) this.announce(on ? `${name} added to favourites.` : `${name} removed from favourites.`);
+    });
   }
 
   protected onWall(event: WallMoveEvent): void {
@@ -607,7 +784,8 @@ export class DesignPlanner implements FlushesChanges {
   protected setMeasuring(on: boolean): void {
     this.measuring.set(on);
     if (on) this.view.set('plan');
-    if (on && this.narrow()) this.sheetOpen.set(false);
+    if (on && this.narrow()) this.panel.set(null);
+    this.announce(on ? 'Measuring: drag between two points in the plan.' : 'Stopped measuring.');
   }
 
   protected onMeasure(event: MeasureEvent): void {
@@ -636,7 +814,8 @@ export class DesignPlanner implements FlushesChanges {
   protected addItem(catalogueItemId: string, at?: { x: number; y: number }): void {
     const id = this.store.add(catalogueItemId, at);
     if (!id) return;
-    if (this.narrow()) this.sheetOpen.set(false);
+    this.myItems.touchRecent(catalogueItemId);
+    if (this.narrow()) this.panel.set(null);
     this.announce(`Added ${this.store.catalogueById().get(catalogueItemId)?.name ?? 'the item'}.`);
   }
 
@@ -683,14 +862,14 @@ export class DesignPlanner implements FlushesChanges {
     this.store.setUnits((event.target as HTMLSelectElement).value as LengthUnits);
   }
 
-  protected onTabKey(event: KeyboardEvent): void {
+  protected onFinishTabKey(event: KeyboardEvent): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const index = TOOL_TABS.findIndex((t) => t.id === this.tab());
+    const index = FINISH_TABS.findIndex((t) => t.id === this.finishTab());
     const step = event.key === 'ArrowRight' ? 1 : -1;
-    const next = TOOL_TABS[(index + step + TOOL_TABS.length) % TOOL_TABS.length].id;
-    this.tab.set(next);
-    queueMicrotask(() => document.getElementById(`sc-tool-tab-${next}`)?.focus());
+    const next = FINISH_TABS[(index + step + FINISH_TABS.length) % FINISH_TABS.length].id;
+    this.finishTab.set(next);
+    queueMicrotask(() => document.getElementById(`sc-finish-tab-${next}`)?.focus());
   }
 
   protected onKey(event: KeyboardEvent): void {

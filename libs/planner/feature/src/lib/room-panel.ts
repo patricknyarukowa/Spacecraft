@@ -5,8 +5,8 @@ import type { RoomGeometry } from '@spacecraft/shared/models';
 import { Button } from '@spacecraft/shared/ui';
 
 /**
- * The planner's Room tab (ADR-121, PLAN 17.1 and 17.5): the room's size typed in, a reminder that walls drag in the
- * plan and 3D views, the dimension-line tool, and the two clean-ups, Move inside and Tidy duplicates.
+ * Build → Room (ADR-121, PLAN 17.1 and 18.4): the room's size typed in, a reminder that walls drag in the plan and
+ * 3D views, and the two clean-ups, Move inside and Tidy duplicates. Dimension lines are on the toolbar (Measure).
  */
 @Component({
   selector: 'sc-room-panel',
@@ -57,25 +57,6 @@ import { Button } from '@spacecraft/shared/ui';
     />
     <p class="sc-muted small">The east or north walls move. Floor area: {{ area() }}.</p>
 
-    <h3>Dimension lines</h3>
-    <p class="sc-muted small">
-      In the plan, drag between any two points to measure them. Ends snap to corners, walls and furniture.
-    </p>
-    <div class="actions">
-      <button
-        scButton="secondary"
-        size="sm"
-        type="button"
-        [attr.aria-pressed]="measuring()"
-        (click)="measuringChange.emit(!measuring())"
-      >
-        {{ measuring() ? 'Stop measuring' : 'Draw dimension lines' }}
-      </button>
-      @if (measureCount() > 0) {
-        <span class="sc-muted small">{{ measureCount() }} on this design</span>
-      }
-    </div>
-
     <h3>Tidy up</h3>
     <div class="actions">
       <button
@@ -106,14 +87,11 @@ import { Button } from '@spacecraft/shared/ui';
 export class RoomPanel {
   readonly geometry = input.required<RoomGeometry>();
   readonly units = input<LengthUnits>('metric');
-  readonly measuring = input(false);
-  readonly measureCount = input(0);
   readonly outsideCount = input(0);
   /** Extra copies Tidy duplicates would remove. */
   readonly duplicateCount = input(0);
 
   readonly resized = output<{ axis: 'width' | 'length'; sizeMm: number }>();
-  readonly measuringChange = output<boolean>();
   readonly moveInside = output<void>();
   readonly tidy = output<void>();
 
