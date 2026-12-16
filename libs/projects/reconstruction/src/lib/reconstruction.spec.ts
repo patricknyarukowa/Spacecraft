@@ -9,16 +9,19 @@ import {
   acceptRequest,
   adviceText,
   confidence,
+  cropRegion,
   initialChoices,
   openingTitle,
   isRunning,
   itemTitle,
   progressText,
+  setGroup,
   swapItem,
   toggleItem,
   toggleOpening,
   wallLabels,
 } from './reconstruction-model';
+import { drawCrop } from './photo-crop';
 import { PhotoJobStatusComponent } from './photo-job-status';
 import { ProposalPlanComponent } from './proposal-plan';
 import { ReconstructionApi } from './reconstruction-api';
@@ -163,6 +166,54 @@ describe('reconstruction model', () => {
       target: 'new-design',
     });
     expect([...toggleItem(choices, proposal.items[0], false).items.keys()]).toEqual(['f2']);
+  });
+
+  it('ticks and unticks a whole group, keeping the models already chosen (ADR-125)', () => {
+    let choices = swapItem(initialChoices(proposal), proposal.items[0], 'alt-f1');
+    choices = setGroup(choices, proposal, 'items', true);
+    expect([...choices.items]).toEqual([
+      ['f1', 'alt-f1'],
+      ['f2', 'cat-f2'],
+    ]);
+    expect(setGroup(choices, proposal, 'items', false).items.size).toBe(0);
+    expect([...setGroup(choices, proposal, 'openings', true).openings]).toEqual(['pd1', 'pw1']);
+    const none = setGroup(choices, proposal, 'openings', false);
+    expect(none.openings.size).toBe(0);
+    expect(none.items).toBe(choices.items);
+  });
+
+  it('crops round the found box with a margin, kept inside the photo', () => {
+    const region = cropRegion({ x: 0.2, y: 0.5, w: 0.4, h: 0.3 });
+    expect(region.x).toBeCloseTo(0.12);
+    expect(region.y).toBeCloseTo(0.44);
+    expect(region.w).toBeCloseTo(0.56);
+    expect(region.h).toBeCloseTo(0.42);
+    expect(cropRegion({ x: 0, y: 0.1, w: 1, h: 0.9 })).toEqual({ x: 0, y: expect.closeTo(0, 5), w: 1, h: 1 });
+  });
+
+  it('draws the crop at the canvas shape and outlines the box', () => {
+    const calls: { name: string; args: number[] }[] = [];
+    const ctx = {
+      clearRect: () => undefined,
+      drawImage: (_img: unknown, ...args: number[]) => calls.push({ name: 'drawImage', args }),
+      strokeRect: (...args: number[]) => calls.push({ name: 'strokeRect', args }),
+      strokeStyle: '',
+      lineWidth: 0,
+    };
+    const canvas = { width: 400, height: 300, getContext: () => ctx } as unknown as HTMLCanvasElement;
+    const image = { naturalWidth: 1000, naturalHeight: 1000 } as unknown as HTMLImageElement;
+
+    // A tall box: the source widens to 4:3 around it.
+    drawCrop(canvas, image, { x: 0.45, y: 0.4, w: 0.1, h: 0.2 });
+    const [sx, sy, sw, sh, dx, dy, dw, dh] = calls[0].args;
+    expect(sw / sh).toBeCloseTo(4 / 3);
+    expect(sx + sw / 2).toBeCloseTo(500);
+    expect([dx, dy, dw, dh]).toEqual([0, 0, 400, 300]);
+    const [bx, by, bw, bh] = calls[1].args;
+    // The outline sits where the box is in the crop: centred, its height 0.2 of a 0.28-high region.
+    expect(bx + bw / 2).toBeCloseTo(200);
+    expect(bh).toBeCloseTo((0.2 / 0.28) * 300);
+    expect(by).toBeCloseTo(((400 - sy) / sh) * 300);
   });
 
   it('describes advice with the photo number and wall name', () => {
@@ -349,6 +400,48 @@ describe('ProposalPlanComponent', () => {
       '2500',
       '1680',
     ]);
+  });
+});
+
+describe('ProposalPlanComponent in the review (ADR-125)', () => {
+  it('makes items, doors and windows buttons that pick their row, and marks the picked one', () => {
+    const fixture = TestBed.createComponent(ProposalPlanComponent);
+    fixture.componentRef.setInput('geometry', geometry);
+    fixture.componentRef.setInput('proposal', proposal);
+    fixture.componentRef.setInput('interactive', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const picks: unknown[] = [];
+    fixture.componentInstance.pickedChange.subscribe((p) => picks.push(p));
+
+    const buttons = [...el.querySelectorAll('[role=button]')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Door',
+      'Window behind curtains',
+      '1. Bed',
+      '2. Plant',
+    ]);
+    (buttons[2] as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    buttons[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(picks).toEqual([
+      { kind: 'item', id: 'f1' },
+      { kind: 'opening', id: 'pw1' },
+    ]);
+
+    fixture.componentRef.setInput('picked', { kind: 'item', id: 'f1' });
+    fixture.detectChanges();
+    expect(buttons[2].classList.contains('pick--on')).toBe(true);
+    expect(buttons[2].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('stays a picture outside the review', () => {
+    const fixture = TestBed.createComponent(ProposalPlanComponent);
+    fixture.componentRef.setInput('geometry', geometry);
+    fixture.componentRef.setInput('proposal', proposal);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('svg')?.getAttribute('role')).toBe('img');
+    expect(el.querySelectorAll('[role=button], .hit')).toHaveLength(0);
   });
 });
 

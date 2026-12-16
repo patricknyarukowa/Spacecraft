@@ -112,10 +112,16 @@ test.describe('Phase 9 rooms from photos', () => {
     await expect(page.getByRole('heading', { level: 3, name: 'Furniture (3 of 4 kept)' })).toBeVisible();
     await expect(found.getByRole('checkbox', { name: '4. Plant' })).not.toBeChecked();
     await expect(found.getByRole('listitem').nth(3)).toContainText('Probably in another room');
-    await found.getByRole('checkbox', { name: '2. Wardrobe' }).uncheck();
+    // Tapping the wardrobe on the plan picks its row; Remove there unticks it (ADR-125).
+    await page.getByRole('button', { name: '2. Wardrobe', exact: true }).click();
+    await expect(found.getByRole('listitem').nth(1)).toHaveClass(/found__item--picked/);
+    await found.getByRole('button', { name: 'Remove 2. Wardrobe' }).click();
+    await expect(found.getByRole('checkbox', { name: '2. Wardrobe' })).not.toBeChecked();
     await expect(page.getByRole('heading', { level: 3, name: 'Furniture (2 of 4 kept)' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Model for item 2' })).toBeDisabled();
-    await expect(page.getByRole('list', { name: 'Doors and windows found' })).toContainText('Door on Wall 3');
+    const openings = page.getByRole('list', { name: 'Doors and windows found' });
+    await expect(openings.getByRole('listitem').first()).toContainText('Door');
+    await expect(openings.getByRole('listitem').first()).toContainText('Wall 3');
     await expectAccessible(page);
 
     // Accepting opens the planner in 3D with only the kept furniture: the bed and the sofa.

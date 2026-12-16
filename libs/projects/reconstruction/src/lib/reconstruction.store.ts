@@ -15,6 +15,7 @@ import {
   acceptRequest,
   initialChoices,
   isRunning,
+  setGroup,
   swapItem,
   toggleItem,
   toggleOpening,
@@ -172,6 +173,12 @@ export const ReconstructionStore = signalStore(
       keepOpening(id: string, keep: boolean): void {
         const choices = store.choices();
         if (choices) patchState(store, { choices: toggleOpening(choices, id, keep) });
+      },
+      /** Ticks or unticks every item, or every door and window. */
+      keepAll(group: 'items' | 'openings', keep: boolean): void {
+        const choices = store.choices();
+        const proposal = store.job()?.proposal;
+        if (choices && proposal) patchState(store, { choices: setGroup(choices, proposal, group, keep) });
       },
       /** Applies the review; null on failure (see `error` and `errorCode`, e.g. `design_not_empty`). */
       async accept(target: AcceptTarget): Promise<AcceptReconstructionResponse | null> {

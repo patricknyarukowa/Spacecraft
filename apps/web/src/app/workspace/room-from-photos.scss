@@ -130,11 +130,18 @@
 
 .found__item {
   display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
+  grid-template-columns: 7rem minmax(0, 1fr);
   gap: var(--sc-space-3);
   padding: var(--sc-space-2);
   border: var(--sc-border-width) solid var(--sc-color-border);
   border-radius: var(--sc-radius-md);
+  scroll-margin: var(--sc-space-4);
+}
+
+/* Picked on the plan: the accent outline, so it can be found at a glance. */
+.found__item--picked {
+  border-color: var(--sc-color-accent);
+  box-shadow: 0 0 0 2px var(--sc-color-accent);
 }
 
 /* Unticked items stay readable (they can be ticked again): a dashed outline and a faded crop, not faded text. */
@@ -142,8 +149,22 @@
   border-style: dashed;
 
   .crop {
-    opacity: 0.35;
+    --sc-crop-width: 7rem;
+    --sc-crop-height: 5.25rem;
   }
+}
+
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+
+.group-actions {
+  display: inline-flex;
+  gap: var(--sc-space-1);
 }
 
 .found__text {

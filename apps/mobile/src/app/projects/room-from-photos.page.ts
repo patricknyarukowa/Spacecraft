@@ -34,6 +34,7 @@ import { formatLength } from '@spacecraft/planner/engine';
 import { LengthField } from '@spacecraft/planner/floorplan';
 import {
   JOB_ERROR_TEXT,
+  PhotoCropComponent,
   ProposalPlanComponent,
   ReconstructionApi,
   ReconstructionStore,
@@ -50,6 +51,7 @@ import {
   BOX_NOTE,
   CURTAINS_NOTE,
   type AcceptTarget,
+  type PlanPick,
 } from '@spacecraft/projects/reconstruction';
 import {
   PHOTO_RULES,
@@ -115,6 +117,7 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
     Alert,
     LengthField,
     ProposalPlanComponent,
+    PhotoCropComponent,
     PhotoConsentSheet,
     PhotoTutorialSheet,
   ],
@@ -414,17 +417,44 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                 [geometry]="job.input.geometry"
                 [proposal]="proposal"
                 [choices]="jobs.choices()"
-                label="Floor plan with the furniture found, numbered as in the list"
+                [interactive]="true"
+                [picked]="picked()"
+                (pickedChange)="onPick($event)"
+                label="Floor plan with the furniture, doors and windows found. Tap one to find it in the list."
               />
-              <h2>Furniture ({{ jobs.keptCount() }} of {{ proposal.items.length }} kept)</h2>
+              <p class="muted">Tap anything on the plan to find it in the list.</p>
+              <div class="group-head">
+                <h2>Furniture ({{ jobs.keptCount() }} of {{ proposal.items.length }} kept)</h2>
+                @if (proposal.items.length > 1) {
+                  <span>
+                    <ion-button size="small" fill="clear" (click)="jobs.keepAll('items', true)"
+                      >Tick all</ion-button
+                    >
+                    <ion-button size="small" fill="clear" (click)="jobs.keepAll('items', false)"
+                      >Untick all</ion-button
+                    >
+                  </span>
+                }
+              </div>
               <ion-list lines="full" aria-label="Furniture found">
                 @for (item of proposal.items; track item.id; let i = $index) {
-                  <ion-item>
+                  <ion-item
+                    [id]="'found-item-' + item.id"
+                    [class.found--off]="!jobs.choices()?.items?.has(item.id)"
+                    [class.found--picked]="picked()?.kind === 'item' && picked()?.id === item.id"
+                  >
                     <ion-checkbox
                       slot="start"
                       [checked]="!!jobs.choices()?.items?.has(item.id)"
                       (ionChange)="jobs.keep(item, $event.detail.checked)"
                       [attr.aria-label]="i + 1 + '. ' + title(item)"
+                    />
+                    <sc-photo-crop
+                      slot="end"
+                      class="crop"
+                      [url]="thumb(item.photoId)"
+                      [box]="item.box"
+                      [label]="'Where it was seen in photo ' + photoNumber(item.photoId)"
                     />
                     <ion-label class="ion-text-wrap">
                       <h3>{{ i + 1 }}. {{ title(item) }}</h3>
@@ -437,6 +467,19 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                       @if (item.isBox) {
                         <p>{{ boxNote }}</p>
                       }
+                      <ion-button
+                        size="small"
+                        fill="outline"
+                        [attr.aria-label]="
+                          (jobs.choices()?.items?.has(item.id) ? 'Remove ' : 'Put back ') +
+                          (i + 1) +
+                          '. ' +
+                          title(item)
+                        "
+                        (click)="jobs.keep(item, !jobs.choices()?.items?.has(item.id))"
+                      >
+                        {{ jobs.choices()?.items?.has(item.id) ? 'Remove' : 'Put back' }}
+                      </ion-button>
                     </ion-label>
                   </ion-item>
                   @if (jobs.choices()?.items?.has(item.id) && models(item).length > 1) {
@@ -457,26 +500,65 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                 }
               </ion-list>
               @if (proposal.openings.length > 0) {
-                <h2>Doors and windows</h2>
+                <div class="group-head">
+                  <h2>Doors and windows</h2>
+                  @if (proposal.openings.length > 1) {
+                    <span>
+                      <ion-button size="small" fill="clear" (click)="jobs.keepAll('openings', true)"
+                        >Tick all</ion-button
+                      >
+                      <ion-button size="small" fill="clear" (click)="jobs.keepAll('openings', false)"
+                        >Untick all</ion-button
+                      >
+                    </span>
+                  }
+                </div>
                 <ion-list lines="full" aria-label="Doors and windows found">
                   @for (opening of proposal.openings; track opening.id) {
-                    <ion-item>
+                    <ion-item
+                      [id]="'found-opening-' + opening.id"
+                      [class.found--off]="!jobs.choices()?.openings?.has(opening.id)"
+                      [class.found--picked]="picked()?.kind === 'opening' && picked()?.id === opening.id"
+                    >
                       <ion-checkbox
-                        labelPlacement="end"
+                        slot="start"
                         [checked]="!!jobs.choices()?.openings?.has(opening.id)"
                         (ionChange)="jobs.keepOpening(opening.id, $event.detail.checked)"
-                      >
-                        {{ openingTitle(opening) }} on {{ wallName(opening.wallId, job.input.geometry) }},
-                        {{ length(opening.widthMm) }} wide
-                      </ion-checkbox>
-                    </ion-item>
-                    @if (opening.behindCurtains) {
-                      <ion-item lines="none">
-                        <ion-label class="ion-text-wrap"
-                          ><p>{{ curtainsNote }}</p></ion-label
+                        [attr.aria-label]="
+                          openingTitle(opening) + ' on ' + wallName(opening.wallId, job.input.geometry)
+                        "
+                      />
+                      <sc-photo-crop
+                        slot="end"
+                        class="crop"
+                        [url]="thumb(opening.photoId)"
+                        [box]="opening.box"
+                        [label]="'Where it was seen in photo ' + photoNumber(opening.photoId)"
+                      />
+                      <ion-label class="ion-text-wrap">
+                        <h3>{{ openingTitle(opening) }}</h3>
+                        <p>
+                          {{ wallName(opening.wallId, job.input.geometry) }} ·
+                          {{ length(opening.widthMm) }} wide
+                        </p>
+                        @if (opening.behindCurtains) {
+                          <p>{{ curtainsNote }}</p>
+                        }
+                        <ion-button
+                          size="small"
+                          fill="outline"
+                          [attr.aria-label]="
+                            (jobs.choices()?.openings?.has(opening.id) ? 'Remove ' : 'Put back ') +
+                            openingTitle(opening) +
+                            ' on ' +
+                            wallName(opening.wallId, job.input.geometry)
+                          "
+                          (click)="jobs.keepOpening(opening.id, !jobs.choices()?.openings?.has(opening.id))"
                         >
-                      </ion-item>
-                    }
+                          {{ jobs.choices()?.openings?.has(opening.id) ? 'Remove' : 'Put back' }}
+                        </ion-button>
+                      </ion-label>
+                    </ion-item>
                   }
                 </ion-list>
               }
@@ -649,6 +731,23 @@ export class RoomFromPhotosPage {
     afterNextRender(() => this.tutorial().show(false));
   }
 
+  /** The thumbnail a found thing's crop is drawn from (ADR-125). */
+  protected thumb(photoId: string): string | null {
+    return this.media(this.photos.photos().find((p) => p.id === photoId)?.thumbnailUrl);
+  }
+
+  protected readonly picked = signal<PlanPick | null>(null);
+
+  /** Something tapped on the review's plan: mark its row and scroll it into view. */
+  protected onPick(pick: PlanPick): void {
+    this.picked.set(pick);
+    queueMicrotask(() =>
+      document
+        .getElementById(`found-${pick.kind}-${pick.id}`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
+  }
+
   protected media(path: string | null | undefined): string | null {
     return this.projects.mediaUrl(path);
   }
@@ -755,11 +854,16 @@ export class RoomFromPhotosPage {
     }
   }
 
+  /** A photo's number as the job lists them (1 for the first). */
+  protected photoNumber(photoId: string): number | null {
+    const index = this.jobs.job()?.input.photos.findIndex((p) => p.photoId === photoId) ?? -1;
+    return index >= 0 ? index + 1 : null;
+  }
+
   protected advise(advice: CheckAdvice): string {
     const geometry = this.jobs.job()?.input.geometry ?? this.plan();
-    const order = this.jobs.job()?.input.photos.map((p) => p.photoId) ?? [];
     return adviceText(advice, {
-      photoNumber: (id) => (order.indexOf(id) >= 0 ? order.indexOf(id) + 1 : null),
+      photoNumber: (id) => this.photoNumber(id),
       wallLabel: (id) => this.wallName(id, geometry),
     });
   }

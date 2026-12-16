@@ -63,3 +63,27 @@ sc-proposal-plan {
     font-weight: var(--sc-weight-medium);
   }
 }
+
+/* The review (ADR-125): group heads with Tick all / Untick all, crops, and rows picked on the plan. */
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-1);
+}
+
+.crop {
+  --sc-crop-width: 5.5rem;
+  --sc-crop-height: 4.125rem;
+  margin-inline-start: var(--sc-space-2);
+}
+
+.found--off .crop {
+  opacity: 0.35;
+}
+
+.found--picked {
+  --background: var(--sc-color-accent-soft);
+  scroll-margin: 6rem;
+}

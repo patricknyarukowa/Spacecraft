@@ -219,4 +219,75 @@ describe('mobile rooms from photos', () => {
       expect.objectContaining({ photos: [{ photoId: 'shot-1', wallId: 'w1' }] }),
     );
   });
+
+  it('reviews with crops, a plan that finds rows, Remove and Untick all (ADR-125)', async () => {
+    const found = (id: string, label: string) => ({
+      id,
+      label,
+      photoId: 'p1',
+      box: { x: 0.2, y: 0.4, w: 0.3, h: 0.3 },
+      score: 0.6,
+      wallId: 'w1',
+      alongMm: 2000,
+      extraMm: 0,
+      catalogueItemId: `cat-${id}`,
+      alternatives: [],
+      position: { x: 2000, y: 600, elevationMm: 0 },
+      rotationDeg: 0,
+      dimensionsMm: { w: 1000, d: 500, h: 800 },
+      anotherRoom: false,
+      sightings: 1,
+      suggested: true,
+      isBox: false,
+    });
+    const reviewed = job({
+      status: 'proposed',
+      proposal: {
+        schemaVersion: 1,
+        items: [found('f1', 'sofa'), found('f2', 'chair')],
+        openings: [],
+        notInCatalogue: [],
+        doorFound: false,
+      },
+    } as Partial<ReconstructionResponse>);
+    const { fixture, c } = create({ photos: [photo('p1')], jobs: [reviewed] });
+    await settle(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('sc-photo-crop')).toHaveLength(2);
+    expect(el.querySelector('sc-photo-crop canvas')?.getAttribute('aria-label')).toBe(
+      'Where it was seen in photo 1',
+    );
+
+    // Ionic hands the button's aria-label to its inner native button; find Remove in the chair's row.
+    const remove = [...(el.querySelector('#found-item-f2')?.querySelectorAll('ion-button') ?? [])].find(
+      (b) => b.textContent?.trim() === 'Remove',
+    ) as HTMLElement;
+    remove.click();
+    await settle(fixture);
+    expect([...c.jobs.choices().items.keys()]).toEqual(['f1']);
+    expect(el.textContent).toContain('Furniture (1 of 2 kept)');
+    expect(el.querySelector('#found-item-f2')?.classList.contains('found--off')).toBe(true);
+
+    (
+      [...el.querySelectorAll('ion-button')].find(
+        (b) => b.textContent?.trim() === 'Untick all',
+      ) as HTMLElement
+    ).click();
+    await settle(fixture);
+    expect(c.jobs.choices().items.size).toBe(0);
+    (
+      [...el.querySelectorAll('ion-button')].find((b) => b.textContent?.trim() === 'Tick all') as HTMLElement
+    ).click();
+    await settle(fixture);
+    expect(c.jobs.choices().items.size).toBe(2);
+
+    const scroll = vi.fn();
+    (el.querySelector('#found-item-f2') as HTMLElement).scrollIntoView = scroll;
+    (
+      el.querySelector('polygon.item:nth-of-type(2)') ?? el.querySelectorAll('polygon.item')[1]
+    )?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle(fixture);
+    expect(el.querySelector('#found-item-f2')?.classList.contains('found--picked')).toBe(true);
+    expect(scroll).toHaveBeenCalledOnce();
+  });
 });

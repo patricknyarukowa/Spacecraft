@@ -65,6 +65,41 @@ export function toggleOpening(choices: ReviewChoices, id: string, keep: boolean)
   return { ...choices, openings };
 }
 
+/** Ticks or unticks a whole group of the review (ADR-125): every item (keeping chosen models), or every opening. */
+export function setGroup(
+  choices: ReviewChoices,
+  proposal: Proposal,
+  group: 'items' | 'openings',
+  keep: boolean,
+): ReviewChoices {
+  if (group === 'openings') {
+    return { ...choices, openings: new Set(keep ? proposal.openings.map((o) => o.id) : []) };
+  }
+  if (!keep) return { ...choices, items: new Map() };
+  return {
+    ...choices,
+    items: new Map(proposal.items.map((i) => [i.id, choices.items.get(i.id) ?? i.catalogueItemId])),
+  };
+}
+
+/**
+ * The part of a photo a crop shows (ADR-125): the found box with a margin of a fifth of its size for context,
+ * kept inside the photo, as fractions of the photo's width and height.
+ */
+export function cropRegion(box: { x: number; y: number; w: number; h: number }): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+} {
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  const x0 = clamp(box.x - box.w * 0.2);
+  const y0 = clamp(box.y - box.h * 0.2);
+  const x1 = clamp(box.x + box.w * 1.2);
+  const y1 = clamp(box.y + box.h * 1.2);
+  return { x: x0, y: y0, w: Math.max(x1 - x0, 0.01), h: Math.max(y1 - y0, 0.01) };
+}
+
 export function acceptRequest(
   proposal: Proposal,
   choices: ReviewChoices,

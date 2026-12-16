@@ -15,6 +15,7 @@ import { formatLength } from '@spacecraft/planner/engine';
 import { LengthField } from '@spacecraft/planner/floorplan';
 import {
   JOB_ERROR_TEXT,
+  PhotoCropComponent,
   ProposalPlanComponent,
   ReconstructionApi,
   ReconstructionStore,
@@ -31,10 +32,11 @@ import {
   BOX_NOTE,
   CURTAINS_NOTE,
   type AcceptTarget,
+  type PlanPick,
 } from '@spacecraft/projects/reconstruction';
 import { PHOTO_RULES, ProjectsApi, RoomPhotosStore, hasPhotoConsent } from '@spacecraft/projects/state';
 import { AuthService } from '@spacecraft/shared/data-access';
-import type { PhotoBox, PhotoResponse, ProposedItem, RoomGeometry } from '@spacecraft/shared/models';
+import type { PhotoResponse, ProposedItem, RoomGeometry } from '@spacecraft/shared/models';
 import { Alert, Button, Input } from '@spacecraft/shared/ui';
 import { PhotoConsent } from './photo-consent';
 import { PhotoTutorial } from './photo-tutorial';
@@ -56,6 +58,7 @@ type Shape = 'walls' | 'current';
     LengthField,
     PhotoConsent,
     PhotoTutorial,
+    PhotoCropComponent,
     ProposalPlanComponent,
   ],
   providers: [RoomPhotosStore, ReconstructionStore],
@@ -457,14 +460,42 @@ type Shape = 'walls' | 'current';
                 afterwards. Untick anything that isn't in this room.
               </p>
               <div class="review-layout">
-                <sc-proposal-plan
-                  [geometry]="job.input.geometry"
-                  [proposal]="proposal"
-                  [choices]="jobs.choices()"
-                  label="Floor plan with the furniture found, numbered as in the list"
-                />
+                <div class="review-plan">
+                  <sc-proposal-plan
+                    [geometry]="job.input.geometry"
+                    [proposal]="proposal"
+                    [choices]="jobs.choices()"
+                    [interactive]="true"
+                    [picked]="picked()"
+                    (pickedChange)="onPick($event)"
+                    label="Floor plan with the furniture, doors and windows found. Select one to find it in the list."
+                  />
+                  <p class="sc-muted small">Tap anything on the plan to find it in the list.</p>
+                </div>
                 <div>
-                  <h3>Furniture ({{ jobs.keptCount() }} of {{ proposal.items.length }} kept)</h3>
+                  <div class="group-head">
+                    <h3>Furniture ({{ jobs.keptCount() }} of {{ proposal.items.length }} kept)</h3>
+                    @if (proposal.items.length > 1) {
+                      <span class="group-actions">
+                        <button
+                          scButton="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="jobs.keepAll('items', true)"
+                        >
+                          Tick all
+                        </button>
+                        <button
+                          scButton="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="jobs.keepAll('items', false)"
+                        >
+                          Untick all
+                        </button>
+                      </span>
+                    }
+                  </div>
                   @if (proposal.items.length === 0) {
                     <p class="sc-muted">
                       No furniture was recognised. You can still add items in the planner.
@@ -472,13 +503,18 @@ type Shape = 'walls' | 'current';
                   }
                   <ul class="found" aria-label="Furniture found">
                     @for (item of proposal.items; track item.id; let i = $index) {
-                      <li class="found__item" [class.found__item--off]="!jobs.choices()?.items?.has(item.id)">
-                        <div
+                      <li
+                        class="found__item"
+                        [id]="'found-item-' + item.id"
+                        [class.found__item--off]="!jobs.choices()?.items?.has(item.id)"
+                        [class.found__item--picked]="picked()?.kind === 'item' && picked()?.id === item.id"
+                      >
+                        <sc-photo-crop
                           class="crop"
-                          [style]="cropStyle(item.photoId, item.box)"
-                          role="img"
-                          [attr.aria-label]="'Where it was seen in photo ' + photoNumber(item.photoId)"
-                        ></div>
+                          [url]="thumb(item.photoId)"
+                          [box]="item.box"
+                          [label]="'Where it was seen in photo ' + photoNumber(item.photoId)"
+                        />
                         <div class="found__text">
                           <label class="found__keep">
                             <input
@@ -514,28 +550,102 @@ type Shape = 'walls' | 'current';
                               }
                             </select>
                           }
+                          <span>
+                            <button
+                              scButton="ghost"
+                              size="sm"
+                              type="button"
+                              [attr.aria-label]="
+                                (jobs.choices()?.items?.has(item.id) ? 'Remove ' : 'Put back ') +
+                                (i + 1) +
+                                '. ' +
+                                title(item)
+                              "
+                              (click)="jobs.keep(item, !jobs.choices()?.items?.has(item.id))"
+                            >
+                              {{ jobs.choices()?.items?.has(item.id) ? 'Remove' : 'Put back' }}
+                            </button>
+                          </span>
                         </div>
                       </li>
                     }
                   </ul>
 
                   @if (proposal.openings.length > 0) {
-                    <h3>Doors and windows</h3>
+                    <div class="group-head">
+                      <h3>Doors and windows</h3>
+                      @if (proposal.openings.length > 1) {
+                        <span class="group-actions">
+                          <button
+                            scButton="ghost"
+                            size="sm"
+                            type="button"
+                            (click)="jobs.keepAll('openings', true)"
+                          >
+                            Tick all
+                          </button>
+                          <button
+                            scButton="ghost"
+                            size="sm"
+                            type="button"
+                            (click)="jobs.keepAll('openings', false)"
+                          >
+                            Untick all
+                          </button>
+                        </span>
+                      }
+                    </div>
                     <ul class="found" aria-label="Doors and windows found">
                       @for (opening of proposal.openings; track opening.id) {
-                        <li>
-                          <label class="found__keep">
-                            <input
-                              type="checkbox"
-                              [checked]="jobs.choices()?.openings?.has(opening.id)"
-                              (change)="jobs.keepOpening(opening.id, $any($event.target).checked)"
-                            />
-                            {{ openingTitle(opening) }} on {{ wallName(job.input.geometry, opening.wallId) }},
-                            {{ length(opening.widthMm) }} wide
-                          </label>
-                          @if (opening.behindCurtains) {
-                            <span class="sc-muted small">{{ curtainsNote }}</span>
-                          }
+                        <li
+                          class="found__item"
+                          [id]="'found-opening-' + opening.id"
+                          [class.found__item--off]="!jobs.choices()?.openings?.has(opening.id)"
+                          [class.found__item--picked]="
+                            picked()?.kind === 'opening' && picked()?.id === opening.id
+                          "
+                        >
+                          <sc-photo-crop
+                            class="crop"
+                            [url]="thumb(opening.photoId)"
+                            [box]="opening.box"
+                            [label]="'Where it was seen in photo ' + photoNumber(opening.photoId)"
+                          />
+                          <div class="found__text">
+                            <label class="found__keep">
+                              <input
+                                type="checkbox"
+                                [checked]="jobs.choices()?.openings?.has(opening.id)"
+                                (change)="jobs.keepOpening(opening.id, $any($event.target).checked)"
+                              />
+                              <strong>{{ openingTitle(opening) }}</strong>
+                            </label>
+                            <span class="sc-muted small">
+                              {{ wallName(job.input.geometry, opening.wallId) }} ·
+                              {{ length(opening.widthMm) }} wide
+                            </span>
+                            @if (opening.behindCurtains) {
+                              <span class="sc-muted small">{{ curtainsNote }}</span>
+                            }
+                            <span>
+                              <button
+                                scButton="ghost"
+                                size="sm"
+                                type="button"
+                                [attr.aria-label]="
+                                  (jobs.choices()?.openings?.has(opening.id) ? 'Remove ' : 'Put back ') +
+                                  openingTitle(opening) +
+                                  ' on ' +
+                                  wallName(job.input.geometry, opening.wallId)
+                                "
+                                (click)="
+                                  jobs.keepOpening(opening.id, !jobs.choices()?.openings?.has(opening.id))
+                                "
+                              >
+                                {{ jobs.choices()?.openings?.has(opening.id) ? 'Remove' : 'Put back' }}
+                              </button>
+                            </span>
+                          </div>
                         </li>
                       }
                     </ul>
@@ -871,19 +981,21 @@ export class RoomFromPhotos {
    * Shows the part of the user's own photo where the item was seen, by sizing and offsetting the signed photo URL as a
    * CSS background (no canvas, so nothing is copied out of the image).
    */
-  protected cropStyle(photoId: string, box: PhotoBox): Record<string, string> {
-    const photo = this.photos.photos().find((p) => p.id === photoId);
-    const url = this.media(photo?.thumbnailUrl);
-    if (!url) return {};
-    const w = Math.max(box.w, 0.05);
-    const h = Math.max(box.h, 0.05);
-    const x = w >= 1 ? 0 : (box.x / (1 - w)) * 100;
-    const y = h >= 1 ? 0 : (box.y / (1 - h)) * 100;
-    return {
-      'background-image': `url("${url.replace(/["\\\n]/g, '')}")`,
-      'background-size': `${100 / w}% ${100 / h}%`,
-      'background-position': `${Math.min(100, Math.max(0, x))}% ${Math.min(100, Math.max(0, y))}%`,
-    };
+  /** The thumbnail a found thing's crop is drawn from (ADR-125). */
+  protected thumb(photoId: string): string | null {
+    return this.media(this.photos.photos().find((p) => p.id === photoId)?.thumbnailUrl);
+  }
+
+  protected readonly picked = signal<PlanPick | null>(null);
+
+  /** Something tapped on the review's plan: mark its row and bring it into view. */
+  protected onPick(pick: PlanPick): void {
+    this.picked.set(pick);
+    queueMicrotask(() =>
+      document
+        .getElementById(`found-${pick.kind}-${pick.id}`)
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+    );
   }
 
   protected imageFailed(): void {
