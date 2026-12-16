@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 11 (resize rooms, real doors and windows, stricter detection) in progress.** Written 2026-11-30, updated 2026-12-16. Plan approved 2026-12-01.
+> Status: **Phases 10 and 11 built and through the full gate; waiting for the owner's approval.** Written 2026-11-30, updated 2026-12-16. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -1021,16 +1021,17 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Labelled boxes and scene schema v2.
   - [x] Catalogue inventory, about 80 new low-poly items, ASSETS.md (81 added: 41 from the kit, 40 generated; 153 in all).
   - [x] Detection labels, query re-export, per-label thresholds, real-model test (66 labels; results in ADR-118).
-  - [ ] Tests and full gate.
+  - [x] Tests and full gate (run with Phase 11's, 2026-12-16; results under Phase 11).
   - *Exit:* every new-password screen says what makes a good password; an L-shaped or boxed-out room can be built from photos and nothing lands outside it; everything found in the owner's photos becomes a catalogue item or a labelled box; every Definition of Done item holds.
   - *Note (2026-12-16):* the owner tested this build and moved on to Phase 11, so the Phase 10 tests and full gate run together with Phase 11's.
 - [ ] **Phase 11: Resize rooms, real doors and windows, stricter detection.** (requested and approved 2026-12-16; design in §17, ADR-121 to ADR-126)
-  - [ ] Engine and schemas: wall drag, room size, furniture follows and stays inside, door and window styles, dimension lines in the scene.
-  - [ ] Server: `PUT /designs/{id}/room`, stricter doors, measured windows, collapsed duplicates, real-model run.
-  - [ ] 3D and 2D: door frames and leaves, see-through framed windows, backdrop, plan symbols.
-  - [ ] Floor-plan editor and design planner: drag walls, room size panel, opening handles and styles, Move inside, Tidy duplicates, dimension lines, gaps to furniture.
-  - [ ] Review: photo crops, tappable plan preview, tick or untick all (web and Android).
-  - [ ] Tests and the full gate (with Phase 10's).
+  - [x] Engine and schemas: wall drag, room size, furniture follows and stays inside, door and window styles, dimension lines in the scene.
+  - [x] Server: `PUT /designs/{id}/room`, stricter doors, measured windows, collapsed duplicates, real-model run.
+  - [x] 3D and 2D: door frames and leaves, see-through framed windows, backdrop, plan symbols.
+  - [x] Floor-plan editor and design planner: drag walls, room size panel, opening handles and styles, Move inside, Tidy duplicates, dimension lines, gaps to furniture.
+  - [x] Review: photo crops, tappable plan preview, tick or untick all (web and Android).
+  - [x] Tests and the full gate (with Phase 10's), 2026-12-16: 825 server tests (coverage 98.6% Domain, 98.4% Application), every front-end project's lint, tests and build, two consecutive full E2E runs (90/90 each, no retries), gitleaks over 152 commits, npm and NuGet audits clean, API types current, debug APK built. Bugs found while checking in a real browser are fixed (wall drag going the wrong way when the item panel closed, cut-off tool tabs, an `aria-controls` pointing at a closed panel on phones, a strict-template type error only the Android build caught).
+  - [ ] Gaps: no Android device, so the review crops, the plan taps and the Room tab are checked in the Pixel 7 emulation and unit tests, not on a phone. Dragging walls in 3D is checked by hand in a desktop browser, with no E2E test. The 30-item load budget test passes, but its room has no doors or windows, so the opening meshes weren't timed. The owner's crowded room and its re-run from photos need the owner's own data (the spike rooms' photos aren't on this machine; ADR-124 has the results for the rooms that are).
   - *Exit:* the owner's crowded room can be made bigger from the planner without changing any item's size; rebuilt from the same photos it has no doors on cupboards and one item per real object; windows are see-through with frames and doors have a frame and leaf in 3D; every Definition of Done item holds.
 - [ ] **Phase 12: Rooms from video.** (owner's choice for the phase after 11, 2026-12-16) Not designed yet. Planned with a spike, as Phase 9 was, after Phase 11 is approved.
 
