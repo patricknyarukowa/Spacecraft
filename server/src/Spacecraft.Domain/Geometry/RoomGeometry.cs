@@ -5,7 +5,8 @@ namespace Spacecraft.Domain.Geometry;
 
 /// <summary>
 /// <c>RoomGeometry</c> v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the
-/// planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls.
+/// planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls. Interior walls
+/// (ADR-130) are optional free-standing walls inside the room, full ceiling height.
 /// </summary>
 public sealed record RoomGeometry(
     int SchemaVersion,
@@ -13,13 +14,20 @@ public sealed record RoomGeometry(
     int CeilingHeightMm,
     IReadOnlyList<GeometryCorner> Corners,
     IReadOnlyList<GeometryWall> Walls,
-    IReadOnlyList<GeometryOpening> Openings);
+    IReadOnlyList<GeometryOpening> Openings,
+    IReadOnlyList<GeometryInteriorWall>? InteriorWalls = null);
 
 public sealed record GeometrySource(string Provider, int ProviderVersion);
 
 public sealed record GeometryCorner(string Id, int X, int Y);
 
 public sealed record GeometryWall(string Id, string From, string To, int ThicknessMm);
+
+/// <summary>A point on the plan, in millimetres.</summary>
+public sealed record GeometryPoint(int X, int Y);
+
+/// <summary>A straight wall inside the room from one point to another (ADR-130). Its centre line runs between the points.</summary>
+public sealed record GeometryInteriorWall(string Id, GeometryPoint From, GeometryPoint To, int ThicknessMm);
 
 public sealed record GeometryOpening(
     string Id,
@@ -35,16 +43,18 @@ public sealed record GeometryOpening(
 public sealed record DoorProperties(string Hinge, string Swing);
 
 /// <summary>
-/// How an opening is drawn (ADR-122). Optional: a door without a style is <c>single</c> and a window without one is
-/// <c>casement</c>, which is how every room saved before styles existed is shown. Passages take no style.
+/// How an opening is drawn (ADR-122, ADR-131). Optional: a door without a style is <c>single</c>, a window without one
+/// <c>casement</c> and a passage without one a plain square-headed doorway, which is how every room saved before
+/// styles existed is shown.
 /// </summary>
 public static class OpeningStyles
 {
     public const string DefaultDoor = "single";
     public const string DefaultWindow = "casement";
 
-    public static readonly IReadOnlyList<string> Door = ["single", "double", "sliding"];
+    public static readonly IReadOnlyList<string> Door = ["single", "double", "sliding", "entry", "garage"];
     public static readonly IReadOnlyList<string> Window = ["casement", "sliding", "fixed"];
+    public static readonly IReadOnlyList<string> Passage = ["arch"];
 }
 
 /// <summary>Limits from PLAN section 5.2. Shared by the validator, the API documentation and the tests.</summary>
@@ -55,6 +65,7 @@ public static class RoomGeometryLimits
     public const int MinCorners = 3;
     public const int MaxCorners = 64;
     public const int MaxOpenings = 128;
+    public const int MaxInteriorWalls = 64;
     public const int MinWallLengthMm = 100;
     public const int MinCeilingHeightMm = 1800;
     public const int MaxCeilingHeightMm = 6000;

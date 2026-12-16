@@ -1,12 +1,18 @@
 import type { GeometryCorner, GeometryOpening, GeometryWall, RoomGeometry } from '@spacecraft/shared/models';
 import {
   GEOMETRY_LIMITS,
+  DOOR_STYLES,
   OPENING_DEFAULTS,
+  PASSAGE_STYLES,
+  STYLE_HEIGHTS,
   STYLE_WIDTHS,
-  type DoorStyle,
+  type OpeningStyle,
   type OpeningType,
-  type WindowStyle,
+  WINDOW_STYLES,
 } from './limits';
+
+const stylesFor = (type: OpeningType): readonly string[] =>
+  type === 'door' ? DOOR_STYLES : type === 'window' ? WINDOW_STYLES : PASSAGE_STYLES;
 import { distance, signedArea2, type Point } from './math';
 
 // Pure editing operations for the floor-plan editor. Each returns a new geometry (inputs are never mutated) and
@@ -56,9 +62,13 @@ export function wallFrame(geometry: RoomGeometry, wallId: string): WallFrame | u
   return wallFrames(geometry).find((f) => f.wall.id === wallId);
 }
 
-/** The smallest unused id `prefix{n}` (ids are shared across corners, walls and openings). */
-export function nextId(geometry: RoomGeometry, prefix: 'c' | 'w' | 'o'): string {
-  const used = new Set([...geometry.corners, ...geometry.walls, ...geometry.openings].map((e) => e.id));
+/** The smallest unused id `prefix{n}` (ids are shared across corners, walls, openings and interior walls). */
+export function nextId(geometry: RoomGeometry, prefix: 'c' | 'w' | 'o' | 'i'): string {
+  const used = new Set(
+    [...geometry.corners, ...geometry.walls, ...geometry.openings, ...(geometry.interiorWalls ?? [])].map(
+      (e) => e.id,
+    ),
+  );
   let n = 1;
   while (used.has(`${prefix}${n}`)) {
     n++;
@@ -78,16 +88,22 @@ export function moveCorner(geometry: RoomGeometry, cornerId: string, to: Point):
   };
 }
 
-/** Moves every corner by (dx, dy). */
+/** Moves every corner and interior wall by (dx, dy). */
 export function translate(geometry: RoomGeometry, dx: number, dy: number): RoomGeometry {
-  return {
+  const shift = (p: Point): { x: number; y: number } => ({
+    x: clampCoordinate(p.x + dx),
+    y: clampCoordinate(p.y + dy),
+  });
+  const moved: RoomGeometry = {
     ...geometry,
-    corners: geometry.corners.map((c) => ({
-      ...c,
-      x: clampCoordinate(c.x + dx),
-      y: clampCoordinate(c.y + dy),
-    })),
+    corners: geometry.corners.map((c) => ({ ...c, ...shift(c) })),
   };
+  return geometry.interiorWalls
+    ? {
+        ...moved,
+        interiorWalls: geometry.interiorWalls.map((w) => ({ ...w, from: shift(w.from), to: shift(w.to) })),
+      }
+    : moved;
 }
 
 /**
@@ -254,7 +270,7 @@ export function addOpening(
   geometry: RoomGeometry,
   wallId: string,
   type: OpeningType,
-  style?: DoorStyle | WindowStyle,
+  style?: OpeningStyle,
 ): { geometry: RoomGeometry; openingId: string } | null {
   if (geometry.openings.length >= L.maxOpenings) {
     return null;
@@ -273,7 +289,10 @@ export function addOpening(
   const widthMm = Math.min(styleWidth ?? defaults.widthMm, widest.end - widest.start);
   const sillMm =
     type === 'window' ? Math.min(defaults.sillMm, geometry.ceilingHeightMm - 2 * L.minOpeningSizeMm) : 0;
-  const heightMm = Math.min(defaults.heightMm, geometry.ceilingHeightMm - sillMm);
+  const heightMm = Math.min(
+    (style && STYLE_HEIGHTS[style]) ?? defaults.heightMm,
+    geometry.ceilingHeightMm - sillMm,
+  );
   if (heightMm < L.minOpeningSizeMm || sillMm < 0) {
     return null;
   }
@@ -287,7 +306,8 @@ export function addOpening(
     heightMm,
     sillMm,
     ...(type === 'door' ? { door: { hinge: 'left', swing: 'in' } } : {}),
-    ...(style && type !== 'passage' ? { style } : {}),
+    // A style from another type's list (a door style on a passage) is left off rather than saved invalid.
+    ...(style && stylesFor(type).includes(style) ? { style } : {}),
   };
   return { geometry: { ...geometry, openings: [...geometry.openings, opening] }, openingId };
 }

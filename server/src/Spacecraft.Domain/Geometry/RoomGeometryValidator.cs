@@ -35,6 +35,7 @@ public static partial class RoomGeometryValidator
         var corners = geometry.Corners ?? [];
         var walls = geometry.Walls ?? [];
         var openings = geometry.Openings ?? [];
+        var interiorWalls = geometry.InteriorWalls ?? [];
 
         if (corners.Count is < RoomGeometryLimits.MinCorners or > RoomGeometryLimits.MaxCorners)
         {
@@ -48,7 +49,17 @@ public static partial class RoomGeometryValidator
             return errors;
         }
 
-        if (!ValidateIds(corners.Select(c => c?.Id), walls.Select(w => w?.Id), openings.Select(o => o?.Id), errors))
+        if (interiorWalls.Count > RoomGeometryLimits.MaxInteriorWalls)
+        {
+            errors.Add($"A room can have at most {RoomGeometryLimits.MaxInteriorWalls} interior walls.");
+            return errors;
+        }
+
+        if (!ValidateIds(
+            corners.Select(c => c?.Id).Concat(walls.Select(w => w?.Id)),
+            openings.Select(o => o?.Id),
+            interiorWalls.Select(w => w?.Id),
+            errors))
         {
             return errors;
         }
@@ -73,6 +84,7 @@ public static partial class RoomGeometryValidator
 
         ValidatePolygon(corners, errors);
         ValidateOpenings(geometry, walls, corners, openings, errors);
+        ValidateInteriorWalls(interiorWalls, errors);
         return errors;
     }
 
@@ -107,13 +119,13 @@ public static partial class RoomGeometryValidator
     }
 
     private static bool ValidateIds(
-        IEnumerable<string?> cornerIds,
-        IEnumerable<string?> wallIds,
+        IEnumerable<string?> cornerAndWallIds,
         IEnumerable<string?> openingIds,
+        IEnumerable<string?> interiorWallIds,
         List<string> errors)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in cornerIds.Concat(wallIds).Concat(openingIds))
+        foreach (var id in cornerAndWallIds.Concat(openingIds).Concat(interiorWallIds))
         {
             if (id is null || !IdPattern().IsMatch(id))
             {
@@ -250,15 +262,12 @@ public static partial class RoomGeometryValidator
                 {
                     "door" => OpeningStyles.Door,
                     "window" => OpeningStyles.Window,
-                    _ => null,
+                    _ => OpeningStyles.Passage,
                 };
-                if (styles is null)
+                if (!styles.Contains(opening.Style, StringComparer.Ordinal))
                 {
-                    errors.Add($"{Capitalised(opening.Type)} {opening.Id} cannot have a style.");
-                }
-                else if (!styles.Contains(opening.Style, StringComparer.Ordinal))
-                {
-                    errors.Add($"{Capitalised(opening.Type)} {opening.Id} style must be {string.Join(", ", styles.Take(styles.Count - 1))} or {styles[^1]}.");
+                    var choices = styles.Count == 1 ? styles[0] : $"{string.Join(", ", styles.Take(styles.Count - 1))} or {styles[^1]}";
+                    errors.Add($"{Capitalised(opening.Type)} {opening.Id} style must be {choices}.");
                 }
             }
 
@@ -299,6 +308,36 @@ public static partial class RoomGeometryValidator
                 {
                     errors.Add($"Openings {sorted[i - 1].Id} and {sorted[i].Id} overlap on wall {group.Key}.");
                 }
+            }
+        }
+    }
+
+    private static void ValidateInteriorWalls(IReadOnlyList<GeometryInteriorWall> interiorWalls, List<string> errors)
+    {
+        foreach (var wall in interiorWalls)
+        {
+            if (wall.From is null || wall.To is null)
+            {
+                errors.Add($"Interior wall {wall.Id} needs two ends.");
+                continue;
+            }
+
+            if (new[] { wall.From.X, wall.From.Y, wall.To.X, wall.To.Y }.Any(v => Math.Abs(v) > RoomGeometryLimits.MaxCoordinateMm))
+            {
+                errors.Add($"Interior wall {wall.Id} is more than {RoomGeometryLimits.MaxCoordinateMm / 1000} m from the origin.");
+                continue;
+            }
+
+            if (wall.ThicknessMm is < RoomGeometryLimits.MinWallThicknessMm or > RoomGeometryLimits.MaxWallThicknessMm)
+            {
+                errors.Add($"Interior wall {wall.Id} must be between {RoomGeometryLimits.MinWallThicknessMm} and {RoomGeometryLimits.MaxWallThicknessMm} mm thick.");
+            }
+
+            double dx = wall.To.X - wall.From.X;
+            double dy = wall.To.Y - wall.From.Y;
+            if (Math.Sqrt((dx * dx) + (dy * dy)) < RoomGeometryLimits.MinWallLengthMm)
+            {
+                errors.Add($"Interior wall {wall.Id} is shorter than {RoomGeometryLimits.MinWallLengthMm} mm.");
             }
         }
     }

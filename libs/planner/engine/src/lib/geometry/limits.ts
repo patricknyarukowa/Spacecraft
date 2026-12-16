@@ -7,6 +7,7 @@ export const GEOMETRY_LIMITS = {
   minCorners: 3,
   maxCorners: 64,
   maxOpenings: 128,
+  maxInteriorWalls: 64,
   minWallLengthMm: 100,
   minCeilingHeightMm: 1800,
   maxCeilingHeightMm: 6000,
@@ -27,11 +28,17 @@ export type OpeningType = (typeof OPENING_TYPES)[number];
 export const DOOR_HINGES = ['left', 'right'] as const;
 export const DOOR_SWINGS = ['in', 'out'] as const;
 
-/** Opening styles (ADR-122). Optional: no style means the first of each list, which is how older rooms are drawn. */
-export const DOOR_STYLES = ['single', 'double', 'sliding'] as const;
+/**
+ * Opening styles (ADR-122, ADR-131). Optional: no style means a single door, a casement window or a plain
+ * square-headed doorway, which is how older rooms are drawn.
+ */
+export const DOOR_STYLES = ['single', 'double', 'sliding', 'entry', 'garage'] as const;
 export const WINDOW_STYLES = ['casement', 'sliding', 'fixed'] as const;
+export const PASSAGE_STYLES = ['arch'] as const;
 export type DoorStyle = (typeof DOOR_STYLES)[number];
 export type WindowStyle = (typeof WINDOW_STYLES)[number];
+export type PassageStyle = (typeof PASSAGE_STYLES)[number];
+export type OpeningStyle = DoorStyle | WindowStyle | PassageStyle;
 
 /** Sizes for a newly added opening; the editor shrinks them to fit the wall and ceiling. */
 export const OPENING_DEFAULTS: Readonly<
@@ -43,9 +50,16 @@ export const OPENING_DEFAULTS: Readonly<
 };
 
 /** A style's own default width where it differs from its type's (ADR-122): two leaves need more room. */
-export const STYLE_WIDTHS: Readonly<Partial<Record<DoorStyle | WindowStyle, number>>> = {
+export const STYLE_WIDTHS: Readonly<Partial<Record<OpeningStyle, number>>> = {
   double: 1400,
   sliding: 1500,
+  entry: 1000,
+  garage: 2400,
+};
+
+/** A style's own default height where it differs from its type's: a garage door is taller than a room door. */
+export const STYLE_HEIGHTS: Readonly<Partial<Record<OpeningStyle, number>>> = {
+  garage: 2100,
 };
 
 /** The style an opening of this type has when none is stored (passages have none). */

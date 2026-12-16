@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared RoomGeometry v1 cases (ADR-018; opening styles, ADR-122). Both validators must accept every valid case (returning 'normalised') and reject every invalid one with exactly 'error' as the first message. Tests: libs/planner/engine geometry spec and Spacecraft.Domain.Tests RoomGeometryFixtureTests.",
+  "$comment": "Shared RoomGeometry v1 cases (ADR-018; opening styles, ADR-122 and ADR-131; interior walls, ADR-130). Both validators must accept every valid case (returning 'normalised') and reject every invalid one with exactly 'error' as the first message. Tests: libs/planner/engine geometry spec and Spacecraft.Domain.Tests RoomGeometryFixtureTests.",
   "valid": [
     {
       "name": "the PLAN example (already counter-clockwise)",
@@ -1505,6 +1505,253 @@
             "heightMm": 1200,
             "sillMm": 900,
             "style": "sliding"
+          }
+        ]
+      }
+    },
+    {
+      "name": "interior walls, entry and garage doors and an arched doorway",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 200,
+            "widthMm": 1000,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "entry"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "door",
+            "offsetMm": 900,
+            "widthMm": 2400,
+            "heightMm": 2100,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "garage"
+          },
+          {
+            "id": "o3",
+            "wallId": "w3",
+            "type": "passage",
+            "offsetMm": 500,
+            "widthMm": 900,
+            "heightMm": 2200,
+            "sillMm": 0,
+            "style": "arch"
+          }
+        ],
+        "interiorWalls": [
+          {
+            "id": "i1",
+            "from": {
+              "x": 1800,
+              "y": 0
+            },
+            "to": {
+              "x": 1800,
+              "y": 2000
+            },
+            "thicknessMm": 100
+          },
+          {
+            "id": "i2",
+            "from": {
+              "x": 1800,
+              "y": 2000
+            },
+            "to": {
+              "x": 2800,
+              "y": 2000
+            },
+            "thicknessMm": 75
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 200,
+            "widthMm": 1000,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "entry"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "door",
+            "offsetMm": 900,
+            "widthMm": 2400,
+            "heightMm": 2100,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "garage"
+          },
+          {
+            "id": "o3",
+            "wallId": "w3",
+            "type": "passage",
+            "offsetMm": 500,
+            "widthMm": 900,
+            "heightMm": 2200,
+            "sillMm": 0,
+            "style": "arch"
+          }
+        ],
+        "interiorWalls": [
+          {
+            "id": "i1",
+            "from": {
+              "x": 1800,
+              "y": 0
+            },
+            "to": {
+              "x": 1800,
+              "y": 2000
+            },
+            "thicknessMm": 100
+          },
+          {
+            "id": "i2",
+            "from": {
+              "x": 1800,
+              "y": 2000
+            },
+            "to": {
+              "x": 2800,
+              "y": 2000
+            },
+            "thicknessMm": 75
           }
         ]
       }
@@ -5834,7 +6081,7 @@
           }
         ]
       },
-      "error": "Door o1 style must be single, double or sliding."
+      "error": "Door o1 style must be single, double, sliding, entry or garage."
     },
     {
       "name": "a window with a door style",
@@ -6004,10 +6251,10 @@
           }
         ]
       },
-      "error": "Door o1 style must be single, double or sliding."
+      "error": "Door o1 style must be single, double, sliding, entry or garage."
     },
     {
-      "name": "a passage with a style",
+      "name": "a passage with a door style",
       "geometry": {
         "schemaVersion": 1,
         "source": {
@@ -6085,7 +6332,1222 @@
           }
         ]
       },
-      "error": "Passage o1 cannot have a style."
+      "error": "Passage o1 style must be arch."
+    },
+    {
+      "name": "too many interior walls",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [],
+        "interiorWalls": [
+          {
+            "id": "i0",
+            "from": {
+              "x": 1000,
+              "y": 100
+            },
+            "to": {
+              "x": 2000,
+              "y": 100
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i1",
+            "from": {
+              "x": 1000,
+              "y": 150
+            },
+            "to": {
+              "x": 2000,
+              "y": 150
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i2",
+            "from": {
+              "x": 1000,
+              "y": 200
+            },
+            "to": {
+              "x": 2000,
+              "y": 200
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i3",
+            "from": {
+              "x": 1000,
+              "y": 250
+            },
+            "to": {
+              "x": 2000,
+              "y": 250
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i4",
+            "from": {
+              "x": 1000,
+              "y": 300
+            },
+            "to": {
+              "x": 2000,
+              "y": 300
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i5",
+            "from": {
+              "x": 1000,
+              "y": 350
+            },
+            "to": {
+              "x": 2000,
+              "y": 350
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i6",
+            "from": {
+              "x": 1000,
+              "y": 400
+            },
+            "to": {
+              "x": 2000,
+              "y": 400
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i7",
+            "from": {
+              "x": 1000,
+              "y": 450
+            },
+            "to": {
+              "x": 2000,
+              "y": 450
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i8",
+            "from": {
+              "x": 1000,
+              "y": 500
+            },
+            "to": {
+              "x": 2000,
+              "y": 500
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i9",
+            "from": {
+              "x": 1000,
+              "y": 550
+            },
+            "to": {
+              "x": 2000,
+              "y": 550
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i10",
+            "from": {
+              "x": 1000,
+              "y": 600
+            },
+            "to": {
+              "x": 2000,
+              "y": 600
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i11",
+            "from": {
+              "x": 1000,
+              "y": 650
+            },
+            "to": {
+              "x": 2000,
+              "y": 650
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i12",
+            "from": {
+              "x": 1000,
+              "y": 700
+            },
+            "to": {
+              "x": 2000,
+              "y": 700
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i13",
+            "from": {
+              "x": 1000,
+              "y": 750
+            },
+            "to": {
+              "x": 2000,
+              "y": 750
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i14",
+            "from": {
+              "x": 1000,
+              "y": 800
+            },
+            "to": {
+              "x": 2000,
+              "y": 800
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i15",
+            "from": {
+              "x": 1000,
+              "y": 850
+            },
+            "to": {
+              "x": 2000,
+              "y": 850
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i16",
+            "from": {
+              "x": 1000,
+              "y": 900
+            },
+            "to": {
+              "x": 2000,
+              "y": 900
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i17",
+            "from": {
+              "x": 1000,
+              "y": 950
+            },
+            "to": {
+              "x": 2000,
+              "y": 950
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i18",
+            "from": {
+              "x": 1000,
+              "y": 1000
+            },
+            "to": {
+              "x": 2000,
+              "y": 1000
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i19",
+            "from": {
+              "x": 1000,
+              "y": 1050
+            },
+            "to": {
+              "x": 2000,
+              "y": 1050
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i20",
+            "from": {
+              "x": 1000,
+              "y": 1100
+            },
+            "to": {
+              "x": 2000,
+              "y": 1100
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i21",
+            "from": {
+              "x": 1000,
+              "y": 1150
+            },
+            "to": {
+              "x": 2000,
+              "y": 1150
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i22",
+            "from": {
+              "x": 1000,
+              "y": 1200
+            },
+            "to": {
+              "x": 2000,
+              "y": 1200
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i23",
+            "from": {
+              "x": 1000,
+              "y": 1250
+            },
+            "to": {
+              "x": 2000,
+              "y": 1250
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i24",
+            "from": {
+              "x": 1000,
+              "y": 1300
+            },
+            "to": {
+              "x": 2000,
+              "y": 1300
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i25",
+            "from": {
+              "x": 1000,
+              "y": 1350
+            },
+            "to": {
+              "x": 2000,
+              "y": 1350
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i26",
+            "from": {
+              "x": 1000,
+              "y": 1400
+            },
+            "to": {
+              "x": 2000,
+              "y": 1400
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i27",
+            "from": {
+              "x": 1000,
+              "y": 1450
+            },
+            "to": {
+              "x": 2000,
+              "y": 1450
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i28",
+            "from": {
+              "x": 1000,
+              "y": 1500
+            },
+            "to": {
+              "x": 2000,
+              "y": 1500
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i29",
+            "from": {
+              "x": 1000,
+              "y": 1550
+            },
+            "to": {
+              "x": 2000,
+              "y": 1550
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i30",
+            "from": {
+              "x": 1000,
+              "y": 1600
+            },
+            "to": {
+              "x": 2000,
+              "y": 1600
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i31",
+            "from": {
+              "x": 1000,
+              "y": 1650
+            },
+            "to": {
+              "x": 2000,
+              "y": 1650
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i32",
+            "from": {
+              "x": 1000,
+              "y": 1700
+            },
+            "to": {
+              "x": 2000,
+              "y": 1700
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i33",
+            "from": {
+              "x": 1000,
+              "y": 1750
+            },
+            "to": {
+              "x": 2000,
+              "y": 1750
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i34",
+            "from": {
+              "x": 1000,
+              "y": 1800
+            },
+            "to": {
+              "x": 2000,
+              "y": 1800
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i35",
+            "from": {
+              "x": 1000,
+              "y": 1850
+            },
+            "to": {
+              "x": 2000,
+              "y": 1850
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i36",
+            "from": {
+              "x": 1000,
+              "y": 1900
+            },
+            "to": {
+              "x": 2000,
+              "y": 1900
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i37",
+            "from": {
+              "x": 1000,
+              "y": 1950
+            },
+            "to": {
+              "x": 2000,
+              "y": 1950
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i38",
+            "from": {
+              "x": 1000,
+              "y": 2000
+            },
+            "to": {
+              "x": 2000,
+              "y": 2000
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i39",
+            "from": {
+              "x": 1000,
+              "y": 2050
+            },
+            "to": {
+              "x": 2000,
+              "y": 2050
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i40",
+            "from": {
+              "x": 1000,
+              "y": 2100
+            },
+            "to": {
+              "x": 2000,
+              "y": 2100
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i41",
+            "from": {
+              "x": 1000,
+              "y": 2150
+            },
+            "to": {
+              "x": 2000,
+              "y": 2150
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i42",
+            "from": {
+              "x": 1000,
+              "y": 2200
+            },
+            "to": {
+              "x": 2000,
+              "y": 2200
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i43",
+            "from": {
+              "x": 1000,
+              "y": 2250
+            },
+            "to": {
+              "x": 2000,
+              "y": 2250
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i44",
+            "from": {
+              "x": 1000,
+              "y": 2300
+            },
+            "to": {
+              "x": 2000,
+              "y": 2300
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i45",
+            "from": {
+              "x": 1000,
+              "y": 2350
+            },
+            "to": {
+              "x": 2000,
+              "y": 2350
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i46",
+            "from": {
+              "x": 1000,
+              "y": 2400
+            },
+            "to": {
+              "x": 2000,
+              "y": 2400
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i47",
+            "from": {
+              "x": 1000,
+              "y": 2450
+            },
+            "to": {
+              "x": 2000,
+              "y": 2450
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i48",
+            "from": {
+              "x": 1000,
+              "y": 2500
+            },
+            "to": {
+              "x": 2000,
+              "y": 2500
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i49",
+            "from": {
+              "x": 1000,
+              "y": 2550
+            },
+            "to": {
+              "x": 2000,
+              "y": 2550
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i50",
+            "from": {
+              "x": 1000,
+              "y": 2600
+            },
+            "to": {
+              "x": 2000,
+              "y": 2600
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i51",
+            "from": {
+              "x": 1000,
+              "y": 2650
+            },
+            "to": {
+              "x": 2000,
+              "y": 2650
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i52",
+            "from": {
+              "x": 1000,
+              "y": 2700
+            },
+            "to": {
+              "x": 2000,
+              "y": 2700
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i53",
+            "from": {
+              "x": 1000,
+              "y": 2750
+            },
+            "to": {
+              "x": 2000,
+              "y": 2750
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i54",
+            "from": {
+              "x": 1000,
+              "y": 2800
+            },
+            "to": {
+              "x": 2000,
+              "y": 2800
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i55",
+            "from": {
+              "x": 1000,
+              "y": 2850
+            },
+            "to": {
+              "x": 2000,
+              "y": 2850
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i56",
+            "from": {
+              "x": 1000,
+              "y": 2900
+            },
+            "to": {
+              "x": 2000,
+              "y": 2900
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i57",
+            "from": {
+              "x": 1000,
+              "y": 2950
+            },
+            "to": {
+              "x": 2000,
+              "y": 2950
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i58",
+            "from": {
+              "x": 1000,
+              "y": 3000
+            },
+            "to": {
+              "x": 2000,
+              "y": 3000
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i59",
+            "from": {
+              "x": 1000,
+              "y": 3050
+            },
+            "to": {
+              "x": 2000,
+              "y": 3050
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i60",
+            "from": {
+              "x": 1000,
+              "y": 3100
+            },
+            "to": {
+              "x": 2000,
+              "y": 3100
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i61",
+            "from": {
+              "x": 1000,
+              "y": 3150
+            },
+            "to": {
+              "x": 2000,
+              "y": 3150
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i62",
+            "from": {
+              "x": 1000,
+              "y": 3200
+            },
+            "to": {
+              "x": 2000,
+              "y": 3200
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i63",
+            "from": {
+              "x": 1000,
+              "y": 3250
+            },
+            "to": {
+              "x": 2000,
+              "y": 3250
+            },
+            "thicknessMm": 50
+          },
+          {
+            "id": "i64",
+            "from": {
+              "x": 1000,
+              "y": 3300
+            },
+            "to": {
+              "x": 2000,
+              "y": 3300
+            },
+            "thicknessMm": 50
+          }
+        ]
+      },
+      "error": "A room can have at most 64 interior walls."
+    },
+    {
+      "name": "an interior wall sharing a corner's id",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [],
+        "interiorWalls": [
+          {
+            "id": "c2",
+            "from": {
+              "x": 1000,
+              "y": 1000
+            },
+            "to": {
+              "x": 2000,
+              "y": 1000
+            },
+            "thicknessMm": 100
+          }
+        ]
+      },
+      "error": "The id 'c2' is used more than once."
+    },
+    {
+      "name": "an interior wall too thin",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [],
+        "interiorWalls": [
+          {
+            "id": "i1",
+            "from": {
+              "x": 1000,
+              "y": 1000
+            },
+            "to": {
+              "x": 2000,
+              "y": 1000
+            },
+            "thicknessMm": 40
+          }
+        ]
+      },
+      "error": "Interior wall i1 must be between 50 and 1000 mm thick."
+    },
+    {
+      "name": "a short interior wall",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [],
+        "interiorWalls": [
+          {
+            "id": "i1",
+            "from": {
+              "x": 1000,
+              "y": 1000
+            },
+            "to": {
+              "x": 1050,
+              "y": 1000
+            },
+            "thicknessMm": 100
+          }
+        ]
+      },
+      "error": "Interior wall i1 is shorter than 100 mm."
+    },
+    {
+      "name": "an interior wall far from the room",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [],
+        "interiorWalls": [
+          {
+            "id": "i1",
+            "from": {
+              "x": 1000,
+              "y": 1000
+            },
+            "to": {
+              "x": 100001,
+              "y": 1000
+            },
+            "thicknessMm": 100
+          }
+        ]
+      },
+      "error": "Interior wall i1 is more than 100 m from the origin."
+    },
+    {
+      "name": "an arched window",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "window",
+            "offsetMm": 400,
+            "widthMm": 900,
+            "heightMm": 1200,
+            "sillMm": 900,
+            "style": "arch"
+          }
+        ]
+      },
+      "error": "Window o1 style must be casement, sliding or fixed."
     }
   ]
 }

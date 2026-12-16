@@ -156,6 +156,58 @@ public sealed class RoomGeometryTests
     }
 
     [Fact]
+    public void Interior_walls_round_trip_and_stay_out_of_older_documents()
+    {
+        var plain = RoomGeometryJson.Validate(Rect()).CanonicalJson!;
+        plain.Should().NotContain("interiorWalls"); // a room without them serialises as before (ADR-130)
+
+        var withWall = Rect() with { InteriorWalls = [new GeometryInteriorWall("i1", new GeometryPoint(2000, 0), new GeometryPoint(2000, 1500), 100)] };
+        var first = RoomGeometryJson.Validate(withWall);
+        first.IsValid.Should().BeTrue(string.Join("; ", first.Errors));
+        first.CanonicalJson.Should().Contain("\"interiorWalls\":[{\"id\":\"i1\",\"from\":{\"x\":2000,\"y\":0}");
+
+        var second = RoomGeometryJson.Parse(first.CanonicalJson);
+        second.IsValid.Should().BeTrue();
+        second.CanonicalJson.Should().Be(first.CanonicalJson);
+    }
+
+    [Fact]
+    public void Clockwise_input_keeps_its_interior_walls()
+    {
+        var corners = new List<GeometryCorner> { new("c1", 0, 0), new("c2", 0, 3000), new("c3", 4000, 3000), new("c4", 4000, 0) };
+        var walls = new List<GeometryWall> { new("w1", "c1", "c2", 100), new("w2", "c2", "c3", 100), new("w3", "c3", "c4", 100), new("w4", "c4", "c1", 100) };
+        var inner = new GeometryInteriorWall("i1", new GeometryPoint(1000, 500), new GeometryPoint(1000, 2500), 75);
+        var geometry = new RoomGeometry(1, new GeometrySource("manual", 1), 2500, corners, walls, [], [inner]);
+
+        RoomGeometryJson.Validate(geometry).Geometry!.InteriorWalls.Should().Equal(inner);
+    }
+
+    [Fact]
+    public void Parse_rejects_unknown_members_and_missing_ends_inside_interior_walls()
+    {
+        var json = RoomGeometryJson.Validate(Rect() with
+        {
+            InteriorWalls = [new GeometryInteriorWall("i1", new GeometryPoint(1000, 500), new GeometryPoint(1000, 2500), 100)],
+        }).CanonicalJson!;
+
+        foreach (var bad in new[]
+        {
+            json.Replace("{\"x\":1000,\"y\":500}", "{\"x\":1000,\"y\":500,\"z\":9}", StringComparison.Ordinal),
+            json.Replace("\"from\":{\"x\":1000,\"y\":500},", string.Empty, StringComparison.Ordinal),
+            json.Replace("\"from\":{\"x\":1000,\"y\":500}", "\"from\":null", StringComparison.Ordinal),
+        })
+        {
+            bad.Should().NotBe(json);
+            RoomGeometryJson.Parse(bad).Errors.Should().ContainSingle().Which.Should().Be("The geometry document is not valid RoomGeometry JSON.");
+        }
+    }
+
+    [Fact]
+    public void Interior_walls_without_ends_are_rejected_when_bound_another_way() =>
+        Errors(Rect() with { InteriorWalls = [new GeometryInteriorWall("i1", null!, new GeometryPoint(1000, 0), 100)] })
+            .Should().Equal("Interior wall i1 needs two ends.");
+
+    [Fact]
     public void Parse_rejects_oversized_documents_before_deserialising() =>
         RoomGeometryJson.Parse(new string(' ', RoomGeometryLimits.MaxJsonBytes + 1) + "{}").Errors.Should().ContainMatch("*larger than*");
 

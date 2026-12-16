@@ -1,4 +1,10 @@
-import type { GeometryCorner, GeometryOpening, GeometryWall, RoomGeometry } from '@spacecraft/shared/models';
+import type {
+  GeometryCorner,
+  GeometryInteriorWall,
+  GeometryOpening,
+  GeometryWall,
+  RoomGeometry,
+} from '@spacecraft/shared/models';
 import {
   DOOR_HINGES,
   DOOR_STYLES,
@@ -6,6 +12,7 @@ import {
   GEOMETRY_LIMITS,
   GEOMETRY_PROVIDERS,
   OPENING_TYPES,
+  PASSAGE_STYLES,
   WINDOW_STYLES,
 } from './limits';
 import { cross, distance, dotAt, segmentsIntersect, signedArea2 } from './math';
@@ -41,6 +48,7 @@ export function validateGeometry(geometry: RoomGeometry): string[] {
   const corners = geometry.corners ?? [];
   const walls = geometry.walls ?? [];
   const openings = geometry.openings ?? [];
+  const interiorWalls = geometry.interiorWalls ?? [];
 
   if (corners.length < L.minCorners || corners.length > L.maxCorners) {
     errors.push(`A room needs between ${L.minCorners} and ${L.maxCorners} corners.`);
@@ -52,9 +60,14 @@ export function validateGeometry(geometry: RoomGeometry): string[] {
     return errors;
   }
 
+  if (interiorWalls.length > L.maxInteriorWalls) {
+    errors.push(`A room can have at most ${L.maxInteriorWalls} interior walls.`);
+    return errors;
+  }
+
   if (
     !validateIds(
-      [...corners, ...walls, ...openings].map((e) => e?.id),
+      [...corners, ...walls, ...openings, ...interiorWalls].map((e) => e?.id),
       errors,
     )
   ) {
@@ -76,6 +89,7 @@ export function validateGeometry(geometry: RoomGeometry): string[] {
 
   validatePolygon(corners, errors);
   validateOpenings(geometry.ceilingHeightMm, corners, walls, openings, errors);
+  validateInteriorWalls(interiorWalls, errors);
   return errors;
 }
 
@@ -113,6 +127,9 @@ function wholeMillimetres(g: RoomGeometry): boolean {
     ...(g.corners ?? []).flatMap((c) => (c ? [c.x, c.y] : [])),
     ...(g.walls ?? []).map((w) => w?.thicknessMm ?? 0),
     ...(g.openings ?? []).flatMap((o) => (o ? [o.offsetMm, o.widthMm, o.heightMm, o.sillMm] : [])),
+    ...(g.interiorWalls ?? []).flatMap((w) =>
+      w ? [w.thicknessMm, w.from?.x ?? 0, w.from?.y ?? 0, w.to?.x ?? 0, w.to?.y ?? 0] : [],
+    ),
   ];
   return values.every((v) => Number.isInteger(v));
 }
@@ -194,6 +211,27 @@ function validatePolygon(corners: readonly GeometryCorner[], errors: string[]): 
   }
 }
 
+function validateInteriorWalls(interiorWalls: readonly GeometryInteriorWall[], errors: string[]): void {
+  for (const wall of interiorWalls) {
+    if (!wall.from || !wall.to) {
+      errors.push(`Interior wall ${wall.id} needs two ends.`);
+      continue;
+    }
+    if ([wall.from.x, wall.from.y, wall.to.x, wall.to.y].some((v) => Math.abs(v) > L.maxCoordinateMm)) {
+      errors.push(`Interior wall ${wall.id} is more than ${L.maxCoordinateMm / 1000} m from the origin.`);
+      continue;
+    }
+    if (wall.thicknessMm < L.minWallThicknessMm || wall.thicknessMm > L.maxWallThicknessMm) {
+      errors.push(
+        `Interior wall ${wall.id} must be between ${L.minWallThicknessMm} and ${L.maxWallThicknessMm} mm thick.`,
+      );
+    }
+    if (distance(wall.from, wall.to) < L.minWallLengthMm) {
+      errors.push(`Interior wall ${wall.id} is shorter than ${L.minWallLengthMm} mm.`);
+    }
+  }
+}
+
 function capitalised(type: string): string {
   return type.charAt(0).toUpperCase() + type.slice(1);
 }
@@ -233,14 +271,14 @@ function validateOpenings(
     }
 
     if (opening.style !== null && opening.style !== undefined) {
-      const styles: readonly string[] | null =
-        opening.type === 'door' ? DOOR_STYLES : opening.type === 'window' ? WINDOW_STYLES : null;
-      if (!styles) {
-        errors.push(`${capitalised(opening.type)} ${opening.id} cannot have a style.`);
-      } else if (!styles.includes(opening.style)) {
-        errors.push(
-          `${capitalised(opening.type)} ${opening.id} style must be ${styles.slice(0, -1).join(', ')} or ${styles[styles.length - 1]}.`,
-        );
+      const styles: readonly string[] =
+        opening.type === 'door' ? DOOR_STYLES : opening.type === 'window' ? WINDOW_STYLES : PASSAGE_STYLES;
+      if (!styles.includes(opening.style)) {
+        const choices =
+          styles.length === 1
+            ? styles[0]
+            : `${styles.slice(0, -1).join(', ')} or ${styles[styles.length - 1]}`;
+        errors.push(`${capitalised(opening.type)} ${opening.id} style must be ${choices}.`);
       }
     }
 

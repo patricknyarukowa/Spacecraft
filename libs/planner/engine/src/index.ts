@@ -1,4 +1,5 @@
 // Framework-agnostic planner logic. Three.js rendering is the separate '@spacecraft/planner/three' library (import it dynamically).
+export * from './lib/geometry/build';
 export * from './lib/geometry/edit';
 export * from './lib/geometry/limits';
 export * from './lib/geometry/math';

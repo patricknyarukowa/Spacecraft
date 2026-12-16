@@ -6108,6 +6108,26 @@
           }
         }
       },
+      "GeometryInteriorWall": {
+        "required": ["id", "from", "to", "thicknessMm"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/GeometryPoint"
+          },
+          "to": {
+            "$ref": "#/components/schemas/GeometryPoint"
+          },
+          "thicknessMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "A straight wall inside the room from one point to another (ADR-130). Its centre line runs between the points."
+      },
       "GeometryOpening": {
         "required": ["id", "wallId", "type", "offsetMm", "widthMm", "heightMm", "sillMm"],
         "type": "object",
@@ -6151,6 +6171,21 @@
             "type": ["null", "string"]
           }
         }
+      },
+      "GeometryPoint": {
+        "required": ["x", "y"],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "A point on the plan, in millimetres."
       },
       "GeometrySource": {
         "required": ["provider", "providerVersion"],
@@ -7283,9 +7318,15 @@
             "items": {
               "$ref": "#/components/schemas/GeometryOpening"
             }
+          },
+          "interiorWalls": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/GeometryInteriorWall"
+            }
           }
         },
-        "description": "`RoomGeometry` v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the\r\n        planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls."
+        "description": "`RoomGeometry` v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the\r\n        planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls. Interior walls\r\n        (ADR-130) are optional free-standing walls inside the room, full ceiling height."
       },
       "RoomResponse": {
         "required": [

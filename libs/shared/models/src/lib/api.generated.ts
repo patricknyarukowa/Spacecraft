@@ -5675,6 +5675,14 @@ export interface components {
       /** Format: int32 */
       y: number;
     };
+    /** @description A straight wall inside the room from one point to another (ADR-130). Its centre line runs between the points. */
+    GeometryInteriorWall: {
+      id: string;
+      from: components['schemas']['GeometryPoint'];
+      to: components['schemas']['GeometryPoint'];
+      /** Format: int32 */
+      thicknessMm: number;
+    };
     GeometryOpening: {
       id: string;
       wallId: string;
@@ -5689,6 +5697,13 @@ export interface components {
       sillMm: number;
       door?: null | components['schemas']['DoorProperties'];
       style?: null | string;
+    };
+    /** @description A point on the plan, in millimetres. */
+    GeometryPoint: {
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
     };
     GeometrySource: {
       provider: string;
@@ -6109,7 +6124,8 @@ export interface components {
     };
     /**
      * @description `RoomGeometry` v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the
-     *             planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls.
+     *             planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls. Interior walls
+     *             (ADR-130) are optional free-standing walls inside the room, full ceiling height.
      */
     RoomGeometry: {
       /** Format: int32 */
@@ -6120,6 +6136,7 @@ export interface components {
       corners: components['schemas']['GeometryCorner'][];
       walls: components['schemas']['GeometryWall'][];
       openings: components['schemas']['GeometryOpening'][];
+      interiorWalls?: null | components['schemas']['GeometryInteriorWall'][];
     };
     RoomResponse: {
       /** Format: uuid */
@@ -6429,7 +6446,9 @@ export type EmailRequest = components['schemas']['EmailRequest'];
 export type EnableTwoFactorRequest = components['schemas']['EnableTwoFactorRequest'];
 export type FloorFinish = components['schemas']['FloorFinish'];
 export type GeometryCorner = components['schemas']['GeometryCorner'];
+export type GeometryInteriorWall = components['schemas']['GeometryInteriorWall'];
 export type GeometryOpening = components['schemas']['GeometryOpening'];
+export type GeometryPoint = components['schemas']['GeometryPoint'];
 export type GeometrySource = components['schemas']['GeometrySource'];
 export type GeometryWall = components['schemas']['GeometryWall'];
 export type HealthResponse = components['schemas']['HealthResponse'];
