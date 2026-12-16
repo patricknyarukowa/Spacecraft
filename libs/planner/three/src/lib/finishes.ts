@@ -43,6 +43,22 @@ export function applyFinishes(
     );
   }
 
+  // Interior walls (ADR-130) take their own finish or the default. They have no photo, so a photo finish shows its
+  // colour, as a room wall without its photo does.
+  for (const wall of geometry.interiorWalls ?? []) {
+    const mesh = room.getObjectByName(PART.interiorWall(wall.id));
+    if (!(mesh instanceof Mesh)) continue;
+    const finish = finishes.walls[wall.id] ?? finishes.wallDefault;
+    replaceMaterial(
+      mesh,
+      new MeshStandardMaterial({
+        color: new Color(finish.colour),
+        roughness: SHEEN_ROUGHNESS[finish.sheen as keyof typeof SHEEN_ROUGHNESS] ?? 0.9,
+        metalness: 0,
+      }),
+    );
+  }
+
   const floor = room.getObjectByName(PART.floor);
   if (floor instanceof Mesh) {
     replaceMaterial(

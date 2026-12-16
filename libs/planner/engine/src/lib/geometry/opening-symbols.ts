@@ -15,17 +15,22 @@ export interface PlanArc {
 /**
  * How an opening is drawn on the 2D plan (ADR-123), in plan millimetres (y north). `gap` covers the wall where the
  * opening is; `lines` and `arcs` draw over it:
- * - doors: a leaf standing open at 90° with its swing arc, two for a double door, and a panel with an arrow for a
- *   sliding door;
+ * - doors: a leaf standing open at 90° with its swing arc (an entry door too), two for a double door, a panel with an
+ *   arrow for a sliding door, and for a garage door its closed panel with the overhead tracks dashed;
  * - windows: the two wall faces and the glass between them, a centre mullion on a wide casement, and two staggered
  *   sashes for a sliding window;
- * - passages: the gap alone.
+ * - passages: the gap alone, with the head of an arched one dashed across the wall faces (it is overhead).
+ * `dashed` lines are things above the cut plane, drawn dashed as architects do.
  */
 export interface PlanSymbol {
   readonly gap: readonly Point[];
   readonly lines: readonly (readonly [Point, Point])[];
   readonly arcs: readonly PlanArc[];
+  readonly dashed: readonly (readonly [Point, Point])[];
 }
+
+/** How far a garage door's overhead tracks are drawn into the room. */
+const GARAGE_TRACK_MM = 600;
 
 /** A casement at least this wide shows its mullion on the plan, as in 3D. */
 const MULLION_FROM_MM = 800;
@@ -60,10 +65,20 @@ export function openingSymbol(opening: Opening, frame: WallFrame): PlanSymbol {
         lines.push([at(middle, 0), at(middle, t)]);
       }
     }
-    return { gap, lines, arcs: [] };
+    return { gap, lines, arcs: [], dashed: [] };
   }
 
-  if (opening.type !== 'door') return { gap, lines: [], arcs: [] };
+  if (opening.type === 'passage') {
+    const dashed: [Point, Point][] =
+      opening.style === 'arch'
+        ? [
+            [at(start, 0), at(end, 0)],
+            [at(start, t), at(end, t)],
+          ]
+        : [];
+    return { gap, lines: [], arcs: [], dashed };
+  }
+  if (opening.type !== 'door') return { gap, lines: [], arcs: [], dashed: [] };
 
   const inward = (opening.door?.swing ?? 'in') === 'in';
   const hingeAtStart = (opening.door?.hinge ?? 'left') === 'left';
@@ -71,6 +86,20 @@ export function openingSymbol(opening: Opening, frame: WallFrame): PlanSymbol {
   const base = inward ? 0 : t;
   const out = inward ? -1 : 1;
   const style = opening.style ?? 'single';
+
+  if (style === 'garage') {
+    // A sectional door, closed just inside the opening, with its tracks running overhead into the room.
+    const track = Math.min(GARAGE_TRACK_MM, width);
+    return {
+      gap,
+      lines: [[at(start, -50), at(end, -50)]],
+      arcs: [],
+      dashed: [
+        [at(start + 40, -50), at(start + 40, -50 - track)],
+        [at(end - 40, -50), at(end - 40, -50 - track)],
+      ],
+    };
+  }
 
   if (style === 'sliding') {
     const shift = width * SLIDE_OPEN * (hingeAtStart ? -1 : 1);
@@ -91,6 +120,7 @@ export function openingSymbol(opening: Opening, frame: WallFrame): PlanSymbol {
         [at(head, arrow), at(head - barb, arrow + 50)],
       ],
       arcs: [],
+      dashed: [],
     };
   }
 
@@ -110,7 +140,7 @@ export function openingSymbol(opening: Opening, frame: WallFrame): PlanSymbol {
     lines.push([hinge, tip]);
     arcs.push({ centre: hinge, from: tip, to: at(leaf.free, base), radius });
   }
-  return { gap, lines, arcs };
+  return { gap, lines, arcs, dashed: [] };
 }
 
 /**
@@ -126,8 +156,12 @@ export function svgArcPath(arc: PlanArc): string {
   return `M ${arc.from.x} ${-arc.from.y} A ${arc.radius} ${arc.radius} 0 0 ${sweep} ${arc.to.x} ${-arc.to.y}`;
 }
 
-/** "Door", "Double door", "Sliding window" and so on: a casement window and a single door are the plain ones. */
+/**
+ * "Door", "Double door", "Sliding window", "Arched doorway" and so on: a casement window, a single door and a plain
+ * doorway are the plain ones.
+ */
 export function openingName(o: Pick<Opening, 'type' | 'style'>): string {
+  if (o.type === 'passage') return o.style === 'arch' ? 'Arched doorway' : 'Doorway';
   const type = o.type.charAt(0).toUpperCase() + o.type.slice(1);
   if (!o.style || o.style === 'single' || o.style === 'casement') return type;
   return `${o.style.charAt(0).toUpperCase() + o.style.slice(1)} ${o.type}`;

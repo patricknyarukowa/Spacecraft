@@ -18,6 +18,7 @@ import { buildRoom, disposeObject, PART, roomBounds } from './room-builder';
 import { wallsFacingCamera } from './view-helpers';
 
 const WALL_FACE_PREFIX = PART.wallFace('');
+const INTERIOR_WALL_PREFIX = PART.interiorWall('');
 
 export interface DesignStageOptions {
   readonly renderer: WebGLRenderer;
@@ -50,6 +51,9 @@ export class DesignStage {
   private _geometry: RoomGeometry | null = null;
   private _polygon: Point[] = [];
   private _design: SceneDocument | null = null;
+  /** Walls the user hid for this visit (ADR-132); never saved. */
+  private userHidden: ReadonlySet<string> = new Set();
+  private lastView: { camera: Vector3; orbit: boolean } | null = null;
 
   constructor(private readonly options: DesignStageOptions) {
     this.lighting = new LightingRig(this.scene, options.renderer, options.shadowMapSize);
@@ -152,7 +156,15 @@ export class DesignStage {
     const geometry = this._geometry;
     const room = this.room;
     if (!room || !geometry) return;
-    const hidden = orbit ? wallsFacingCamera(geometry, cameraPosition) : new Set<string>();
+    this.lastView = { camera: cameraPosition.clone(), orbit };
+    const hidden = new Set([
+      ...(orbit ? wallsFacingCamera(geometry, cameraPosition) : []),
+      ...this.userHidden,
+    ]);
+    for (const wall of geometry.interiorWalls ?? []) {
+      const part = room.getObjectByName(PART.interiorWall(wall.id));
+      if (part) part.visible = !this.userHidden.has(wall.id);
+    }
     for (const wall of geometry.walls) {
       const show = !hidden.has(wall.id);
       for (const name of [PART.wall(wall.id), PART.wallFace(wall.id)]) {
@@ -173,12 +185,24 @@ export class DesignStage {
    * The visible wall face the ray meets first, with where it meets it (scene units); null when it meets none or
    * furniture is in front. For dragging walls in the 3D view (ADR-121).
    */
-  wallAt(raycaster: Raycaster): { wallId: string; point: Vector3 } | null {
+  wallAt(raycaster: Raycaster): { wallId: string; point: Vector3; interior: boolean } | null {
     const room = this.room;
     if (!room) return null;
-    const faces = room.children.filter((o) => o.visible && o.name.startsWith(WALL_FACE_PREFIX));
+    const faces = room.children.filter(
+      (o) => o.visible && (o.name.startsWith(WALL_FACE_PREFIX) || o.name.startsWith(INTERIOR_WALL_PREFIX)),
+    );
     const hit = raycaster.intersectObjects(faces, false)[0];
-    return hit ? { wallId: hit.object.name.slice(WALL_FACE_PREFIX.length), point: hit.point } : null;
+    if (!hit) return null;
+    const interior = hit.object.name.startsWith(INTERIOR_WALL_PREFIX);
+    const prefix = interior ? INTERIOR_WALL_PREFIX : WALL_FACE_PREFIX;
+    return { wallId: hit.object.name.slice(prefix.length), point: hit.point, interior };
+  }
+
+  /** Hides these walls (room or interior) in 3D until shown again (ADR-132). Not part of the design. */
+  setHiddenWalls(ids: ReadonlySet<string>): void {
+    this.userHidden = ids;
+    if (this.lastView) this.showFrom(this.lastView.camera, this.lastView.orbit);
+    this.options.requestRender();
   }
 
   dispose(): void {

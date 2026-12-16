@@ -13,6 +13,7 @@ import {
 import {
   FLOOR_COVERING_MAX_HEIGHT_MM,
   formatLength,
+  interiorWallOutline,
   itemClearances,
   type LengthUnits,
   type Point,
@@ -107,17 +108,22 @@ interface ItemView {
       stroke: var(--sc-color-text);
       stroke-linecap: square;
     }
+    .interior-wall {
+      fill: var(--sc-color-text);
+    }
     .opening__gap {
       fill: var(--sc-color-surface);
     }
     .opening__line,
-    .opening__arc {
+    .opening__arc,
+    .opening__dashed {
       fill: none;
       stroke: var(--sc-color-text-muted);
       stroke-width: 1.25;
       vector-effect: non-scaling-stroke;
     }
-    .opening__arc {
+    .opening__arc,
+    .opening__dashed {
       stroke-dasharray: 4 3;
     }
     .window .opening__line {
@@ -287,6 +293,9 @@ interface ItemView {
             {{ w.length }}
           </text>
         }
+        @for (w of interiorWalls(); track w.id) {
+          <polygon class="interior-wall" [attr.points]="w.points" />
+        }
         @for (o of openings(); track o.id) {
           <g class="opening" [class.window]="o.window">
             <polygon class="opening__gap" [attr.points]="o.gap" />
@@ -301,6 +310,15 @@ interface ItemView {
             }
             @for (arc of o.arcs; track $index) {
               <path class="opening__arc" [attr.d]="arc" />
+            }
+            @for (line of o.dashed; track $index) {
+              <line
+                class="opening__dashed"
+                [attr.x1]="line[0]"
+                [attr.y1]="line[1]"
+                [attr.x2]="line[2]"
+                [attr.y2]="line[3]"
+              />
             }
           </g>
         }
@@ -629,6 +647,16 @@ export class DesignPlanView {
     });
   });
 
+  /** Interior walls (ADR-130), solid like the room's walls. */
+  protected readonly interiorWalls = computed(() =>
+    (this.geometry().interiorWalls ?? []).map((w) => ({
+      id: w.id,
+      points: interiorWallOutline(w)
+        .map((p) => `${p.x},${-p.y}`)
+        .join(' '),
+    })),
+  );
+
   /** Doors, windows and passages drawn as on the floor-plan editor (ADR-123). */
   protected readonly openings = computed(() => {
     const frames = new Map(wallFrames(this.geometry()).map((f) => [f.wall.id, f]));
@@ -643,6 +671,7 @@ export class DesignPlanView {
           gap: symbol.gap.map((p) => `${p.x},${-p.y}`).join(' '),
           lines: symbol.lines.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
           arcs: symbol.arcs.map(svgArcPath),
+          dashed: symbol.dashed.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
         },
       ];
     });

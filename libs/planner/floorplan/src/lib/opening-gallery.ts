@@ -2,16 +2,15 @@ import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import {
   openingSymbol,
   svgArcPath,
-  type DoorStyle,
+  type OpeningStyle,
   type OpeningType,
   type WallFrame,
-  type WindowStyle,
 } from '@spacecraft/planner/engine';
 import type { RoomGeometry } from '@spacecraft/shared/models';
 
 export interface OpeningChoice {
   readonly type: OpeningType;
-  readonly style?: DoorStyle | WindowStyle;
+  readonly style?: OpeningStyle;
 }
 
 interface Tile extends OpeningChoice {
@@ -19,6 +18,7 @@ interface Tile extends OpeningChoice {
   readonly gap: string;
   readonly lines: readonly (readonly [number, number, number, number])[];
   readonly arcs: readonly string[];
+  readonly dashed: readonly (readonly [number, number, number, number])[];
 }
 
 /** A 1.8 m stretch of 100 mm wall running east, the room to the north, for drawing each tile's plan symbol. */
@@ -38,7 +38,10 @@ const CHOICES: readonly (OpeningChoice & { name: string; widthMm: number })[] = 
   { name: 'Door', type: 'door', style: 'single', widthMm: 820 },
   { name: 'Double door', type: 'door', style: 'double', widthMm: 1400 },
   { name: 'Sliding door', type: 'door', style: 'sliding', widthMm: 820 },
+  { name: 'Entry door', type: 'door', style: 'entry', widthMm: 1000 },
+  { name: 'Garage door', type: 'door', style: 'garage', widthMm: 1600 },
   { name: 'Doorway', type: 'passage', widthMm: 900 },
+  { name: 'Arched doorway', type: 'passage', style: 'arch', widthMm: 900 },
   { name: 'Window', type: 'window', style: 'casement', widthMm: 1200 },
   { name: 'Sliding window', type: 'window', style: 'sliding', widthMm: 1500 },
   { name: 'Fixed window', type: 'window', style: 'fixed', widthMm: 1200 },
@@ -64,6 +67,7 @@ const TILES: readonly Tile[] = CHOICES.map((c) => {
     gap: symbol.gap.map((p) => `${p.x},${-p.y}`).join(' '),
     lines: symbol.lines.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
     arcs: symbol.arcs.map(svgArcPath),
+    dashed: symbol.dashed.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
   };
 });
 
@@ -149,6 +153,15 @@ const TILES: readonly Tile[] = CHOICES.map((c) => {
               }
               @for (arc of tile.arcs; track $index) {
                 <path class="arc" [attr.d]="arc" />
+              }
+              @for (line of tile.dashed; track $index) {
+                <line
+                  class="arc"
+                  [attr.x1]="line[0]"
+                  [attr.y1]="line[1]"
+                  [attr.x2]="line[2]"
+                  [attr.y2]="line[3]"
+                />
               }
             </svg>
             {{ tile.name }}

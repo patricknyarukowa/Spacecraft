@@ -9,7 +9,8 @@ export const SCENE_LIMITS = {
   maxLabelLength: 60,
   maxJsonBytes: 256 * 1024,
   maxItems: 200,
-  maxWallFinishes: 64,
+  /** 64 room walls and 64 interior walls (ADR-130). */
+  maxWallFinishes: 128,
   maxCoordinateMm: 100_000,
   maxElevationMm: 6_000,
   /** Dimension lines on the plan (ADR-126). */

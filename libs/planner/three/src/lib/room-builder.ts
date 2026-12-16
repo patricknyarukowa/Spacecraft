@@ -1,5 +1,6 @@
 import type { RoomGeometry } from '@spacecraft/shared/models';
 import {
+  BoxGeometry,
   BufferAttribute,
   BackSide,
   Color,
@@ -18,7 +19,7 @@ import {
   type Texture,
 } from 'three';
 import { wallFrames, type WallFrame } from '@spacecraft/planner/engine';
-import { buildOpening, openingMaterials, OPENING_PART } from './openings';
+import { buildOpening, openingHole, openingMaterials, OPENING_PART } from './openings';
 
 /** Scene units are metres; plan (x, y) in mm maps to (x, height, -y) so north is -z and the plan reads north-up. */
 export const MM = 0.001;
@@ -45,6 +46,8 @@ export const PART = {
   ceiling: 'ceiling',
   wall: (id: string) => `wall:${id}`,
   wallFace: (id: string) => `wall-face:${id}`,
+  /** A free-standing wall inside the room (ADR-130): one box, painted like a wall face. */
+  interiorWall: (id: string) => `interior-wall:${id}`,
   glass: OPENING_PART.glass,
   /** An opening's frame, leaves and glass (ADR-123). */
   opening: OPENING_PART.group,
@@ -94,15 +97,8 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
     const endExtension = isConvex(frame, next) ? next.wall.thicknessMm * MM : 0;
     const length = frame.length * MM;
     const slabShape = rectangle(-startExtension, 0, length + endExtension, height);
-    const holes = openings.map((o) =>
-      rectangle(
-        o.offsetMm * MM,
-        o.sillMm * MM,
-        (o.offsetMm + o.widthMm) * MM,
-        Math.min(o.sillMm + o.heightMm, geometry.ceilingHeightMm - 1) * MM,
-      ),
-    );
-    slabShape.holes.push(...holes.map(toPath));
+    const holes = openings.map((o) => openingHole(o, geometry.ceilingHeightMm));
+    slabShape.holes.push(...holes);
     const slab = new Mesh(
       new ExtrudeGeometry(slabShape, { depth: frame.wall.thicknessMm * MM, bevelEnabled: false }),
       wallMaterial,
@@ -113,7 +109,7 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
 
     // The interior face: same outline without the corner extensions, a hair inside the slab to avoid z-fighting.
     const faceShape = rectangle(0, 0, length, height);
-    faceShape.holes.push(...holes.map(toPath));
+    faceShape.holes.push(...holes.map(copyPath));
     const faceGeometry = new ShapeGeometry(faceShape);
     normaliseUvs(faceGeometry, length, height);
     faceGeometry.translate(0, 0, -0.0015);
@@ -138,7 +134,30 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
     }
   });
 
+  for (const wall of geometry.interiorWalls ?? []) {
+    room.add(interiorWallMesh(wall, height, look.wallColor ?? DEFAULT_LOOK.wallColor));
+  }
+
   return room;
+}
+
+/** A full-height box along an interior wall's centre line, with its own material so it can be painted. */
+function interiorWallMesh(
+  wall: NonNullable<RoomGeometry['interiorWalls']>[number],
+  height: number,
+  colour: string,
+): Mesh {
+  const dx = (wall.to.x - wall.from.x) * MM;
+  const dy = (wall.to.y - wall.from.y) * MM;
+  const length = Math.hypot(dx, dy);
+  const mesh = new Mesh(new BoxGeometry(length, height, wall.thicknessMm * MM), standard(colour, 0.9));
+  mesh.position.set(((wall.from.x + wall.to.x) / 2) * MM, height / 2, (-(wall.from.y + wall.to.y) / 2) * MM);
+  // Plan y is scene -z, so a wall heading anticlockwise on the plan turns the same way seen from above.
+  mesh.rotation.y = Math.atan2(dy, dx);
+  mesh.name = PART.interiorWall(wall.id);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 /** Centre and size of the room in scene units, for framing a camera. */
@@ -196,8 +215,8 @@ function rectangle(x0: number, y0: number, x1: number, y1: number): Shape {
   return shape;
 }
 
-function toPath(shape: Shape): Path {
-  return new Path(shape.getPoints());
+function copyPath(path: Path): Path {
+  return new Path(path.getPoints());
 }
 
 /** Shape UVs are in metres; textures should span the whole wall, so scale them to 0..1. */

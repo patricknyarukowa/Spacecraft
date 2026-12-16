@@ -418,7 +418,7 @@
       }
     },
     {
-      "name": "64 wall finishes",
+      "name": "128 wall finishes (64 room walls and 64 interior walls)",
       "document": {
         "schemaVersion": 1,
         "finishes": {
@@ -744,6 +744,326 @@
               "sheen": "matte"
             },
             "w64": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i1": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i2": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i3": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i4": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i5": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i6": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i7": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i8": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i9": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i10": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i11": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i12": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i13": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i14": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i15": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i16": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i17": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i18": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i19": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i20": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i21": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i22": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i23": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i24": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i25": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i26": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i27": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i28": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i29": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i30": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i31": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i32": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i33": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i34": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i35": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i36": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i37": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i38": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i39": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i40": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i41": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i42": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i43": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i44": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i45": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i46": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i47": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i48": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i49": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i50": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i51": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i52": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i53": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i54": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i55": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i56": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i57": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i58": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i59": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i60": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i61": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i62": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i63": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i64": {
               "kind": "paint",
               "colour": "#FFFFFF",
               "sheen": "matte"
@@ -1087,6 +1407,326 @@
               "sheen": "matte"
             },
             "w64": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i1": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i2": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i3": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i4": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i5": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i6": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i7": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i8": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i9": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i10": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i11": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i12": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i13": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i14": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i15": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i16": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i17": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i18": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i19": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i20": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i21": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i22": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i23": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i24": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i25": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i26": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i27": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i28": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i29": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i30": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i31": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i32": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i33": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i34": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i35": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i36": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i37": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i38": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i39": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i40": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i41": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i42": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i43": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i44": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i45": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i46": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i47": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i48": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i49": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i50": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i51": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i52": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i53": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i54": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i55": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i56": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i57": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i58": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i59": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i60": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i61": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i62": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i63": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "i64": {
               "kind": "paint",
               "colour": "#FFFFFF",
               "sheen": "matte"
@@ -2591,6 +3231,326 @@
               "kind": "paint",
               "colour": "#FFFFFF",
               "sheen": "matte"
+            },
+            "w65": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w66": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w67": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w68": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w69": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w70": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w71": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w72": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w73": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w74": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w75": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w76": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w77": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w78": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w79": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w80": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w81": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w82": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w83": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w84": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w85": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w86": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w87": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w88": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w89": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w90": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w91": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w92": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w93": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w94": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w95": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w96": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w97": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w98": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w99": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w100": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w101": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w102": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w103": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w104": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w105": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w106": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w107": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w108": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w109": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w110": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w111": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w112": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w113": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w114": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w115": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w116": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w117": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w118": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w119": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w120": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w121": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w122": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w123": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w124": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w125": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w126": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w127": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
+            },
+            "w128": {
+              "kind": "paint",
+              "colour": "#FFFFFF",
+              "sheen": "matte"
             }
           },
           "floor": {
@@ -2641,7 +3601,7 @@
           "mode": "day"
         }
       },
-      "error": "A design can set at most 64 wall finishes."
+      "error": "A design can set at most 128 wall finishes."
     },
     {
       "name": "an unknown floor material",

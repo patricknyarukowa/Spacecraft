@@ -7,7 +7,7 @@ import {
   type BufferGeometry,
   type Object3D,
 } from 'three';
-import { addOpening, buildGeometry } from '@spacecraft/planner/engine';
+import { addInteriorWall, addOpening, buildGeometry } from '@spacecraft/planner/engine';
 import { PART, buildRoom, disposeObject, roomBounds } from './room-builder';
 
 function mesh(group: ReturnType<typeof buildRoom>, name: string): Mesh {
@@ -102,6 +102,30 @@ describe('buildRoom', () => {
     const glass = new Box3().setFromObject(group.getObjectByName(PART.glass(window?.id ?? '')) as Object3D);
     expect(glass.min.x).toBeCloseTo(4.05, 3);
     expect(glass.max.x).toBeCloseTo(4.05, 3);
+  });
+
+  it('cuts an arched hole for an arched doorway (ADR-131)', () => {
+    const square = addOpening(room, 'w1', 'passage')?.geometry ?? room;
+    const arched = { ...square, openings: square.openings.map((o) => ({ ...o, style: 'arch' as const })) };
+    const count = (g: typeof room) =>
+      mesh(buildRoom(g), PART.wall('w1')).geometry.getAttribute('position').count;
+    expect(count(arched)).toBeGreaterThan(count(square));
+  });
+
+  it('stands interior walls full height along their centre line (ADR-130)', () => {
+    const added = addInteriorWall(room, { x: 2000, y: 0 }, { x: 2000, y: 1500 }, 100);
+    expect(added).not.toBeNull();
+    const group = buildRoom(added?.geometry ?? room, { wallColor: '#ff0000' });
+    group.updateMatrixWorld(true);
+    const wall = mesh(group, PART.interiorWall(added?.wallId ?? ''));
+    const bounds = new Box3().setFromObject(wall);
+    expect(bounds.min.x).toBeCloseTo(1.95, 4);
+    expect(bounds.max.x).toBeCloseTo(2.05, 4);
+    expect(bounds.min.z).toBeCloseTo(-1.5, 4);
+    expect(bounds.max.z).toBeCloseTo(0, 4);
+    expect(bounds.min.y).toBeCloseTo(0, 4);
+    expect(bounds.max.y).toBeCloseTo(2.5, 4);
+    expect((wall.material as MeshStandardMaterial).color.getHexString()).toBe('ff0000');
   });
 
   it('applies textures to interior faces with UVs spanning the wall', () => {

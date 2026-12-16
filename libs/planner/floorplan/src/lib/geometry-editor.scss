@@ -59,6 +59,11 @@
   &--movable {
     cursor: move;
   }
+
+  &--interior {
+    cursor: default;
+    pointer-events: none;
+  }
   stroke: transparent;
   stroke-width: 8;
   vector-effect: non-scaling-stroke;
@@ -90,14 +95,16 @@
   }
 
   &__line,
-  &__arc {
+  &__arc,
+  &__dashed {
     fill: none;
     stroke: var(--sc-color-text);
     stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
   }
 
-  &__arc {
+  &__arc,
+  &__dashed {
     stroke-dasharray: 4 3;
   }
 

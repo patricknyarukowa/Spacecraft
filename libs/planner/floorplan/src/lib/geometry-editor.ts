@@ -20,6 +20,7 @@ import {
   moveCorner,
   moveOpening,
   neighbourCorners,
+  interiorWallOutline,
   openingName,
   openingSymbol,
   removeCorner,
@@ -146,6 +147,10 @@ let serial = 0;
           />
         }
 
+        @for (w of interiorWalls(); track w.id) {
+          <polygon class="wall wall--interior" [attr.points]="w.points" />
+        }
+
         @for (o of openings(); track o.id) {
           <g
             class="opening opening--{{ o.type }}"
@@ -169,6 +174,15 @@ let serial = 0;
             }
             @for (arc of o.arcs; track $index) {
               <path class="opening__arc" [attr.d]="arc" />
+            }
+            @for (line of o.dashed; track $index) {
+              <line
+                class="opening__dashed"
+                [attr.x1]="line[0]"
+                [attr.y1]="line[1]"
+                [attr.x2]="line[2]"
+                [attr.y2]="line[3]"
+              />
             }
           </g>
         }
@@ -350,6 +364,14 @@ export class GeometryEditor {
         label: `Wall ${i + 1}, ${this.format(frame.length)}${this.tagging() ? '. Select to tag the photo with this wall' : ''}`,
       };
     }),
+  );
+
+  /** Interior walls (ADR-130), drawn here; they are added and edited in the planner's Build panel. */
+  protected readonly interiorWalls = computed(() =>
+    (this.geometry().interiorWalls ?? []).map((w) => ({
+      id: w.id,
+      points: svgPoints(interiorWallOutline(w)),
+    })),
   );
 
   protected readonly dimensions = computed(() => {
@@ -855,6 +877,8 @@ interface OpeningShape {
   readonly gap: string;
   readonly lines: readonly (readonly [number, number, number, number])[];
   readonly arcs: readonly string[];
+  /** Overhead parts (an arch's head, a garage door's tracks), drawn dashed. */
+  readonly dashed: readonly (readonly [number, number, number, number])[];
 }
 
 /** Plan symbols (ADR-123): door leaves and swings by style, window faces and glass, an open gap for a passage. */
@@ -882,5 +906,6 @@ function openingShape(o: RoomGeometry['openings'][number], frame: WallFrame, wid
     gap: svgPoints(symbol.gap),
     lines: symbol.lines.map(seg),
     arcs: symbol.arcs.map(svgArcPath),
+    dashed: symbol.dashed.map(seg),
   };
 }

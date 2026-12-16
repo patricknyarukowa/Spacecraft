@@ -7,6 +7,7 @@ import {
   applyRoomShape,
   interiorWall,
   interiorWallLength,
+  interiorWallOutline,
   moveInteriorWall,
   moveInteriorWallEnd,
   removeInteriorWall,
@@ -17,7 +18,7 @@ import {
   setWallLengthKeepingAngles,
 } from './build';
 import { addOpening, geometryFromPoints, nextId, translate, wallFrame } from './edit';
-import { GEOMETRY_LIMITS } from './limits';
+import { GEOMETRY_LIMITS, styleOptions } from './limits';
 import { roomSize } from './resize';
 import { buildGeometry } from './shapes';
 import { validateGeometry } from './validate';
@@ -290,5 +291,34 @@ describe('doors and windows from the Build panel', () => {
     ]);
     g = { ...g, openings: g.walls.map((w, i) => ({ ...door(`o${i + 1}`, w.id, 0, 150), heightMm: 200 })) };
     expect(addOpeningAnywhere(g, 'window')).toBeNull();
+  });
+});
+
+describe('styleOptions', () => {
+  it("lists each type's styles with plain labels, and a plain doorway as no style", () => {
+    expect(styleOptions('door').map((s) => s.label)).toEqual([
+      'Room door',
+      'Double door',
+      'Sliding door',
+      'Entry door',
+      'Garage door',
+    ]);
+    expect(styleOptions('window').map((s) => s.value)).toEqual(['casement', 'sliding', 'fixed']);
+    expect(styleOptions('passage')).toEqual([
+      { value: '', label: 'Plain doorway' },
+      { value: 'arch', label: 'Arched doorway' },
+    ]);
+  });
+});
+
+describe('interiorWallOutline', () => {
+  it('is a rectangle as thick as the wall, centred on its line', () => {
+    const wall = { id: 'i1', from: { x: 1000, y: 0 }, to: { x: 1000, y: 2000 }, thicknessMm: 100 };
+    expect(interiorWallOutline(wall)).toEqual([
+      { x: 950, y: 0 },
+      { x: 950, y: 2000 },
+      { x: 1050, y: 2000 },
+      { x: 1050, y: 0 },
+    ]);
   });
 });

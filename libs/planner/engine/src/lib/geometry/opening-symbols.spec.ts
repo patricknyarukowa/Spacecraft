@@ -137,7 +137,60 @@ describe('openingSymbol (ADR-123)', () => {
       heightMm: 2100,
       sillMm: 0,
     };
-    expect(openingSymbol(passage, w1)).toMatchObject({ lines: [], arcs: [] });
+    expect(openingSymbol(passage, w1)).toMatchObject({ lines: [], arcs: [], dashed: [] });
+  });
+
+  it("dashes an arched doorway's head across both wall faces, as it is overhead (ADR-131)", () => {
+    const arch: Opening = {
+      id: 'p1',
+      wallId: 'w1',
+      type: 'passage',
+      offsetMm: 0,
+      widthMm: 1200,
+      heightMm: 2100,
+      sillMm: 0,
+      style: 'arch',
+    };
+    const symbol = openingSymbol(arch, w1);
+    expect(symbol.lines).toEqual([]);
+    // w1's room side is y = 0, its outside face y = -100.
+    expect(symbol.dashed).toEqual([
+      [
+        { x: 0, y: 0 },
+        { x: 1200, y: 0 },
+      ],
+      [
+        { x: 0, y: -100 },
+        { x: 1200, y: -100 },
+      ],
+    ]);
+  });
+
+  it('draws a garage door closed inside the opening, its tracks dashed into the room (ADR-131)', () => {
+    const symbol = openingSymbol(door({ style: 'garage', offsetMm: 500, widthMm: 2400 }), w1);
+    expect(symbol.arcs).toEqual([]);
+    expect(symbol.lines).toEqual([
+      [
+        { x: 500, y: 50 },
+        { x: 2900, y: 50 },
+      ],
+    ]);
+    expect(symbol.dashed).toEqual([
+      [
+        { x: 540, y: 50 },
+        { x: 540, y: 650 },
+      ],
+      [
+        { x: 2860, y: 50 },
+        { x: 2860, y: 650 },
+      ],
+    ]);
+  });
+
+  it('opens an entry door like a single door', () => {
+    const entry = openingSymbol(door({ style: 'entry' }), w1);
+    const single = openingSymbol(door(), w1);
+    expect(entry).toEqual(single);
   });
 
   it('writes arcs for a y-down SVG, turning the right way', () => {
@@ -155,6 +208,9 @@ describe('openingSymbol (ADR-123)', () => {
     expect(openingName({ type: 'door', style: 'sliding' })).toBe('Sliding door');
     expect(openingName({ type: 'window', style: 'casement' })).toBe('Window');
     expect(openingName({ type: 'window', style: 'fixed' })).toBe('Fixed window');
-    expect(openingName({ type: 'passage' })).toBe('Passage');
+    expect(openingName({ type: 'passage' })).toBe('Doorway');
+    expect(openingName({ type: 'passage', style: 'arch' })).toBe('Arched doorway');
+    expect(openingName({ type: 'door', style: 'entry' })).toBe('Entry door');
+    expect(openingName({ type: 'door', style: 'garage' })).toBe('Garage door');
   });
 });

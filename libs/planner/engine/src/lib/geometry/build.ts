@@ -69,6 +69,21 @@ export function interiorWallLength(wall: GeometryInteriorWall): number {
   return distance(wall.from, wall.to);
 }
 
+/** An interior wall's footprint on the plan: a rectangle its thickness wide, centred on the line between its ends. */
+export function interiorWallOutline(wall: GeometryInteriorWall): Point[] {
+  const length = interiorWallLength(wall);
+  if (length === 0) return [wall.from, wall.to];
+  const half = wall.thicknessMm / 2;
+  const nx = (-(wall.to.y - wall.from.y) / length) * half;
+  const ny = ((wall.to.x - wall.from.x) / length) * half;
+  return [
+    { x: wall.from.x + nx, y: wall.from.y + ny },
+    { x: wall.to.x + nx, y: wall.to.y + ny },
+    { x: wall.to.x - nx, y: wall.to.y - ny },
+    { x: wall.from.x - nx, y: wall.from.y - ny },
+  ];
+}
+
 /** Adds an interior wall between two points. Null when the room already has the most it can or the wall is too short. */
 export function addInteriorWall(
   geometry: RoomGeometry,

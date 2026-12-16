@@ -62,6 +62,35 @@ export const STYLE_HEIGHTS: Readonly<Partial<Record<OpeningStyle, number>>> = {
   garage: 2100,
 };
 
+const STYLE_LABELS: Readonly<Record<OpeningStyle, string>> = {
+  single: 'Room door',
+  double: 'Double door',
+  sliding: 'Sliding',
+  entry: 'Entry door',
+  garage: 'Garage door',
+  casement: 'Opening (casement)',
+  fixed: 'Fixed',
+  arch: 'Arched doorway',
+};
+
+/**
+ * The styles an editor offers for an opening type, with plain labels. A passage's plain doorway has no stored style,
+ * so its value is the empty string (save it as no style).
+ */
+export function styleOptions(type: string): { readonly value: OpeningStyle | ''; readonly label: string }[] {
+  if (type === 'passage') {
+    return [
+      { value: '', label: 'Plain doorway' },
+      ...PASSAGE_STYLES.map((value) => ({ value, label: STYLE_LABELS[value] })),
+    ];
+  }
+  const styles: readonly OpeningStyle[] = type === 'door' ? DOOR_STYLES : WINDOW_STYLES;
+  return styles.map((value) => ({
+    value,
+    label: value === 'sliding' ? `Sliding ${type}` : STYLE_LABELS[value],
+  }));
+}
+
 /** The style an opening of this type has when none is stored (passages have none). */
 export function defaultStyle(type: string): DoorStyle | WindowStyle | null {
   return type === 'door' ? 'single' : type === 'window' ? 'casement' : null;

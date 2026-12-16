@@ -422,7 +422,18 @@ describe('PlanInspector', () => {
       [...(fixture.nativeElement as HTMLElement).querySelectorAll('.gallery button')].map((b) =>
         b.textContent?.trim(),
       ),
-    ).toEqual(['Door', 'Double door', 'Sliding door', 'Doorway', 'Window', 'Sliding window', 'Fixed window']);
+    ).toEqual([
+      'Door',
+      'Double door',
+      'Sliding door',
+      'Entry door',
+      'Garage door',
+      'Doorway',
+      'Arched doorway',
+      'Window',
+      'Sliding window',
+      'Fixed window',
+    ]);
     button('Door')?.click();
     button('Double door')?.click();
     expect(fixture.componentInstance.edits[0].geometry.openings[0]).toMatchObject({

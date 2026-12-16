@@ -74,7 +74,8 @@ public static class SceneLimits
     public const int MaxLabelLength = 60;
     public const int MaxJsonBytes = 256 * 1024;
     public const int MaxItems = 200;
-    public const int MaxWallFinishes = 64;
+    /// <summary>64 room walls and 64 interior walls (ADR-130).</summary>
+    public const int MaxWallFinishes = 128;
     public const int MaxIdLength = 16;
     public const int MaxCoordinateMm = 100_000;
     public const int MaxElevationMm = 6_000;

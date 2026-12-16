@@ -1,9 +1,10 @@
-import { emptyScene } from '@spacecraft/planner/engine';
+import { addInteriorWall, buildGeometry, emptyScene } from '@spacecraft/planner/engine';
 import type { SceneItem } from '@spacecraft/shared/models';
-import type { WebGLRenderer } from 'three';
+import { type Mesh, type MeshStandardMaterial, Raycaster, Vector3, type WebGLRenderer } from 'three';
 import type { AssetCache } from './assets';
 import { DesignStage } from './design-stage';
 import { FURNITURE_PART } from './furniture';
+import { PART } from './room-builder';
 
 // The lighting rig needs a WebGL context for its environment map; the stage logic under test does not.
 vi.mock('./lighting', () => ({
@@ -74,5 +75,63 @@ describe('DesignStage.drawClean', () => {
     expect(
       stage.furnitureGroup.getObjectByName(FURNITURE_PART.item('a'))?.getObjectByName('outline'),
     ).toBeDefined();
+  });
+});
+
+describe('DesignStage walls (ADR-130, ADR-132)', () => {
+  const geometry = (() => {
+    const room = buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }, 2500);
+    return addInteriorWall(room, { x: 2000, y: 0 }, { x: 2000, y: 1500 }, 100)?.geometry ?? room;
+  })();
+
+  async function stageWithRoom(): Promise<DesignStage> {
+    const stage = new DesignStage({
+      renderer: {} as WebGLRenderer,
+      assets: { model: vi.fn(), floor: vi.fn(() => new Promise(() => undefined)) } as unknown as AssetCache,
+      shadowMapSize: 512,
+      requestRender: vi.fn(),
+    });
+    await stage.setRoom(geometry);
+    const scene = emptyScene();
+    stage.setDesign(
+      {
+        ...scene,
+        finishes: { ...scene.finishes, walls: { i1: { ...scene.finishes.wallDefault, colour: '#336699' } } },
+      },
+      () => undefined,
+    );
+    return stage;
+  }
+
+  it('paints an interior wall with its own finish', async () => {
+    const stage = await stageWithRoom();
+    const wall = stage.scene.getObjectByName(PART.interiorWall('i1')) as Mesh;
+    expect((wall.material as MeshStandardMaterial).color.getHexString()).toBe('336699');
+  });
+
+  it('hides the walls the user hid, room or interior, with their openings, until shown again', async () => {
+    const stage = await stageWithRoom();
+    const camera = new Vector3(2, 1.6, -1.5);
+    stage.showFrom(camera, false);
+    const visible = (name: string) => stage.scene.getObjectByName(name)?.visible;
+    expect(visible(PART.wall('w1'))).toBe(true);
+
+    stage.setHiddenWalls(new Set(['w1', 'i1']));
+    expect(visible(PART.wall('w1'))).toBe(false);
+    expect(visible(PART.wallFace('w1'))).toBe(false);
+    expect(visible(PART.interiorWall('i1'))).toBe(false);
+    expect(visible(PART.wall('w2'))).toBe(true);
+
+    stage.setHiddenWalls(new Set());
+    expect(visible(PART.wall('w1'))).toBe(true);
+    expect(visible(PART.interiorWall('i1'))).toBe(true);
+  });
+
+  it('finds an interior wall under the pointer', async () => {
+    const stage = await stageWithRoom();
+    stage.showFrom(new Vector3(1, 1.2, -0.75), false);
+    stage.scene.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(1, 1.2, -0.75), new Vector3(1, 0, 0));
+    expect(stage.wallAt(ray)).toMatchObject({ wallId: 'i1', interior: true });
   });
 });

@@ -1,7 +1,14 @@
 import type { RoomGeometry } from '@spacecraft/shared/models';
 import { Box3, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { Backdrop, BACKDROP_RADIUS } from './backdrop';
-import { buildOpening, OPENING_PART, OPENING_SIZES, openingMaterials } from './openings';
+import {
+  archProfile,
+  buildOpening,
+  OPENING_PART,
+  OPENING_SIZES,
+  openingHole,
+  openingMaterials,
+} from './openings';
 
 type Opening = RoomGeometry['openings'][number];
 
@@ -120,6 +127,68 @@ describe('buildOpening (ADR-123)', () => {
     expect(frame).toHaveLength(3);
     // Inside the hole and the wall: nothing stands proud into the room.
     expect(frame.every((f) => bounds(f).min[2] >= 0)).toBe(true);
+  });
+
+  it('lines an arched doorway with jambs to the springing line and a curved head (ADR-131)', () => {
+    const arch: Opening = {
+      id: 'a1',
+      wallId: 'w1',
+      type: 'passage',
+      offsetMm: 1000,
+      widthMm: 900,
+      heightMm: 2100,
+      sillMm: 0,
+      style: 'arch',
+    };
+    const group = buildOpening(arch, wall, materials);
+    const frame = named(group, OPENING_PART.frame('a1'));
+    expect(frame).toHaveLength(3);
+    const { spring, rise } = archProfile(900, 0, 2100);
+    // A semicircle: the opening is tall enough for the full 450 mm rise.
+    expect(rise).toBe(450);
+    expect(spring).toBe(1650);
+    const head = bounds(frame[2] as Object3D);
+    expect(head.min).toEqual([1000, spring, 0]);
+    expect(head.max).toEqual([1900, 2100, 100]);
+    expect(group.getObjectByName(OPENING_PART.leaf('a1', 1))).toBeUndefined();
+
+    // The hole follows the arch: its top is at the crown and its corners are cut.
+    const points = openingHole(arch, 2500).getPoints(24);
+    const ys = points.map((p) => Math.round(p.y * 1000));
+    expect(Math.max(...ys)).toBe(2100);
+    const atCorner = points.filter((p) => Math.round(p.x * 1000) <= 1100 && Math.round(p.y * 1000) >= 2000);
+    expect(atCorner).toHaveLength(0);
+    // A low wide arch rises less than half its width.
+    expect(archProfile(3000, 0, 2000).rise).toBe(800);
+  });
+
+  it('gives an entry door a painted leaf with a glass light (ADR-131)', () => {
+    const group = buildOpening(door({ style: 'entry', widthMm: 1000 }), wall, materials);
+    const leaf = group.getObjectByName(OPENING_PART.leaf('d1', 1)) as Object3D;
+    const meshes: Mesh[] = [];
+    leaf.traverse((o) => {
+      if (o instanceof Mesh) meshes.push(o);
+    });
+    expect(meshes.filter((m) => m.material === materials.entry)).toHaveLength(4);
+    expect(named(leaf, OPENING_PART.glass('d1'))).toHaveLength(1);
+    expect(meshes.some((m) => m.material === materials.leaf)).toBe(false);
+    // It has an architrave like any hinged door.
+    expect(bounds(group).min[2]).toBeLessThan(0);
+  });
+
+  it('closes a garage door in sections inside the wall, without an architrave (ADR-131)', () => {
+    const group = buildOpening(door({ style: 'garage', widthMm: 2400, heightMm: 2100 }), wall, materials);
+    const leaf = group.getObjectByName(OPENING_PART.leaf('d1', 1)) as Object3D;
+    const sections: Mesh[] = [];
+    leaf.traverse((o) => {
+      if (o instanceof Mesh && o.material === materials.garage) sections.push(o);
+    });
+    expect(sections).toHaveLength(4);
+    const panels = bounds(sections[0] as Object3D);
+    expect(panels.min[2]).toBe(OPENING_SIZES.garageSetBack);
+    expect(panels.max[2]).toBeLessThanOrEqual(100);
+    // Only the handle stands into the room; the frame stays inside the hole.
+    expect(named(group, OPENING_PART.frame('d1')).every((f) => bounds(f).min[2] >= 0)).toBe(true);
   });
 
   it('keeps a door architrave on the wall and under the ceiling', () => {

@@ -3,10 +3,13 @@ import {
   BoxGeometry,
   Color,
   DoubleSide,
+  ExtrudeGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
+  Path,
   PlaneGeometry,
+  Shape,
   type Material,
 } from 'three';
 
@@ -35,7 +38,49 @@ export const OPENING_SIZES = {
   /** A casement wider than this gets a centre mullion; taller, a transom. */
   mullionFrom: 800,
   transomFrom: 1000,
+  /** An entry door's glass light: share of the leaf's width, and from this height up to near the top. */
+  entryLightWidth: 0.3,
+  entryLightFrom: 900,
+  /** A garage door's sections, set back from the room-side face. */
+  garageSection: 500,
+  garageSetBack: 60,
+  /** An arch rises at most this share of the opening's height. */
+  archMaxRise: 0.4,
 } as const;
+
+/**
+ * Where an arched opening's curve starts (its springing line) and how high it rises, in mm. The arch is half an
+ * ellipse as wide as the opening: a semicircle when the opening is tall enough, flatter when it is not.
+ */
+export function archProfile(
+  widthMm: number,
+  sillMm: number,
+  topMm: number,
+): { spring: number; rise: number } {
+  const rise = Math.min(widthMm / 2, (topMm - sillMm) * OPENING_SIZES.archMaxRise);
+  return { spring: topMm - rise, rise };
+}
+
+/** The outline of an opening's hole in wall-local metres: a rectangle, or a rectangle under an arch. */
+export function openingHole(opening: Opening, ceilingMm: number): Path {
+  const top = Math.min(opening.sillMm + opening.heightMm, ceilingMm - 1);
+  const x0 = opening.offsetMm * MM;
+  const x1 = (opening.offsetMm + opening.widthMm) * MM;
+  const y0 = opening.sillMm * MM;
+  const path = new Path();
+  path.moveTo(x0, y0);
+  path.lineTo(x1, y0);
+  if (opening.type === 'passage' && opening.style === 'arch') {
+    const { spring, rise } = archProfile(opening.widthMm, opening.sillMm, top);
+    path.lineTo(x1, spring * MM);
+    path.absellipse((x0 + x1) / 2, spring * MM, (x1 - x0) / 2, rise * MM, 0, Math.PI, false, 0);
+  } else {
+    path.lineTo(x1, top * MM);
+    path.lineTo(x0, top * MM);
+  }
+  path.closePath();
+  return path;
+}
 
 /** Names of an opening's parts, so tests and the stage can find them. */
 export const OPENING_PART = {
@@ -49,6 +94,10 @@ export const OPENING_PART = {
 export interface OpeningMaterials {
   readonly frame: Material;
   readonly leaf: Material;
+  /** An entry door's painted leaf (ADR-131). */
+  readonly entry: Material;
+  /** A garage door's sections. */
+  readonly garage: Material;
   readonly handle: Material;
   readonly glass: Material;
 }
@@ -57,6 +106,8 @@ export function openingMaterials(): OpeningMaterials {
   return {
     frame: new MeshStandardMaterial({ color: new Color('#f4f1ec'), roughness: 0.6, metalness: 0 }),
     leaf: new MeshStandardMaterial({ color: new Color('#b08a64'), roughness: 0.55, metalness: 0 }),
+    entry: new MeshStandardMaterial({ color: new Color('#4f5b52'), roughness: 0.5, metalness: 0 }),
+    garage: new MeshStandardMaterial({ color: new Color('#d9d6d0'), roughness: 0.5, metalness: 0.1 }),
     handle: new MeshStandardMaterial({ color: new Color('#9a9a96'), roughness: 0.3, metalness: 0.8 }),
     glass: new MeshStandardMaterial({
       color: new Color('#e6f0f5'),
@@ -98,13 +149,19 @@ export function buildOpening(opening: Opening, wall: OpeningWall, materials: Ope
 
   if (opening.type === 'window') {
     window(ctx);
+  } else if (opening.type === 'passage' && opening.style === 'arch') {
+    archLining(ctx);
   } else {
     lining(ctx);
     if (opening.type === 'door') {
-      architrave(ctx);
       const style = opening.style ?? 'single';
-      if (style === 'sliding') slidingDoor(ctx);
-      else hingedDoor(ctx, style === 'double');
+      if (style === 'garage') {
+        garageDoor(ctx);
+      } else {
+        architrave(ctx);
+        if (style === 'sliding') slidingDoor(ctx);
+        else hingedDoor(ctx, style === 'double', style === 'entry');
+      }
     }
   }
   return group;
@@ -176,8 +233,57 @@ function architrave({ group, start, end, top, opening, wall, materials }: Ctx): 
   );
 }
 
-/** One leaf (or two) hinged at the jambs, standing ajar. */
-function hingedDoor(ctx: Ctx, double: boolean): void {
+/** Jambs up to the springing line and a curved lining under the arch, through the wall's thickness. */
+function archLining({ group, start, end, top, opening, wall, materials }: Ctx): void {
+  const l = OPENING_SIZES.lining;
+  const t = wall.thicknessMm;
+  const name = OPENING_PART.frame(opening.id);
+  const { spring, rise } = archProfile(end - start, opening.sillMm, top);
+  add(
+    group,
+    box(start, opening.sillMm, 0, start + l, spring, t, materials.frame, name),
+    box(end - l, opening.sillMm, 0, end, spring, t, materials.frame, name),
+  );
+  const cx = ((start + end) / 2) * MM;
+  const rx = ((end - start) / 2) * MM;
+  const band = new Shape();
+  band.absellipse(cx, spring * MM, rx, rise * MM, 0, Math.PI, false, 0);
+  band.absellipse(cx, spring * MM, rx - l * MM, Math.max(rise - l, 1) * MM, Math.PI, 0, true, 0);
+  band.closePath();
+  const mesh = new Mesh(
+    new ExtrudeGeometry(band, { depth: t * MM, bevelEnabled: false, curveSegments: 24 }),
+    materials.frame,
+  );
+  mesh.name = name;
+  mesh.castShadow = true;
+  group.add(mesh);
+}
+
+/** A closed sectional garage door just behind the room-side face, its sections split by narrow grooves. */
+function garageDoor({ opening, group, materials, start, end, top, wall }: Ctx): void {
+  const l = OPENING_SIZES.lining;
+  const z0 = OPENING_SIZES.garageSetBack;
+  const z1 = Math.min(wall.thicknessMm - 5, z0 + OPENING_SIZES.leafThickness);
+  const bottom = opening.sillMm;
+  const height = top - l - bottom;
+  const count = Math.max(1, Math.round(height / OPENING_SIZES.garageSection));
+  const each = height / count;
+  const pivot = new Group();
+  pivot.name = OPENING_PART.leaf(opening.id, 1);
+  for (let i = 0; i < count; i++) {
+    add(
+      pivot,
+      box(start + l, bottom + i * each, z0, end - l, bottom + (i + 1) * each - 12, z1, materials.garage),
+    );
+  }
+  // A handle near the bottom, on the room side.
+  const middle = (start + end) / 2;
+  add(pivot, box(middle - 80, bottom + 250, z0 - 25, middle + 80, bottom + 280, z0, materials.handle));
+  group.add(pivot);
+}
+
+/** One leaf (or two) hinged at the jambs, standing ajar. An entry door's leaf is darker, with a tall glass light. */
+function hingedDoor(ctx: Ctx, double: boolean, entry = false): void {
   const { opening, group, materials, start, end, top } = ctx;
   const l = OPENING_SIZES.lining;
   const thickness = OPENING_SIZES.leafThickness;
@@ -202,7 +308,25 @@ function hingedDoor(ctx: Ctx, double: boolean): void {
     const z1 = inward ? thickness : 0;
     const x0 = leaf.towardsEnd ? 0 : -leaf.width;
     const x1 = leaf.towardsEnd ? leaf.width : 0;
-    add(pivot, box(x0, 0, z0, x1, height, z1, materials.leaf));
+    if (entry) {
+      // Solid below and round a glass light set towards the hinge side, so it reads as a front door.
+      const lightW = leaf.width * OPENING_SIZES.entryLightWidth;
+      const lx0 = leaf.towardsEnd ? x0 + 120 : x1 - 120 - lightW;
+      const lx1 = lx0 + lightW;
+      const ly0 = Math.min(OPENING_SIZES.entryLightFrom, height - 400);
+      const ly1 = height - 150;
+      add(
+        pivot,
+        box(x0, 0, z0, x1, ly0, z1, materials.entry),
+        box(x0, ly1, z0, x1, height, z1, materials.entry),
+        box(x0, ly0, z0, lx0, ly1, z1, materials.entry),
+        box(lx1, ly0, z0, x1, ly1, z1, materials.entry),
+      );
+      const pane = glass(opening.id, lx0, lx1, ly0, ly1, (z0 + z1) / 2, materials.glass);
+      if (pane) pivot.add(pane);
+    } else {
+      add(pivot, box(x0, 0, z0, x1, height, z1, materials.leaf));
+    }
     // Handles on both faces near the free edge, 1 m up.
     const free = leaf.towardsEnd ? leaf.width - 70 : -leaf.width + 70;
     add(

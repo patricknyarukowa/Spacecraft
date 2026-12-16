@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { LucideScissors, LucideTrash2 } from '@lucide/angular';
 import {
-  DOOR_STYLES,
+  styleOptions,
   GEOMETRY_LIMITS,
-  WINDOW_STYLES,
   addOpening,
   area,
   defaultStyle,
@@ -24,13 +23,6 @@ import {
   type OpeningType,
 } from '@spacecraft/planner/engine';
 
-const STYLE_LABELS: Record<string, string> = {
-  single: 'Single door',
-  double: 'Double door',
-  sliding: 'Sliding',
-  casement: 'Opening (casement)',
-  fixed: 'Fixed',
-};
 import type { RoomGeometry, WallTextureResponse } from '@spacecraft/shared/models';
 import { Button, FormField, Input } from '@spacecraft/shared/ui';
 import type { GeometryEdit } from './geometry-editor';
@@ -111,19 +103,17 @@ const L = GEOMETRY_LIMITS;
       @case ('opening') {
         @if (opening(); as o) {
           <h3>{{ openingName() }}</h3>
-          @if (o.type !== 'passage') {
-            <sc-form-field label="Style">
-              <select
-                scInput
-                [value]="o.style ?? defaultStyle(o.type)"
-                (change)="patch(o.id, { style: value($event) })"
-              >
-                @for (s of styles(o.type); track s.value) {
-                  <option [value]="s.value">{{ s.label }}</option>
-                }
-              </select>
-            </sc-form-field>
-          }
+          <sc-form-field label="Style">
+            <select
+              scInput
+              [value]="o.style ?? defaultStyle(o.type) ?? ''"
+              (change)="patch(o.id, { style: value($event) || null })"
+            >
+              @for (s of styles(o.type); track s.value) {
+                <option [value]="s.value">{{ s.label }}</option>
+              }
+            </select>
+          </sc-form-field>
           <sc-length-field
             label="Width"
             [valueMm]="o.widthMm"
@@ -309,20 +299,13 @@ export class PlanInspector {
   protected readonly openingName = computed(() => {
     const o = this.opening();
     if (!o) return '';
-    const kind = o.type === 'passage' ? 'Opening' : openingName(o);
-    return `${kind} in ${this.wallLabels().get(o.wallId) ?? 'wall'}`;
+    return `${openingName(o)} in ${this.wallLabels().get(o.wallId) ?? 'wall'}`;
   });
 
   protected readonly size = computed(() => roomSize(this.geometry()));
   protected readonly defaultStyle = defaultStyle;
 
-  protected styles(type: string): { value: string; label: string }[] {
-    const styles: readonly string[] = type === 'door' ? DOOR_STYLES : WINDOW_STYLES;
-    return styles.map((value) => ({
-      value,
-      label: value === 'sliding' ? `Sliding ${type}` : (STYLE_LABELS[value] ?? value),
-    }));
-  }
+  protected readonly styles = styleOptions;
 
   protected resize(axis: 'width' | 'length', sizeMm: number): void {
     const next = trySetRoomSize(this.geometry(), axis, sizeMm);
