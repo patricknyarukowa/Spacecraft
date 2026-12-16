@@ -855,6 +855,37 @@ describe('DesignPlanView', () => {
     return { fixture, el, svg, at };
   }
 
+  it('draws interior walls click by click, snapped, with the length showing (PLAN 18.4)', async () => {
+    const { fixture, el, svg, at } = await planView(emptyScene(), { drawingWalls: true });
+    const drawn: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
+    let done = 0;
+    fixture.componentInstance.wallDrawn.subscribe((w) => drawn.push(w));
+    fixture.componentInstance.drawingDone.subscribe(() => done++);
+
+    // Starts on the south wall's face, then runs north: the 15 degree step keeps it straight.
+    svg.dispatchEvent(at('pointerdown', 1000, 30));
+    svg.dispatchEvent(at('pointermove', 1010, 1500));
+    await fixture.whenStable();
+    expect(el.querySelector('.wall-draft .measure__text')?.textContent?.trim()).toBe('1.50 m');
+    svg.dispatchEvent(at('pointerdown', 1010, 1500));
+    expect(drawn).toEqual([{ from: { x: 1000, y: 0 }, to: { x: 1000, y: 1500 } }]);
+
+    // The next wall starts where that one ended; a double-click stops.
+    svg.dispatchEvent(at('pointerdown', 2500, 1520));
+    expect(drawn[1]).toEqual({ from: { x: 1000, y: 1500 }, to: { x: 2500, y: 1500 } });
+    svg.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        clientX: 2500,
+        clientY: -1520,
+        pointerId: 1,
+        bubbles: true,
+        detail: 2,
+      }),
+    );
+    expect(done).toBe(1);
+    expect(drawn).toHaveLength(2);
+  });
+
   it('drags a wall in the Room tab, and moves a focused wall with the arrow keys', async () => {
     const { fixture, el, svg, at } = await planView(
       { ...emptyScene(), items: [placed('lamp', LAMP, 1000, 1000)] },
@@ -1070,6 +1101,69 @@ describe('DesignPlanner', () => {
     await fixture.whenStable();
     expect(el().querySelector('sc-design-plan-view svg')?.classList.contains('measuring')).toBe(true);
     expect(measure?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('builds: a wall, an entry door, an L-shape, the ceiling, and drawing walls on the plan (PLAN 18.4)', async () => {
+    rail('Build').click();
+    await fixture.whenStable();
+    button('sc-build-panel button', 'Add a wall')?.click();
+    await fixture.whenStable();
+    expect(store().geometry()?.interiorWalls).toHaveLength(1);
+
+    button('sc-opening-gallery button', 'Entry door')?.click();
+    await fixture.whenStable();
+    expect(
+      store()
+        .geometry()
+        ?.openings.map((o) => o.style),
+    ).toContain('entry');
+
+    el().querySelector<HTMLButtonElement>('[aria-label="Make the room L-shape"]')?.click();
+    await fixture.whenStable();
+    expect(store().geometry()?.corners).toHaveLength(6);
+    expect(
+      store()
+        .geometry()
+        ?.openings.some((o) => o.style === 'entry'),
+    ).toBe(true);
+    // One undo step each: the L-shape goes back to the rectangle.
+    store().undo();
+    expect(store().geometry()?.corners).toHaveLength(4);
+
+    const ceiling = [...el().querySelectorAll<HTMLInputElement>('sc-room-panel sc-length-field input')].at(
+      -1,
+    ) as HTMLInputElement;
+    ceiling.value = '2.7';
+    ceiling.dispatchEvent(new Event('input'));
+    ceiling.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    expect(store().geometry()?.ceilingHeightMm).toBe(2700);
+
+    const draw = button('sc-build-panel button', 'Draw walls');
+    draw?.click();
+    await fixture.whenStable();
+    expect(el().querySelector('sc-design-plan-view')).not.toBeNull();
+    expect(button('sc-build-panel button', 'Stop drawing')?.getAttribute('aria-pressed')).toBe('true');
+    key('Escape');
+    await fixture.whenStable();
+    expect(button('sc-build-panel button', 'Draw walls')?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('finds Build entries in Search and acts on them', async () => {
+    rail('Search').click();
+    await fixture.whenStable();
+    const search = el().querySelector('#sc-planner-search') as HTMLInputElement;
+    search.value = 'arch';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el().querySelector('[aria-label="Build"]')?.textContent).toContain('Arched doorway');
+    button('.entry', 'Arched doorway')?.click();
+    await fixture.whenStable();
+    expect(
+      store()
+        .geometry()
+        ?.openings.find((o) => o.type === 'passage')?.style,
+    ).toBe('arch');
   });
 
   it('opens one panel at a time from the rail, says which is open, and closes it (ADR-127)', async () => {

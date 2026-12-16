@@ -6,7 +6,7 @@ import type {
 } from '@spacecraft/shared/models';
 import { addOpening, freeSpans, nextId, wallFrames, type WallFrame } from './edit';
 import { GEOMETRY_LIMITS, type OpeningStyle, type OpeningType } from './limits';
-import { distance, type Point } from './math';
+import { distance, projectOntoSegment, type Point } from './math';
 import { roomSize, tryMoveWall } from './resize';
 import { validateGeometry } from './validate';
 
@@ -82,6 +82,56 @@ export function interiorWallOutline(wall: GeometryInteriorWall): Point[] {
     { x: wall.to.x - nx, y: wall.to.y - ny },
     { x: wall.from.x - nx, y: wall.from.y - ny },
   ];
+}
+
+/** Drawn wall ends land on whole centimetres when nothing closer catches them. */
+const DRAW_GRID_MM = 10;
+const DRAW_ANGLE_STEP_DEG = 15;
+
+/**
+ * Where a wall being drawn ends (PLAN 18.4): on a room corner or an interior wall's end within `toleranceMm`, else on
+ * a room wall's inside face or along an interior wall, else on a 10 mm grid. From `from`, the direction snaps to
+ * 15° steps first unless `free` (Shift). `snapped` says what caught it, for the preview.
+ */
+export function snapDrawPoint(
+  geometry: RoomGeometry,
+  p: Point,
+  from: Point | null,
+  toleranceMm: number,
+  free = false,
+): { point: Point; snapped: 'corner' | 'wall' | 'grid' } {
+  let target = p;
+  if (from && !free) {
+    const length = distance(from, p);
+    const step = (DRAW_ANGLE_STEP_DEG * Math.PI) / 180;
+    const angle = Math.round(Math.atan2(p.y - from.y, p.x - from.x) / step) * step;
+    target = { x: from.x + Math.cos(angle) * length, y: from.y + Math.sin(angle) * length };
+  }
+  const ends = [...geometry.corners, ...interiorWalls(geometry).flatMap((w) => [w.from, w.to])];
+  let best: { point: Point; d: number } | null = null;
+  for (const e of ends) {
+    const d = distance(e, target);
+    if (d <= toleranceMm && (!best || d < best.d)) best = { point: { x: e.x, y: e.y }, d };
+  }
+  if (best) return { point: best.point, snapped: 'corner' };
+
+  const segments: [Point, Point][] = [
+    ...geometry.corners.map(
+      (c, i) => [c, geometry.corners[(i + 1) % geometry.corners.length]] as [Point, Point],
+    ),
+    ...interiorWalls(geometry).map((w) => [w.from, w.to] as [Point, Point]),
+  ];
+  let onLine: { point: Point; d: number } | null = null;
+  for (const [a, b] of segments) {
+    const hit = projectOntoSegment(a, b, target);
+    if (hit.distance <= toleranceMm && (!onLine || hit.distance < onLine.d))
+      onLine = { point: hit.point, d: hit.distance };
+  }
+  if (onLine)
+    return { point: { x: Math.round(onLine.point.x), y: Math.round(onLine.point.y) }, snapped: 'wall' };
+
+  const grid = (v: number) => Math.round(v / DRAW_GRID_MM) * DRAW_GRID_MM;
+  return { point: { x: grid(target.x), y: grid(target.y) }, snapped: 'grid' };
 }
 
 /** Adds an interior wall between two points. Null when the room already has the most it can or the wall is too short. */

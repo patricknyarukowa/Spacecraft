@@ -440,6 +440,30 @@ export const DesignPlannerStore = signalStore(
         return true;
       },
 
+      /**
+       * A Build edit to the room (PLAN 18.4): a shape, the ceiling, an interior wall, a door. Furniture follows as
+       * for a wall drag. False when the change gives no room (null) or a room that isn't valid, which is not
+       * recorded. Steps sharing `mergeKey` (one drag) undo together; during a drag, autosave waits for endGesture().
+       */
+      editRoom(
+        change: (geometry: RoomGeometry) => RoomGeometry | null,
+        mergeKey: string | null = null,
+      ): boolean {
+        const present = store.history()?.present;
+        const next = present ? change(present.geometry) : null;
+        if (!present || !next) return false;
+        if (next === present.geometry) return true;
+        if (validateGeometry(next).length > 0) return false;
+        applyRoom(present, next, mergeKey);
+        return true;
+      },
+
+      /** Starts or ends a drag that records several steps as one (an interior wall moving, say). */
+      setGesture(on: boolean): void {
+        if (on) patchState(store, { gesture: true });
+        else this.endGesture();
+      },
+
       /** Moves everything outside the walls just inside them. Returns how many moved. */
       moveAllInside(): number {
         const present = store.history()?.present;

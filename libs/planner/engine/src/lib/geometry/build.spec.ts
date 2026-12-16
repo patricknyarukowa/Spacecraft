@@ -16,6 +16,7 @@ import {
   setInteriorWallLength,
   setInteriorWallThickness,
   setWallLengthKeepingAngles,
+  snapDrawPoint,
 } from './build';
 import { addOpening, geometryFromPoints, nextId, translate, wallFrame } from './edit';
 import { GEOMETRY_LIMITS, styleOptions } from './limits';
@@ -320,5 +321,41 @@ describe('interiorWallOutline', () => {
       { x: 1050, y: 2000 },
       { x: 1050, y: 0 },
     ]);
+  });
+});
+
+describe('snapDrawPoint (PLAN 18.4)', () => {
+  const room = buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }, 2500);
+
+  it('catches a room corner or an interior wall end nearby', () => {
+    expect(snapDrawPoint(room, { x: 3960, y: 2950 }, null, 100)).toEqual({
+      point: { x: 4000, y: 3000 },
+      snapped: 'corner',
+    });
+    const withWall = addInteriorWall(room, { x: 1000, y: 0 }, { x: 1000, y: 1500 })?.geometry ?? room;
+    expect(snapDrawPoint(withWall, { x: 1040, y: 1530 }, null, 100).point).toEqual({ x: 1000, y: 1500 });
+  });
+
+  it('lands on a wall face, or on a 10 mm grid', () => {
+    expect(snapDrawPoint(room, { x: 2003, y: 60 }, null, 100)).toEqual({
+      point: { x: 2003, y: 0 },
+      snapped: 'wall',
+    });
+    expect(snapDrawPoint(room, { x: 2003, y: 1504 }, null, 100)).toEqual({
+      point: { x: 2000, y: 1500 },
+      snapped: 'grid',
+    });
+  });
+
+  it('turns in 15 degree steps from the start, unless free', () => {
+    // 1000 mm at about 3 degrees snaps flat; at 40 degrees, to 45.
+    const flat = snapDrawPoint(room, { x: 2000, y: 1560 }, { x: 1000, y: 1500 }, 50);
+    expect(flat.point).toEqual({ x: 2000, y: 1500 });
+    const diagonal = snapDrawPoint(room, { x: 1766, y: 2143 }, { x: 1000, y: 1500 }, 50);
+    expect(diagonal.point.x - 1000).toBeCloseTo(diagonal.point.y - 1500, -1);
+    expect(snapDrawPoint(room, { x: 2000, y: 1640 }, { x: 1000, y: 1500 }, 50, true).point).toEqual({
+      x: 2000,
+      y: 1640,
+    });
   });
 });

@@ -2,6 +2,7 @@
 export * from './lib/room-plan.store';
 export * from './lib/geometry-editor';
 export * from './lib/length-field';
+export * from './lib/opening-gallery';
 export * from './lib/plan-inspector';
 export * from './lib/photo-reference-panel';
 export * from './lib/texture-picker';

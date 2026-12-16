@@ -30,10 +30,26 @@ import {
   LucideUndo2,
   LucideX,
 } from '@lucide/angular';
-import { formatLength, type LengthUnits } from '@spacecraft/planner/engine';
+import {
+  addInteriorWall,
+  addInteriorWallInMiddle,
+  addOpeningAnywhere,
+  applyRoomShape,
+  formatLength,
+  type LengthUnits,
+  openingName,
+  type OpeningStyle,
+  type OpeningType,
+  type Point,
+  ROOM_SHAPES,
+  type RoomShape,
+  setCeilingHeight,
+} from '@spacecraft/planner/engine';
+import type { OpeningChoice } from '@spacecraft/planner/floorplan';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button } from '@spacecraft/shared/ui';
+import { BUILD_ENTRIES, BuildPanel } from './build-panel';
 import { DesignPlanView } from './design-plan-view';
 import { DesignPlannerStore } from './design-planner.store';
 import { type MeasureEvent } from './design-plan-view';
@@ -44,7 +60,6 @@ import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-exp
 import { ItemInspector } from './item-inspector';
 import { MyItemsPanel } from './my-items-panel';
 import { MyItemsStore } from './my-items.store';
-import { RoomPanel } from './room-panel';
 import { SearchPanel } from './search-panel';
 import type { FlushesChanges } from './unsaved-design.guard';
 
@@ -88,8 +103,8 @@ const NUDGE_FAR_MM = 100;
     FinishesPanel,
     FurnishPanel,
     ItemInspector,
+    BuildPanel,
     MyItemsPanel,
-    RoomPanel,
     SearchPanel,
     LucideBox,
     LucideDownload,
@@ -345,22 +360,35 @@ const NUDGE_FAR_MM = 100;
                   @case ('search') {
                     <sc-search-panel
                       [items]="store.catalogue()"
+                      [buildEntries]="buildEntries"
                       [units]="store.units()"
                       [resolveUrl]="resolveMedia"
                       [favourites]="myItems.favouriteIds()"
                       (added)="addItem($event)"
                       (favourite)="toggleFavourite($event)"
+                      (build)="runBuildEntry($event)"
                     />
                   }
                   @case ('build') {
-                    <sc-room-panel
+                    <sc-build-panel
                       [geometry]="store.geometry() ?? room.geometry"
+                      [items]="store.catalogue()"
                       [units]="store.units()"
+                      [resolveUrl]="resolveMedia"
+                      [favourites]="myItems.favouriteIds()"
                       [outsideCount]="store.outsideIds().size"
                       [duplicateCount]="duplicateCount()"
+                      [drawing]="drawingWalls()"
                       (resized)="resizeRoom($event.axis, $event.sizeMm)"
+                      (shaped)="shapeRoom($event)"
+                      (ceiling)="setCeiling($event)"
                       (moveInside)="moveInside()"
                       (tidy)="tidy()"
+                      (drawingChange)="setDrawing($event)"
+                      (addWall)="addWall()"
+                      (opening)="addOpening($event)"
+                      (added)="addItem($event)"
+                      (favourite)="toggleFavourite($event)"
                     />
                   }
                   @case ('furnish') {
@@ -432,6 +460,7 @@ const NUDGE_FAR_MM = 100;
                 [geometry]="store.geometry() ?? room.geometry"
                 [roomEditing]="panel() === 'build'"
                 [measuring]="measuring()"
+                [drawingWalls]="drawingWalls()"
                 [scene]="scene"
                 [catalogue]="store.catalogueById()"
                 [selectedId]="store.selectedId()"
@@ -444,6 +473,8 @@ const NUDGE_FAR_MM = 100;
                 (wallMoved)="onWall($event)"
                 (measured)="onMeasure($event)"
                 (measureRemoved)="removeMeasure($event)"
+                (wallDrawn)="onWallDrawn($event.from, $event.to)"
+                (drawingDone)="setDrawing(false)"
               />
             } @else {
               <sc-design-view-3d
@@ -560,6 +591,9 @@ export class DesignPlanner implements FlushesChanges {
   protected readonly panelTitle = computed(() => PANELS.find((p) => p.id === this.panel())?.title ?? '');
   /** The plan's dimension-line tool (Measure on the toolbar). */
   protected readonly measuring = signal(false);
+  /** Drawing interior walls on the plan (Build → Walls). */
+  protected readonly drawingWalls = signal(false);
+  protected readonly buildEntries = BUILD_ENTRIES;
   protected readonly duplicateCount = computed(() =>
     this.store.duplicates().reduce((sum, group) => sum + group.length - 1, 0),
   );
@@ -783,9 +817,114 @@ export class DesignPlanner implements FlushesChanges {
   /** Measuring happens on the plan, so turning the tool on shows it. */
   protected setMeasuring(on: boolean): void {
     this.measuring.set(on);
+    if (on) this.drawingWalls.set(false);
     if (on) this.view.set('plan');
     if (on && this.narrow()) this.panel.set(null);
     this.announce(on ? 'Measuring: drag between two points in the plan.' : 'Stopped measuring.');
+  }
+
+  /** Walls are drawn on the plan, so turning drawing on shows it (PLAN 18.4). */
+  protected setDrawing(on: boolean): void {
+    if (this.drawingWalls() === on) return;
+    this.drawingWalls.set(on);
+    if (on) {
+      this.measuring.set(false);
+      this.view.set('plan');
+      if (this.narrow()) this.panel.set(null);
+    }
+    this.announce(
+      on
+        ? 'Drawing walls: click where a wall starts and where it ends. Press Escape or double-click to stop.'
+        : 'Stopped drawing walls.',
+    );
+  }
+
+  protected onWallDrawn(from: Point, to: Point): void {
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    if (this.store.editRoom((g) => addInteriorWall(g, from, to)?.geometry ?? null)) {
+      this.announce(`Wall drawn, ${formatLength(length, this.store.units())}.`);
+    } else {
+      this.store.say(
+        'That wall cannot go there: it would leave the room or the room has as many walls as it can hold.',
+      );
+    }
+  }
+
+  protected addWall(): void {
+    if (this.store.editRoom((g) => addInteriorWallInMiddle(g)?.geometry ?? null)) {
+      this.announce('Added a 1 m wall in the middle of the room. Select it to size and move it.');
+    } else {
+      this.store.say('There is no room for another wall.');
+    }
+  }
+
+  /** A new outline that keeps the room's width and length; openings that don't fit are listed (PLAN 18.4). */
+  protected shapeRoom(shape: RoomShape): void {
+    const before = this.store.geometry();
+    let dropped: readonly string[] = [];
+    const done = this.store.editRoom((g) => {
+      const result = applyRoomShape(g, shape);
+      dropped = result?.droppedOpeningIds ?? [];
+      return result?.geometry ?? null;
+    });
+    if (!done) {
+      this.store.say('The room cannot take that shape.');
+      return;
+    }
+    const names = dropped.map((id) => {
+      const o = before?.openings.find((x) => x.id === id);
+      return o ? openingName(o).toLowerCase() : 'an opening';
+    });
+    const message = names.length
+      ? `Room reshaped. Removed because it no longer fits: ${names.join(', ')}. Press Ctrl+Z to undo.`
+      : 'Room reshaped.';
+    this.store.say(message);
+    this.announce(message);
+  }
+
+  protected setCeiling(heightMm: number): void {
+    if (this.store.editRoom((g) => setCeilingHeight(g, heightMm))) {
+      this.announce(`Ceiling height ${formatLength(heightMm, this.store.units())}.`);
+    } else {
+      this.store.say(
+        `The ceiling cannot be ${formatLength(heightMm, this.store.units())}: lower the doors and windows first.`,
+      );
+    }
+  }
+
+  /** A door, window or archway on the selected wall, or the one with most space. */
+  protected addOpening(choice: OpeningChoice, wallId: string | null = null): void {
+    let added: { wallId: string; name: string } | null = null;
+    const done = this.store.editRoom((g) => {
+      const result = addOpeningAnywhere(g, choice.type, choice.style, wallId);
+      const o = result?.geometry.openings.find((x) => x.id === result.openingId);
+      if (o) added = { wallId: o.wallId, name: openingName(o) };
+      return result?.geometry ?? null;
+    });
+    const what = added as { wallId: string; name: string } | null;
+    if (done && what) {
+      const index = (this.store.geometry()?.walls ?? []).findIndex((w) => w.id === what.wallId);
+      this.announce(
+        `Added a ${what.name.toLowerCase()} to wall ${index + 1}. Select it in the plan to change it.`,
+      );
+    } else {
+      this.store.say('No wall has space for that. Make room on a wall, or make a wall longer.');
+    }
+  }
+
+  /** A Build entry chosen in Search. */
+  protected runBuildEntry(id: string): void {
+    const [kind, style] = id.split(':');
+    if (id === 'draw-walls') {
+      this.panel.set('build');
+      this.setDrawing(true);
+    } else if (id === 'add-wall') {
+      this.addWall();
+    } else if (kind === 'shape' && (ROOM_SHAPES as readonly string[]).includes(style)) {
+      this.shapeRoom(style as RoomShape);
+    } else if (kind === 'door' || kind === 'window' || kind === 'passage') {
+      this.addOpening({ type: kind as OpeningType, ...(style ? { style: style as OpeningStyle } : {}) });
+    }
   }
 
   protected onMeasure(event: MeasureEvent): void {
@@ -885,6 +1024,14 @@ export class DesignPlanner implements FlushesChanges {
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
     const selected = this.store.selectedItem();
+    if (key === 'escape' && this.drawingWalls()) {
+      this.setDrawing(false);
+      return;
+    }
+    if (key === 'escape' && this.measuring() && !selected) {
+      this.setMeasuring(false);
+      return;
+    }
     if (mod) {
       if (key === 'z' && !event.shiftKey) {
         event.preventDefault();

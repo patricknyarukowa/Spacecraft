@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -19,6 +20,7 @@ import {
   type Point,
   openingSymbol,
   roomWalls,
+  snapDrawPoint,
   snapMeasurePoint,
   svgArcPath,
   wallClearances,
@@ -228,6 +230,20 @@ interface ItemView {
       vector-effect: non-scaling-stroke;
       pointer-events: none;
     }
+    .wall-draft__line {
+      stroke: var(--sc-color-accent-strong);
+      stroke-opacity: 0.7;
+      stroke-linecap: butt;
+    }
+    .wall-draft__end {
+      fill: var(--sc-color-surface);
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+    }
+    .wall-draft__end--snapped {
+      fill: var(--sc-color-accent-strong);
+    }
     svg.measuring {
       cursor: crosshair;
     }
@@ -251,7 +267,7 @@ interface ItemView {
       #svg
       [attr.viewBox]="viewBox()"
       [attr.role]="interactive() ? 'group' : 'img'"
-      [class.measuring]="measuring()"
+      [class.measuring]="measuring() || drawingWalls()"
       [attr.aria-label]="label()"
       (pointerdown)="onBackgroundDown($event)"
       (pointermove)="onPointerMove($event)"
@@ -324,7 +340,39 @@ interface ItemView {
         }
       </g>
 
-      @if (interactive() && roomEditing() && !measuring()) {
+      @if (wallDraft(); as d) {
+        <g class="wall-draft" aria-hidden="true">
+          <line
+            class="wall-draft__line"
+            [attr.x1]="d.a.x"
+            [attr.y1]="-d.a.y"
+            [attr.x2]="d.b.x"
+            [attr.y2]="-d.b.y"
+            stroke-width="100"
+          />
+          <circle class="wall-draft__end" [attr.cx]="d.a.x" [attr.cy]="-d.a.y" [attr.r]="fontSize() * 0.35" />
+          <circle
+            class="wall-draft__end"
+            [class.wall-draft__end--snapped]="d.snapped !== 'grid'"
+            [attr.cx]="d.b.x"
+            [attr.cy]="-d.b.y"
+            [attr.r]="fontSize() * 0.35"
+          />
+          @if (d.length > 0) {
+            <text
+              class="measure__text"
+              text-anchor="middle"
+              [attr.x]="(d.a.x + d.b.x) / 2"
+              [attr.y]="-(d.a.y + d.b.y) / 2 - fontSize() * 0.9"
+              [attr.font-size]="fontSize()"
+            >
+              {{ d.text }}
+            </text>
+          }
+        </g>
+      }
+
+      @if (interactive() && roomEditing() && !measuring() && !drawingWalls()) {
         <g class="wall-handles">
           @for (w of walls(); track w.id) {
             <line
@@ -531,12 +579,21 @@ export class DesignPlanView {
   readonly roomEditing = input(false);
   /** The dimension-line tool is on: drag across the plan to add a line, drag its ends to move it (ADR-126). */
   readonly measuring = input(false);
+  /**
+   * Drawing interior walls (PLAN 18.4): click where a wall starts and where it ends, and the next starts there;
+   * a double-click stops. Shift draws at any angle.
+   */
+  readonly drawingWalls = input(false);
 
   readonly selected = output<string | null>();
   readonly wallMoved = output<WallMoveEvent>();
   /** A dimension line was drawn (id null) or one was moved. */
   readonly measured = output<MeasureEvent>();
   readonly measureRemoved = output<string>();
+  /** A wall was drawn, from where it started to where it ends. */
+  readonly wallDrawn = output<{ from: Point; to: Point }>();
+  /** A double-click: drawing is over. */
+  readonly drawingDone = output<void>();
   readonly dragged = output<DragEvent3d>();
   readonly rotated = output<RotateEvent3d>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
@@ -572,6 +629,21 @@ export class DesignPlanView {
   /** The dimension line being drawn or moved, before it is committed. */
   protected readonly draft = signal<{ id: string | null; a: Point; b: Point } | null>(null);
   protected readonly selectedMeasure = signal<string | null>(null);
+  /** The wall being drawn: from its start to the pointer, snapped. */
+  protected readonly wallDraft = signal<{
+    a: Point;
+    b: Point;
+    length: number;
+    text: string;
+    snapped: 'corner' | 'wall' | 'grid';
+  } | null>(null);
+
+  constructor() {
+    // Drawing ends (Esc, the Build button, another tool): drop the wall in progress.
+    effect(() => {
+      if (!this.drawingWalls()) this.wallDraft.set(null);
+    });
+  }
 
   /**
    * The framing while a wall is dragged: held still, because re-framing to the growing room would move the plan under
@@ -779,8 +851,9 @@ export class DesignPlanView {
   });
 
   protected onItemDown(event: PointerEvent, item: SceneItem): void {
-    // With the dimension-line tool on, a press on furniture starts a line (it snaps to the item's corners).
-    if (!this.interactive() || this.measuring()) return;
+    // With the dimension-line tool on, a press on furniture starts a line (it snaps to the item's corners); while
+    // drawing walls it places a wall end.
+    if (!this.interactive() || this.measuring() || this.drawingWalls()) return;
     event.stopPropagation();
     this.selected.emit(item.id);
     if (item.locked || event.button > 0) return;
@@ -814,6 +887,10 @@ export class DesignPlanView {
 
   protected onBackgroundDown(event: PointerEvent): void {
     if (!this.interactive()) return;
+    if (this.drawingWalls() && event.button === 0) {
+      this.drawClick(event);
+      return;
+    }
     if (this.measuring() && event.button === 0) {
       const p = this.planPoint(event);
       if (!p) return;
@@ -917,7 +994,46 @@ export class DesignPlanView {
     return snapMeasurePoint(p, this.geometry(), this.scene(), this.fontSize() * 0.8).point;
   }
 
+  /** A click while drawing: the first starts a wall, the next ends it and starts another from there. */
+  private drawClick(event: PointerEvent): void {
+    const raw = this.planPoint(event);
+    if (!raw) return;
+    if (event.detail >= 2) {
+      this.wallDraft.set(null);
+      this.drawingDone.emit();
+      return;
+    }
+    const draft = this.wallDraft();
+    const end = snapDrawPoint(this.geometry(), raw, draft?.a ?? null, this.fontSize() * 0.8, event.shiftKey);
+    if (draft && Math.hypot(end.point.x - draft.a.x, end.point.y - draft.a.y) >= 100) {
+      this.wallDrawn.emit({ from: draft.a, to: end.point });
+    }
+    if (!draft || Math.hypot(end.point.x - draft.a.x, end.point.y - draft.a.y) >= 100) {
+      this.wallDraft.set({ a: end.point, b: end.point, length: 0, text: '', snapped: end.snapped });
+    }
+  }
+
+  /** While drawing, the wall in progress follows the pointer, with its length. */
+  private drawMove(event: PointerEvent): void {
+    const draft = this.wallDraft();
+    const raw = draft ? this.planPoint(event) : null;
+    if (!draft || !raw) return;
+    const end = snapDrawPoint(this.geometry(), raw, draft.a, this.fontSize() * 0.8, event.shiftKey);
+    const length = Math.hypot(end.point.x - draft.a.x, end.point.y - draft.a.y);
+    this.wallDraft.set({
+      a: draft.a,
+      b: end.point,
+      length,
+      text: formatLength(length, this.units()),
+      snapped: end.snapped,
+    });
+  }
+
   protected onPointerMove(event: PointerEvent): void {
+    if (this.drawingWalls()) {
+      this.drawMove(event);
+      return;
+    }
     const g = this.gesture;
     if (!g || g.pointerId !== event.pointerId) return;
     const p = this.planPoint(event);
