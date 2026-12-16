@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
+using Spacecraft.Application.Geometry;
 using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
@@ -24,6 +25,8 @@ namespace Spacecraft.Infrastructure.Projects;
 public sealed partial class DesignService(
     AppDbContext db,
     CatalogueService catalogue,
+    ProjectService projects,
+    RoomReconstruction reconstruction,
     IFileStorage storage,
     IImageProcessor images,
     IMalwareScanner scanner,
@@ -39,6 +42,9 @@ public sealed partial class DesignService(
 
     private static AppError Stale =>
         AppError.PreconditionFailed("stale_version", "This design was saved somewhere else since you opened it.");
+
+    private static AppError StaleRoom =>
+        AppError.PreconditionFailed("stale_version", "This room's shape was changed somewhere else since you opened it.");
 
     private static AppError DesignLimit =>
         AppError.Conflict("design_limit_reached", $"A room can have at most {DesignRules.MaxDesignsPerRoom} designs. Delete one to add another.");
@@ -309,6 +315,95 @@ public sealed partial class DesignService(
         return await GetAsync(id, cancellationToken);
     }
 
+    /// <summary>
+    /// Saves a new room shape together with this design's scene (ADR-121), so furniture moved for the new walls is never
+    /// stored without the walls, or the other way round. Both versions must be current: the design's in
+    /// <c>If-Match</c>, the room's in the body. The geometry goes through the reconstruction provider and removed walls
+    /// lose their photo tags and textures, as for <c>PUT /rooms/{id}/geometry</c>.
+    /// </summary>
+    public async Task<Result<DesignRoomResponse>> UpdateRoomAsync(Guid id, UpdateDesignRoomRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var design = await db.Designs.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (design is null)
+        {
+            return DesignNotFound;
+        }
+
+        if (ifMatch is null)
+        {
+            return AppError.PreconditionRequired();
+        }
+
+        if (!Versions.TryParse(ifMatch, out var designVersion) || !designVersion.AsSpan().SequenceEqual(design.RowVersion))
+        {
+            return Stale;
+        }
+
+        // Same owner filter: the design's room is always the caller's when the design is.
+        var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == design.RoomId, cancellationToken);
+        if (room is null)
+        {
+            return RoomNotFound;
+        }
+
+        if (!Versions.TryParse(request.RoomVersion, out var roomVersion) || !roomVersion.AsSpan().SequenceEqual(room.RowVersion))
+        {
+            return StaleRoom;
+        }
+
+        var reconstructed = await reconstruction.ReconstructAsync(new ManualReconstructionInput(request.Geometry), cancellationToken);
+        if (!reconstructed.IsSuccess)
+        {
+            return reconstructed.Error!;
+        }
+
+        var bounds = await CatalogueBoundsAsync(request.Scene, cancellationToken);
+        var scene = SceneDocumentJson.Validate(request.Scene, catalogueId => bounds.GetValueOrDefault(catalogueId));
+        if (!scene.IsValid)
+        {
+            return AppError.Validation(new Dictionary<string, string[]> { ["scene"] = [.. scene.Errors] }, "The design is not valid.");
+        }
+
+        // Each UPDATE checks the version that was read, so a save that lands in between fails the whole transaction.
+        db.Entry(design).Property(d => d.RowVersion).OriginalValue = designVersion;
+        db.Entry(room).Property(r => r.RowVersion).OriginalValue = roomVersion;
+        var now = time.GetUtcNow();
+        var removedWalls = room.ReplaceGeometry(reconstructed.Value, now);
+        design.ReplaceScene(scene, now);
+
+        var strategy = db.Database.CreateExecutionStrategy();
+        var saved = await strategy.ExecuteAsync(async ct =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return false;
+            }
+
+            await RoomWalls.ClearRemovedAsync(db, room.Id, removedWalls, now, ct);
+            await db.Projects.Where(p => p.Id == room.ProjectId).ExecuteUpdateAsync(s => s.SetProperty(p => p.UpdatedAt, now), ct);
+            await transaction.CommitAsync(ct);
+            return true;
+        }, cancellationToken);
+
+        if (!saved)
+        {
+            return Stale;
+        }
+
+        LogRoomChanged(logger, design.OwnerId, design.Id, room.Id, reconstructed.Value.Geometry!.Corners.Count, scene.Scene!.Items.Count);
+        var roomResponse = await projects.GetRoomAsync(room.Id, cancellationToken);
+        var designResponse = await GetAsync(design.Id, cancellationToken);
+        return roomResponse.IsSuccess && designResponse.IsSuccess
+            ? new DesignRoomResponse(roomResponse.Value, designResponse.Value)
+            : DesignNotFound;
+    }
+
     private async Task<Dictionary<Guid, CatalogueBounds>> CatalogueBoundsAsync(SceneDocument? scene, CancellationToken cancellationToken)
     {
         var ids = (scene?.Items ?? []).Where(i => i is not null).Select(i => i.CatalogueItemId).Distinct().ToList();
@@ -405,6 +500,10 @@ public sealed partial class DesignService(
     [LoggerMessage(EventId = 4033, EventName = "DesignThumbnailStored", Level = LogLevel.Information,
         Message = "User {UserId} stored a thumbnail for design {DesignId} ({Bytes} bytes, {Width}x{Height}).")]
     private static partial void LogThumbnailStored(ILogger logger, Guid userId, Guid designId, int bytes, int width, int height);
+
+    [LoggerMessage(EventId = 4035, EventName = "DesignRoomChanged", Level = LogLevel.Information,
+        Message = "User {UserId} changed the shape of room {RoomId} from design {DesignId} ({Corners} corners, {Items} items).")]
+    private static partial void LogRoomChanged(ILogger logger, Guid userId, Guid designId, Guid roomId, int corners, int items);
 
     [LoggerMessage(EventId = 3004, EventName = "DesignThumbnailRejected", Level = LogLevel.Warning,
         Message = "Thumbnail upload by {UserId} for design {DesignId} rejected: {Reason}.")]

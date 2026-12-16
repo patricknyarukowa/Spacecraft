@@ -3006,6 +3006,111 @@
         }
       }
     },
+    "/api/v1/designs/{id}/room": {
+      "put": {
+        "tags": ["Designs"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDesignRoomRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRoomResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rooms/{roomId}/reconstructions": {
       "post": {
         "tags": ["Rooms from photos"],
@@ -5850,6 +5955,19 @@
         },
         "description": "A design with its scene. IReadOnlyList&lt;CatalogueItemResponse&gt; DesignResponse.Catalogue lists every catalogue item the scene places, retired ones\r\nincluded (the public catalogue hides those), so the planner can draw and check the whole design."
       },
+      "DesignRoomResponse": {
+        "required": ["room", "design"],
+        "type": "object",
+        "properties": {
+          "room": {
+            "$ref": "#/components/schemas/RoomResponse"
+          },
+          "design": {
+            "$ref": "#/components/schemas/DesignResponse"
+          }
+        },
+        "description": "The room and the design as saved, each with its new version."
+      },
       "DesignSummary": {
         "required": [
           "id",
@@ -7642,6 +7760,22 @@
           }
         },
         "description": "Renames a design. Honours `If-Match` when sent (412 when stale)."
+      },
+      "UpdateDesignRoomRequest": {
+        "required": ["geometry", "roomVersion", "scene"],
+        "type": "object",
+        "properties": {
+          "geometry": {
+            "$ref": "#/components/schemas/RoomGeometry"
+          },
+          "roomVersion": {
+            "type": "string"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/SceneDocument"
+          }
+        },
+        "description": "Changes the room's shape from the planner (ADR-121): the room's new geometry and this design's scene, with its\r\nfurniture moved to suit, saved in one transaction. `If-Match` carries the design's version and\r\nstring UpdateDesignRoomRequest.RoomVersion the room's; either being stale is a 412 and nothing is written."
       },
       "UpdatePhotoRequest": {
         "required": ["wallTag"],

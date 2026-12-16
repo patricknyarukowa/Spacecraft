@@ -100,6 +100,13 @@ public static class ProjectEndpoints
             .Produces<DesignResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        // The room's shape and this design's furniture together (ADR-121): both documents, so both caps plus slack.
+        designs.MapPut("/{id:guid}/room", UpdateDesignRoom).Validate<UpdateDesignRoomRequest>()
+            .WithMetadata(new RequestSizeLimitAttribute(RoomGeometryLimits.MaxJsonBytes + SceneLimits.MaxJsonBytes + 8192))
+            .Produces<DesignRoomResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         return projects;
     }
 
@@ -239,6 +246,15 @@ public static class ProjectEndpoints
         await using var stream = file.OpenReadStream();
         return (await service.SetThumbnailAsync(id, stream, ct)).ToHttp(d => TypedResults.Ok(d));
     }
+
+    private static async Task<IResult> UpdateDesignRoom(
+        Guid id,
+        UpdateDesignRoomRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        DesignService service,
+        CancellationToken ct) =>
+        (await service.UpdateRoomAsync(id, request, ifMatch, ct)).ToHttp(r => WithETag(http, r.Design.Version, r));
 
     private static async Task<IResult> UpdateScene(
         Guid id,

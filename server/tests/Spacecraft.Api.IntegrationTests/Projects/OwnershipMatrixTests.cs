@@ -211,6 +211,8 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
             ("PUT", "/api/v1/rooms/{id:guid}/geometry") => room?.Geometry ?? RoomShapes.Rectangle(3000, 4000),
             ("POST", "/api/v1/photos/{id:guid}/wall-textures") => new CreateWallTextureRequest(room?.Geometry.Walls[0].Id ?? "w1", ProjectTestHelpers.WholePhoto),
             ("PUT", "/api/v1/designs/{id:guid}/scene") => SceneLimits.Empty() with { Lighting = new SceneLighting("evening") },
+            ("PUT", "/api/v1/designs/{id:guid}/room") => new UpdateDesignRoomRequest(
+                room?.Geometry ?? RoomShapes.Rectangle(3000, 4000), room?.Version ?? "AAAAAAAAAAA=", SceneLimits.Empty() with { Lighting = new SceneLighting("evening") }),
             ("POST", "/api/v1/rooms/{roomId:guid}/designs") => new CreateDesignRequest("Intruder design"),
             ("PATCH", "/api/v1/designs/{id:guid}") => new UpdateDesignRequest("Hijacked"),
             ("POST", "/api/v1/designs/{id:guid}/duplicate") => new DuplicateDesignRequest("Stolen copy"),

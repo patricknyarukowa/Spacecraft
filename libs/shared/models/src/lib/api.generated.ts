@@ -3157,6 +3157,103 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/designs/{id}/room': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: {
+          'If-Match'?: string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateDesignRoomRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['DesignRoomResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Required */
+        428: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/rooms/{roomId}/reconstructions': {
     parameters: {
       query?: never;
@@ -5519,6 +5616,11 @@ export interface components {
       updatedAt: string;
       version: string;
     };
+    /** @description The room and the design as saved, each with its new version. */
+    DesignRoomResponse: {
+      room: components['schemas']['RoomResponse'];
+      design: components['schemas']['DesignResponse'];
+    };
     /**
      * @description string? DesignSummary.ThumbnailUrl is a signed, short-lived link to the latest render (null until the planner has made
      *             one). Guid? DesignSummary.DuplicatedFromId names the design this one was copied from, if it still exists.
@@ -6214,6 +6316,16 @@ export interface components {
     UpdateDesignRequest: {
       name: string;
     };
+    /**
+     * @description Changes the room's shape from the planner (ADR-121): the room's new geometry and this design's scene, with its
+     *     furniture moved to suit, saved in one transaction. `If-Match` carries the design's version and
+     *     string UpdateDesignRoomRequest.RoomVersion the room's; either being stale is a 412 and nothing is written.
+     */
+    UpdateDesignRoomRequest: {
+      geometry: components['schemas']['RoomGeometry'];
+      roomVersion: string;
+      scene: components['schemas']['SceneDocument'];
+    };
     /** @description Sets or clears (`null`) the wall a photo shows. The wall must exist in the room's geometry. */
     UpdatePhotoRequest: {
       wallTag: null | string;
@@ -6301,6 +6413,7 @@ export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
 export type CreateWallTextureRequest = components['schemas']['CreateWallTextureRequest'];
 export type DeleteAccountRequest = components['schemas']['DeleteAccountRequest'];
 export type DesignResponse = components['schemas']['DesignResponse'];
+export type DesignRoomResponse = components['schemas']['DesignRoomResponse'];
 export type DesignSummary = components['schemas']['DesignSummary'];
 export type DisableTwoFactorRequest = components['schemas']['DisableTwoFactorRequest'];
 export type DoorProperties = components['schemas']['DoorProperties'];
@@ -6376,6 +6489,7 @@ export type TwoFactorLoginRequest = components['schemas']['TwoFactorLoginRequest
 export type TwoFactorSetupResponse = components['schemas']['TwoFactorSetupResponse'];
 export type TwoFactorStatusResponse = components['schemas']['TwoFactorStatusResponse'];
 export type UpdateDesignRequest = components['schemas']['UpdateDesignRequest'];
+export type UpdateDesignRoomRequest = components['schemas']['UpdateDesignRoomRequest'];
 export type UpdatePhotoRequest = components['schemas']['UpdatePhotoRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];

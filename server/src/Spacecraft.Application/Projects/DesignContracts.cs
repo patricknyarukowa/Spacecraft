@@ -1,5 +1,6 @@
 using FluentValidation;
 using Spacecraft.Application.Catalogue;
+using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
 
@@ -62,3 +63,25 @@ public sealed record DesignResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     string Version);
+
+/// <summary>
+/// Changes the room's shape from the planner (ADR-121): the room's new geometry and this design's scene, with its
+/// furniture moved to suit, saved in one transaction. <c>If-Match</c> carries the design's version and
+/// <see cref="RoomVersion"/> the room's; either being stale is a 412 and nothing is written.
+/// </summary>
+public sealed record UpdateDesignRoomRequest(RoomGeometry Geometry, string RoomVersion, SceneDocument Scene);
+
+/// <summary>The room and the design as saved, each with its new version.</summary>
+public sealed record DesignRoomResponse(RoomResponse Room, DesignResponse Design);
+
+public sealed class UpdateDesignRoomRequestValidator : AbstractValidator<UpdateDesignRoomRequest>
+{
+    public UpdateDesignRoomRequestValidator()
+    {
+        RuleFor(r => r.Geometry).NotNull();
+        RuleFor(r => r.Scene).NotNull();
+
+        // A row version is 8 bytes, so its base64 form is 12 characters; anything longer is not a version.
+        RuleFor(r => r.RoomVersion).NotEmpty().MaximumLength(64);
+    }
+}
