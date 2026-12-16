@@ -61,6 +61,7 @@ public sealed class ReconstructionTests(SqlServerFixture db)
         proposal.Items.Single(i => i.Label == "plant").AnotherRoom.Should().BeTrue();
         proposal.Items.Should().OnlyContain(i => i.CatalogueItemId != Guid.Empty);
         built.Catalogue.Select(c => c.Id).Should().Contain(proposal.Items.Select(i => i.CatalogueItemId), "the review shows each suggested model");
+        built.Catalogue.Select(c => c.Name).Should().NotContain("Test desk form", "Construction items are not furniture to detect");
         proposal.Openings.Select(o => (o.Type, o.WallId)).Should().BeEquivalentTo([("door", "w2"), ("window", "w3")]);
         proposal.DoorFound.Should().BeTrue();
 
@@ -592,7 +593,9 @@ public sealed class ReconstructionTests(SqlServerFixture db)
                 CatalogueItem.Create(Spec("Test wardrobe", CatalogueCategory.Bedroom, 1000, 600, 2000), now),
                 CatalogueItem.Create(Spec("Test sofa", CatalogueCategory.Living, 2000, 900, 850), now),
                 CatalogueItem.Create(Spec("Test desk", CatalogueCategory.Office, 1200, 600, 750), now),
-                CatalogueItem.Create(Spec("Test plant", CatalogueCategory.Decor, 400, 400, 1100), now));
+                CatalogueItem.Create(Spec("Test plant", CatalogueCategory.Decor, 400, 400, 1100), now),
+                // A Construction item whose name and size match the desk: never offered for a detection (ADR-131).
+                CatalogueItem.Create(Spec("Test desk form", CatalogueCategory.Construction, 1200, 600, 750), now));
             await d.SaveChangesAsync(_ct);
         });
 

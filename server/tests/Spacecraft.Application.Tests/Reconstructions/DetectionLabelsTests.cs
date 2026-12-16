@@ -12,7 +12,10 @@ public sealed class DetectionLabelsTests
     {
         using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "catalogue-manifest.json"));
         using var json = JsonDocument.Parse(file);
-        return [.. json.RootElement.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()!)];
+        // The processor never offers Construction items (ADR-131) to a label, so neither does this list.
+        return [.. json.RootElement.GetProperty("items").EnumerateArray()
+            .Where(i => i.GetProperty("category").GetString() != "Construction")
+            .Select(i => i.GetProperty("name").GetString()!)];
     }
 
     private static IEnumerable<string> Matches(string label) => SeedNames.Where(DetectionLabels.Find(label)!.Matches);

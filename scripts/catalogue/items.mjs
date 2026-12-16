@@ -1305,6 +1305,77 @@ export const ITEMS = [
     shape: 'runnerRug',
   },
 
+  // Construction (ADR-131): columns, fireplaces, a partition and simple forms for the Build panel. Drawn by
+  // shapes.mjs; the forms resize from 100 mm to 3 m.
+  {
+    n: 300,
+    key: 'columnRound',
+    name: 'Round column',
+    category: 'Construction',
+    ref: ['h', 2400],
+    size: [300, 300, 2400],
+    scale: [0.5, 2.5],
+    shape: 'columnRound',
+  },
+  {
+    n: 301,
+    key: 'columnSquare',
+    name: 'Square column',
+    category: 'Construction',
+    ref: ['h', 2400],
+    size: [300, 300, 2400],
+    scale: [0.5, 2.5],
+    shape: 'columnSquare',
+  },
+  {
+    n: 302,
+    key: 'fireplace',
+    name: 'Fireplace',
+    category: 'Construction',
+    ref: ['w', 1400],
+    size: [1400, 400, 1110],
+    scale: [0.6, 1.8],
+    shape: 'fireplace',
+  },
+  {
+    n: 303,
+    key: 'woodStove',
+    name: 'Wood stove',
+    category: 'Construction',
+    ref: ['h', 1500],
+    size: [500, 450, 1500],
+    scale: [0.7, 1.6],
+    shape: 'woodStove',
+  },
+  {
+    n: 304,
+    key: 'foldingScreen',
+    name: 'Folding screen',
+    category: 'Construction',
+    ref: ['w', 1500],
+    size: [1500, 200, 1700],
+    scale: [0.5, 1.6],
+    variants: upholstery,
+    shape: 'foldingScreen',
+  },
+  ...[
+    [305, 'formBox', 'Box form'],
+    [306, 'formCylinder', 'Cylinder'],
+    [307, 'formSphere', 'Sphere'],
+    [308, 'formCone', 'Cone'],
+    [309, 'formPyramid', 'Pyramid'],
+  ].map(([n, key, name]) => ({
+    n,
+    key,
+    name,
+    category: 'Construction',
+    ref: ['h', 500],
+    size: [500, 500, 500],
+    scale: [0.2, 6],
+    variants: upholstery,
+    shape: key,
+  })),
+
   // Generated (shapes.mjs). The "Box" stands in for anything found in a photo without a model (ADR-119); its id is
   // CatalogueRules.BoxItemId on the server, and its scale range covers 100 mm to 3 m.
   {

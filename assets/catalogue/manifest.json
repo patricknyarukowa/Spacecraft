@@ -3219,6 +3219,288 @@
       "thumbnail": "thumbnails/runnerRug.webp"
     },
     {
+      "id": "0193a4f0-0000-7000-8000-c0000000012c",
+      "key": "columnRound",
+      "name": "Round column",
+      "category": "Construction",
+      "widthMm": 300,
+      "depthMm": 300,
+      "heightMm": 2400,
+      "elevationMm": 0,
+      "minScale": 0.5,
+      "maxScale": 2.5,
+      "variants": [],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/columnRound.glb",
+      "thumbnail": "thumbnails/columnRound.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c0000000012d",
+      "key": "columnSquare",
+      "name": "Square column",
+      "category": "Construction",
+      "widthMm": 300,
+      "depthMm": 300,
+      "heightMm": 2400,
+      "elevationMm": 0,
+      "minScale": 0.5,
+      "maxScale": 2.5,
+      "variants": [],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/columnSquare.glb",
+      "thumbnail": "thumbnails/columnSquare.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c0000000012e",
+      "key": "fireplace",
+      "name": "Fireplace",
+      "category": "Construction",
+      "widthMm": 1400,
+      "depthMm": 400,
+      "heightMm": 1110,
+      "elevationMm": 0,
+      "minScale": 0.6,
+      "maxScale": 1.8,
+      "variants": [],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/fireplace.glb",
+      "thumbnail": "thumbnails/fireplace.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c0000000012f",
+      "key": "woodStove",
+      "name": "Wood stove",
+      "category": "Construction",
+      "widthMm": 500,
+      "depthMm": 450,
+      "heightMm": 1500,
+      "elevationMm": 0,
+      "minScale": 0.7,
+      "maxScale": 1.6,
+      "variants": [],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/woodStove.glb",
+      "thumbnail": "thumbnails/woodStove.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c00000000130",
+      "key": "foldingScreen",
+      "name": "Folding screen",
+      "category": "Construction",
+      "widthMm": 1500,
+      "depthMm": 200,
+      "heightMm": 1700,
+      "elevationMm": 0,
+      "minScale": 0.5,
+      "maxScale": 1.6,
+      "variants": [
+        {
+          "name": "Sage",
+          "colourHex": "#8A9E8B"
+        },
+        {
+          "name": "Terracotta",
+          "colourHex": "#C46F4E"
+        },
+        {
+          "name": "Charcoal",
+          "colourHex": "#4B4B4D"
+        },
+        {
+          "name": "Navy",
+          "colourHex": "#33415C"
+        }
+      ],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/foldingScreen.glb",
+      "thumbnail": "thumbnails/foldingScreen.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c00000000131",
+      "key": "formBox",
+      "name": "Box form",
+      "category": "Construction",
+      "widthMm": 500,
+      "depthMm": 500,
+      "heightMm": 500,
+      "elevationMm": 0,
+      "minScale": 0.2,
+      "maxScale": 6,
+      "variants": [
+        {
+          "name": "Sage",
+          "colourHex": "#8A9E8B"
+        },
+        {
+          "name": "Terracotta",
+          "colourHex": "#C46F4E"
+        },
+        {
+          "name": "Charcoal",
+          "colourHex": "#4B4B4D"
+        },
+        {
+          "name": "Navy",
+          "colourHex": "#33415C"
+        }
+      ],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/formBox.glb",
+      "thumbnail": "thumbnails/formBox.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c00000000132",
+      "key": "formCylinder",
+      "name": "Cylinder",
+      "category": "Construction",
+      "widthMm": 500,
+      "depthMm": 500,
+      "heightMm": 500,
+      "elevationMm": 0,
+      "minScale": 0.2,
+      "maxScale": 6,
+      "variants": [
+        {
+          "name": "Sage",
+          "colourHex": "#8A9E8B"
+        },
+        {
+          "name": "Terracotta",
+          "colourHex": "#C46F4E"
+        },
+        {
+          "name": "Charcoal",
+          "colourHex": "#4B4B4D"
+        },
+        {
+          "name": "Navy",
+          "colourHex": "#33415C"
+        }
+      ],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/formCylinder.glb",
+      "thumbnail": "thumbnails/formCylinder.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c00000000133",
+      "key": "formSphere",
+      "name": "Sphere",
+      "category": "Construction",
+      "widthMm": 500,
+      "depthMm": 500,
+      "heightMm": 500,
+      "elevationMm": 0,
+      "minScale": 0.2,
+      "maxScale": 6,
+      "variants": [
+        {
+          "name": "Sage",
+          "colourHex": "#8A9E8B"
+        },
+        {
+          "name": "Terracotta",
+          "colourHex": "#C46F4E"
+        },
+        {
+          "name": "Charcoal",
+          "colourHex": "#4B4B4D"
+        },
+        {
+          "name": "Navy",
+          "colourHex": "#33415C"
+        }
+      ],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/formSphere.glb",
+      "thumbnail": "thumbnails/formSphere.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c00000000134",
+      "key": "formCone",
+      "name": "Cone",
+      "category": "Construction",
+      "widthMm": 500,
+      "depthMm": 500,
+      "heightMm": 500,
+      "elevationMm": 0,
+      "minScale": 0.2,
+      "maxScale": 6,
+      "variants": [
+        {
+          "name": "Sage",
+          "colourHex": "#8A9E8B"
+        },
+        {
+          "name": "Terracotta",
+          "colourHex": "#C46F4E"
+        },
+        {
+          "name": "Charcoal",
+          "colourHex": "#4B4B4D"
+        },
+        {
+          "name": "Navy",
+          "colourHex": "#33415C"
+        }
+      ],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/formCone.glb",
+      "thumbnail": "thumbnails/formCone.webp"
+    },
+    {
+      "id": "0193a4f0-0000-7000-8000-c00000000135",
+      "key": "formPyramid",
+      "name": "Pyramid",
+      "category": "Construction",
+      "widthMm": 500,
+      "depthMm": 500,
+      "heightMm": 500,
+      "elevationMm": 0,
+      "minScale": 0.2,
+      "maxScale": 6,
+      "variants": [
+        {
+          "name": "Sage",
+          "colourHex": "#8A9E8B"
+        },
+        {
+          "name": "Terracotta",
+          "colourHex": "#C46F4E"
+        },
+        {
+          "name": "Charcoal",
+          "colourHex": "#4B4B4D"
+        },
+        {
+          "name": "Navy",
+          "colourHex": "#33415C"
+        }
+      ],
+      "licence": "Original",
+      "attribution": null,
+      "sourceUrl": null,
+      "model": "models/formPyramid.glb",
+      "thumbnail": "thumbnails/formPyramid.webp"
+    },
+    {
       "id": "0193a4f0-0000-7000-8000-c000000003e7",
       "key": "box",
       "name": "Box",

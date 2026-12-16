@@ -160,9 +160,9 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | `pillow` | Cushion | Decor | 450 × 170 × 430 |
 | `pillowLong` | Long cushion | Decor | 700 × 160 × 400 |
 
-#### Generated shapes (Phase 10)
+#### Generated shapes (Phase 10 and 12)
 
-41 simple models drawn by `scripts/catalogue/shapes.mjs` (boxes and cylinders in the kit's matte style, for things the kit lacks; ADR-118) and built with the rest of the catalogue. Original work for this project (project licence; the manifest records the licence as `Original`). No third-party geometry or textures.
+51 simple models drawn by `scripts/catalogue/shapes.mjs` (boxes and cylinders in the kit's matte style, for things the kit lacks; ADR-118) and built with the rest of the catalogue. Original work for this project (project licence; the manifest records the licence as `Original`). No third-party geometry or textures.
 
 | Key | Catalogue name | Category | Size (mm) | Notes |
 |---|---|---|---|---|
@@ -207,6 +207,16 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | `basket` | Basket | Decor | 350 × 350 × 300 | |
 | `petBed` | Pet bed | Decor | 700 × 700 × 201 | |
 | `runnerRug` | Runner rug | Decor | 2400 × 800 × 12 | |
+| `columnRound` | Round column | Construction | 300 × 300 × 2400 | Phase 12 (ADR-131), like the rest of this group. |
+| `columnSquare` | Square column | Construction | 300 × 300 × 2400 | |
+| `fireplace` | Fireplace | Construction | 1400 × 400 × 1110 | |
+| `woodStove` | Wood stove | Construction | 500 × 450 × 1500 | |
+| `foldingScreen` | Folding screen | Construction | 1500 × 200 × 1700 | |
+| `formBox` | Box form | Construction | 500 × 500 × 500 | The five forms resize from 100 mm to 3 m and take the colour variants. |
+| `formCylinder` | Cylinder | Construction | 500 × 500 × 500 | |
+| `formSphere` | Sphere | Construction | 500 × 500 × 500 | |
+| `formCone` | Cone | Construction | 500 × 500 × 500 | |
+| `formPyramid` | Pyramid | Construction | 500 × 500 × 500 | |
 
 ## PBR textures
 

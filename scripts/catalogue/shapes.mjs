@@ -31,6 +31,11 @@ const PALETTE = {
   wicker: { colour: '#C8AE86', roughness: 0.9 },
   box: { colour: '#D9CDB8', roughness: 0.9 },
   boxLid: { colour: '#C4B59C', roughness: 0.9 },
+  plaster: { colour: '#E8E4DC', roughness: 0.85 },
+  stone: { colour: '#B9B2A7', roughness: 0.9 },
+  stoneDark: { colour: '#8E877D', roughness: 0.9 },
+  soot: { colour: '#2E2B29', roughness: 0.95 },
+  ember: { colour: '#D98A4E', roughness: 0.3 },
 };
 
 // ---- Geometry ----
@@ -40,9 +45,9 @@ const b = (x0, y0, z0, x1, y1, z1, m) => ({ kind: 'box', min: [x0, y0, z0], max:
 
 /**
  * A cylinder part: base centre (x, y, z), `len` along +`axis`, radius `r` at the base and `r2` at the end (a cone or
- * a tapered pot when different), `seg` flat sides.
+ * a tapered pot when different), `seg` flat sides, the first side starting `start` radians round from +x.
  */
-const c = (x, y, z, r, len, m, { axis = 'y', r2 = r, seg = 16 } = {}) => ({
+const c = (x, y, z, r, len, m, { axis = 'y', r2 = r, seg = 16, start = 0 } = {}) => ({
   kind: 'cylinder',
   at: [x, y, z],
   r,
@@ -50,6 +55,7 @@ const c = (x, y, z, r, len, m, { axis = 'y', r2 = r, seg = 16 } = {}) => ({
   len,
   axis,
   seg,
+  start,
   m,
 });
 
@@ -123,9 +129,9 @@ function boxGeometry([x0, y0, z0], [x1, y1, z1]) {
 }
 
 /** Built upright around the origin, then turned so +y becomes the part's axis and moved to its base centre. */
-function cylinderGeometry({ at, r, r2, len, axis, seg }) {
+function cylinderGeometry({ at, r, r2, len, axis, seg, start = 0 }) {
   const g = { positions: [], normals: [], indices: [] };
-  const ring = (i) => [Math.cos((i / seg) * Math.PI * 2), Math.sin((i / seg) * Math.PI * 2)];
+  const ring = (i) => [Math.cos((i / seg) * Math.PI * 2 + start), Math.sin((i / seg) * Math.PI * 2 + start)];
   const slope = r - r2;
   for (let i = 0; i < seg; i++) {
     const [c0, s0] = ring(i);
@@ -281,11 +287,79 @@ const framed = (w, h, d, frame, panel, border = 30) => [
   b(border, border, d - 6, w - border, h - border, d, panel),
 ];
 
+/** A sphere of radius r resting on the floor at (x, z), as stacked slices (cone frustums). */
+const sphere = (x, z, r, m, slices = 12, seg = 24) => {
+  const parts = [];
+  for (let i = 0; i < slices; i++) {
+    const a0 = Math.PI * (i / slices);
+    const a1 = Math.PI * ((i + 1) / slices);
+    const y0 = r - r * Math.cos(a0);
+    const y1 = r - r * Math.cos(a1);
+    parts.push(c(x, y0, z, r * Math.sin(a0), y1 - y0, m, { r2: r * Math.sin(a1), seg }));
+  }
+  return parts;
+};
+
 // ---- The generated models, by key (sizes W x D x H in mm, as in items.mjs) ----
 
 export const SHAPES = {
   // The "Box" (ADR-119): a plain carton-coloured cube with a slightly darker lid band, a stand-in, not furniture.
   box: () => glb([b(0, 0, 0, 1000, 900, 1000, 'box'), b(-5, 900, -5, 1005, 1000, 1005, 'boxLid')]),
+
+  // Construction (ADR-131): offered by the Build panel. Forms use `fabric`, so they take the chosen colour.
+  columnRound: () =>
+    glb([
+      b(0, 0, 0, 300, 80, 300, 'plaster'),
+      c(150, 80, 150, 115, 2240, 'plaster', { seg: 24 }),
+      b(0, 2320, 0, 300, 2400, 300, 'plaster'),
+    ]),
+  columnSquare: () =>
+    glb([
+      b(0, 0, 0, 300, 100, 300, 'plaster'),
+      b(25, 100, 25, 275, 2300, 275, 'plaster'),
+      b(0, 2300, 0, 300, 2400, 300, 'plaster'),
+    ]),
+  fireplace: () =>
+    glb([
+      b(0, 0, 0, 350, 1050, 340, 'stone'),
+      b(1050, 0, 0, 1400, 1050, 340, 'stone'),
+      b(350, 800, 0, 1050, 1050, 340, 'stone'),
+      b(350, 0, 0, 1050, 800, 80, 'soot'),
+      b(350, 0, 80, 380, 800, 340, 'soot'),
+      b(1020, 0, 80, 1050, 800, 340, 'soot'),
+      b(380, 770, 80, 1020, 800, 340, 'soot'),
+      b(0, 1050, 0, 1400, 1110, 400, 'woodDark'),
+      b(250, 0, 340, 1150, 40, 400, 'stoneDark'),
+      c(480, 90, 180, 50, 440, 'woodDark', { axis: 'x', seg: 8 }),
+      c(500, 90, 270, 50, 400, 'woodDark', { axis: 'x', seg: 8 }),
+      c(560, 170, 225, 45, 300, 'wood', { axis: 'x', seg: 8 }),
+    ]),
+  woodStove: () =>
+    glb([
+      ...legs(500, 435, 150, 40, 'black', 30),
+      b(0, 150, 0, 500, 750, 435, 'metalDark'),
+      b(0, 750, 0, 500, 780, 435, 'black'),
+      b(90, 250, 435, 410, 650, 445, 'black'),
+      b(130, 320, 445, 370, 610, 450, 'ember'),
+      c(250, 780, 200, 70, 720, 'black'),
+    ]),
+  foldingScreen: () =>
+    glb(
+      [0, 1, 2].flatMap((i) => {
+        const x0 = i * 505;
+        const z0 = i % 2 ? 170 : 0;
+        return [
+          b(x0, 0, z0 + 5, x0 + 490, 1700, z0 + 25, 'woodDark'),
+          b(x0 + 40, 140, z0, x0 + 450, 1660, z0 + 30, 'fabric'),
+        ];
+      }),
+    ),
+  formBox: () => glb([b(0, 0, 0, 500, 500, 500, 'fabric')]),
+  formCylinder: () => glb([c(250, 0, 250, 250, 500, 'fabric', { seg: 32 })]),
+  formSphere: () => glb(sphere(250, 250, 250, 'fabric')),
+  formCone: () => glb([c(250, 0, 250, 250, 500, 'fabric', { r2: 0, seg: 32 })]),
+  formPyramid: () =>
+    glb([c(250, 0, 250, 250 * Math.SQRT2, 500, 'fabric', { r2: 0, seg: 4, start: Math.PI / 4 })]),
 
   // Bedroom
   chestOfDrawers: () =>

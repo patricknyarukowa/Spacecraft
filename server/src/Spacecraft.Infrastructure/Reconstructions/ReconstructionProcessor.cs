@@ -119,8 +119,9 @@ public sealed partial class ReconstructionProcessor(
         }
 
         await ReportAsync(job, "matching", input.Photos.Count, input.Photos.Count, cancellationToken);
+        // Construction items (columns, fireplaces, forms; ADR-131) are parts of the building, not furniture to match.
         var catalogue = await db.CatalogueItems.AsNoTracking()
-            .Where(c => c.IsActive)
+            .Where(c => c.IsActive && c.Category != CatalogueCategory.Construction)
             .OrderBy(c => c.Name)
             .Select(c => new CatalogueCandidate(c.Id, c.Name, c.WidthMm, c.DepthMm, c.HeightMm, c.ElevationMm))
             .ToListAsync(cancellationToken);
