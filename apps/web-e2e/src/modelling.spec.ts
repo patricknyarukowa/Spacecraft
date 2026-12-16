@@ -63,6 +63,9 @@ test.describe('Phase 5 room modelling', () => {
     await expect(page.getByRole('button', { name: 'Wall 1, 3.60 m' })).toBeVisible();
     await expect(page.locator('.save-state')).toHaveText('Unsaved changes');
 
+    // The wall is still selected: its drag handle and the door and window gallery are on screen (ADR-121, ADR-122).
+    const gallery = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+    expect(gallery.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.getByRole('button', { name: 'Door', exact: true }).click();
     await expect(page.getByRole('button', { name: /^Door, 0\.82 m wide/ })).toBeVisible();
 

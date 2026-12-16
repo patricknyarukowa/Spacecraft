@@ -244,6 +244,13 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Password guidance (ADR-117).** The new-password screens suggest capitals, numbers and symbols but don't require them. The policy is unchanged: at least 12 characters and a breached-password check.
 - **Catalogue models.** The 40 generated shapes and the Box are written by `scripts/catalogue/shapes.mjs` (no third-party geometry) and seeded through the same GLB validation pipeline as the Kenney models.
 
+### 2.22 Resizing rooms, doors and windows, stricter detection (Phase 11)
+- **One save for room and furniture (A01, A04, ADR-121).** `PUT /designs/{id}/room` saves the room's geometry and this design's scene in one transaction. The design is found through the `Owner` filter (another user's design is 404, as everywhere), the room is the design's own room (never one named by the client), and the body is capped at the geometry cap plus the scene cap plus 8 KB. Both documents go through the same validators as `PUT /rooms/{id}/geometry` and `PUT /designs/{id}/scene`, and the geometry through `IRoomReconstructionProvider`, which stamps the provider itself. The IDOR matrix discovers the route like every other and checks that another user gets 404 with no side effects.
+- **Lost updates.** `If-Match` is required for the design (428 without it) and `roomVersion` in the body for the room; either one stale is a 412 and writes nothing. Parallel saves have one winner and never mix one save's room with another's furniture (`DesignRoomTests`). Walls that go lose their photo tags and textures in the same transaction (ADR-081).
+- **Opening styles and dimension lines (A05, ADR-122, ADR-126).** An opening's optional `style` is one of a fixed list per type, and a scene's optional `measures` list holds at most 50 lines with whole-millimetre ends within ±100 m. Both are checked on the server and the client with the shared fixtures, and drawn from numbers only.
+- **Review crops (ADR-125).** The review draws each crop on a canvas from the signed thumbnail the page already shows. There's no new endpoint and no new copy of the photo, and the canvas is never read back, so a cross-origin thumbnail on Android needs no extra grant.
+- **Stricter detection (ADR-124).** Door, window and duplicate rules run on the server's own detections. Nothing new comes from the client.
+
 ---
 
 ## 3. Planned controls (by phase)
@@ -252,6 +259,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 |---|---|
 | P8 | **Done.** Re-audit against this document and ASVS L2 with fixes (§2.19): dependency review, privacy notice acknowledgement and consent withdrawal, responsible-party configuration, admin TOTP 2FA, CSP source validation, `FileProvider` narrowed, mobile origin check, HEIC test, Data Protection key ring (ADR-030), forwarded-header trust (ADR-107), quiet client aborts; signed Android release (RELEASE.md); production guide (PRODUCTION.md). |
 | P9 | **Done.** Rooms from photos (§2.20): owned jobs in the IDOR matrix, consent under photo notice version 2 (ADR-116), hashed and pinned models (ADR-113), job limits, strict result documents. |
+| P11 | **Done.** Resizing rooms from the planner (§2.22): one owned, version-checked transaction for room and furniture; opening styles and dimension lines validated on both sides. |
 | Later | Synchronous malware scanning before decoding (owner decision, PRODUCTION.md §7.4); a durable email outbox if delivery guarantees are needed (ADR-051). |
 
 ---

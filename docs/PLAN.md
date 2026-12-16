@@ -632,6 +632,7 @@ Conventions:
 | `GET /designs/{id}` | Owner | The scene, an `ETag`, and the catalogue entries the scene places, retired ones included (ADR-089). |
 | `PATCH / DELETE /designs/{id}` | Owner | PATCH `{name}` renames, optional `If-Match` (412). The current-state design can't be deleted (409); deleting a proposal removes its renders. |
 | `PUT /designs/{id}/scene` | Owner | `If-Match` required (428/412); validated against `SceneDocument` v1 and the placed items' size limits (autosave target, ADR-092). |
+| `PUT /designs/{id}/room` | Owner | `{geometry, roomVersion, scene}`: the room's shape and this design's scene in one transaction; `If-Match` for the design (428/412) and `roomVersion` for the room (412). Goes through `IRoomReconstructionProvider`; removed walls lose tags and textures (ADR-121). |
 | `POST /designs/{id}/duplicate` | Owner | `{name}`: a copy of the design's scene, same limit as POST (ADR-096). |
 | `PUT /designs/{id}/thumbnail` | Owner, RL | Multipart PNG/WebP render (≤ 4 MB) through the image pipeline, stored as 512 px WebP; doesn't change the design's version (ADR-095). |
 | **Catalogue (read)** | | |

@@ -127,6 +127,8 @@ node scripts/catalogue/build-floors.mjs C:/Downloads/ambientcg
 ./scripts/export-models.ps1
 ./scripts/export-models.ps1 -QueriesOnly -UpdateManifest   # after changing the detection labels (keeps the model file)
 ./scripts/test-vision.ps1 -Length 4000 -Width 3000 -Photo 'C:/photos/wall1.jpg=w1','C:/photos/wall2.jpg=w2'
+# Any floor plan, saved as a case file; --detections caches the model's findings so placement rules re-run in seconds
+dotnet run --project server/tools/Spacecraft.VisionCheck -c Release -- .data/models assets/catalogue/manifest.json --case C:/photos/room.case.json --detections C:/photos/room.detections.json
 
 # Security checks run in CI
 ./scripts/check-vulnerable-packages.ps1

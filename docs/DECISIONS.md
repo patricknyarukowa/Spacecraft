@@ -794,6 +794,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Other designs:** their furniture isn't moved. They get the existing outside-the-walls warning and a Move inside action.
 - **Rejected:** saving geometry and scene in two requests (a failure between them leaves furniture moved for walls that didn't move); moving items in every design on the server (surprising, and a much larger write).
 - **Consequences:** One new endpoint with ownership, escalation, concurrency and validation tests. Undo in the planner covers geometry and scene together.
+- **As built:** in the planner, walls drag (in the plan view, and in the 3D orbit view) only while the Room tab is open, so an ordinary drag on a wall still orbits. A plan-view wall is a button that the arrow keys move. Each change says which furniture moved with the wall or was moved inside. When the room has other designs, a notice says once per visit that they share the new shape but keep their furniture where it was. A save sends the room only when its shape changed; otherwise it is the usual scene save. On a conflict, "Keep mine" refreshes both versions before saving again.
 
 ### ADR-122: Door and window styles in RoomGeometry
 **Status:** Accepted (2026-12-16)
@@ -817,6 +818,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 
   All geometry is built from boxes in code: no new model files and no new licences. Materials are shared across openings and released with the room.
 - **Consequences:** A few more meshes per opening; well within the 30-item load budget (re-measured at the gate).
+- **As built:** the backdrop shows in the walkthrough only. In the orbit view the camera is outside the room, so the sky would sit behind the walls and only add clutter. When a wall is hidden because it faces the orbit camera, its doors and windows are hidden with it.
 
 ### ADR-124: Stricter doors, measured windows and collapsed duplicates
 **Status:** Accepted (2026-12-16)
