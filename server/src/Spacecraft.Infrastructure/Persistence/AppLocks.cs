@@ -26,6 +26,9 @@ public static class AppLocks
     /// <summary>Serialises starting rooms-from-photos jobs for a user (per-room, per-user and daily limits).</summary>
     public static string Reconstructions(Guid ownerId) => $"spacecraft:reconstructions:{ownerId:N}";
 
+    /// <summary>Serialises changes to a user's favourites and recent items (the favourite limit, trimming recent).</summary>
+    public static string CatalogueLists(Guid userId) => $"spacecraft:catalogue-lists:{userId:N}";
+
     /// <summary>Takes an exclusive lock on <paramref name="resource"/>. Requires an open transaction.</summary>
     public static async Task AcquireAsync(AppDbContext db, string resource, CancellationToken cancellationToken)
     {

@@ -810,6 +810,157 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/account/catalogue-lists': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['CatalogueListsResponse'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/catalogue-lists/favourites/{itemId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          itemId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          itemId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account/catalogue-lists/recent/{itemId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          itemId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/account/two-factor': {
     parameters: {
       query?: never;
@@ -5465,7 +5616,7 @@ export interface components {
       refreshToken?: null | string;
     };
     /** @enum {unknown} */
-    CatalogueCategory: 'bedroom' | 'living' | 'kitchen' | 'bathroom' | 'office' | 'decor';
+    CatalogueCategory: 'bedroom' | 'living' | 'kitchen' | 'bathroom' | 'office' | 'decor' | 'construction';
     CatalogueItemRequest: {
       name: string;
       category: components['schemas']['CatalogueCategory'];
@@ -5517,6 +5668,14 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
       version: string;
+    };
+    /**
+     * @description My items (ADR-129): the signed-in user's favourite and recently used catalogue items, newest first. Retired items
+     *     are left out.
+     */
+    CatalogueListsResponse: {
+      favourites: components['schemas']['CatalogueItemResponse'][];
+      recent: components['schemas']['CatalogueItemResponse'][];
     };
     CatalogueVariantDto: {
       name: string;
@@ -6423,6 +6582,7 @@ export type AuthSession = components['schemas']['AuthSession'];
 export type CatalogueCategory = components['schemas']['CatalogueCategory'];
 export type CatalogueItemRequest = components['schemas']['CatalogueItemRequest'];
 export type CatalogueItemResponse = components['schemas']['CatalogueItemResponse'];
+export type CatalogueListsResponse = components['schemas']['CatalogueListsResponse'];
 export type CatalogueVariantDto = components['schemas']['CatalogueVariantDto'];
 export type CeilingFinish = components['schemas']['CeilingFinish'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];

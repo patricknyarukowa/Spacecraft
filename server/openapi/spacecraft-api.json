@@ -616,6 +616,114 @@
         }
       }
     },
+    "/api/v1/account/catalogue-lists": {
+      "get": {
+        "tags": ["Account"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueListsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/catalogue-lists/favourites/{itemId}": {
+      "put": {
+        "tags": ["Account"],
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Account"],
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/account/catalogue-lists/recent/{itemId}": {
+      "put": {
+        "tags": ["Account"],
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/two-factor": {
       "get": {
         "tags": ["Account"],
@@ -5558,7 +5666,7 @@
         "description": "A signed-in session. string? AuthSession.RefreshToken is only present for mobile clients."
       },
       "CatalogueCategory": {
-        "enum": ["bedroom", "living", "kitchen", "bathroom", "office", "decor"]
+        "enum": ["bedroom", "living", "kitchen", "bathroom", "office", "decor", "construction"]
       },
       "CatalogueItemRequest": {
         "required": [
@@ -5722,6 +5830,25 @@
             "type": "string"
           }
         }
+      },
+      "CatalogueListsResponse": {
+        "required": ["favourites", "recent"],
+        "type": "object",
+        "properties": {
+          "favourites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueItemResponse"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueItemResponse"
+            }
+          }
+        },
+        "description": "My items (ADR-129): the signed-in user's favourite and recently used catalogue items, newest first. Retired items\r\nare left out."
       },
       "CatalogueVariantDto": {
         "required": ["name", "colourHex"],

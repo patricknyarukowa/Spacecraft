@@ -10,6 +10,7 @@ export const CATEGORY_LABELS: Readonly<Record<CatalogueCategory, string>> = {
   bathroom: 'Bathroom',
   office: 'Office',
   decor: 'Decor',
+  construction: 'Construction',
 };
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as CatalogueCategory[];

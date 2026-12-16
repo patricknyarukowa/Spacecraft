@@ -51,6 +51,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<RoomTemplate> RoomTemplates => Set<RoomTemplate>();
 
+    public DbSet<CatalogueListEntry> CatalogueListEntries => Set<CatalogueListEntry>();
+
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<Room> Rooms => Set<Room>();

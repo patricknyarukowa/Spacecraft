@@ -357,6 +357,30 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.ToTable("CatalogueItems", (string)null);
                 });
 
+            modelBuilder.Entity("Spacecraft.Domain.Catalogue.CatalogueListEntry", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid>("CatalogueItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UserId", "Kind", "CatalogueItemId");
+
+                    b.HasIndex("CatalogueItemId");
+
+                    b.HasIndex("UserId", "Kind", "At");
+
+                    b.ToTable("CatalogueListEntries", (string)null);
+                });
+
             modelBuilder.Entity("Spacecraft.Domain.Projects.Design", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1113,6 +1137,21 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Spacecraft.Domain.Auth.TwoFactorRecoveryCode", b =>
                 {
+                    b.HasOne("Spacecraft.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Catalogue.CatalogueListEntry", b =>
+                {
+                    b.HasOne("Spacecraft.Domain.Catalogue.CatalogueItem", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogueItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Spacecraft.Infrastructure.Identity.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

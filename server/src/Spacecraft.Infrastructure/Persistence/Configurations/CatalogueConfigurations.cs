@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Spacecraft.Domain.Catalogue;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Templates;
+using Spacecraft.Infrastructure.Identity;
 using Spacecraft.Infrastructure.Persistence.Seed;
 
 namespace Spacecraft.Infrastructure.Persistence.Configurations;
@@ -29,6 +30,21 @@ internal sealed class CatalogueItemConfiguration : IEntityTypeConfiguration<Cata
 
         builder.HasIndex(i => new { i.Category, i.IsActive });
         builder.HasIndex(i => i.Name);
+    }
+}
+
+internal sealed class CatalogueListEntryConfiguration : IEntityTypeConfiguration<CatalogueListEntry>
+{
+    public void Configure(EntityTypeBuilder<CatalogueListEntry> builder)
+    {
+        builder.ToTable("CatalogueListEntries");
+        builder.HasKey(e => new { e.UserId, e.Kind, e.CatalogueItemId });
+        builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(10);
+        builder.HasIndex(e => new { e.UserId, e.Kind, e.At });
+
+        // Deleting the account (ADR-129) or an item removes its entries.
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<CatalogueItem>().WithMany().HasForeignKey(e => e.CatalogueItemId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

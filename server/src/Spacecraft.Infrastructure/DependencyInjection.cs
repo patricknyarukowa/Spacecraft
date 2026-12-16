@@ -191,6 +191,7 @@ public static class DependencyInjection
         services.AddScoped<AdminUserService>();
         services.AddScoped<AuditLogQueryService>();
         services.AddScoped<CatalogueService>();
+        services.AddScoped<CatalogueListService>();
         services.AddScoped<RoomTemplateService>();
     }
 

@@ -67,6 +67,7 @@ export const CATALOGUE_CATEGORIES: readonly CatalogueCategory[] = [
   'bathroom',
   'office',
   'decor',
+  'construction',
 ];
 
 export function requiresAttribution(licence: string): boolean {

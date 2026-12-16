@@ -11,6 +11,9 @@ public enum CatalogueCategory
     Bathroom = 4,
     Office = 5,
     Decor = 6,
+
+    /// <summary>Columns, fireplaces, partitions and simple forms, offered by the Build panel (ADR-131).</summary>
+    Construction = 7,
 }
 
 /// <summary>A colour/material variant offered for an item (for example "Oak" #B08A5B).</summary>
