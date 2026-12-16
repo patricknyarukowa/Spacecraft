@@ -10,7 +10,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   Path,
-  PlaneGeometry,
   Shape,
   ShapeGeometry,
   Vector2,
@@ -19,6 +18,7 @@ import {
   type Texture,
 } from 'three';
 import { wallFrames, type WallFrame } from '@spacecraft/planner/engine';
+import { buildOpening, openingMaterials, OPENING_PART } from './openings';
 
 /** Scene units are metres; plan (x, y) in mm maps to (x, height, -y) so north is -z and the plan reads north-up. */
 export const MM = 0.001;
@@ -45,13 +45,16 @@ export const PART = {
   ceiling: 'ceiling',
   wall: (id: string) => `wall:${id}`,
   wallFace: (id: string) => `wall-face:${id}`,
-  glass: (id: string) => `glass:${id}`,
+  glass: OPENING_PART.glass,
+  /** An opening's frame, leaves and glass (ADR-123). */
+  opening: OPENING_PART.group,
 } as const;
 
 /**
  * Builds the room's 3D shell from validated geometry: an extruded slab per wall with holes for its openings,
  * extended at convex corners so the outside corners close; a separate interior face per wall for paint and photo
- * textures; the floor and an optional ceiling. Everything the group owns is released by {@link disposeObject}.
+ * textures; each opening's frame, door leaves and glass (ADR-123); the floor and an optional ceiling. Everything the
+ * group owns is released by {@link disposeObject}.
  */
 export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
   const room = new Group();
@@ -79,6 +82,7 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
   }
 
   const wallMaterial = standard(look.wallColor ?? DEFAULT_LOOK.wallColor, 0.9);
+  const openingLook = openingMaterials();
   frames.forEach((frame, i) => {
     const previous = frames[(i - 1 + frames.length) % frames.length];
     const next = frames[(i + 1) % frames.length];
@@ -123,18 +127,14 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
     face.name = PART.wallFace(frame.wall.id);
     room.add(face);
 
-    for (const opening of openings.filter((o) => o.type === 'window')) {
-      const width = opening.widthMm * MM;
-      const glassHeight = opening.heightMm * MM;
-      const glass = new Mesh(new PlaneGeometry(width, glassHeight), glassMaterial());
-      glass.geometry.translate(
-        (opening.offsetMm + opening.widthMm / 2) * MM,
-        (opening.sillMm + opening.heightMm / 2) * MM,
-        (frame.wall.thicknessMm * MM) / 2,
+    for (const opening of openings) {
+      const parts = buildOpening(
+        opening,
+        { lengthMm: frame.length, thicknessMm: frame.wall.thicknessMm, ceilingMm: geometry.ceilingHeightMm },
+        openingLook,
       );
-      glass.geometry.applyMatrix4(toWorld);
-      glass.name = PART.glass(opening.id);
-      room.add(glass);
+      parts.applyMatrix4(toWorld);
+      room.add(parts);
     }
   });
 
@@ -215,14 +215,4 @@ function standard(color: string, roughness: number): MeshStandardMaterial {
 
 function textured(texture: Texture): MeshStandardMaterial {
   return new MeshStandardMaterial({ map: texture, roughness: 0.9, metalness: 0 });
-}
-
-function glassMaterial(): MeshStandardMaterial {
-  return new MeshStandardMaterial({
-    color: new Color('#bcd4e6'),
-    transparent: true,
-    opacity: 0.25,
-    roughness: 0.1,
-    side: DoubleSide,
-  });
 }

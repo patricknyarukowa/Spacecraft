@@ -1,4 +1,12 @@
-import { Box3, Mesh, MeshStandardMaterial, Texture, Vector3, type BufferGeometry } from 'three';
+import {
+  Box3,
+  Mesh,
+  MeshStandardMaterial,
+  Texture,
+  Vector3,
+  type BufferGeometry,
+  type Object3D,
+} from 'three';
 import { addOpening, buildGeometry } from '@spacecraft/planner/engine';
 import { PART, buildRoom, disposeObject, roomBounds } from './room-builder';
 
@@ -73,6 +81,27 @@ describe('buildRoom', () => {
     const window = withWindow.openings.find((o) => o.type === 'window');
     expect(holed.getObjectByName(PART.glass(window?.id ?? ''))).toBeInstanceOf(Mesh);
     expect(holed.getObjectByName(PART.glass(withWindow.openings[0]?.id ?? ''))).toBeUndefined();
+  });
+
+  it("places each opening's frame, leaves and glass on its wall (ADR-123)", () => {
+    const withDoor = addOpening(room, 'w1', 'door')?.geometry ?? room;
+    const withWindow = addOpening(withDoor, 'w2', 'window')?.geometry ?? room;
+    const group = buildRoom(withWindow);
+    group.updateMatrixWorld(true);
+    const [door, window] = withWindow.openings;
+
+    // w1 is the south wall (z from 0 outward to 0.1): the door stands in it and its leaf swings north into the room.
+    const doorParts = new Box3().setFromObject(
+      group.getObjectByName(PART.opening(door?.id ?? '')) as Object3D,
+    );
+    expect(doorParts.min.z).toBeLessThan(-0.2);
+    expect(doorParts.max.z).toBeCloseTo(0.1, 2);
+    expect(doorParts.min.x).toBeGreaterThan(-0.07);
+    expect(doorParts.max.x).toBeLessThan(4.07);
+    // w2 is the east wall at x = 4: the window's glass sits in the middle of its thickness.
+    const glass = new Box3().setFromObject(group.getObjectByName(PART.glass(window?.id ?? '')) as Object3D);
+    expect(glass.min.x).toBeCloseTo(4.05, 3);
+    expect(glass.max.x).toBeCloseTo(4.05, 3);
   });
 
   it('applies textures to interior faces with UVs spanning the wall', () => {
