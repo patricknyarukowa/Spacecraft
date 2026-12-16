@@ -6028,6 +6028,9 @@
                 "$ref": "#/components/schemas/DoorProperties"
               }
             ]
+          },
+          "style": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -7358,6 +7361,12 @@
           },
           "lighting": {
             "$ref": "#/components/schemas/SceneLighting"
+          },
+          "measures": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/SceneMeasure"
+            }
           }
         },
         "description": "`SceneDocument` v2 (PLAN section 5.3, ADR-018; v2 adds item labels, ADR-119): what a design adds to its room. Lengths are integer\r\n        millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis."
@@ -7423,6 +7432,36 @@
         "properties": {
           "mode": {
             "type": "string"
+          }
+        }
+      },
+      "SceneMeasure": {
+        "required": ["id", "a", "b"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "a": {
+            "$ref": "#/components/schemas/ScenePoint"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ScenePoint"
+          }
+        },
+        "description": "A dimension line the user drew on the 2D plan (ADR-126): from ScenePoint SceneMeasure.A to ScenePoint SceneMeasure.B in plan\r\nmillimetres. Optional and additive, so it needs no schema version of its own."
+      },
+      "ScenePoint": {
+        "required": ["x", "y"],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

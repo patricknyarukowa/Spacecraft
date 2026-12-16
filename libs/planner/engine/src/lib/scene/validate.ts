@@ -1,4 +1,10 @@
-import type { SceneDocument, SceneFinishes, SceneItem, WallFinish } from '@spacecraft/shared/models';
+import type {
+  SceneDocument,
+  SceneFinishes,
+  SceneItem,
+  SceneMeasure,
+  WallFinish,
+} from '@spacecraft/shared/models';
 import {
   type CatalogueBounds,
   type CatalogueLookup,
@@ -56,7 +62,34 @@ export function validateScene(scene: SceneDocument, catalogue: CatalogueLookup):
   if (!scene.lighting || !(LIGHTING_MODES as readonly string[]).includes(scene.lighting.mode ?? '')) {
     errors.push('lighting.mode must be day or evening.');
   }
+  validateMeasures(scene.measures, errors);
   return errors;
+}
+
+function validateMeasures(measures: readonly SceneMeasure[] | null | undefined, errors: string[]): void {
+  if (measures === null || measures === undefined) {
+    return;
+  }
+  if (measures.length > L.maxMeasures) {
+    errors.push(`A design can have at most ${L.maxMeasures} measurements.`);
+    return;
+  }
+  if (measures.some((m) => typeof m?.id !== 'string' || !ID_PATTERN.test(m.id))) {
+    errors.push('Measurement ids must be 1-16 lowercase letters or digits.');
+    return;
+  }
+  if (new Set(measures.map((m) => m.id)).size !== measures.length) {
+    errors.push('Measurement ids must be unique.');
+    return;
+  }
+  const far = (v: number): boolean => Math.abs(v) > L.maxCoordinateMm;
+  for (const m of measures) {
+    if (!m.a || !m.b || far(m.a.x) || far(m.a.y) || far(m.b.x) || far(m.b.y)) {
+      errors.push(`Measurement ${m.id} is more than ${L.maxCoordinateMm / 1000} m from the origin.`);
+    } else if (Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) < L.minMeasureLengthMm) {
+      errors.push(`Measurement ${m.id} must be at least ${L.minMeasureLengthMm} mm long.`);
+    }
+  }
 }
 
 /**
@@ -207,6 +240,7 @@ function wholeNumbers(scene: SceneDocument): boolean {
         whole(i?.dimensionsMm?.w) &&
         whole(i?.dimensionsMm?.d) &&
         whole(i?.dimensionsMm?.h),
-    )
+    ) &&
+    (scene.measures ?? []).every((m) => whole(m?.a?.x) && whole(m?.a?.y) && whole(m?.b?.x) && whole(m?.b?.y))
   );
 }

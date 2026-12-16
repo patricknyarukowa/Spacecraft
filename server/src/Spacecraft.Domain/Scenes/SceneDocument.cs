@@ -11,7 +11,16 @@ public sealed record SceneDocument(
     int SchemaVersion,
     SceneFinishes Finishes,
     IReadOnlyList<SceneItem> Items,
-    SceneLighting Lighting);
+    SceneLighting Lighting,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SceneMeasure>? Measures = null);
+
+/// <summary>
+/// A dimension line the user drew on the 2D plan (ADR-126): from <see cref="A"/> to <see cref="B"/> in plan
+/// millimetres. Optional and additive, so it needs no schema version of its own.
+/// </summary>
+public sealed record SceneMeasure(string Id, ScenePoint A, ScenePoint B);
+
+public sealed record ScenePoint(int X, int Y);
 
 /// <summary>
 /// Surface finishes. A wall uses its entry in <see cref="Walls"/> if there is one, otherwise <see cref="WallDefault"/>.
@@ -69,6 +78,8 @@ public static class SceneLimits
     public const int MaxIdLength = 16;
     public const int MaxCoordinateMm = 100_000;
     public const int MaxElevationMm = 6_000;
+    public const int MaxMeasures = 50;
+    public const int MinMeasureLengthMm = 10;
 
     /// <summary>Tolerance for rounding when an item is resized in the client.</summary>
     public const int ResizeToleranceMm = 1;

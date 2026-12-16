@@ -244,6 +244,24 @@ public static partial class RoomGeometryValidator
                 errors.Add($"{Capitalised(opening.Type)} {opening.Id} cannot have door properties.");
             }
 
+            if (opening.Style is not null)
+            {
+                var styles = opening.Type switch
+                {
+                    "door" => OpeningStyles.Door,
+                    "window" => OpeningStyles.Window,
+                    _ => null,
+                };
+                if (styles is null)
+                {
+                    errors.Add($"{Capitalised(opening.Type)} {opening.Id} cannot have a style.");
+                }
+                else if (!styles.Contains(opening.Style, StringComparer.Ordinal))
+                {
+                    errors.Add($"{Capitalised(opening.Type)} {opening.Id} style must be {string.Join(", ", styles.Take(styles.Count - 1))} or {styles[^1]}.");
+                }
+            }
+
             // Doors and passages start at the floor; only windows have a sill.
             if (opening.Type != "window" && opening.SillMm != 0)
             {

@@ -58,7 +58,48 @@ public static partial class SceneDocumentValidator
             errors.Add("lighting.mode must be day or evening.");
         }
 
+        ValidateMeasures(scene.Measures, errors);
         return errors;
+    }
+
+    private static void ValidateMeasures(IReadOnlyList<SceneMeasure>? measures, List<string> errors)
+    {
+        if (measures is null)
+        {
+            return;
+        }
+
+        if (measures.Count > SceneLimits.MaxMeasures)
+        {
+            errors.Add($"A design can have at most {SceneLimits.MaxMeasures} measurements.");
+            return;
+        }
+
+        if (measures.Any(m => m?.Id is null || !IdPattern().IsMatch(m.Id)))
+        {
+            errors.Add("Measurement ids must be 1-16 lowercase letters or digits.");
+            return;
+        }
+
+        if (measures.Select(m => m.Id).Distinct(StringComparer.Ordinal).Count() != measures.Count)
+        {
+            errors.Add("Measurement ids must be unique.");
+            return;
+        }
+
+        foreach (var measure in measures)
+        {
+            if (measure.A is null || measure.B is null
+                || Math.Abs(measure.A.X) > SceneLimits.MaxCoordinateMm || Math.Abs(measure.A.Y) > SceneLimits.MaxCoordinateMm
+                || Math.Abs(measure.B.X) > SceneLimits.MaxCoordinateMm || Math.Abs(measure.B.Y) > SceneLimits.MaxCoordinateMm)
+            {
+                errors.Add($"Measurement {measure.Id} is more than {SceneLimits.MaxCoordinateMm / 1000} m from the origin.");
+            }
+            else if (Math.Sqrt(Math.Pow(measure.B.X - measure.A.X, 2) + Math.Pow(measure.B.Y - measure.A.Y, 2)) < SceneLimits.MinMeasureLengthMm)
+            {
+                errors.Add($"Measurement {measure.Id} must be at least {SceneLimits.MinMeasureLengthMm} mm long.");
+            }
+        }
     }
 
     /// <summary>

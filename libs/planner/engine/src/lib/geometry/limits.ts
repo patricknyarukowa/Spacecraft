@@ -27,6 +27,12 @@ export type OpeningType = (typeof OPENING_TYPES)[number];
 export const DOOR_HINGES = ['left', 'right'] as const;
 export const DOOR_SWINGS = ['in', 'out'] as const;
 
+/** Opening styles (ADR-122). Optional: no style means the first of each list, which is how older rooms are drawn. */
+export const DOOR_STYLES = ['single', 'double', 'sliding'] as const;
+export const WINDOW_STYLES = ['casement', 'sliding', 'fixed'] as const;
+export type DoorStyle = (typeof DOOR_STYLES)[number];
+export type WindowStyle = (typeof WINDOW_STYLES)[number];
+
 /** Sizes for a newly added opening; the editor shrinks them to fit the wall and ceiling. */
 export const OPENING_DEFAULTS: Readonly<
   Record<OpeningType, { widthMm: number; heightMm: number; sillMm: number }>

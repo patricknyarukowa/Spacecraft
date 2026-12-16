@@ -12,6 +12,9 @@ export const SCENE_LIMITS = {
   maxWallFinishes: 64,
   maxCoordinateMm: 100_000,
   maxElevationMm: 6_000,
+  /** Dimension lines on the plan (ADR-126). */
+  maxMeasures: 50,
+  minMeasureLengthMm: 10,
   /** Client-side rounding allowance when an item is resized. */
   resizeToleranceMm: 1,
   maxRecentColours: 16,

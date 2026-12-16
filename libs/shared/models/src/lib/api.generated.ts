@@ -5586,6 +5586,7 @@ export interface components {
       /** Format: int32 */
       sillMm: number;
       door?: null | components['schemas']['DoorProperties'];
+      style?: null | string;
     };
     GeometrySource: {
       provider: string;
@@ -6088,6 +6089,7 @@ export interface components {
       finishes: components['schemas']['SceneFinishes'];
       items: components['schemas']['SceneItem'][];
       lighting: components['schemas']['SceneLighting'];
+      measures?: null | components['schemas']['SceneMeasure'][];
     };
     /**
      * @description Surface finishes. A wall uses its entry in IReadOnlyDictionary&lt;string, WallFinish&gt; SceneFinishes.Walls if there is one, otherwise WallFinish SceneFinishes.WallDefault.
@@ -6120,6 +6122,21 @@ export interface components {
     };
     SceneLighting: {
       mode: string;
+    };
+    /**
+     * @description A dimension line the user drew on the 2D plan (ADR-126): from ScenePoint SceneMeasure.A to ScenePoint SceneMeasure.B in plan
+     *     millimetres. Optional and additive, so it needs no schema version of its own.
+     */
+    SceneMeasure: {
+      id: string;
+      a: components['schemas']['ScenePoint'];
+      b: components['schemas']['ScenePoint'];
+    };
+    ScenePoint: {
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
     };
     ScenePosition: {
       /** Format: int32 */
@@ -6345,6 +6362,8 @@ export type SceneDocument = components['schemas']['SceneDocument'];
 export type SceneFinishes = components['schemas']['SceneFinishes'];
 export type SceneItem = components['schemas']['SceneItem'];
 export type SceneLighting = components['schemas']['SceneLighting'];
+export type SceneMeasure = components['schemas']['SceneMeasure'];
+export type ScenePoint = components['schemas']['ScenePoint'];
 export type ScenePosition = components['schemas']['ScenePosition'];
 export type Sighting = components['schemas']['Sighting'];
 export type StartReconstructionRequest = components['schemas']['StartReconstructionRequest'];

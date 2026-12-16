@@ -29,9 +29,23 @@ public sealed record GeometryOpening(
     int WidthMm,
     int HeightMm,
     int SillMm,
-    DoorProperties? Door = null);
+    DoorProperties? Door = null,
+    string? Style = null);
 
 public sealed record DoorProperties(string Hinge, string Swing);
+
+/// <summary>
+/// How an opening is drawn (ADR-122). Optional: a door without a style is <c>single</c> and a window without one is
+/// <c>casement</c>, which is how every room saved before styles existed is shown. Passages take no style.
+/// </summary>
+public static class OpeningStyles
+{
+    public const string DefaultDoor = "single";
+    public const string DefaultWindow = "casement";
+
+    public static readonly IReadOnlyList<string> Door = ["single", "double", "sliding"];
+    public static readonly IReadOnlyList<string> Window = ["casement", "sliding", "fixed"];
+}
 
 /// <summary>Limits from PLAN section 5.2. Shared by the validator, the API documentation and the tests.</summary>
 public static class RoomGeometryLimits

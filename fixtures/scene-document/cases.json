@@ -1387,6 +1387,172 @@
           "mode": "evening"
         }
       }
+    },
+    {
+      "name": "dimension lines, at the far limits and 10 mm long (ADR-126)",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": [
+          {
+            "id": "m1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 3620,
+              "y": 0
+            }
+          },
+          {
+            "id": "m2",
+            "a": {
+              "x": -100000,
+              "y": -100000
+            },
+            "b": {
+              "x": 100000,
+              "y": 100000
+            }
+          },
+          {
+            "id": "m3",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 10,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": [
+          {
+            "id": "m1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 3620,
+              "y": 0
+            }
+          },
+          {
+            "id": "m2",
+            "a": {
+              "x": -100000,
+              "y": -100000
+            },
+            "b": {
+              "x": 100000,
+              "y": 100000
+            }
+          },
+          {
+            "id": "m3",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 10,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty list of dimension lines is kept",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": []
+      },
+      "normalised": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": []
+      }
     }
   ],
   "invalid": [
@@ -3878,6 +4044,762 @@
         }
       },
       "error": "Item i2 must stay between 0.75x and 1.5x its catalogue size."
+    },
+    {
+      "name": "51 dimension lines",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": [
+          {
+            "id": "m0",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m2",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m3",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m4",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m5",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m6",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m7",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m8",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m9",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m10",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m11",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m12",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m13",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m14",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m15",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m16",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m17",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m18",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m19",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m20",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m21",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m22",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m23",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m24",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m25",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m26",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m27",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m28",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m29",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m30",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m31",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m32",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m33",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m34",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m35",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m36",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m37",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m38",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m39",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m40",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m41",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m42",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m43",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m44",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m45",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m46",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m47",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m48",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m49",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m50",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "error": "A design can have at most 50 measurements."
+    },
+    {
+      "name": "a dimension line id with capitals",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": [
+          {
+            "id": "M1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "error": "Measurement ids must be 1-16 lowercase letters or digits."
+    },
+    {
+      "name": "two dimension lines with one id",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": [
+          {
+            "id": "m1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 1000,
+              "y": 0
+            }
+          },
+          {
+            "id": "m1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 0,
+              "y": 1000
+            }
+          }
+        ]
+      },
+      "error": "Measurement ids must be unique."
+    },
+    {
+      "name": "a dimension line past 100 m",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": [
+          {
+            "id": "m1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 100001,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "error": "Measurement m1 is more than 100 m from the origin."
+    },
+    {
+      "name": "a dimension line under 10 mm",
+      "document": {
+        "schemaVersion": 2,
+        "finishes": {
+          "wallDefault": {
+            "kind": "photo",
+            "colour": "#F2EEE8",
+            "sheen": "matte"
+          },
+          "walls": {},
+          "floor": {
+            "materialId": "oak",
+            "rotationDeg": 0
+          },
+          "ceiling": {
+            "colour": "#FFFFFF"
+          }
+        },
+        "items": [],
+        "lighting": {
+          "mode": "day"
+        },
+        "measures": [
+          {
+            "id": "m1",
+            "a": {
+              "x": 0,
+              "y": 0
+            },
+            "b": {
+              "x": 6,
+              "y": 7
+            }
+          }
+        ]
+      },
+      "error": "Measurement m1 must be at least 10 mm long."
     }
   ]
 }

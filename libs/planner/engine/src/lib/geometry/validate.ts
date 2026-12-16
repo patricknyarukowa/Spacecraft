@@ -1,5 +1,13 @@
 import type { GeometryCorner, GeometryOpening, GeometryWall, RoomGeometry } from '@spacecraft/shared/models';
-import { DOOR_HINGES, DOOR_SWINGS, GEOMETRY_LIMITS, GEOMETRY_PROVIDERS, OPENING_TYPES } from './limits';
+import {
+  DOOR_HINGES,
+  DOOR_STYLES,
+  DOOR_SWINGS,
+  GEOMETRY_LIMITS,
+  GEOMETRY_PROVIDERS,
+  OPENING_TYPES,
+  WINDOW_STYLES,
+} from './limits';
 import { cross, distance, dotAt, segmentsIntersect, signedArea2 } from './math';
 
 const ID_PATTERN = /^[a-z0-9]{1,16}$/;
@@ -222,6 +230,18 @@ function validateOpenings(
       }
     } else if (opening.door) {
       errors.push(`${capitalised(opening.type)} ${opening.id} cannot have door properties.`);
+    }
+
+    if (opening.style !== null && opening.style !== undefined) {
+      const styles: readonly string[] | null =
+        opening.type === 'door' ? DOOR_STYLES : opening.type === 'window' ? WINDOW_STYLES : null;
+      if (!styles) {
+        errors.push(`${capitalised(opening.type)} ${opening.id} cannot have a style.`);
+      } else if (!styles.includes(opening.style)) {
+        errors.push(
+          `${capitalised(opening.type)} ${opening.id} style must be ${styles.slice(0, -1).join(', ')} or ${styles[styles.length - 1]}.`,
+        );
+      }
     }
 
     if (opening.type !== 'window' && opening.sillMm !== 0) {

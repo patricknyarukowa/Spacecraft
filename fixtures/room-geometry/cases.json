@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared RoomGeometry v1 cases (ADR-018). Both validators must accept every valid case (returning 'normalised') and reject every invalid one with exactly 'error' as the first message. Tests: libs/planner/engine geometry spec and Spacecraft.Domain.Tests RoomGeometryFixtureTests.",
+  "$comment": "Shared RoomGeometry v1 cases (ADR-018; opening styles, ADR-122). Both validators must accept every valid case (returning 'normalised') and reject every invalid one with exactly 'error' as the first message. Tests: libs/planner/engine geometry spec and Spacecraft.Domain.Tests RoomGeometryFixtureTests.",
   "valid": [
     {
       "name": "the PLAN example (already counter-clockwise)",
@@ -1173,6 +1173,340 @@
           }
         ],
         "openings": []
+      }
+    },
+    {
+      "name": "a double door and a fixed window (opening styles, ADR-122)",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "double"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900,
+            "style": "fixed"
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "double"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900,
+            "style": "fixed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a clockwise room keeps its opening styles",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 0,
+            "y": 4100
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 3620,
+            "y": 0
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "sliding"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900,
+            "style": "sliding"
+          }
+        ]
+      },
+      "normalised": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c4",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c2",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w4",
+            "from": "c1",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c4",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c3",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w1",
+            "from": "c2",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 2880,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "right",
+              "swing": "in"
+            },
+            "style": "sliding"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1520,
+            "widthMm": 1000,
+            "heightMm": 1200,
+            "sillMm": 900,
+            "style": "sliding"
+          }
+        ]
       }
     }
   ],
@@ -5416,6 +5750,342 @@
         ]
       },
       "error": "Openings o2 and o3 overlap on wall w2."
+    },
+    {
+      "name": "a door with an unknown style",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "revolving"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Door o1 style must be single, double or sliding."
+    },
+    {
+      "name": "a window with a door style",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            }
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900,
+            "style": "double"
+          }
+        ]
+      },
+      "error": "Window o2 style must be casement, sliding or fixed."
+    },
+    {
+      "name": "a style in the wrong case",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "door",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "door": {
+              "hinge": "left",
+              "swing": "in"
+            },
+            "style": "Single"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Door o1 style must be single, double or sliding."
+    },
+    {
+      "name": "a passage with a style",
+      "geometry": {
+        "schemaVersion": 1,
+        "source": {
+          "provider": "manual",
+          "providerVersion": 1
+        },
+        "ceilingHeightMm": 2700,
+        "corners": [
+          {
+            "id": "c1",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "c2",
+            "x": 3620,
+            "y": 0
+          },
+          {
+            "id": "c3",
+            "x": 3620,
+            "y": 4100
+          },
+          {
+            "id": "c4",
+            "x": 0,
+            "y": 4100
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "from": "c1",
+            "to": "c2",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w2",
+            "from": "c2",
+            "to": "c3",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w3",
+            "from": "c3",
+            "to": "c4",
+            "thicknessMm": 110
+          },
+          {
+            "id": "w4",
+            "from": "c4",
+            "to": "c1",
+            "thicknessMm": 110
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wallId": "w1",
+            "type": "passage",
+            "offsetMm": 400,
+            "widthMm": 820,
+            "heightMm": 2040,
+            "sillMm": 0,
+            "style": "single"
+          },
+          {
+            "id": "o2",
+            "wallId": "w2",
+            "type": "window",
+            "offsetMm": 1100,
+            "widthMm": 1500,
+            "heightMm": 1200,
+            "sillMm": 900
+          }
+        ]
+      },
+      "error": "Passage o1 cannot have a style."
     }
   ]
 }
