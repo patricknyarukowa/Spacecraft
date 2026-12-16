@@ -230,7 +230,7 @@ const NUDGE_FAR_MM = 100;
                     type="button"
                     role="tab"
                     [id]="'sc-tool-tab-' + t.id"
-                    [attr.aria-controls]="'sc-tool-panel'"
+                    [attr.aria-controls]="panelShown() ? 'sc-tool-panel' : null"
                     [attr.aria-selected]="tab() === t.id"
                     [attr.tabindex]="tab() === t.id ? 0 : -1"
                     (click)="openTab(t.id)"
@@ -246,14 +246,14 @@ const NUDGE_FAR_MM = 100;
                   size="sm"
                   type="button"
                   [attr.aria-expanded]="sheetOpen()"
-                  aria-controls="sc-tool-panel"
+                  [attr.aria-controls]="panelShown() ? 'sc-tool-panel' : null"
                   (click)="sheetOpen.set(!sheetOpen())"
                 >
                   {{ sheetOpen() ? 'Hide' : 'Show' }}
                 </button>
               }
             </div>
-            @if (!narrow() || sheetOpen()) {
+            @if (panelShown()) {
               <div
                 id="sc-tool-panel"
                 class="tools__panel"
@@ -421,6 +421,8 @@ export class DesignPlanner implements FlushesChanges {
   protected readonly narrow = signal(false);
   protected readonly announcement = signal('');
   protected readonly exporting = signal(false);
+  /** The tools panel is in the page (always on wide screens; on phones while the sheet is open). */
+  protected readonly panelShown = computed(() => !this.narrow() || this.sheetOpen());
   /** The plan's dimension-line tool (Room tab). */
   protected readonly measuring = signal(false);
   protected readonly duplicateCount = computed(() =>

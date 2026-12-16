@@ -1051,4 +1051,17 @@ describe('DesignPlanner', () => {
     expect(el().querySelector('sc-design-plan-view svg')?.classList.contains('measuring')).toBe(true);
     expect(draw?.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('points the tabs at the tools panel only while it is shown (a phone with the sheet closed)', async () => {
+    const tabs = () => [...el().querySelectorAll('[role=tab]')];
+    expect(tabs().every((t) => t.getAttribute('aria-controls') === 'sc-tool-panel')).toBe(true);
+    expect(el().querySelector('#sc-tool-panel')).not.toBeNull();
+
+    (fixture.debugElement.children[0].componentInstance as { narrow: { set(v: boolean): void } }).narrow.set(
+      true,
+    );
+    await fixture.whenStable();
+    expect(el().querySelector('#sc-tool-panel')).toBeNull();
+    expect(tabs().some((t) => t.hasAttribute('aria-controls'))).toBe(false);
+  });
 });
