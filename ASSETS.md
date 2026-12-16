@@ -218,6 +218,24 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | `formCone` | Cone | Construction | 500 × 500 × 500 | |
 | `formPyramid` | Pyramid | Construction | 500 × 500 × 500 | |
 
+## Photographs
+
+### Furnish room tiles (`libs/planner/three/src/assets/rooms/`)
+
+Phase 12 (ADR-128). Nine photographs from [StockSnap](https://stocksnap.io), found through [Openverse](https://openverse.org) with the CC0 filter, each released under CC0 1.0 (no attribution required; credited here anyway). Chosen with no people, brands or logos. Each was centre-cropped to 4:3, resized to 640 × 480 and re-encoded as WebP (quality 72) with no EXIF, XMP or colour profile. The kids' room tile is a rendered interior.
+
+| File | Tile | Photograph | Source | Licence |
+|---|---|---|---|---|
+| `living.webp` | Living room | "Interior Design" by Kristin Hardwick | [StockSnap](https://stocksnap.io/photo/interior-design-HIH67XC5G0) | CC0 1.0 |
+| `kitchen.webp` | Kitchen | "House Home" by WDnet Studio | [StockSnap](https://stocksnap.io/photo/house-home-9G5X445AP9) | CC0 1.0 |
+| `dining.webp` | Dining room | "Interior Dining" by Kristin Hardwick | [StockSnap](https://stocksnap.io/photo/interior-dining-LHKILYV8X0) | CC0 1.0 |
+| `bedroom.webp` | Bedroom | "Bedroom Bed" by Mary Whitney | [StockSnap](https://stocksnap.io/photo/bedroom-bed-XWI13131WH) | CC0 1.0 |
+| `kids.webp` | Kids' room | "Apartment Bed" by Medhat Ayad | [StockSnap](https://stocksnap.io/photo/apartment-bed-EGXWIV409M) | CC0 1.0 |
+| `bathroom.webp` | Bathroom | "Modern Bathroom" by Travel Adventures | [StockSnap](https://stocksnap.io/photo/modern-bathroom-F4CZ0LN5OO) | CC0 1.0 |
+| `hallway.webp` | Hallway | "Home House" by Breather | [StockSnap](https://stocksnap.io/photo/home-house-87ONRC5PWV) | CC0 1.0 |
+| `office.webp` | Office | "Home Office" by Kristin Hardwick | [StockSnap](https://stocksnap.io/photo/home-office-D3OTBIDS9X) | CC0 1.0 |
+| `decor.webp` | Decor | "Wall Pictureframe" by Medhat Ayad | [StockSnap](https://stocksnap.io/photo/wall-pictureframe-4YGK7LL2S3) | CC0 1.0 |
+
 ## PBR textures
 
 ### Floor materials (`libs/planner/three/src/assets/floors/`)

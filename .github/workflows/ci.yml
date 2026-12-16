@@ -63,6 +63,8 @@ jobs:
         run: npx nx run-many -t lint test build --exclude=server,web-e2e --output-style=static
       - name: Type-check spec files (Vitest does not)
         run: node scripts/check-spec-types.mjs
+      - name: Furnish room collections match the catalogue script
+        run: node scripts/catalogue/build-rooms.mjs --check
       - name: Three.js and the icon library stay out of the initial bundle
         run: node scripts/check-initial-bundle.mjs dist/apps/web/browser
       - name: Mobile CSP allows only the API and bare https origins
