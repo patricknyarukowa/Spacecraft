@@ -41,3 +41,14 @@ export const OPENING_DEFAULTS: Readonly<
   window: { widthMm: 1200, heightMm: 1200, sillMm: 900 },
   passage: { widthMm: 900, heightMm: 2100, sillMm: 0 },
 };
+
+/** A style's own default width where it differs from its type's (ADR-122): two leaves need more room. */
+export const STYLE_WIDTHS: Readonly<Partial<Record<DoorStyle | WindowStyle, number>>> = {
+  double: 1400,
+  sliding: 1500,
+};
+
+/** The style an opening of this type has when none is stored (passages have none). */
+export function defaultStyle(type: OpeningType): DoorStyle | WindowStyle | null {
+  return type === 'door' ? 'single' : type === 'window' ? 'casement' : null;
+}

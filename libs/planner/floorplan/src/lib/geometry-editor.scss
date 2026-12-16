@@ -55,6 +55,10 @@
 .wall {
   fill: var(--sc-color-text);
   cursor: pointer;
+
+  &--movable {
+    cursor: move;
+  }
   stroke: transparent;
   stroke-width: 8;
   vector-effect: non-scaling-stroke;
@@ -125,6 +129,32 @@
     fill: var(--sc-color-accent-stronger);
     font-weight: 600;
   }
+}
+
+.wall-handle {
+  cursor: move;
+
+  &__hit {
+    fill: var(--sc-color-surface);
+    stroke: var(--sc-color-accent-strong);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &__grip {
+    stroke: var(--sc-color-accent-strong);
+    stroke-width: 3;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+.opening-end {
+  cursor: ew-resize;
+  fill: var(--sc-color-surface);
+  stroke: var(--sc-color-accent-strong);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
 }
 
 .corner {

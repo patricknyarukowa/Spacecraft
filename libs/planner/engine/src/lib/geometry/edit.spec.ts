@@ -1,3 +1,4 @@
+import type { RoomGeometry } from '@spacecraft/shared/models';
 import { describe, expect, it } from 'vitest';
 import { canRedo, canUndo, createHistory, record, redo, seal, undo } from '../history';
 import {
@@ -9,6 +10,7 @@ import {
   nextId,
   removeCorner,
   removedWallIds,
+  resizeOpening,
   setWallLength,
   setWallThickness,
   splitWall,
@@ -191,6 +193,57 @@ describe('editing operations', () => {
     expect(moveOpening(geometry, 'o1', -500).openings[0].offsetMm).toBe(0);
     expect(moveOpening(geometry, 'o1', 9999).openings[0].offsetMm).toBe(4000 - 820);
     expect(updateOpening(geometry, 'o1', { widthMm: 900.6 }).openings[0].widthMm).toBe(901);
+  });
+
+  it('add styled openings at the width of their style (ADR-122)', () => {
+    const double = must(addOpening(room(), 'w1', 'door', 'double')).geometry.openings[0];
+    expect(double).toMatchObject({ style: 'double', widthMm: 1400, door: { hinge: 'left', swing: 'in' } });
+    expect(must(addOpening(room(), 'w1', 'door', 'sliding')).geometry.openings[0]).toMatchObject({
+      style: 'sliding',
+      widthMm: 820,
+    });
+    expect(must(addOpening(room(), 'w1', 'window', 'sliding')).geometry.openings[0]).toMatchObject({
+      style: 'sliding',
+      widthMm: 1500,
+    });
+    expect(must(addOpening(room(), 'w1', 'window', 'fixed')).geometry.openings[0]).toMatchObject({
+      style: 'fixed',
+      widthMm: 1200,
+    });
+    const onW2 = must(addOpening(room(), 'w2', 'door', 'double')).geometry;
+    expect(validateGeometry(onW2)).toEqual([]);
+    expect(updateOpening(onW2, 'o1', { style: 'sliding' }).openings[0]?.style).toBe('sliding');
+    expect(
+      must(addOpening(room(), 'w2', 'passage', 'double' as never)).geometry.openings[0]?.style,
+    ).toBeUndefined();
+  });
+
+  it('resize an opening by one end, short of the wall ends and its neighbours', () => {
+    const geometry: RoomGeometry = {
+      ...room(),
+      openings: [
+        { id: 'o1', wallId: 'w1', type: 'window', offsetMm: 500, widthMm: 1000, heightMm: 1200, sillMm: 900 },
+        {
+          id: 'o2',
+          wallId: 'w1',
+          type: 'window',
+          offsetMm: 2500,
+          widthMm: 1000,
+          heightMm: 1200,
+          sillMm: 900,
+        },
+      ],
+    };
+    const o1 = (g: RoomGeometry) => g.openings[0];
+
+    expect(o1(resizeOpening(geometry, 'o1', 'start', 300))).toMatchObject({ offsetMm: 300, widthMm: 1200 });
+    expect(o1(resizeOpening(geometry, 'o1', 'start', -400))).toMatchObject({ offsetMm: 0, widthMm: 1500 });
+    expect(o1(resizeOpening(geometry, 'o1', 'start', 1480))).toMatchObject({ offsetMm: 1400, widthMm: 100 });
+    expect(o1(resizeOpening(geometry, 'o1', 'end', 1800.4))).toMatchObject({ offsetMm: 500, widthMm: 1300 });
+    // Stops at o2, and at the corner.
+    expect(o1(resizeOpening(geometry, 'o1', 'end', 3000))).toMatchObject({ widthMm: 2000 });
+    expect(resizeOpening(geometry, 'o2', 'end', 9000).openings[1]).toMatchObject({ widthMm: 1500 });
+    expect(validateGeometry(resizeOpening(geometry, 'o1', 'end', 3000))).toEqual([]);
   });
 
   it('number new elements with the smallest free id', () => {

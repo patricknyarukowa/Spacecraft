@@ -1,32 +1,41 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { LucideScissors, LucideTrash2 } from '@lucide/angular';
 import {
-  LucideDoorOpen,
-  LucideScissors,
-  LucideSquareDashed,
-  LucideTrash2,
-  LucideAppWindow,
-} from '@lucide/angular';
-import {
+  DOOR_STYLES,
   GEOMETRY_LIMITS,
+  WINDOW_STYLES,
   addOpening,
   area,
+  defaultStyle,
   formatArea,
   formatLength,
   removeCorner,
+  openingName,
   removeOpening,
+  roomSize,
   setCeilingHeight,
   setWallLength,
   setWallThickness,
   splitWall,
+  trySetRoomSize,
   updateOpening,
   wallFrame,
   type LengthUnits,
   type OpeningType,
 } from '@spacecraft/planner/engine';
+
+const STYLE_LABELS: Record<string, string> = {
+  single: 'Single door',
+  double: 'Double door',
+  sliding: 'Sliding',
+  casement: 'Opening (casement)',
+  fixed: 'Fixed',
+};
 import type { RoomGeometry, WallTextureResponse } from '@spacecraft/shared/models';
 import { Button, FormField, Input } from '@spacecraft/shared/ui';
 import type { GeometryEdit } from './geometry-editor';
 import { LengthField } from './length-field';
+import { OpeningGallery, type OpeningChoice } from './opening-gallery';
 import type { PlanSelection } from './room-plan.store';
 
 const L = GEOMETRY_LIMITS;
@@ -38,17 +47,7 @@ const L = GEOMETRY_LIMITS;
  */
 @Component({
   selector: 'sc-plan-inspector',
-  imports: [
-    Button,
-    FormField,
-    Input,
-    LengthField,
-    LucideAppWindow,
-    LucideDoorOpen,
-    LucideScissors,
-    LucideSquareDashed,
-    LucideTrash2,
-  ],
+  imports: [Button, FormField, Input, LengthField, LucideScissors, LucideTrash2, OpeningGallery],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './plan-inspector.scss',
   template: `
@@ -75,17 +74,11 @@ const L = GEOMETRY_LIMITS;
           @if (texture(); as t) {
             <p class="sc-muted small">This wall has a photo texture.</p>
           }
-          <div class="actions" role="group" aria-label="Add to this wall">
-            <button scButton="secondary" size="sm" type="button" (click)="add(w.id, 'door')">
-              <svg lucideDoorOpen aria-hidden="true"></svg> Door
-            </button>
-            <button scButton="secondary" size="sm" type="button" (click)="add(w.id, 'window')">
-              <svg lucideAppWindow aria-hidden="true"></svg> Window
-            </button>
-            <button scButton="secondary" size="sm" type="button" (click)="add(w.id, 'passage')">
-              <svg lucideSquareDashed aria-hidden="true"></svg> Opening
-            </button>
-          </div>
+          <p class="sc-muted small">
+            Drag the wall, or focus it and use the arrow keys, to move it in or out.
+          </p>
+          <h4>Add to this wall</h4>
+          <sc-opening-gallery (chosen)="add(w.id, $event)" />
           <button scButton="ghost" size="sm" type="button" (click)="split(w.id)">
             <svg lucideScissors aria-hidden="true"></svg> Split wall (add a corner)
           </button>
@@ -118,6 +111,19 @@ const L = GEOMETRY_LIMITS;
       @case ('opening') {
         @if (opening(); as o) {
           <h3>{{ openingName() }}</h3>
+          @if (o.type !== 'passage') {
+            <sc-form-field label="Style">
+              <select
+                scInput
+                [value]="o.style ?? defaultStyle(o.type)"
+                (change)="patch(o.id, { style: value($event) })"
+              >
+                @for (s of styles(o.type); track s.value) {
+                  <option [value]="s.value">{{ s.label }}</option>
+                }
+              </select>
+            </sc-form-field>
+          }
           <sc-length-field
             label="Width"
             [valueMm]="o.widthMm"
@@ -153,24 +159,26 @@ const L = GEOMETRY_LIMITS;
             (committed)="patch(o.id, { offsetMm: $event })"
           />
           @if (o.type === 'door' && o.door; as door) {
-            <sc-form-field label="Hinge side">
-              <select
-                scInput
-                [value]="door.hinge"
-                (change)="patch(o.id, { door: { hinge: value($event), swing: door.swing } })"
-              >
-                <option value="left">Left</option>
-                <option value="right">Right</option>
-              </select>
-            </sc-form-field>
-            <sc-form-field label="Opens">
+            @if (o.style !== 'double') {
+              <sc-form-field [label]="o.style === 'sliding' ? 'Slides open towards' : 'Hinge side'">
+                <select
+                  scInput
+                  [value]="door.hinge"
+                  (change)="patch(o.id, { door: { hinge: value($event), swing: door.swing } })"
+                >
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                </select>
+              </sc-form-field>
+            }
+            <sc-form-field [label]="o.style === 'sliding' ? 'Slides on' : 'Opens'">
               <select
                 scInput
                 [value]="door.swing"
                 (change)="patch(o.id, { door: { hinge: door.hinge, swing: value($event) } })"
               >
-                <option value="in">Into the room</option>
-                <option value="out">Out of the room</option>
+                <option value="in">{{ o.style === 'sliding' ? 'The room side' : 'Into the room' }}</option>
+                <option value="out">{{ o.style === 'sliding' ? 'The outside' : 'Out of the room' }}</option>
               </select>
             </sc-form-field>
           }
@@ -194,6 +202,25 @@ const L = GEOMETRY_LIMITS;
             <dd>{{ geometry().walls.length }}</dd>
           </div>
         </dl>
+        <sc-length-field
+          label="Width, west to east"
+          [valueMm]="size().widthMm"
+          [units]="units()"
+          [minMm]="minWall"
+          [maxMm]="maxCoordinate"
+          (committed)="resize('width', $event)"
+        />
+        <sc-length-field
+          label="Length, south to north"
+          [valueMm]="size().lengthMm"
+          [units]="units()"
+          [minMm]="minWall"
+          [maxMm]="maxCoordinate"
+          (committed)="resize('length', $event)"
+        />
+        <p class="sc-muted small">
+          The east or north walls move; the room keeps its shape and furniture keeps its size.
+        </p>
         <sc-length-field
           label="Ceiling height"
           [valueMm]="geometry().ceilingHeightMm"
@@ -282,9 +309,31 @@ export class PlanInspector {
   protected readonly openingName = computed(() => {
     const o = this.opening();
     if (!o) return '';
-    const kind = o.type === 'door' ? 'Door' : o.type === 'window' ? 'Window' : 'Opening';
+    const kind = o.type === 'passage' ? 'Opening' : openingName(o);
     return `${kind} in ${this.wallLabels().get(o.wallId) ?? 'wall'}`;
   });
+
+  protected readonly size = computed(() => roomSize(this.geometry()));
+  protected readonly defaultStyle = defaultStyle;
+
+  protected styles(type: string): { value: string; label: string }[] {
+    const styles: readonly string[] = type === 'door' ? DOOR_STYLES : WINDOW_STYLES;
+    return styles.map((value) => ({
+      value,
+      label: value === 'sliding' ? `Sliding ${type}` : (STYLE_LABELS[value] ?? value),
+    }));
+  }
+
+  protected resize(axis: 'width' | 'length', sizeMm: number): void {
+    const next = trySetRoomSize(this.geometry(), axis, sizeMm);
+    if (!next) {
+      this.said.emit(
+        `The room cannot be ${this.format(sizeMm)} ${axis === 'width' ? 'wide' : 'long'}: walls would cross.`,
+      );
+      return;
+    }
+    this.emit(next);
+  }
 
   private readonly openingWallLength = computed(() => {
     const o = this.opening();
@@ -312,8 +361,9 @@ export class PlanInspector {
     this.edited.emit({ geometry, mergeKey: null });
   }
 
-  protected add(wallId: string, type: OpeningType): void {
-    const result = addOpening(this.geometry(), wallId, type);
+  protected add(wallId: string, choice: OpeningChoice): void {
+    const type: OpeningType = choice.type;
+    const result = addOpening(this.geometry(), wallId, type, choice.style);
     if (!result) {
       this.said.emit(`There is no room for ${type === 'passage' ? 'an opening' : `a ${type}`} on this wall.`);
       return;

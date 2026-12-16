@@ -24,8 +24,10 @@ import {
   openingSymbol,
   removeCorner,
   removeOpening,
+  resizeOpening,
   snapPoint,
   svgArcPath,
+  tryMoveWall,
   wallFrames,
   type LengthUnits,
   type Point,
@@ -54,6 +56,8 @@ const MAX_MM_PER_PX = 200;
 type Drag =
   | { kind: 'corner'; id: string; key: string; moved: boolean }
   | { kind: 'opening'; id: string; key: string; startOffset: number; startAlong: number; moved: boolean }
+  | { kind: 'opening-end'; id: string; side: 'start' | 'end'; key: string; moved: boolean }
+  | { kind: 'wall'; id: string; key: string; base: RoomGeometry; startOut: number; moved: boolean }
   | { kind: 'pan'; startX: number; startY: number; cx: number; cy: number; moved: boolean };
 
 interface Viewport {
@@ -82,8 +86,9 @@ let serial = 0;
         Drawing a new outline. Click or tap to place each corner, then click the first corner or press Enter
         to finish. Backspace removes the last corner, Escape cancels.
       } @else {
-        Tab moves between corners, walls and openings. Arrow keys move the focused corner or opening by 1 cm,
-        with Shift by 10 cm. Delete removes it.
+        Tab moves between corners, walls and openings. Arrow keys move the focused corner, wall or opening by
+        1 cm, with Shift by 10 cm; a wall moves in or out and its neighbours stretch to meet it. Delete
+        removes a corner or opening.
       }
     </p>
     <svg
@@ -129,6 +134,7 @@ let serial = 0;
         @for (w of walls(); track w.frame.wall.id) {
           <polygon
             class="wall"
+            [class.wall--movable]="!tagging()"
             [class.wall--selected]="isSelected('wall', w.frame.wall.id)"
             [attr.points]="w.points"
             tabindex="0"
@@ -165,6 +171,29 @@ let serial = 0;
               <path class="opening__arc" [attr.d]="arc" />
             }
           </g>
+        }
+
+        @if (wallHandle(); as h) {
+          <g class="wall-handle" aria-hidden="true" (pointerdown)="onWallDown($event, h.id)">
+            <circle class="wall-handle__hit" [attr.cx]="h.x" [attr.cy]="h.y" [attr.r]="px(18)" />
+            <line
+              class="wall-handle__grip"
+              [attr.x1]="h.x - h.dx"
+              [attr.y1]="h.y - h.dy"
+              [attr.x2]="h.x + h.dx"
+              [attr.y2]="h.y + h.dy"
+            />
+          </g>
+        }
+        @for (h of openingHandles(); track h.side) {
+          <circle
+            class="opening-end"
+            [attr.cx]="h.x"
+            [attr.cy]="h.y"
+            [attr.r]="px(7)"
+            aria-hidden="true"
+            (pointerdown)="onOpeningEndDown($event, h.id, h.side)"
+          />
         }
 
         @for (d of dimensions(); track d.id) {
@@ -341,6 +370,40 @@ export class GeometryEditor {
     });
   });
 
+  /** The selected wall's grip, at its middle on the outside face: drag it to move the wall in or out. */
+  protected readonly wallHandle = computed(() => {
+    const s = this.selection();
+    if (s?.kind !== 'wall' || this.tagging()) return null;
+    const frame = this.frames().find((f) => f.wall.id === s.id);
+    if (!frame) return null;
+    const half = frame.wall.thicknessMm / 2;
+    const grip = this.px(9);
+    return {
+      id: s.id,
+      x: (frame.from.x + frame.to.x) / 2 + frame.nx * half,
+      y: -((frame.from.y + frame.to.y) / 2 + frame.ny * half),
+      dx: frame.ux * grip,
+      dy: -frame.uy * grip,
+    };
+  });
+
+  /** The selected opening's two ends, on the room-side face: drag one to make the opening wider or narrower. */
+  protected readonly openingHandles = computed(() => {
+    const s = this.selection();
+    if (s?.kind !== 'opening') return [];
+    const opening = this.geometry().openings.find((o) => o.id === s.id);
+    const frame = opening && this.frames().find((f) => f.wall.id === opening.wallId);
+    if (!opening || !frame) return [];
+    const at = (along: number) => ({
+      x: frame.from.x + frame.ux * along,
+      y: -(frame.from.y + frame.uy * along),
+    });
+    return [
+      { id: opening.id, side: 'start' as const, ...at(opening.offsetMm) },
+      { id: opening.id, side: 'end' as const, ...at(opening.offsetMm + opening.widthMm) },
+    ];
+  });
+
   protected readonly corners = computed(() =>
     this.geometry().corners.map((c, i) => ({
       id: c.id,
@@ -452,6 +515,25 @@ export class GeometryEditor {
     if (this.mode() !== 'select' || event.button > 0) return;
     event.stopPropagation();
     this.selected.emit({ kind: 'wall', id });
+    // While tagging a photo, a wall is a target to pick, not something to move.
+    const frame = this.frames().find((f) => f.wall.id === id);
+    if (this.tagging() || !frame) return;
+    this.capture(event);
+    this.drag = {
+      kind: 'wall',
+      id,
+      key: `wall:${id}:${serial++}`,
+      base: this.geometry(),
+      startOut: outwards(frame, this.toPlan(event)),
+      moved: false,
+    };
+  }
+
+  protected onOpeningEndDown(event: PointerEvent, id: string, side: 'start' | 'end'): void {
+    if (this.mode() !== 'select' || event.button > 0) return;
+    event.stopPropagation();
+    this.capture(event);
+    this.drag = { kind: 'opening-end', id, side, key: `opening-end:${id}:${serial++}`, moved: false };
   }
 
   protected onBackgroundDown(event: PointerEvent): void {
@@ -525,12 +607,28 @@ export class GeometryEditor {
       this.guides.set(snapped.guides);
       drag.moved = true;
       this.edited.emit({ geometry: moveCorner(geometry, drag.id, snapped.point), mergeKey: drag.key });
+    } else if (drag.kind === 'wall') {
+      // Measured against the room as it was when the drag began, so the wall follows the pointer exactly.
+      const frame = wallFrames(drag.base).find((f) => f.wall.id === drag.id);
+      if (!frame) return;
+      const offset = Math.round((outwards(frame, point) - drag.startOut) / 10) * 10;
+      if (offset === 0 && !drag.moved) return;
+      const next = tryMoveWall(drag.base, drag.id, offset);
+      // Past what the room allows (a wall under 100 mm, walls crossing), the wall stays where it last fitted.
+      if (!next) return;
+      drag.moved = true;
+      this.edited.emit({ geometry: next, mergeKey: drag.key });
     } else {
       const opening = geometry.openings.find((o) => o.id === drag.id);
       const frame = opening && this.frames().find((f) => f.wall.id === opening.wallId);
       if (!frame) return;
-      const offset = Math.round((drag.startOffset + along(frame, point) - drag.startAlong) / 10) * 10;
       drag.moved = true;
+      if (drag.kind === 'opening-end') {
+        const end = Math.round(along(frame, point) / 10) * 10;
+        this.edited.emit({ geometry: resizeOpening(geometry, drag.id, drag.side, end), mergeKey: drag.key });
+        return;
+      }
+      const offset = Math.round((drag.startOffset + along(frame, point) - drag.startAlong) / 10) * 10;
       this.edited.emit({ geometry: moveOpening(geometry, drag.id, offset), mergeKey: drag.key });
     }
   }
@@ -614,7 +712,22 @@ export class GeometryEditor {
   }
 
   protected onWallKey(event: KeyboardEvent, id: string): void {
-    if (event.key === 'Enter' || event.key === ' ') {
+    const step = this.arrowStep(event);
+    if (step && !this.tagging()) {
+      const frame = this.frames().find((f) => f.wall.id === id);
+      if (!frame) return;
+      // In or out along the wall's normal; an arrow along the wall does nothing.
+      const delta = Math.round(step.x * frame.nx + step.y * frame.ny);
+      event.preventDefault();
+      this.selected.emit({ kind: 'wall', id });
+      if (delta === 0) return;
+      const next = tryMoveWall(this.geometry(), id, delta);
+      if (next) {
+        this.edited.emit({ geometry: next, mergeKey: `key-wall:${id}` });
+      } else {
+        this.announcement.set('The wall cannot move further that way.');
+      }
+    } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.selected.emit({ kind: 'wall', id });
     }
@@ -723,6 +836,11 @@ function clamp(value: number, min: number, max: number): number {
 
 function svgPoints(points: readonly Point[]): string {
   return points.map((p) => `${p.x},${-p.y}`).join(' ');
+}
+
+/** Distance of `p` out of the room from the wall's line, in mm. */
+function outwards(frame: WallFrame, p: Point): number {
+  return (p.x - frame.from.x) * frame.nx + (p.y - frame.from.y) * frame.ny;
 }
 
 /** Distance of `p` along the wall from its start, in mm. */

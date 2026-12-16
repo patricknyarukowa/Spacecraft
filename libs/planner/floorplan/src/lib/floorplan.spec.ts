@@ -288,6 +288,76 @@ describe('GeometryEditor', () => {
     expect(host.selected).toEqual([{ kind: 'wall', id: 'w2' }]);
   });
 
+  it('drags a wall out, its neighbours stretching to meet it, and stops where the room would turn inside out', async () => {
+    const svg = el().querySelector('svg.plan') as SVGSVGElement;
+    // The view frames the 4 m x 3 m room; measure where plan points land on screen from the view box.
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
+    const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number);
+    const screen = (px: number, py: number) => ({
+      clientX: ((px - x) / w) * 800,
+      clientY: ((-py - y) / h) * 600,
+    });
+    const east = el().querySelectorAll('polygon.wall')[1];
+
+    east.dispatchEvent(new PointerEvent('pointerdown', { ...screen(4050, 1500), bubbles: true }));
+    svg.dispatchEvent(new PointerEvent('pointermove', { ...screen(4550, 1500), bubbles: true }));
+    expect(host.selected).toEqual([{ kind: 'wall', id: 'w2' }]);
+    const moved = host.edits.at(-1)?.geometry;
+    expect(moved?.corners.map((c) => [c.x, c.y])).toEqual([
+      [0, 0],
+      [4500, 0],
+      [4500, 3000],
+      [0, 3000],
+    ]);
+
+    // Dragged past the west wall the room would turn inside out: the wall stays where it last fitted.
+    const count = host.edits.length;
+    svg.dispatchEvent(new PointerEvent('pointermove', { ...screen(-500, 1500), bubbles: true }));
+    expect(host.edits).toHaveLength(count);
+    svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    expect(new Set(host.edits.map((e) => e.mergeKey)).size).toBe(1);
+  });
+
+  it('moves a focused wall in or out with the arrow keys', () => {
+    const north = el().querySelectorAll('polygon.wall')[2];
+    north.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
+    north.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(host.edits).toHaveLength(1);
+    expect(host.edits[0].geometry.corners.map((c) => c.y)).toEqual([0, 0, 3100, 3100]);
+  });
+
+  it('widens the selected opening by dragging one of its ends', async () => {
+    host.geometry.set({
+      ...rectangle(),
+      openings: [
+        {
+          id: 'o1',
+          wallId: 'w1',
+          type: 'window',
+          offsetMm: 1000,
+          widthMm: 1000,
+          heightMm: 1200,
+          sillMm: 900,
+        },
+      ],
+    });
+    host.selection.set({ kind: 'opening', id: 'o1' });
+    await fixture.whenStable();
+    const svg = el().querySelector('svg.plan') as SVGSVGElement;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
+    const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number);
+    const screen = (px: number, py: number) => ({
+      clientX: ((px - x) / w) * 800,
+      clientY: ((-py - y) / h) * 600,
+    });
+    const ends = el().querySelectorAll('circle.opening-end');
+    expect(ends).toHaveLength(2);
+
+    ends[1].dispatchEvent(new PointerEvent('pointerdown', { ...screen(2000, 0), bubbles: true }));
+    svg.dispatchEvent(new PointerEvent('pointermove', { ...screen(2600, 0), bubbles: true }));
+    expect(host.edits.at(-1)?.geometry.openings[0]).toMatchObject({ offsetMm: 1000, widthMm: 1600 });
+  });
+
   it('draws a new outline and finishes on the first corner', async () => {
     host.mode.set('draw');
     await fixture.whenStable();
@@ -341,17 +411,77 @@ describe('PlanInspector', () => {
     expect(edit.geometry.corners[1]).toEqual({ id: 'c2', x: 4500, y: 0 });
   });
 
-  it('adds a door to the selected wall', async () => {
+  it('adds a door, or a double door, from the gallery to the selected wall', async () => {
     const fixture = TestBed.createComponent(InspectorHost);
     await fixture.whenStable();
-    const door = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Door'),
-    );
-    door?.click();
+    const button = (name: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === name,
+      );
+    expect(
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('.gallery button')].map((b) =>
+        b.textContent?.trim(),
+      ),
+    ).toEqual(['Door', 'Double door', 'Sliding door', 'Doorway', 'Window', 'Sliding window', 'Fixed window']);
+    button('Door')?.click();
+    button('Double door')?.click();
     expect(fixture.componentInstance.edits[0].geometry.openings[0]).toMatchObject({
       wallId: 'w1',
       type: 'door',
+      style: 'single',
     });
+    expect(fixture.componentInstance.edits[1].geometry.openings[0]).toMatchObject({
+      type: 'door',
+      style: 'double',
+      widthMm: 1400,
+    });
+  });
+
+  it('changes a door to sliding, which slides rather than hinges', async () => {
+    const fixture = TestBed.createComponent(InspectorHost);
+    fixture.componentInstance.geometry.set({
+      ...rectangle(),
+      openings: [
+        {
+          id: 'o1',
+          wallId: 'w1',
+          type: 'door',
+          offsetMm: 1000,
+          widthMm: 820,
+          heightMm: 2040,
+          sillMm: 0,
+          door: { hinge: 'left', swing: 'in' },
+        },
+      ],
+    });
+    fixture.componentInstance.selection.set({ kind: 'opening', id: 'o1' });
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const style = [...root.querySelectorAll('select')][0] as HTMLSelectElement;
+    expect(style.value).toBe('single');
+    expect(root.textContent).toContain('Hinge side');
+
+    style.value = 'sliding';
+    style.dispatchEvent(new Event('change'));
+    expect(fixture.componentInstance.edits[0].geometry.openings[0]?.style).toBe('sliding');
+    fixture.componentInstance.geometry.set(fixture.componentInstance.edits[0].geometry);
+    await fixture.whenStable();
+    expect(root.textContent).toContain('Slides open towards');
+    expect(root.textContent).not.toContain('Hinge side');
+  });
+
+  it('types the size of the room and refuses a size that would cross walls', async () => {
+    const fixture = TestBed.createComponent(InspectorHost);
+    fixture.componentInstance.selection.set(null);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const width = root.querySelector('input[aria-label^="Width"], sc-length-field input') as HTMLInputElement;
+    expect(width.value).toBe('4');
+
+    width.value = '5';
+    width.dispatchEvent(new Event('input'));
+    width.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(fixture.componentInstance.edits[0].geometry.corners.map((c) => c.x)).toEqual([0, 5000, 5000, 0]);
   });
 });
 

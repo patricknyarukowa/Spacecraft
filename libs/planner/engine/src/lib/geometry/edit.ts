@@ -1,5 +1,12 @@
 import type { GeometryCorner, GeometryOpening, GeometryWall, RoomGeometry } from '@spacecraft/shared/models';
-import { GEOMETRY_LIMITS, OPENING_DEFAULTS, type OpeningType } from './limits';
+import {
+  GEOMETRY_LIMITS,
+  OPENING_DEFAULTS,
+  STYLE_WIDTHS,
+  type DoorStyle,
+  type OpeningType,
+  type WindowStyle,
+} from './limits';
 import { distance, signedArea2, type Point } from './math';
 
 // Pure editing operations for the floor-plan editor. Each returns a new geometry (inputs are never mutated) and
@@ -247,6 +254,7 @@ export function addOpening(
   geometry: RoomGeometry,
   wallId: string,
   type: OpeningType,
+  style?: DoorStyle | WindowStyle,
 ): { geometry: RoomGeometry; openingId: string } | null {
   if (geometry.openings.length >= L.maxOpenings) {
     return null;
@@ -260,7 +268,9 @@ export function addOpening(
     return null;
   }
   const defaults = OPENING_DEFAULTS[type];
-  const widthMm = Math.min(defaults.widthMm, widest.end - widest.start);
+  // A sliding door is as wide as a single one; a sliding window is wider than a casement.
+  const styleWidth = style && !(type === 'door' && style === 'sliding') ? STYLE_WIDTHS[style] : undefined;
+  const widthMm = Math.min(styleWidth ?? defaults.widthMm, widest.end - widest.start);
   const sillMm =
     type === 'window' ? Math.min(defaults.sillMm, geometry.ceilingHeightMm - 2 * L.minOpeningSizeMm) : 0;
   const heightMm = Math.min(defaults.heightMm, geometry.ceilingHeightMm - sillMm);
@@ -277,12 +287,13 @@ export function addOpening(
     heightMm,
     sillMm,
     ...(type === 'door' ? { door: { hinge: 'left', swing: 'in' } } : {}),
+    ...(style && type !== 'passage' ? { style } : {}),
   };
   return { geometry: { ...geometry, openings: [...geometry.openings, opening] }, openingId };
 }
 
 export type OpeningPatch = Partial<
-  Pick<GeometryOpening, 'offsetMm' | 'widthMm' | 'heightMm' | 'sillMm' | 'door'>
+  Pick<GeometryOpening, 'offsetMm' | 'widthMm' | 'heightMm' | 'sillMm' | 'door' | 'style'>
 >;
 
 export function updateOpening(geometry: RoomGeometry, openingId: string, patch: OpeningPatch): RoomGeometry {
@@ -308,6 +319,40 @@ export function moveOpening(geometry: RoomGeometry, openingId: string, offsetMm:
   }
   const max = Math.max(0, Math.floor(frame.length) - opening.widthMm);
   return updateOpening(geometry, openingId, { offsetMm: Math.max(0, Math.min(max, offsetMm)) });
+}
+
+/**
+ * Moves one end of an opening to `alongMm` from the wall's start, keeping the other end where it is: the end handles
+ * on the plan. The opening stays on its wall, at least the smallest opening wide, and short of its neighbours.
+ */
+export function resizeOpening(
+  geometry: RoomGeometry,
+  openingId: string,
+  side: 'start' | 'end',
+  alongMm: number,
+): RoomGeometry {
+  const opening = geometry.openings.find((o) => o.id === openingId);
+  const frame = opening ? wallFrame(geometry, opening.wallId) : undefined;
+  if (!opening || !frame) {
+    return geometry;
+  }
+  const start = opening.offsetMm;
+  const end = opening.offsetMm + opening.widthMm;
+  const others = geometry.openings.filter((o) => o.wallId === opening.wallId && o.id !== openingId);
+  if (side === 'start') {
+    const limit = Math.max(
+      0,
+      ...others.filter((o) => o.offsetMm + o.widthMm <= start).map((o) => o.offsetMm + o.widthMm),
+    );
+    const next = Math.round(Math.max(limit, Math.min(end - L.minOpeningSizeMm, alongMm)));
+    return updateOpening(geometry, openingId, { offsetMm: next, widthMm: end - next });
+  }
+  const limit = Math.min(
+    Math.floor(frame.length),
+    ...others.filter((o) => o.offsetMm >= end).map((o) => o.offsetMm),
+  );
+  const next = Math.round(Math.min(limit, Math.max(start + L.minOpeningSizeMm, alongMm)));
+  return updateOpening(geometry, openingId, { widthMm: next - start });
 }
 
 export function removeOpening(geometry: RoomGeometry, openingId: string): RoomGeometry {

@@ -9,6 +9,12 @@ h3 {
   font-size: var(--sc-text-lg, 1.125rem);
 }
 
+h4 {
+  margin: 0;
+  font-size: var(--sc-text-sm, 0.875rem);
+  font-weight: 600;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -63,7 +63,7 @@ test.describe('Phase 5 room modelling', () => {
     await expect(page.getByRole('button', { name: 'Wall 1, 3.60 m' })).toBeVisible();
     await expect(page.locator('.save-state')).toHaveText('Unsaved changes');
 
-    await page.getByRole('button', { name: 'Door' }).click();
+    await page.getByRole('button', { name: 'Door', exact: true }).click();
     await expect(page.getByRole('button', { name: /^Door, 0\.82 m wide/ })).toBeVisible();
 
     // A keyboard nudge of a corner (setting wall 1's length moved only corner 2), then undo it.
