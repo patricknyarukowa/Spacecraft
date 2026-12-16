@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 7 (Designs & export), complete; awaiting approval.** Written 2026-11-30, updated 2026-12-03. Plan approved 2026-12-01.
+> Status: **Phase 11 (resize rooms, real doors and windows, stricter detection) in progress.** Written 2026-11-30, updated 2026-12-16. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -1022,6 +1022,16 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Detection labels, query re-export, per-label thresholds, real-model test (66 labels; results in ADR-118).
   - [ ] Tests and full gate.
   - *Exit:* every new-password screen says what makes a good password; an L-shaped or boxed-out room can be built from photos and nothing lands outside it; everything found in the owner's photos becomes a catalogue item or a labelled box; every Definition of Done item holds.
+  - *Note (2026-12-16):* the owner tested this build and moved on to Phase 11, so the Phase 10 tests and full gate run together with Phase 11's.
+- [ ] **Phase 11: Resize rooms, real doors and windows, stricter detection.** (requested and approved 2026-12-16; design in §17, ADR-121 to ADR-126)
+  - [ ] Engine and schemas: wall drag, room size, furniture follows and stays inside, RoomGeometry v2 (door and window styles), scene v3 dimension lines.
+  - [ ] Server: `PUT /designs/{id}/room`, stricter doors, measured windows, merged sightings, real-model run.
+  - [ ] 3D and 2D: door frames and leaves, see-through framed windows, backdrop, plan symbols.
+  - [ ] Floor-plan editor and design planner: drag walls, room size panel, opening handles and styles, Move inside, Tidy duplicates, dimension lines, gaps to furniture.
+  - [ ] Review: photo crops, tappable plan preview, tick or untick all (web and Android).
+  - [ ] Tests and the full gate (with Phase 10's).
+  - *Exit:* the owner's crowded room can be made bigger from the planner without changing any item's size; rebuilt from the same photos it has no doors on cupboards and one item per real object; windows are see-through with frames and doors have a frame and leaf in 3D; every Definition of Done item holds.
+- [ ] **Phase 12: Rooms from video.** (owner's choice for the phase after 11, 2026-12-16) Not designed yet. Planned with a spike, as Phase 9 was, after Phase 11 is approved.
 
 ---
 
@@ -1068,7 +1078,7 @@ Each is recorded as an ADR with its rationale. Changing any of them now is cheap
 
 ## 14. Future (document only)
 
-ARCore measurement (`ArCoreMeasurementProvider` via a Capacitor plugin; Phase 9 finds furniture in photos, §15), an automatic floor plan from photos (a metric-depth model such as MoGe-2, with guided capture from one spot; PHASE9-SPIKE.md), capturing a room by video, photo-textured cut-outs of real furniture, iOS build (Capacitor platform code is already isolated, and `capacitor://localhost` is reserved in CORS), multi-room house-plan stitching, view-only share links for clients, Google sign-in (Identity external logins), role-management UI (the roles table already supports it), furniture shopping links, dark mode (the tokens are ready), static prerendering of the landing page.
+ARCore measurement (`ArCoreMeasurementProvider` via a Capacitor plugin; Phase 9 finds furniture in photos, §15), an automatic floor plan from photos (a metric-depth model such as MoGe-2, with guided capture from one spot; PHASE9-SPIKE.md), capturing a room by video (Phase 12, next), photo-textured cut-outs of real furniture, iOS build (Capacitor platform code is already isolated, and `capacitor://localhost` is reserved in CORS), multi-room house-plan stitching, view-only share links for clients, Google sign-in (Identity external logins), role-management UI (the roles table already supports it), furniture shopping links, dark mode (the tokens are ready), static prerendering of the landing page. From Planner 5D's public pages (Phase 11 review): AI design from a text or voice description, tracing an uploaded floor-plan image, auto-furnishing a room from its size and type, stairs.
 
 ---
 
@@ -1394,3 +1404,101 @@ The owner tried the running app on 2026-12-11 and asked for three changes. They 
 
   Then the full gate as in Phase 9: two green E2E runs, coverage, audits, gitleaks, Android debug build.
 - **Catalogue:** the builder's checks (licence entry, size limits, thumbnail) for every new item, and the planner load budget for a 30-item room re-measured with the new models.
+
+## 17. Phase 11 design: resize rooms, real doors and windows, stricter detection (2026-12-16)
+
+The owner used the Phase 10 build on two photo rooms ("Kitchen and Bedroom", 16 photos; "R1", 11 photos) and asked for these changes:
+- change a room's size anywhere, keeping the furniture's real size;
+- doors that weren't in the photos, and stricter detection;
+- windows you can see through, with a frame;
+- an entrance that looks like the photo;
+- easier removal in the review;
+- ideas from Planner 5D's room planner (behaviour only; CLAUDE.md rule 8 stands).
+
+Rooms by video is the next phase after this one, not this one (CLAUDE.md section 9).
+
+**What the saved rooms showed:**
+- *Kitchen and Bedroom* (5 × 4 m L-shape, 31 items) has a door on all six walls and no window. The items have catalogue sizes. It is crowded because the same object seen in several photos became several items (three tall cupboards, two fridges, two of each wall cabinet) and because the room was typed at about 17 m².
+- *R1* (4 × 3 m) has three doors and a 400 mm window, because window height and sill are fixed (1200 / 900 mm) and only the width is measured.
+- In 3D a door is only a hole and a window a hole with faint glass, with no frame.
+
+### 17.1 Resize a room anywhere (ADR-121)
+
+- **Drag a whole wall** in or out in the floor-plan editor and in the design planner's 2D plan and 3D views. The wall's two corners slide along the neighbouring walls, so every angle is kept (corners stay square in a right-angled room). Live length labels show during the drag; snaps to a 10 mm step and to the other walls' lines.
+- **Type the size:** a Room size panel with width and length (the bounding box), which moves the east-most or north-most walls, and every wall's length as now. Ceiling height there too.
+- **Furniture keeps its size.** Items standing against a moved wall (back within 50 mm of its face) move with it; anything then outside is moved just inside, and the planner lists what moved. Undo reverts the room and the items in one step.
+- **Shared shape:** a room's shape belongs to all its designs. The planner says so ("This room has 3 designs; their furniture is not moved") before the first change in a session. Other designs show the existing outside-the-walls warning, with **Move inside** to fix all at once.
+- **Saving:** `PUT /designs/{id}/room` saves the room's geometry and this design's scene in one transaction, with both versions checked (`If-Match` for the design, `roomVersion` in the body; 412 if either is stale). It goes through `IRoomReconstructionProvider` like `PUT /rooms/{id}/geometry`, and removed walls lose tags and textures as before (ADR-081).
+
+### 17.2 Doors and windows that look real (ADR-122, ADR-123)
+
+- **RoomGeometry v2** adds `style` to openings:
+  - doors: `single` (default), `double`, `sliding` or `opening` (a doorway with no door);
+  - windows: `casement` (default), `sliding` or `fixed`.
+
+  v1 is read and upgraded on save in both validators (C# and TS); the shared fixture cases cover both versions.
+- **3D:**
+  - doors get a frame (architrave on the room side, lining through the wall) and a leaf, ajar 20° by default so a door reads as a door; `double` has two leaves, `sliding` a panel on a track, `opening` only the lining;
+  - windows get a frame, a sill board, glazing bars by style and clear glass you can see through;
+  - a soft sky-and-ground backdrop outside the room, seen through windows and open doors, built once and shared.
+- **2D plan:** door swing arcs (hinge and swing), double arcs, sliding arrows; windows as three thin lines.
+- **Editing:**
+  - drag an opening along its wall and resize it with end handles in the floor-plan editor and the planner's plan view;
+  - the inspector edits style, hinge, swing, width, height and sill;
+  - a gallery of door and window types to drop onto a wall.
+
+### 17.3 Stricter detection (ADR-124)
+
+- **Doors** must look like doors in the photo, otherwise they are dropped:
+  - tall: height at least 1.6 × width and at least 45 % of the photo's height;
+  - reach the floor: bottom edge in the lower 30 % of the photo;
+  - not mostly inside a wardrobe, cupboard, fridge or shower box from the same photo (doors of furniture);
+  - a minimum score of their own, tuned on the owner's photos.
+
+  Doors under the "suggest" score start unticked.
+- **Windows** take height and sill from the photo, using the same chest-height reference as wall-mounted items (ADR-118), within 300 to 2400 mm high, sill 0 to 1500 mm, and under the ceiling. Their own minimum score.
+- **Merge repeated sightings:** the same label placed within 400 mm (centre to centre, along the same or a neighbouring wall) from different photos becomes one item, keeping the strongest. Applied to furniture and openings. This fixes most of the crowding seen above.
+- **Real-model test** on the owner's three spike rooms and the two new photo rooms (27 photos): items, doors and windows per room before and after, recorded in ADR-124.
+
+### 17.4 Easier removal in the review (ADR-125)
+
+- Each found item, door and window shows a **crop of the photo** it was found in (drawn on a canvas from the photo the user can already see, so there's no new endpoint and no new copy of the photo).
+- The review's plan preview draws doors and windows, and **tapping anything on it selects that row**; a **Remove** button unticks it. Each group has "Untick all" and "Tick all".
+- The crowded-room fix also applies to rooms already built: the planner's **Tidy duplicates** action (17.5) finds same-catalogue items closer than 300 mm and offers to remove the extras.
+
+### 17.5 Planner extras from Planner 5D's public pages
+
+- **Dimension lines:** add a measurement between any two points on the 2D plan (snaps to corners, walls and item edges); move or delete it. Stored per design (scene v3 `measures`, at most 50).
+- **Gaps while dragging:** the distance to the nearest walls (as now) and to the nearest furniture on each side.
+- **Tidy duplicates** (17.4) and **Move inside** (17.1).
+- Video capture, AI design from text, a floor-plan image to trace, auto-furnish, multi-room plans and share links stay in the Future list (§14).
+
+### 17.6 Order of work
+
+1. Docs: this plan, ADRs 121–126, CLAUDE.md.
+2. Engine and schemas: wall drag, bounding-box resize, item follow and push inside, RoomGeometry v2 (C#, TS, fixtures), scene v3 measures.
+3. Server: `PUT /designs/{id}/room` with tests (ownership, escalation, concurrency, validation), detection rules, merging, window sizing; real-model run.
+4. 3D and 2D drawing of doors, windows and the backdrop.
+5. Floor-plan editor: wall drag, opening handles and styles, room size panel.
+6. Design planner: room editing in plan and 3D, room-size panel, shared-shape notice, Move inside, Tidy duplicates, dimension lines, gaps.
+7. Review: crops, tappable preview, untick all. Web and Android.
+8. Docs and the full gate (also closing Phase 10's gate).
+
+### 17.7 Testing
+
+- **Unit:**
+  - engine: wall drag keeps angles and refuses walls under 100 mm or a self-crossing shape; bounding-box resize on a rectangle, an L and a box-out; items follow and are pushed inside;
+  - v1 to v2 upgrade (both languages, shared fixture); scene v2 to v3 upgrade and `measures` validation;
+  - door, window and duplicate rules, window sizing.
+- **Integration:**
+  - `PUT /designs/{id}/room`: owner only (404 for another user, 403 for missing scope), If-Match and `roomVersion` stale gives 412 with nothing written, invalid geometry or scene gives 400 with nothing written, two parallel saves give exactly one winner;
+  - added to the route-discovered security matrix;
+  - a reconstruction with cupboard-door boxes proposes no door; duplicate sightings become one item.
+- **3D:** builder tests for frames, leaves, glass and backdrop parts, and disposal.
+- **E2E:**
+  - resize a room in the planner by typing and by dragging a wall, then reload: the room is bigger and the bed kept its size;
+  - change a door's style and hinge;
+  - in the review, remove an item from the plan preview;
+  - add a dimension line;
+  - 360 px and axe on the new panels.
+- **Look at the result:** 3D screenshots of each door and window style, the owner's two rooms re-built, the exported PNG.

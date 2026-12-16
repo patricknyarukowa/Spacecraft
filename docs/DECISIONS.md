@@ -782,3 +782,62 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** The photo flow offers only a rectangle (or a plan drawn earlier in the editor, an option that only appears when such a plan exists). The owner's rooms have recesses and boxed-out sections.
 - **Decision:** The owner chose right angles with any wall length. A shape step offers rectangle, L-shape and custom (recesses and box-outs added to any wall). Every wall's length is editable, and two walls are worked out so the shape closes. Walls under 600 mm are skipped by guided capture and the photo check. Placement measures distances across the real polygon and keeps items inside it.
 - **Consequences:** Slanted walls and bay windows still need the floor-plan editor (linked from the step). The engine gains pure, tested functions for right-angled shapes; the server already validates any polygon.
+
+### ADR-121: Resize a room from the planner, saved with the design in one request
+**Status:** Accepted (2026-12-16)
+- **Context:** The owner's photo room was too small for its furniture. Its shape could only be changed in the floor-plan editor, one corner at a time, and nothing moved the furniture. The owner wants to drag a wall with the mouse or type the size, anywhere, with furniture keeping its real size.
+- **Decision:**
+  - **Drag a wall:** dragging a whole wall slides its two corners along the neighbouring walls, so every angle stays as it was.
+  - **Type the size:** a Room size panel sets the bounding-box width and length by moving the east-most or north-most walls.
+  - **Furniture:** items standing against a moved wall move with it; anything left outside is moved just inside and listed. Item sizes never change.
+  - **Saving:** from the planner, `PUT /designs/{id}/room` saves the room's geometry and this design's scene in one transaction, checking both versions. The floor-plan editor keeps `PUT /rooms/{id}/geometry`.
+  - **Other designs:** their furniture isn't moved. They get the existing outside-the-walls warning and a Move inside action.
+- **Rejected:** saving geometry and scene in two requests (a failure between them leaves furniture moved for walls that didn't move); moving items in every design on the server (surprising, and a much larger write).
+- **Consequences:** One new endpoint with ownership, escalation, concurrency and validation tests. Undo in the planner covers geometry and scene together.
+
+### ADR-122: RoomGeometry v2 adds door and window styles
+**Status:** Accepted (2026-12-16)
+- **Context:** Every door looked the same (a hole) and so did every window. Real entrances are single, double or sliding doors, or plain doorways.
+- **Decision:** Openings get an optional `style`:
+  - doors: `single` (default), `double`, `sliding`, `opening`;
+  - windows: `casement` (default), `sliding`, `fixed`.
+
+  Doors keep `hinge` and `swing`; a doorway with style `opening` ignores them. `schemaVersion` 2. v1 is read as v2 with default styles and written back as v2. Both validators (C# and TS) share the fixture cases.
+- **Consequences:** Room templates and reconstruction proposals emit v2. Old clients never see v2 because the web and Android apps ship together with the API.
+
+### ADR-123: Doors and windows drawn with frames, leaves and see-through glass
+**Status:** Accepted (2026-12-16)
+- **Context:** In 3D a door was a hole and a window a hole with 25 % glass and no frame, so neither looked like the photo, and with nothing behind it a window read as a pale panel.
+- **Decision:**
+  - **Doors:** a frame (lining and architrave) and a leaf, ajar 20° so it reads as a door.
+  - **Windows:** a frame, a sill board, glazing bars by style, and clear glass.
+  - **Outside:** a shared sky-and-ground backdrop outside the room, so windows and open doors show daylight.
+  - **2D plan:** swing arcs for doors and three thin lines for windows.
+
+  All geometry is built from boxes in code: no new model files and no new licences. Materials are shared across openings and released with the room.
+- **Consequences:** A few more meshes per opening; well within the 30-item load budget (re-measured at the gate).
+
+### ADR-124: Stricter doors, measured windows and merged sightings
+**Status:** Accepted (2026-12-16)
+- **Context:** Rebuilt from the owner's photos, one room got a door on all six walls (wardrobe and cupboard doors), windows were all 1200 mm high on a 900 mm sill, and objects seen in several photos were placed several times (three tall cupboards, two fridges), which made the room look crowded.
+- **Decision:**
+  - **Doors:** a door must be tall (height at least 1.6 × its width and at least 45 % of the photo), reach the floor, not lie mostly inside a furniture box from the same photo, and pass its own minimum score.
+  - **Windows:** height and sill come from the photo, using the chest-height reference of ADR-118, within limits.
+  - **Merging:** sightings of the same label within 400 mm from different photos are merged, keeping the strongest.
+  - **Tuning:** thresholds are tuned by looking at the boxes on the owner's photos (Phase 10 lesson), and the before/after counts are recorded here.
+- **Consequences:** Fewer false doors, at the cost of missing a door photographed from too close. The review lets the user add one in the floor-plan editor.
+
+### ADR-125: The review shows where each find came from and removes from the plan
+**Status:** Accepted (2026-12-16)
+- **Context:** The review was a list of checkboxes with names like "Door on wall 3", which didn't say which thing in which photo was meant.
+- **Decision:**
+  - **Crops:** each row shows a crop of the photo the find came from. The crop is drawn client-side on a canvas from the photo URL the user is already allowed to load, so there's no new endpoint and no new stored copy.
+  - **Plan preview:** it draws doors and windows; tapping anything there selects its row, and Remove unticks it.
+  - **Groups:** each group can be ticked or unticked as a whole.
+- **Consequences:** No server change. Canvas reads of same-origin media are allowed under the existing CSP (`img-src 'self' blob:`), checked against the production-like build.
+
+### ADR-126: Dimension lines stored per design (scene v3)
+**Status:** Accepted (2026-12-16)
+- **Context:** Room planners such as Planner 5D let you add your own measurement lines to the plan. The owner asked for its ideas to be brought in.
+- **Decision:** Scene schema version 3 adds `measures`: at most 50 lines, each `{ id, a: {x, y}, b: {x, y} }` in plan millimetres within ±50 m. They belong to a design, are drawn on the 2D plan with their length, and are edited there. v2 scenes are read and upgraded on save.
+- **Consequences:** Another scene version on both validators, with the upgrade tested.

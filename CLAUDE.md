@@ -307,7 +307,11 @@ Complete in order. Stop for approval after each.
 
 **Phase 10: Owner feedback from first use** (added 2026-12-11). Password guidance that suggests, never requires, capitals, numbers and symbols; about 150 low-poly catalogue items with matching detection labels, and labelled boxes for anything unmatched; right-angled room shapes (L-shapes, recesses, box-outs) in the photo flow. Details in `docs/PLAN.md` §16, ADR-117 to ADR-120.
 
-**Future (document only, don't build):** ARCore measurement, an automatic floor plan from photos (metric depth, PHASE9-SPIKE.md), room capture by video, iOS build, multi-room house plan stitching, sharing designs with clients (view-only links), Google sign-in, role management UI, furniture shopping links.
+**Phase 11: Resize rooms, real doors and windows, stricter detection** (added 2026-12-16). Drag a wall or type the room's size in the floor-plan editor and the planner, with furniture keeping its real size; door and window styles with frames, door leaves and see-through glass; stricter door detection, windows measured from the photo and repeated sightings merged; photo crops and tap-to-remove in the review; dimension lines on the plan (ideas from Planner 5D's public pages; section 0 rule 8 still applies). Details in `docs/PLAN.md` §17, ADR-121 to ADR-126.
+
+**Phase 12: Rooms from video** (the owner's choice for the next phase, 2026-12-16). Not designed yet; planned with a spike after Phase 11 is approved.
+
+**Future (document only, don't build):** ARCore measurement, an automatic floor plan from photos (metric depth, PHASE9-SPIKE.md), iOS build, multi-room house plan stitching, sharing designs with clients (view-only links), Google sign-in, role management UI, furniture shopping links.
 
 ---
 
