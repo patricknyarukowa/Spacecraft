@@ -284,17 +284,20 @@
   }
 }
 
+// Five tabs (Room added in Phase 11) don't fit the 20rem panel in one row at full size: smaller type, and they wrap
+// rather than scroll, so no tab is ever hidden off the edge.
 .tabs {
   display: flex;
   flex: 1;
-  gap: var(--sc-space-1);
-  overflow-x: auto;
+  flex-wrap: wrap;
+  column-gap: var(--sc-space-1);
   border-bottom: var(--sc-border-width) solid var(--sc-color-border);
 }
 
 .tab {
   min-height: 2.75rem;
   padding: 0 var(--sc-space-2);
+  font-size: var(--sc-text-sm, 0.875rem);
   border: none;
   border-bottom: 2px solid transparent;
   background: none;

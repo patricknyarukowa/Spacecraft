@@ -50,6 +50,8 @@ interface Gesture {
   readonly start: Point;
   moved: boolean;
   lastOffset?: number;
+  /** Wall drag: where the pointer went down, in screen pixels. */
+  readonly client?: Point;
 }
 
 /** A dimension line as drawn (ADR-126). */
@@ -422,7 +424,7 @@ interface ItemView {
             />
             <g
               class="measure__remove"
-              [attr.transform]="'translate(' + (m.a.x + m.b.x) / 2 + ',' + (m.a.y + m.b.y) / 2 + ')'"
+              [attr.transform]="'translate(' + m.remove.x + ',' + m.remove.y + ')'"
               (pointerdown)="removeSelectedMeasure($event, m.id)"
             >
               <circle [attr.r]="fontSize() * 0.7" />
@@ -553,7 +555,17 @@ export class DesignPlanView {
   protected readonly draft = signal<{ id: string | null; a: Point; b: Point } | null>(null);
   protected readonly selectedMeasure = signal<string | null>(null);
 
+  /**
+   * The framing while a wall is dragged: held still, because re-framing to the growing room would move the plan under
+   * the pointer and turn the drag into a tug of war (the wall then went the wrong way).
+   */
+  private readonly heldBounds = signal<{ minX: number; maxX: number; minY: number; maxY: number } | null>(
+    null,
+  );
+
   private readonly bounds = computed(() => {
+    const held = this.heldBounds();
+    if (held) return held;
     const xs = this.geometry().corners.map((c) => c.x);
     const ys = this.geometry().corners.map((c) => c.y);
     return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
@@ -656,6 +668,8 @@ export class DesignPlanView {
       if (angle < -90) angle += 180;
       const lx = (m.a.x + m.b.x) / 2 + nx * this.fontSize() * 0.6;
       const ly = -((m.a.y + m.b.y) / 2 + ny * this.fontSize() * 0.6);
+      // The remove button sits just past the line's end, clear of its length and of the walls' own labels.
+      const remove = { x: m.b.x + ux * this.fontSize() * 1.1, y: -(m.b.y + uy * this.fontSize() * 1.1) };
       const text = formatLength(Math.round(length), this.units());
       return {
         id: m.id,
@@ -665,6 +679,7 @@ export class DesignPlanView {
           (p) => [p.x - nx * tick, -(p.y - ny * tick), p.x + nx * tick, -(p.y + ny * tick)] as const,
         ),
         text,
+        remove,
         label: { x: lx, y: ly, rotate: `rotate(${Math.round(angle * 10) / 10} ${lx} ${ly})` },
         selected: !this.picture() && m.id !== '' && m.id === this.selectedMeasure(),
       };
@@ -797,13 +812,15 @@ export class DesignPlanView {
     const p = this.planPoint(event);
     if (!p) return;
     this.svg().nativeElement.setPointerCapture?.(event.pointerId);
-    this.selected.emit(null);
+    // The selection stays: clearing it would close the item panel and shift the plan under the pointer.
+    this.heldBounds.set(this.bounds());
     this.gesture = {
       pointerId: event.pointerId,
       kind: 'wall',
       id: wall.id,
       offset: wall.outward,
       start: p,
+      client: { x: event.clientX, y: event.clientY },
       moved: false,
     };
   }
@@ -880,7 +897,9 @@ export class DesignPlanView {
     g.moved = true;
     this.dragging.set(true);
     if (g.kind === 'wall') {
-      const offset = Math.round(((p.x - g.start.x) * g.offset.x + (p.y - g.start.y) * g.offset.y) / 10) * 10;
+      // Measured from how far the pointer moved on screen, so a layout change during the drag can't skew it.
+      const d = this.planDelta(event.clientX - (g.client?.x ?? 0), event.clientY - (g.client?.y ?? 0));
+      const offset = Math.round((d.x * g.offset.x + d.y * g.offset.y) / 10) * 10;
       g.lastOffset = offset;
       this.wallMoved.emit({ wallId: g.id, offsetMm: offset, phase: 'move' });
     } else if (g.kind === 'measure') {
@@ -910,6 +929,7 @@ export class DesignPlanView {
     if (g.kind === 'wall' || g.kind === 'measure' || g.kind === 'measure-end') {
       const draft = this.draft();
       this.draft.set(null);
+      this.heldBounds.set(null);
       if (!g.moved) return;
       if (g.kind === 'wall') this.wallMoved.emit({ wallId: g.id, offsetMm: g.lastOffset ?? 0, phase: 'end' });
       else if (draft && event.type !== 'pointercancel') this.measured.emit(draft);
@@ -937,6 +957,14 @@ export class DesignPlanView {
     if (!id || !this.interactive()) return;
     event.preventDefault();
     this.dropped.emit({ catalogueItemId: id, at: this.planPoint(event) });
+  }
+
+  /** A screen-pixel movement in plan millimetres (y up). */
+  private planDelta(dx: number, dy: number): Point {
+    const matrix = this.svg().nativeElement.getScreenCTM?.();
+    if (!matrix) return { x: 0, y: 0 };
+    const m = matrix.inverse();
+    return { x: m.a * dx + m.c * dy, y: -(m.b * dx + m.d * dy) };
   }
 
   private planPoint(event: { clientX: number; clientY: number }): Point | null {

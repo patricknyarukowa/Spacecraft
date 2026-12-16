@@ -153,6 +153,23 @@ test.describe('Phase 6 planner', () => {
     await expect(page.getByLabel('Width, west to east')).toHaveValue(String(before + 0.5));
     await page.getByRole('radio', { name: 'Plan', exact: true }).click();
     await expect(page.locator('sc-design-plan-view .measure__text')).toHaveText(expected);
+
+    // Dragging the east wall outwards widens the room, with an item selected and its panel open: the plan holds
+    // its framing and the selection during the drag, so nothing shifts under the pointer.
+    await openTool(page, 'Furniture');
+    await page.getByRole('button', { name: /^Add Floor lamp / }).click();
+    await expect(page.getByRole('complementary', { name: 'Selected item' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Room' }).click();
+    const plan = page.locator('sc-design-plan-view polygon.floor');
+    const room = (await plan.boundingBox()) as NonNullable<Awaited<ReturnType<typeof plan.boundingBox>>>;
+    await page.mouse.move(room.x + room.width + 2, room.y + room.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(room.x + room.width + 60, room.y + room.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => Number(await page.getByLabel('Width, west to east').inputValue()))
+      .toBeGreaterThan(before + 0.6);
+    await expect(page.getByRole('complementary', { name: 'Selected item' })).toBeVisible();
   });
 
   test('move, turn and delete with the plan view and keyboard, then undo @desktop-only', async ({ page }) => {

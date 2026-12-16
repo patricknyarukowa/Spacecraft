@@ -851,9 +851,14 @@ describe('DesignPlanView', () => {
   }
 
   it('drags a wall in the Room tab, and moves a focused wall with the arrow keys', async () => {
-    const { fixture, el, svg, at } = await planView(emptyScene(), { roomEditing: true });
+    const { fixture, el, svg, at } = await planView(
+      { ...emptyScene(), items: [placed('lamp', LAMP, 1000, 1000)] },
+      { roomEditing: true, selectedId: 'lamp' },
+    );
     const moves: { wallId: string; offsetMm: number; phase: string }[] = [];
+    const selections: (string | null)[] = [];
     fixture.componentInstance.wallMoved.subscribe((m) => moves.push(m));
+    fixture.componentInstance.selected.subscribe((id) => selections.push(id));
     const eastId = wallFacing(geometry(), 1, 0);
     const walls = [...el.querySelectorAll<SVGLineElement>('.wall-hit')];
     const eastWall = walls.find((w) => w.getAttribute('x1') === '4000' && w.getAttribute('x2') === '4000');
@@ -866,6 +871,8 @@ describe('DesignPlanView', () => {
       { wallId: eastId, offsetMm: 300, phase: 'move' },
       { wallId: eastId, offsetMm: 300, phase: 'end' },
     ]);
+    // The selection stays (closing the item panel would shift the plan under the pointer).
+    expect(selections).toEqual([]);
 
     moves.length = 0;
     eastWall?.dispatchEvent(
