@@ -923,18 +923,11 @@ describe('DesignPlanView', () => {
     svg.dispatchEvent(at('pointerdown', 1010, 1500));
     expect(drawn).toEqual([{ from: { x: 1000, y: 0 }, to: { x: 1000, y: 1500 } }]);
 
-    // The next wall starts where that one ended; a double-click stops.
+    // The next wall starts where that one ended; a double-click stops (Chrome's pointerdown says detail 0).
     svg.dispatchEvent(at('pointerdown', 2500, 1520));
     expect(drawn[1]).toEqual({ from: { x: 1000, y: 1500 }, to: { x: 2500, y: 1500 } });
-    svg.dispatchEvent(
-      new PointerEvent('pointerdown', {
-        clientX: 2500,
-        clientY: -1520,
-        pointerId: 1,
-        bubbles: true,
-        detail: 2,
-      }),
-    );
+    svg.dispatchEvent(at('pointerdown', 2500, 1520));
+    svg.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(done).toBe(1);
     expect(drawn).toHaveLength(2);
   });

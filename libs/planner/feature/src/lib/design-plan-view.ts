@@ -300,6 +300,7 @@ interface ItemView {
       [class.measuring]="measuring() || drawingWalls()"
       [attr.aria-label]="label()"
       (pointerdown)="onBackgroundDown($event)"
+      (dblclick)="onDoubleClick()"
       (pointermove)="onPointerMove($event)"
       (pointerup)="onPointerUp($event)"
       (pointercancel)="onPointerUp($event)"
@@ -1111,11 +1112,6 @@ export class DesignPlanView {
   private drawClick(event: PointerEvent): void {
     const raw = this.planPoint(event);
     if (!raw) return;
-    if (event.detail >= 2) {
-      this.wallDraft.set(null);
-      this.drawingDone.emit();
-      return;
-    }
     const draft = this.wallDraft();
     const end = snapDrawPoint(this.geometry(), raw, draft?.a ?? null, this.fontSize() * 0.8, event.shiftKey);
     if (draft && Math.hypot(end.point.x - draft.a.x, end.point.y - draft.a.y) >= 100) {
@@ -1124,6 +1120,16 @@ export class DesignPlanView {
     if (!draft || Math.hypot(end.point.x - draft.a.x, end.point.y - draft.a.y) >= 100) {
       this.wallDraft.set({ a: end.point, b: end.point, length: 0, text: '', snapped: end.snapped });
     }
+  }
+
+  /**
+   * A double-click stops drawing. (Chrome leaves `detail` at 0 on pointer events, so the click count can't come from
+   * pointerdown; its two presses at one spot add nothing, as a wall needs 100 mm.)
+   */
+  protected onDoubleClick(): void {
+    if (!this.drawingWalls()) return;
+    this.wallDraft.set(null);
+    this.drawingDone.emit();
   }
 
   /** While drawing, the wall in progress follows the pointer, with its length. */
