@@ -5970,7 +5970,10 @@ export interface components {
       /** @default false */
       isBox: boolean;
     };
-    /** @description A door or window found on a wall, ready to add to the floor plan. */
+    /**
+     * @description A door or window found on a wall, ready to add to the floor plan. bool ProposedOpening.Suggested says whether it starts ticked
+     *     in the review; a window worked out from curtains or blinds (bool ProposedOpening.BehindCurtains, ADR-124) does not.
+     */
     ProposedOpening: {
       id: string;
       type: string;
@@ -5988,6 +5991,10 @@ export interface components {
       box: components['schemas']['PhotoBox'];
       /** Format: double */
       score: number;
+      /** @default true */
+      suggested: boolean;
+      /** @default false */
+      behindCurtains: boolean;
     };
     /** @description The planner's recently used colours for a project, newest first (replaces the list). */
     RecentColoursRequest: {

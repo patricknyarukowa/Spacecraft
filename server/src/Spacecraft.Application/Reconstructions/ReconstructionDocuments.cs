@@ -69,7 +69,10 @@ public sealed record ProposedItem(
     bool Suggested,
     bool IsBox = false);
 
-/// <summary>A door or window found on a wall, ready to add to the floor plan.</summary>
+/// <summary>
+/// A door or window found on a wall, ready to add to the floor plan. <see cref="Suggested"/> says whether it starts ticked
+/// in the review; a window worked out from curtains or blinds (<see cref="BehindCurtains"/>, ADR-124) does not.
+/// </summary>
 public sealed record ProposedOpening(
     string Id,
     string Type,
@@ -80,7 +83,9 @@ public sealed record ProposedOpening(
     int SillMm,
     Guid PhotoId,
     PhotoBox Box,
-    double Score);
+    double Score,
+    bool Suggested = true,
+    bool BehindCurtains = false);
 
 /// <summary>
 /// Something found that the catalogue has no model for (a fan, say). Listed only when there is no "Box" item to stand in

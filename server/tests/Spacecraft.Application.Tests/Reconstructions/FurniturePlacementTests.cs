@@ -314,7 +314,12 @@ public sealed class FurniturePlacementTests
         door.OffsetMm.Should().Be(2150);
         var window = proposal.Openings.Single(o => o.Type == "window");
         window.WidthMm.Should().Be(1500);
-        window.SillMm.Should().Be(FurniturePlacement.WindowSillMm);
+
+        // Measured from the photo (ADR-124): 4000 x 3000 across a 5 m wall is 3750 mm per photo height; the box is 0.3
+        // high and ends at the photo's middle, which is the camera's 1300 mm.
+        window.HeightMm.Should().Be(1130);
+        window.SillMm.Should().Be(FurniturePlacement.CameraHeightMm);
+        window.Suggested.Should().BeTrue();
 
         var geometry = Room with
         {
@@ -323,6 +328,121 @@ public sealed class FurniturePlacementTests
             : RoomShapes.Window(o.Id, o.WallId, o.OffsetMm, o.WidthMm, o.HeightMm, o.SillMm))]
         };
         RoomGeometryJson.Validate(geometry).IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0.0, 0.1, 0.2, 0.9, "cut off by the photo's left edge (the open door beside the camera)")]
+    [InlineData(0.8, 0.1, 0.2, 0.9, "cut off by the photo's right edge")]
+    [InlineData(0.4, 0.1, 0.05, 0.8, "too thin: a door's edge")]
+    [InlineData(0.4, 0.4, 0.17, 0.3, "too short")]
+    [InlineData(0.4, 0.0, 0.17, 0.5, "ends half way up the photo: a cupboard door")]
+    [InlineData(0.3, 0.1, 0.4, 0.8, "wider than a door is tall")]
+    public void Boxes_that_are_not_a_door_in_the_wall_are_ignored(double x, double y, double w, double h, string why)
+    {
+        var proposal = FurniturePlacement.Propose(Room, [Photo("w1", Found("door", x, y, w, h, 0.7))], Catalogue);
+
+        proposal.Openings.Should().BeEmpty(why);
+        proposal.DoorFound.Should().BeFalse(why);
+    }
+
+    [Fact]
+    public void Doors_need_their_own_minimum_score()
+    {
+        DetectionLabels.Find("door")!.MinScore.Should().Be(0.48);
+
+        var weak = FurniturePlacement.Propose(Room, [Photo("w1", Found("door", 0.4, 0.1, 0.17, 0.8, 0.47))], Catalogue);
+        var strong = FurniturePlacement.Propose(Room, [Photo("w1", Found("door", 0.4, 0.1, 0.17, 0.8, 0.48))], Catalogue);
+
+        weak.Openings.Should().BeEmpty();
+        strong.Openings.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void A_door_inside_a_stronger_wardrobe_is_the_wardrobe_s_door()
+    {
+        var wardrobeDoor = FurniturePlacement.Propose(
+            Room,
+            [Photo("w1", Found("wardrobe", 0.3, 0.05, 0.35, 0.85, 0.8), Found("door", 0.35, 0.1, 0.15, 0.75, 0.6))],
+            Catalogue);
+        var weakerWardrobe = FurniturePlacement.Propose(
+            Room,
+            [Photo("w1", Found("wardrobe", 0.3, 0.05, 0.35, 0.85, 0.5), Found("door", 0.35, 0.1, 0.15, 0.75, 0.6))],
+            Catalogue);
+
+        wardrobeDoor.Openings.Should().BeEmpty();
+        wardrobeDoor.Items.Should().ContainSingle(i => i.Label == "wardrobe");
+        weakerWardrobe.Openings.Should().ContainSingle("a door scoring higher than the box around it is a real door");
+    }
+
+    [Fact]
+    public void A_window_is_measured_from_its_photo_within_limits()
+    {
+        var walls = WallFrame.All(Room);
+        var photo = Photo("w1");
+
+        // 5 m wall, 4000 x 3000 photo: 3750 mm per photo height, camera at the middle.
+        FurniturePlacement.MeasuredWindow(new PhotoBox(0.3, 0.3, 0.3, 0.16), walls["w1"], photo, 2600).Should().Be((600, 1450));
+        FurniturePlacement.MeasuredWindow(new PhotoBox(0.3, 0.45, 0.3, 0.02), walls["w1"], photo, 2600)
+            .HeightMm.Should().Be(FurniturePlacement.MinWindowHeightMm);
+        FurniturePlacement.MeasuredWindow(new PhotoBox(0.3, 0.0, 0.3, 1.0), walls["w1"], photo, 2600)
+            .Should().Be((FurniturePlacement.MaxWindowHeightMm, 0), "2400 at most, and the sill no lower than the floor");
+        FurniturePlacement.MeasuredWindow(new PhotoBox(0.3, 0.0, 0.3, 0.1), walls["w1"], photo, 2600)
+            .Should().Be((380, FurniturePlacement.MaxWindowSillMm), "a high box would put the sill above 1.5 m");
+        FurniturePlacement.MeasuredWindow(new PhotoBox(0.3, 0.0, 0.3, 0.32), walls["w1"], photo, 2400)
+            .Should().Be((1200, 1100), "the sill comes down to leave 100 mm under a 2.4 m ceiling");
+    }
+
+    [Fact]
+    public void Curtains_on_a_wall_with_no_window_bring_an_unticked_window_behind_them()
+    {
+        var curtains = new CatalogueCandidate(Guid.NewGuid(), "Curtains", 1400, 70, 2285, 0);
+        IReadOnlyList<CatalogueCandidate> catalogue = [.. Catalogue, curtains];
+
+        var proposal = FurniturePlacement.Propose(Room, [Photo("w3", Found("curtains", 0.4, 0.1, 0.25, 0.4, 0.6))], catalogue);
+        var withWindow = FurniturePlacement.Propose(
+            Room,
+            [Photo("w3", Found("curtains", 0.4, 0.1, 0.25, 0.4, 0.6), Found("window", 0.42, 0.15, 0.2, 0.3, 0.6))],
+            catalogue);
+
+        var window = proposal.Openings.Should().ContainSingle().Subject;
+        window.Type.Should().Be("window");
+        window.WallId.Should().Be("w3");
+        window.Suggested.Should().BeFalse();
+        window.BehindCurtains.Should().BeTrue();
+        window.WidthMm.Should().Be(1400, "as wide as the curtains placed");
+        window.SillMm.Should().Be(FurniturePlacement.WindowSillMm);
+        var item = proposal.Items.Single(i => i.Label == "curtains");
+        (window.OffsetMm + (window.WidthMm / 2)).Should().BeCloseTo(item.AlongMm, 10);
+        withWindow.Openings.Should().ContainSingle().Which.BehindCurtains.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Overlapping_boxes_of_one_model_on_a_wall_become_as_many_as_fit()
+    {
+        // A wardrobe's three doors found as three wardrobes, 750 mm apart (centres 4125, 3375 and 2625 mm along w1):
+        // 940 mm models would overlap.
+        var proposal = FurniturePlacement.Propose(
+            Room,
+            [Photo("w1", Found("wardrobe", 0.1, 0.1, 0.15, 0.8, 0.5), Found("wardrobe", 0.25, 0.1, 0.15, 0.8, 0.7), Found("wardrobe", 0.4, 0.1, 0.15, 0.8, 0.6))],
+            Catalogue);
+
+        var wardrobes = proposal.Items.Where(i => i.Label == "wardrobe").OrderBy(i => i.AlongMm).ToList();
+        wardrobes.Should().HaveCount(2, "the three boxes cover 2440 mm, room for two 940 mm wardrobes");
+        (wardrobes[1].AlongMm - wardrobes[0].AlongMm).Should().Be(940, "side by side, not overlapping");
+        wardrobes.Should().OnlyContain(w => w.Score == 0.7 && w.Sightings == 3);
+        wardrobes.Select(w => w.Id).Should().OnlyHaveUniqueItems();
+        ((wardrobes[0].AlongMm + wardrobes[1].AlongMm) / 2).Should().BeCloseTo(3375, 1, "centred on the span the boxes covered");
+    }
+
+    [Fact]
+    public void Same_model_items_apart_on_a_wall_are_not_collapsed()
+    {
+        var proposal = FurniturePlacement.Propose(
+            Room,
+            [Photo("w1", Found("wardrobe", 0.05, 0.1, 0.15, 0.8, 0.5), Found("wardrobe", 0.6, 0.1, 0.15, 0.8, 0.7))],
+            Catalogue);
+
+        proposal.Items.Where(i => i.Label == "wardrobe").Should().HaveCount(2);
     }
 
     [Fact]

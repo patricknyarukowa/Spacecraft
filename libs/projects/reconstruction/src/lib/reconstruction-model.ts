@@ -3,6 +3,7 @@ import type {
   CheckAdvice,
   Proposal,
   ProposedItem,
+  ProposedOpening,
   ReconstructionStatus,
   RoomGeometry,
 } from '@spacecraft/shared/models';
@@ -35,11 +36,11 @@ export interface ReviewChoices {
   readonly openings: ReadonlySet<string>;
 }
 
-/** Starting choices: suggested items with their first model, every door and window. */
+/** Starting choices: suggested items with their first model, and the suggested doors and windows. */
 export function initialChoices(proposal: Proposal): ReviewChoices {
   return {
     items: new Map(proposal.items.filter((i) => i.suggested).map((i) => [i.id, i.catalogueItemId])),
-    openings: new Set(proposal.openings.map((o) => o.id)),
+    openings: new Set(proposal.openings.filter((o) => o.suggested).map((o) => o.id)),
   };
 }
 
@@ -93,6 +94,16 @@ export function labelText(label: string): string {
 export function itemTitle(item: Pick<ProposedItem, 'label' | 'isBox'>): string {
   return item.isBox ? `${labelText(item.label)} (box)` : labelText(item.label);
 }
+
+/** A found door or window's name in the review; one worked out from curtains says so (ADR-124). */
+export function openingTitle(opening: Pick<ProposedOpening, 'type' | 'behindCurtains'>): string {
+  if (opening.type === 'door') return 'Door';
+  return opening.behindCurtains ? 'Window behind curtains' : 'Window';
+}
+
+/** The review's note under a window worked out from curtains. */
+export const CURTAINS_NOTE =
+  'No window was seen, but curtains hang here. Tick it if there is a window behind them; you can set its size in the floor-plan editor.';
 
 /** The review's note under a labelled box. */
 export const BOX_NOTE =

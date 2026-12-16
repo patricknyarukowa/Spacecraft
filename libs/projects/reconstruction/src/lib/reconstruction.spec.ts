@@ -10,6 +10,7 @@ import {
   adviceText,
   confidence,
   initialChoices,
+  openingTitle,
   isRunning,
   itemTitle,
   progressText,
@@ -82,6 +83,22 @@ const proposal: Proposal = {
       photoId: 'p1',
       box: { x: 0, y: 0, w: 0.2, h: 0.8 },
       score: 0.5,
+      suggested: true,
+      behindCurtains: false,
+    },
+    {
+      id: 'pw1',
+      type: 'window',
+      wallId: 'w3',
+      offsetMm: 900,
+      widthMm: 1400,
+      heightMm: 1200,
+      sillMm: 900,
+      photoId: 'p1',
+      box: { x: 0.4, y: 0.1, w: 0.25, h: 0.4 },
+      score: 0.6,
+      suggested: false,
+      behindCurtains: true,
     },
   ],
   notInCatalogue: [],
@@ -121,7 +138,13 @@ describe('reconstruction model', () => {
     expect([...wallLabels(geometry).values()]).toEqual(['Wall 1', 'Wall 2', 'Wall 3', 'Wall 4']);
   });
 
-  it('starts with suggested items and every opening, and builds the accept request from the choices', () => {
+  it('names a window worked out from curtains as one (ADR-124)', () => {
+    expect(openingTitle(proposal.openings[0])).toBe('Door');
+    expect(openingTitle(proposal.openings[1])).toBe('Window behind curtains');
+    expect(openingTitle({ type: 'window', behindCurtains: false })).toBe('Window');
+  });
+
+  it('starts with suggested items and openings, and builds the accept request from the choices', () => {
     let choices = initialChoices(proposal);
     expect([...choices.items.keys()]).toEqual(['f1']);
     expect([...choices.openings]).toEqual(['pd1']);

@@ -6941,9 +6941,17 @@
           "score": {
             "type": "number",
             "format": "double"
+          },
+          "suggested": {
+            "type": "boolean",
+            "default": true
+          },
+          "behindCurtains": {
+            "type": "boolean",
+            "default": false
           }
         },
-        "description": "A door or window found on a wall, ready to add to the floor plan."
+        "description": "A door or window found on a wall, ready to add to the floor plan. bool ProposedOpening.Suggested says whether it starts ticked\r\nin the review; a window worked out from curtains or blinds (bool ProposedOpening.BehindCurtains, ADR-124) does not."
       },
       "RecentColoursRequest": {
         "required": ["colours"],

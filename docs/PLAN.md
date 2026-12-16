@@ -1025,7 +1025,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - *Note (2026-12-16):* the owner tested this build and moved on to Phase 11, so the Phase 10 tests and full gate run together with Phase 11's.
 - [ ] **Phase 11: Resize rooms, real doors and windows, stricter detection.** (requested and approved 2026-12-16; design in §17, ADR-121 to ADR-126)
   - [ ] Engine and schemas: wall drag, room size, furniture follows and stays inside, door and window styles, dimension lines in the scene.
-  - [ ] Server: `PUT /designs/{id}/room`, stricter doors, measured windows, merged sightings, real-model run.
+  - [ ] Server: `PUT /designs/{id}/room`, stricter doors, measured windows, collapsed duplicates, real-model run.
   - [ ] 3D and 2D: door frames and leaves, see-through framed windows, backdrop, plan symbols.
   - [ ] Floor-plan editor and design planner: drag walls, room size panel, opening handles and styles, Move inside, Tidy duplicates, dimension lines, gaps to furniture.
   - [ ] Review: photo crops, tappable plan preview, tick or untick all (web and Android).
@@ -1450,15 +1450,14 @@ Rooms by video is the next phase after this one, not this one (CLAUDE.md section
 ### 17.3 Stricter detection (ADR-124)
 
 - **Doors** must look like doors in the photo, otherwise they are dropped:
-  - tall: height at least 1.6 × width and at least 45 % of the photo's height;
-  - reach the floor: bottom edge in the lower 30 % of the photo;
-  - not mostly inside a wardrobe, cupboard, fridge or shower box from the same photo (doors of furniture);
-  - a minimum score of their own, tuned on the owner's photos.
-
-  Doors under the "suggest" score start unticked.
-- **Windows** take height and sill from the photo, using the same chest-height reference as wall-mounted items (ADR-118), within 300 to 2400 mm high, sill 0 to 1500 mm, and under the ceiling. Their own minimum score.
-- **Merge repeated sightings:** the same label placed within 400 mm (centre to centre, along the same or a neighbouring wall) from different photos becomes one item, keeping the strongest. Applied to furniture and openings. This fixes most of the crowding seen above.
-- **Real-model test** on the owner's three spike rooms and the two new photo rooms (27 photos): items, doors and windows per room before and after, recorded in ADR-124.
+  - inside the frame: not cut off by the photo's left or right edge (that was always the open door beside the camera);
+  - tall: height at least 1.6 × width in pixels, at least 40 % of the photo's height and 7 % of its width;
+  - reach the floor: bottom edge in the lower 35 % of the photo;
+  - not mostly inside a higher-scoring furniture box from the same photo (doors of wardrobes and cupboards);
+  - a minimum score of 0.48, tuned on the owner's photos.
+- **Windows** take height and sill from the photo, using the same chest-height reference as wall-mounted items (ADR-118), within 300 to 2400 mm high, sill 0 to 1500 mm, and under the ceiling. A wall with curtains but no window gets an unticked "window behind curtains".
+- **Collapse duplicates:** same-model items against one wall that overlap (centres closer than 90 % of their width) are one object found as several boxes. They become as many as fit in the width the boxes covered. Sightings from different photos were already merged (ADR-111).
+- **Real-model test** on the owner's two photo rooms (27 photos; the spike rooms' photos aren't on this machine): doors, windows and items per room before and after, recorded in ADR-124.
 
 ### 17.4 Easier removal in the review (ADR-125)
 

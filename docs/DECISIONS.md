@@ -818,15 +818,33 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   All geometry is built from boxes in code: no new model files and no new licences. Materials are shared across openings and released with the room.
 - **Consequences:** A few more meshes per opening; well within the 30-item load budget (re-measured at the gate).
 
-### ADR-124: Stricter doors, measured windows and merged sightings
+### ADR-124: Stricter doors, measured windows and collapsed duplicates
 **Status:** Accepted (2026-12-16)
-- **Context:** Rebuilt from the owner's photos, one room got a door on all six walls (wardrobe and cupboard doors), windows were all 1200 mm high on a 900 mm sill, and objects seen in several photos were placed several times (three tall cupboards, two fridges), which made the room look crowded.
+- **Context:** Rebuilt from the owner's photos, "Kitchen and Bedroom" got a door on all six walls and no window; "R1" got three doors. All windows were 1200 mm high on a 900 mm sill. The room looked crowded. Drawing the boxes on the photos showed why:
+  - most "doors" were the open door leaf cut off at the photo's edge, wardrobe and cupboard doors, or a door's thin edge;
+  - the window was behind curtains, which OWLv2 found but didn't call a window (as in the Phase 9 spike);
+  - the crowding came from one object found as several overlapping boxes in one photo (a wardrobe's doors as three tall cupboards), not from repeated sightings across photos, which were already merged (ADR-111).
 - **Decision:**
-  - **Doors:** a door must be tall (height at least 1.6 × its width and at least 45 % of the photo), reach the floor, not lie mostly inside a furniture box from the same photo, and pass its own minimum score.
-  - **Windows:** height and sill come from the photo, using the chest-height reference of ADR-118, within limits.
-  - **Merging:** sightings of the same label within 400 mm from different photos are merged, keeping the strongest.
-  - **Tuning:** thresholds are tuned by looking at the boxes on the owner's photos (Phase 10 lesson), and the before/after counts are recorded here.
-- **Consequences:** Fewer false doors, at the cost of missing a door photographed from too close. The review lets the user add one in the floor-plan editor.
+  - **Doors** (`FurniturePlacement.LooksLikeDoor`). A door must be:
+    - clear of the photo's left and right edges;
+    - at least 7 % of the photo wide and 40 % high, and at least 1.6 × taller than wide in pixels;
+    - bottom edge in the lower 35 %;
+    - not 60 % or more inside a higher-scoring furniture box from the same photo.
+    - Its minimum score is 0.48: every wrong door that passed the shape rules scored 0.43 or less, every real one 0.52 or more.
+  - **Windows:** height and sill come from the box. The photo spans the wall's length, its middle is at the 1300 mm camera height (ADR-118), the height stays within 300–2400 mm and the sill within 0–1500 mm, and the window is fitted under the ceiling by lowering the sill first.
+  - **Curtains:** a wall with curtains or blinds but no window gets a window behind them, as wide as the placed curtains, **unticked** and labelled "Window behind curtains" in the review (`ProposedOpening.Suggested` and `BehindCurtains`, both additive; the proposal stays at schema version 1).
+  - **Collapse:** same-model items against one wall whose centres are closer than 90 % of their width (same height, similar depth) are one object. They are repacked side by side, as many as fit in the span the boxes covered, keeping the strongest sighting.
+- **Results** on the owner's two photo rooms (27 photos, the same cached detections before and after, `Spacecraft.VisionCheck --case --detections`):
+
+  | Room | Before | After |
+  |---|---|---|
+  | Kitchen and Bedroom (16 photos, L-shape) | 6 doors (one per wall), 0 windows, 44 items | 2 doors (front door, bathroom door), 1 unticked window behind curtains, 42 items |
+  | R1 (11 photos) | 3 doors, 1 window 400 × 1200 on a 900 sill, 14 items | 1 door, 1 window 400 × 1080 on a 1320 sill, 13 items |
+
+  Both kept doors are the real ones. The spike's three rooms (PHASE9-SPIKE.md) couldn't be rerun: their photos aren't on this machine.
+- **Consequences:**
+  - A door photographed from too close (cut off by the frame) is missed. The review says "No door was found" and the user adds one in the floor-plan editor.
+  - Thresholds come from two rooms, so they are constants with tests and easy to retune.
 
 ### ADR-125: The review shows where each find came from and removes from the plan
 **Status:** Accepted (2026-12-16)

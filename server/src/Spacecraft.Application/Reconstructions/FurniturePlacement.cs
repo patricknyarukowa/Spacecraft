@@ -65,6 +65,35 @@ public static class FurniturePlacement
     /// <summary>Share of the smaller box inside another box of the same label above which both are one object.</summary>
     public const double SameLabelContainment = 0.5;
 
+    /// <summary>
+    /// A door box this close to the photo's left or right edge is cut off by the frame: on the owner's photos that was
+    /// always the open door leaf beside the camera or a door on the next wall, never a door on the photo's own wall.
+    /// </summary>
+    public const double DoorEdgeMargin = 0.01;
+
+    /// <summary>A door is at least this share of the photo wide (thinner boxes were door edges) and high.</summary>
+    public const double MinDoorWidth = 0.07;
+
+    public const double MinDoorHeight = 0.4;
+
+    /// <summary>A door is at least this many times taller than wide, in pixels.</summary>
+    public const double MinDoorAspect = 1.6;
+
+    /// <summary>A door reaches the floor: its bottom edge is in the lower part of the photo (cabinet doors are higher).</summary>
+    public const double DoorBottomFrom = 0.65;
+
+    /// <summary>Share of a door box inside a stronger furniture box above which it is that furniture's door (a wardrobe's).</summary>
+    public const double FurnitureDoorOverlap = 0.6;
+
+    /// <summary>A window's height and sill from the photo stay within these (ADR-124).</summary>
+    public const int MinWindowHeightMm = 300;
+
+    public const int MaxWindowHeightMm = 2400;
+    public const int MaxWindowSillMm = 1500;
+
+    /// <summary>Same-model items against one wall whose centres are closer than this share of their width overlap: one object.</summary>
+    public const double OverlapShare = 0.9;
+
     public const int MaxAlternatives = 2;
     public const int MaxWindowsPerWall = 3;
     public const int DefaultDoorWidthMm = 820;
@@ -102,7 +131,8 @@ public static class FurniturePlacement
                 continue;
             }
 
-            var detections = Clean([.. photo.Detections.Where(d => d.Score >= (DetectionLabels.Find(d.Label)?.MinScore ?? 0))]);
+            var cleaned = Clean([.. photo.Detections.Where(d => d.Score >= (DetectionLabels.Find(d.Label)?.MinScore ?? 0))]);
+            var detections = cleaned.Where(d => d.Label != "door" || LooksLikeDoor(d, photo, cleaned)).ToList();
             var doors = detections.Where(d => d.Label == "door").Select(d => d.Box).ToList();
             doorFound |= doors.Count > 0;
             foreach (var detection in detections)
@@ -129,6 +159,7 @@ public static class FurniturePlacement
                 }
 
                 var anotherRoom = doors.Any(door => seen.Area > 0 && seen.IntersectionArea(door) / seen.Area >= AnotherRoomOverlap && door.Contains(seen.CentreX, seen.CentreY));
+
                 var chosen = AtHeight(label, seen, isBox ? SizedBox(box!, seen, wall, photo, geometry.CeilingHeightMm) : candidates[0], geometry.CeilingHeightMm);
                 var along = (int)Math.Round((1 - seen.CentreX) * wall.LengthMm);
                 var extra = label.Kind switch
@@ -160,12 +191,14 @@ public static class FurniturePlacement
             }
         }
 
+        Collapse(items, walls);
         var numbered = items
             .Select((entry, i) => entry.Item with { Id = $"f{i + 1}", Suggested = entry.Item.Score >= SuggestFrom(entry.Item.Label) && !entry.Item.AnotherRoom })
             .ToList();
         // Things we have no model for are listed once per label (the strongest sighting), for the review to mention.
         var missing = notInCatalogue.GroupBy(m => m.Label, StringComparer.Ordinal).Select(g => g.MaxBy(m => m.Score)!).ToList();
-        return new Proposal(ReconstructionDocuments.SchemaVersion, numbered, ProposeOpenings(geometry, walls, openings), missing, doorFound);
+        var curtains = numbered.Where(i => i.Label is "curtains" or "blinds" && !i.AnotherRoom).ToList();
+        return new Proposal(ReconstructionDocuments.SchemaVersion, numbered, ProposeOpenings(geometry, walls, openings, curtains), missing, doorFound);
     }
 
     /// <summary>
@@ -377,7 +410,8 @@ public static class FurniturePlacement
     private static List<ProposedOpening> ProposeOpenings(
         RoomGeometry geometry,
         IReadOnlyDictionary<string, WallFrame> walls,
-        List<(DetectionLabel Label, AnalysedPhoto Photo, Detection Detection)> found)
+        List<(DetectionLabel Label, AnalysedPhoto Photo, Detection Detection)> found,
+        List<ProposedItem> curtains)
     {
         // At most one door and a few windows per wall, strongest first; each must still leave a valid floor plan.
         var candidates = found
@@ -392,7 +426,7 @@ public static class FurniturePlacement
         {
             var wall = walls[photo.Assignment.WallId];
             var box = detection.Box.Normalised();
-            var opening = OpeningFor(label.Kind, wall, box, geometry.CeilingHeightMm, NextId(used, label.Kind == LabelKind.Door ? "pd" : "pw"));
+            var opening = OpeningFor(label.Kind, wall, box, photo, geometry.CeilingHeightMm, NextId(used, label.Kind == LabelKind.Door ? "pd" : "pw"));
             if (opening is null || !RoomGeometryJson.Validate(geometry with { Openings = [.. accepted, opening] }).IsValid)
             {
                 continue;
@@ -405,10 +439,114 @@ public static class FurniturePlacement
                 photo.Assignment.PhotoId, box, Round(detection.Score)));
         }
 
+        // Curtains and blinds hide the window they hang in front of, and OWLv2 then rarely sees "window". On a wall where
+        // the proposal hangs curtains and no window was found, propose one behind them, unticked: as wide as the placed
+        // curtains (a photo box often holds one panel of two, so the model's width is the better guess).
+        var windowWalls = proposals.Where(p => p.Type == "window").Select(p => p.WallId).ToHashSet(StringComparer.Ordinal);
+        foreach (var onWall in curtains.GroupBy(c => c.WallId, StringComparer.Ordinal).Where(g => !windowWalls.Contains(g.Key)))
+        {
+            var wall = walls[onWall.Key];
+            var start = Math.Max(0, onWall.Min(c => c.AlongMm - (c.DimensionsMm.W / 2.0)));
+            var end = Math.Min(wall.LengthMm, onWall.Max(c => c.AlongMm + (c.DimensionsMm.W / 2.0)));
+            var strongest = onWall.MaxBy(c => c.Score)!;
+            var opening = CurtainWindow(wall, start, end, geometry.CeilingHeightMm, NextId(used, "pw"));
+            if (opening is null || !RoomGeometryJson.Validate(geometry with { Openings = [.. accepted, opening] }).IsValid)
+            {
+                continue;
+            }
+
+            used.Add(opening.Id);
+            accepted.Add(opening);
+            proposals.Add(new ProposedOpening(
+                opening.Id, opening.Type, opening.WallId, opening.OffsetMm, opening.WidthMm, opening.HeightMm, opening.SillMm,
+                strongest.PhotoId, strongest.Box, strongest.Score, Suggested: false, BehindCurtains: true));
+        }
+
         return proposals;
     }
 
-    private static GeometryOpening? OpeningFor(LabelKind kind, WallFrame wall, PhotoBox box, int ceilingMm, string id)
+    /// <summary>
+    /// True when a door detection looks like a door in this wall (ADR-124): inside the frame, upright, tall, reaching the
+    /// floor, and not mostly inside a stronger furniture box from the same photo (a wardrobe's or cupboard's doors).
+    /// </summary>
+    internal static bool LooksLikeDoor(Detection door, AnalysedPhoto photo, IReadOnlyList<Detection> photoDetections)
+    {
+        var box = door.Box.Normalised();
+        if (box.X <= DoorEdgeMargin || box.Right >= 1 - DoorEdgeMargin || box.W < MinDoorWidth || box.H < MinDoorHeight || box.Bottom < DoorBottomFrom)
+        {
+            return false;
+        }
+
+        if (box.H * photo.Height < MinDoorAspect * box.W * photo.Width)
+        {
+            return false;
+        }
+
+        return !photoDetections.Any(d =>
+            d.Score > door.Score
+            && DetectionLabels.Find(d.Label) is { IsOpening: false }
+            && box.IntersectionArea(d.Box.Normalised()) / Math.Max(1e-9, box.Area) >= FurnitureDoorOverlap);
+    }
+
+    /// <summary>
+    /// Same-model items placed against one wall so close that they overlap are one object found as several boxes (a
+    /// wardrobe's three doors as three tall cupboards, ADR-124): they are repacked side by side, as many as fit in the
+    /// width the boxes covered, keeping the strongest sighting's details.
+    /// </summary>
+    internal static void Collapse(List<(ProposedItem Item, HashSet<Guid> Photos)> items, IReadOnlyDictionary<string, WallFrame> walls)
+    {
+        bool Overlapping(ProposedItem a, ProposedItem b) =>
+            a.CatalogueItemId == b.CatalogueItemId
+            && string.Equals(a.WallId, b.WallId, StringComparison.Ordinal)
+            && Math.Abs(a.AlongMm - b.AlongMm) < OverlapShare * a.DimensionsMm.W
+            && Math.Abs(a.Position.ElevationMm - b.Position.ElevationMm) < 100
+            && Math.Abs(a.ExtraMm - b.ExtraMm) < a.DimensionsMm.D;
+
+        var groups = new List<List<int>>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            var joined = groups.Where(g => g.Any(j => Overlapping(items[j].Item, items[i].Item))).ToList();
+            var merged = joined.SelectMany(g => g).Append(i).ToList();
+            groups.RemoveAll(joined.Contains);
+            groups.Add(merged);
+        }
+
+        var result = new List<(ProposedItem Item, HashSet<Guid> Photos)>();
+        foreach (var group in groups.Select(g => g.Order().ToList()))
+        {
+            if (group.Count == 1 || !walls.TryGetValue(items[group[0]].Item.WallId, out var wall))
+            {
+                result.AddRange(group.Select(i => items[i]));
+                continue;
+            }
+
+            var members = group.Select(i => items[i]).ToList();
+            var strongest = members.MaxBy(m => m.Item.Score);
+            var width = strongest.Item.DimensionsMm.W;
+            var start = members.Min(m => m.Item.AlongMm - (width / 2.0));
+            var end = members.Max(m => m.Item.AlongMm + (width / 2.0));
+            var count = Math.Clamp((int)Math.Floor((end - start) / width), 1, members.Count);
+            var first = ((start + end) / 2) - (count * width / 2.0) + (width / 2.0);
+            var sightings = members.Sum(m => m.Item.Sightings);
+            var photos = members.SelectMany(m => m.Photos).ToHashSet();
+            for (var k = 0; k < count; k++)
+            {
+                var along = (int)Math.Round(first + (k * width));
+                var shift = along - strongest.Item.AlongMm;
+                var position = strongest.Item.Position with
+                {
+                    X = (int)Math.Round(strongest.Item.Position.X + (wall.Ux * shift)),
+                    Y = (int)Math.Round(strongest.Item.Position.Y + (wall.Uy * shift)),
+                };
+                result.Add((strongest.Item with { AlongMm = along, Position = position, Sightings = sightings }, photos));
+            }
+        }
+
+        items.Clear();
+        items.AddRange(result);
+    }
+
+    private static GeometryOpening? OpeningFor(LabelKind kind, WallFrame wall, PhotoBox box, AnalysedPhoto photo, int ceilingMm, string id)
     {
         var start = (1 - box.Right) * wall.LengthMm;
         var end = (1 - box.X) * wall.LengthMm;
@@ -425,8 +563,7 @@ public static class FurniturePlacement
         else
         {
             width = (int)Math.Min(Math.Max(measured, 400), wall.LengthMm - 100);
-            sill = WindowSillMm;
-            height = Math.Min(WindowHeightMm, ceilingMm - sill);
+            (height, sill) = MeasuredWindow(box, wall, photo, ceilingMm);
             if (height < RoomGeometryLimits.MinOpeningSizeMm * 3)
             {
                 return null;
@@ -443,6 +580,46 @@ public static class FurniturePlacement
         return kind == LabelKind.Door
             ? RoomShapes.Door(id, wall.Id, offset, width, height)
             : RoomShapes.Window(id, wall.Id, offset, width, height, sill);
+    }
+
+    /// <summary>
+    /// A window's height and sill from its box (ADR-124). The photo is taken to span the wall's length across, so one
+    /// unit of the photo's height is <c>length × height / width</c> millimetres, and its middle is at
+    /// <see cref="CameraHeightMm"/> (the tutorial's chest height). Kept within the window limits and under the ceiling.
+    /// </summary>
+    internal static (int HeightMm, int SillMm) MeasuredWindow(PhotoBox box, WallFrame wall, AnalysedPhoto photo, int ceilingMm)
+    {
+        var mmPerUnit = wall.LengthMm * photo.Height / Math.Max(1.0, photo.Width);
+        var height = (int)Math.Clamp(Math.Round(box.H * mmPerUnit / 10, MidpointRounding.AwayFromZero) * 10, MinWindowHeightMm, MaxWindowHeightMm);
+        var sill = (int)Math.Clamp(
+            Math.Round((CameraHeightMm + ((0.5 - box.Bottom) * mmPerUnit)) / 10, MidpointRounding.AwayFromZero) * 10, 0, MaxWindowSillMm);
+        return Fit(height, sill, ceilingMm);
+    }
+
+    /// <summary>
+    /// A window behind curtains: as wide as the curtains cover, with the usual height and sill (the curtains hide where
+    /// the window's edges are), fitted under the ceiling.
+    /// </summary>
+    private static GeometryOpening? CurtainWindow(WallFrame wall, double start, double end, int ceilingMm, string id)
+    {
+        var width = (int)Math.Min(Math.Max(end - start, 400), wall.LengthMm - 100) / 10 * 10;
+        var (height, sill) = Fit(WindowHeightMm, WindowSillMm, ceilingMm);
+        if (width < RoomGeometryLimits.MinOpeningSizeMm || height < RoomGeometryLimits.MinOpeningSizeMm * 3)
+        {
+            return null;
+        }
+
+        var offset = (int)Math.Clamp(Math.Round((((start + end) / 2) - (width / 2.0)) / 10) * 10, 0, wall.LengthMm - width);
+        return RoomShapes.Window(id, wall.Id, offset, width, height, sill);
+    }
+
+    /// <summary>Lowers the sill, then shortens the window, until it fits under the ceiling with 100 mm to spare.</summary>
+    private static (int HeightMm, int SillMm) Fit(int height, int sill, int ceilingMm)
+    {
+        var room = ceilingMm - 100;
+        sill = Math.Max(0, Math.Min(sill, room - height));
+        height = Math.Min(height, room - sill);
+        return (height, sill);
     }
 
     private static string NextId(HashSet<string> used, string prefix)

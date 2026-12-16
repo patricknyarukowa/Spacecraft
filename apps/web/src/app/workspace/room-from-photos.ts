@@ -27,7 +27,9 @@ import {
   ShapeEditor,
   wallLabels,
   itemTitle,
+  openingTitle,
   BOX_NOTE,
+  CURTAINS_NOTE,
   type AcceptTarget,
 } from '@spacecraft/projects/reconstruction';
 import { PHOTO_RULES, ProjectsApi, RoomPhotosStore, hasPhotoConsent } from '@spacecraft/projects/state';
@@ -528,10 +530,12 @@ type Shape = 'walls' | 'current';
                               [checked]="jobs.choices()?.openings?.has(opening.id)"
                               (change)="jobs.keepOpening(opening.id, $any($event.target).checked)"
                             />
-                            {{ opening.type === 'door' ? 'Door' : 'Window' }} on
-                            {{ wallName(job.input.geometry, opening.wallId) }},
+                            {{ openingTitle(opening) }} on {{ wallName(job.input.geometry, opening.wallId) }},
                             {{ length(opening.widthMm) }} wide
                           </label>
+                          @if (opening.behindCurtains) {
+                            <span class="sc-muted small">{{ curtainsNote }}</span>
+                          }
                         </li>
                       }
                     </ul>
@@ -836,6 +840,8 @@ export class RoomFromPhotos {
 
   protected readonly title = itemTitle;
   protected readonly boxNote = BOX_NOTE;
+  protected readonly openingTitle = openingTitle;
+  protected readonly curtainsNote = CURTAINS_NOTE;
 
   protected sure(score: number): string {
     return confidence(score).toLowerCase();

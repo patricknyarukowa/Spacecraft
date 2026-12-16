@@ -140,7 +140,9 @@ public static class DetectionLabels
         new("storage box", LabelKind.FreeStanding, ["storage box"], [], false) { MinScore = 0.45 },
         new("suitcase", LabelKind.FreeStanding, [], [], false) { MinScore = 0.4 },
 
-        new("door", LabelKind.Door, [], [], false),
+        // Phase 11 (ADR-124): on the owner's two rooms every wrong door that passed the shape rules scored 0.43 or less
+        // (wardrobe and cabinet doors) and every real one 0.52 or more.
+        new("door", LabelKind.Door, [], [], false) { MinScore = 0.48 },
         new("window", LabelKind.Window, [], [], false),
     ];
 

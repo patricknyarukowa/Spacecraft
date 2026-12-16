@@ -46,7 +46,9 @@ import {
   rememberTutorialSeen,
   wallLabels,
   itemTitle,
+  openingTitle,
   BOX_NOTE,
+  CURTAINS_NOTE,
   type AcceptTarget,
 } from '@spacecraft/projects/reconstruction';
 import {
@@ -464,10 +466,17 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                         [checked]="!!jobs.choices()?.openings?.has(opening.id)"
                         (ionChange)="jobs.keepOpening(opening.id, $event.detail.checked)"
                       >
-                        {{ opening.type === 'door' ? 'Door' : 'Window' }} on
-                        {{ wallName(opening.wallId, job.input.geometry) }}, {{ length(opening.widthMm) }} wide
+                        {{ openingTitle(opening) }} on {{ wallName(opening.wallId, job.input.geometry) }},
+                        {{ length(opening.widthMm) }} wide
                       </ion-checkbox>
                     </ion-item>
+                    @if (opening.behindCurtains) {
+                      <ion-item lines="none">
+                        <ion-label class="ion-text-wrap"
+                          ><p>{{ curtainsNote }}</p></ion-label
+                        >
+                      </ion-item>
+                    }
                   }
                 </ion-list>
               }
@@ -757,6 +766,8 @@ export class RoomFromPhotosPage {
 
   protected readonly title = itemTitle;
   protected readonly boxNote = BOX_NOTE;
+  protected readonly openingTitle = openingTitle;
+  protected readonly curtainsNote = CURTAINS_NOTE;
 
   protected sure(score: number): string {
     return confidence(score).toLowerCase();
