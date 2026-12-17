@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { newAccount, signIn } from './support/accounts';
+import { expectNoAxeViolations } from './support/axe';
 import { expect, test } from './support/fixtures';
 import { png } from './support/test-files';
 
@@ -14,7 +15,23 @@ async function signedInUser(page: Page): Promise<void> {
 
 async function startWith(page: Page, choice: RegExp): Promise<void> {
   await page.locator('.page__header').getByRole('button', { name: 'New project' }).click();
+  await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
+  await scan(page);
   await page.getByRole('dialog', { name: 'New project' }).getByRole('button', { name: choice }).click();
+}
+
+/** Axe on the page as it stands, and on the phone project a 360 px wide screen with nothing sideways. */
+async function scan(page: Page): Promise<void> {
+  await expectNoAxeViolations(page);
+  if (test.info().project.name.startsWith('mobile')) {
+    const before = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 780 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    if (before) await page.setViewportSize(before);
+  }
 }
 
 /**
@@ -42,12 +59,14 @@ test.describe('Phase 13 ways to start', () => {
     await startWith(page, /Room wizard/);
     await expect(page).toHaveURL(/\/app\/new\/wizard$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Make a room with the wizard' })).toBeVisible();
+    await scan(page);
 
     await page.getByRole('radio', { name: 'Bedroom' }).check();
     for (const title of ['Shape and size', 'Door and windows', 'Look', 'Furniture']) {
       await page.getByRole('button', { name: /^Next/ }).click();
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeFocused();
     }
+    await scan(page);
     await page.getByLabel('Project name').fill('Wizard bedroom');
     await page.getByRole('button', { name: 'Create project' }).click();
 
@@ -73,6 +92,7 @@ test.describe('Phase 13 ways to start', () => {
     await dialog.getByLabel('Name').fill('Traced house');
     await dialog.getByRole('button', { name: 'Next: upload the plan' }).click();
     await expect(page).toHaveURL(/\/plans\/new$/);
+    await scan(page);
 
     // PDFs are explained, not sent.
     await page
@@ -106,9 +126,26 @@ test.describe('Phase 13 ways to start', () => {
     await clickPlan(page, 101, 101, size); // Back on the first corner: the room is closed.
     await expect(page.getByText(/4\.00 m × 3\.00 m, 4 walls/)).toBeVisible();
 
-    const name = page.getByRole('textbox', { name: 'Name' });
-    await name.fill('Lounge');
-    await name.press('Tab');
+    // A second room against the first: its corners snap onto the shared wall's ends.
+    await page.getByRole('button', { name: 'Trace a room' }).click();
+    await clickPlan(page, 503, 98, size);
+    await clickPlan(page, 800, 100, size);
+    await clickPlan(page, 800, 400, size);
+    await clickPlan(page, 497, 403, size);
+    await clickPlan(page, 501, 101, size);
+    await expect(page.getByText(/3\.00 m × 3\.00 m, 4 walls/)).toBeVisible();
+
+    // A door on the shared wall.
+    await page.getByRole('button', { name: 'Doors and windows' }).click();
+    await clickPlan(page, 500, 250, size);
+    await expect(page.getByRole('combobox', { name: 'Type of opening 1' })).toHaveValue('door');
+
+    const names = page.getByRole('textbox', { name: 'Name' });
+    await expect(names).toHaveCount(2);
+    await names.nth(0).fill('Lounge');
+    await names.nth(0).press('Tab');
+    await names.nth(1).fill('Kitchen');
+    await names.nth(1).press('Tab');
     // The editor's own save status (the page intro says the same words, so look inside the editor).
     await expect(
       page
@@ -116,14 +153,18 @@ test.describe('Phase 13 ways to start', () => {
         .getByRole('status')
         .filter({ hasText: 'Your tracing is saved as you go.' }),
     ).toBeVisible({ timeout: 10_000 });
+    await scan(page);
 
     // A reload keeps the draft.
     await page.reload();
-    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Lounge');
+    await expect(page.getByRole('textbox', { name: 'Name' }).nth(0)).toHaveValue('Lounge');
+    await expect(page.getByRole('textbox', { name: 'Name' }).nth(1)).toHaveValue('Kitchen');
 
-    await page.getByRole('button', { name: 'Create 1 room' }).click();
-    await expect(page.getByText('“Lounge” was created from the plan.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('link', { name: 'Lounge' })).toBeVisible();
-    await expect(page.getByText(/4(\.0)? × 3(\.0)? m|4\.00 m × 3\.00 m/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Create 2 rooms' }).click();
+    await expect(page.getByText('2 rooms were created from the plan.')).toBeVisible({ timeout: 15_000 });
+    const lounge = page.locator('li', { has: page.getByRole('link', { name: 'Lounge' }) });
+    const kitchen = page.locator('li', { has: page.getByRole('link', { name: 'Kitchen' }) });
+    await expect(lounge.getByText('4 × 3 m')).toBeVisible();
+    await expect(kitchen.getByText('3 × 3 m')).toBeVisible();
   });
 });
