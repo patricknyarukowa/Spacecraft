@@ -9,3 +9,6 @@ export * from './lib/texture-picker';
 export * from './lib/room-preview';
 export * from './lib/room-planner';
 export * from './lib/unsaved-plan.guard';
+export * from './lib/plan-trace.store';
+export * from './lib/plan-tracer';
+export * from './lib/plan-trace-editor';

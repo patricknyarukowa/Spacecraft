@@ -54,3 +54,21 @@ export function formatBytes(bytes: number): string {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** Floor plans (ADR-138): images only, the same formats and size as photos, up to 10 per project. */
+export const PLAN_RULES = {
+  maxPlansPerProject: 10,
+  accept: PHOTO_RULES.accept,
+} as const;
+
+/**
+ * Why a file can't be used as a floor plan, or null. PDFs are common for plans, so they get their own answer
+ * (PLAN 19.3): the server refuses them anyway, but the person should hear how to get an image instead.
+ */
+export function planFileProblem(file: Pick<File, 'name' | 'size' | 'type'>): string | null {
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    return 'PDFs can’t be traced yet. Open the PDF, save or screenshot the plan page as a PNG or JPEG, and upload that.';
+  }
+  const problem = photoProblem(file);
+  return problem?.replace('photos can be uploaded', 'images can be used as a floor plan') ?? null;
+}

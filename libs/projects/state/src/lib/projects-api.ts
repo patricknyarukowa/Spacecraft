@@ -7,16 +7,19 @@ import type {
   CatalogueListsResponse,
   CreateProjectRequest,
   CreateRoomRequest,
+  CreateRoomsBatchRequest,
   CreateWallTextureRequest,
   DesignResponse,
   DesignRoomResponse,
   DesignSummary,
+  FloorPlanResponse,
   PagedResponseOfCatalogueItemResponse,
   PagedResponseOfProjectResponse,
   PhotoResponse,
   ProjectResponse,
   ProjectType,
   UpdateDesignRoomRequest,
+  UpdateFloorPlanRequest,
   RecentColoursResponse,
   RoomGeometry,
   RoomResponse,
@@ -111,6 +114,13 @@ export class ProjectsApi {
     return this.call(this.http.post<RoomResponse>(this.url(`/projects/${enc(projectId)}/rooms`), request));
   }
 
+  /** Rooms traced from a floor plan (ADR-138, ADR-139): all are created, or none. */
+  createRoomsBatch(projectId: string, request: CreateRoomsBatchRequest): Promise<RoomResponse[]> {
+    return this.call(
+      this.http.post<RoomResponse[]>(this.url(`/projects/${enc(projectId)}/rooms/batch`), request),
+    );
+  }
+
   updateRoom(id: string, request: UpdateRoomRequest): Promise<RoomResponse> {
     return this.call(this.http.patch<RoomResponse>(this.url(`/rooms/${enc(id)}`), request));
   }
@@ -159,6 +169,38 @@ export class ProjectsApi {
 
   deletePhoto(id: string): Promise<void> {
     return this.call(this.http.delete<void>(this.url(`/photos/${enc(id)}`)));
+  }
+
+  // ---- Floor plans (ADR-138, ADR-139): images to trace rooms from, handled like photos
+  listFloorPlans(projectId: string): Promise<FloorPlanResponse[]> {
+    return this.call(this.http.get<FloorPlanResponse[]>(this.url(`/projects/${enc(projectId)}/floor-plans`)));
+  }
+
+  getFloorPlan(id: string): Promise<FloorPlanResponse> {
+    return this.call(this.http.get<FloorPlanResponse>(this.url(`/floor-plans/${enc(id)}`)));
+  }
+
+  /** The server re-encodes the image like a photo; it needs current photo consent. */
+  uploadFloorPlan(projectId: string, file: Blob, fileName: string): Promise<FloorPlanResponse> {
+    const form = new FormData();
+    form.append('file', file, fileName);
+    return this.call(
+      this.http.post<FloorPlanResponse>(this.url(`/projects/${enc(projectId)}/floor-plans`), form),
+    );
+  }
+
+  /** Saves the scale, turn, floor and draft. A stale `version` fails with 412. */
+  updateFloorPlan(id: string, request: UpdateFloorPlanRequest, version: string): Promise<FloorPlanResponse> {
+    return this.call(
+      this.http.put<FloorPlanResponse>(this.url(`/floor-plans/${enc(id)}`), request, {
+        headers: ifMatch(version),
+      }),
+    );
+  }
+
+  /** Rooms traced from the plan stay, with their positions. */
+  deleteFloorPlan(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/floor-plans/${enc(id)}`)));
   }
 
   // ---- Wall textures
