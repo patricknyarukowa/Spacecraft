@@ -1044,7 +1044,19 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - *As built (2026-12-17):* a wall, a door or window, or the room is selected by a click in the plan or a tap in 3D. A selected wall drags in both views with Build closed (any wall drags with Build open, as in Phase 11), inside walls drag in 3D too, and arrow keys move the selected wall or opening wherever the focus is. While a wall is dragged the plan's lengths beside each wall and the wall bar's inside and outside lengths update live; the 3D view shows them in the wall bar rather than in the scene. Doors and windows slide along their wall in the plan; in 3D they are selected and edited from their bar but not dragged.
   - [x] Tests and the full gate, 2026-12-17: 844 server tests (coverage 98.6% Domain, 98.4% Application), 260 engine, 72 planner-feature, 43 three, 24 floorplan, 75 web, 43 mobile and the other libraries' tests; every front-end project's lint, tests and build; two consecutive full E2E runs (96/96 each, no retries); gitleaks over 168 commits; npm audit and the NuGet check clean at high/critical; API types current; `dotnet format` clean; debug APK built. Found while checking: selects showed their first option instead of the saved choice (a door's style, a photo's wall tag and three more), a double-click didn't stop drawing walls in Chrome, an axe contrast failure that was a mid-fade colour, and the planner's stylesheet over its warning budget (ADR-127).
   - [ ] Gaps: no Android device. In the phone emulation the 3D view shows a large light rectangle while a bottom sheet is open (WebGL output, not a page element; it also happens with the item sheet, so it predates Phase 12), which needs a look on a real phone. Doors and windows slide along their wall in the plan but not in 3D. npm audit lists 13 moderate or low advisories in the Nx dev tools (no change to the lock file since 3 December).
-  - [ ] Finishing (owner's requests after trying it, 2026-12-17; §18.8, ADR-133 to ADR-135): an action ring round whatever is selected, Build in folding groups with smaller tiles, and a sky with stars, a moon and a ground grid in every 3D view.
+  - [x] Finishing (owner's requests after trying it, 2026-12-17; §18.8, ADR-133 to ADR-135): an action ring round whatever is selected, Build in folding groups with smaller tiles, and a sky with stars, a moon and a ground grid in every 3D view.
+    - **Gate, 2026-12-17:**
+      - **Server:** 844 tests; coverage 98.6% Domain, 98.4% Application.
+      - **Front end:** 88 planner-feature, 49 three, 24 floorplan, 260 engine, 75 web, 43 mobile and the other libraries' tests; every project's lint, tests and build.
+      - **E2E:** two consecutive full runs, 96/96 each, no retries.
+      - **Other checks:** gitleaks over 176 commits; npm audit and the NuGet check clean at high/critical; API types current; `dotnet format` clean; debug APK built.
+      - **Screenshots:** desktop and phone, day and night, low views of the horizon, and an exported PNG.
+    - **Found while checking:**
+      - the sky and ground shaders showed colours darker than chosen (no colour-space conversion), so the day grid looked like dark tiles;
+      - the moon sat behind the opening view;
+      - on a phone the item sheet covered half the ring;
+      - "back" in Build focused the wrong element;
+      - Turn 90° snapped to multiples of 90°.
   - *Exit:* every Build and Furnish entry the owner listed (except outdoor, stairs and roofs, which are Phases 14 and 15) can be found from the rail and placed; a wall or the room can be selected and edited in 2D and 3D; favourites follow the user between the web and Android; every Definition of Done item holds.
 - [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan.** Designed at the end of Phase 12 (§19).
 - [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs.** Includes adding and changing rooms while staying in the 3D view (asked for on 2026-12-17; the owner placed it here because it needs the house of joined rooms).
