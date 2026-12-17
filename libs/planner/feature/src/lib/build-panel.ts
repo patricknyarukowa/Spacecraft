@@ -17,6 +17,7 @@ import {
   LucideChevronDown,
   LucidePencilRuler,
   LucideScaling,
+  LucideWandSparkles,
 } from '@lucide/angular';
 import type { LengthUnits, OpeningType, RoomShape } from '@spacecraft/planner/engine';
 import { OpeningGallery, OpeningSymbol, type OpeningChoice } from '@spacecraft/planner/floorplan';
@@ -29,6 +30,7 @@ import type { BuildEntry } from './search-panel';
 export const BUILD_ENTRIES: readonly BuildEntry[] = [
   { id: 'draw-walls', label: 'Draw walls', group: 'Walls', keywords: 'interior partition' },
   { id: 'add-wall', label: 'Add a wall', group: 'Walls', keywords: 'interior partition' },
+  { id: 'room-wizard', label: 'Room wizard', group: 'Room shapes', keywords: 'furnish layout automatic' },
   { id: 'door:single', label: 'Door', group: 'Doors', keywords: 'room' },
   { id: 'door:double', label: 'Double door', group: 'Doors', keywords: 'french' },
   { id: 'door:sliding', label: 'Sliding door', group: 'Doors', keywords: 'patio' },
@@ -100,6 +102,7 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
     LucideChevronDown,
     LucidePencilRuler,
     LucideScaling,
+    LucideWandSparkles,
   ],
   styles: `
     :host {
@@ -353,6 +356,12 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
               </button>
             </li>
             <li>
+              <button class="tile" type="button" data-tile="wizard" (click)="wizard.emit()">
+                <span class="picture"><svg lucideWandSparkles aria-hidden="true"></svg></span>
+                <span class="label">Room wizard</span>
+              </button>
+            </li>
+            <li>
               <button class="tile" type="button" (click)="addWall.emit()">
                 <span class="picture"><svg lucideBrickWall aria-hidden="true"></svg></span>
                 <span class="label">Add a wall</span>
@@ -433,6 +442,8 @@ export class BuildPanel {
   readonly tidy = output<void>();
   readonly drawingChange = output<boolean>();
   readonly addWall = output<void>();
+  /** Rebuild and furnish the room with the room wizard (PLAN 19.2). */
+  readonly wizard = output<void>();
   readonly opening = output<OpeningChoice>();
   readonly added = output<string>();
   readonly favourite = output<string>();

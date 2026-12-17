@@ -436,3 +436,21 @@
     box-shadow: var(--sc-focus-ring);
   }
 }
+
+// The room wizard over the planner (PLAN 19.2).
+.wizard-dialog {
+  width: min(64rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+.wizard-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+  margin-bottom: var(--sc-space-3);
+
+  h2 {
+    margin: 0;
+  }
+}

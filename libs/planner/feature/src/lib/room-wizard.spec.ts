@@ -69,8 +69,7 @@ describe('RoomWizard (PLAN 19.2, ADR-137)', () => {
     c.finished.subscribe((r) => results.push(r));
     const button = (text: string) =>
       [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text)) as
-        | HTMLButtonElement
-        | undefined;
+        HTMLButtonElement | undefined;
     const click = async (text: string) => {
       const b = button(text);
       expect(b, `button "${text}"`).toBeTruthy();
@@ -160,7 +159,9 @@ describe('RoomWizard (PLAN 19.2, ADR-137)', () => {
     await settle();
 
     expect(c.design().leftOut.length).toBeGreaterThan(0);
-    expect(el.querySelector('[data-testid="wizard-summary"]')?.textContent).toContain('Left out, as there is no room');
+    expect(el.querySelector('[data-testid="wizard-summary"]')?.textContent).toContain(
+      'Left out, as there is no room',
+    );
   });
 
   it('will not go on with a size out of range', async () => {

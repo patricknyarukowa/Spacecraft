@@ -61,7 +61,8 @@ import {
 import { type GeometryEdit, type OpeningChoice, PlanInspector } from '@spacecraft/planner/floorplan';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { RoomGeometry, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
-import { Alert, Button } from '@spacecraft/shared/ui';
+import { Alert, Button, ConfirmDialog } from '@spacecraft/shared/ui';
+import { RoomWizard, type WizardResult } from './room-wizard';
 import { ActionRing } from './action-ring';
 import { BUILD_ENTRIES, type BuildPage, BuildPanel } from './build-panel';
 import { StructureInspector, type StructureSelection } from './structure-inspector';
@@ -124,6 +125,8 @@ const NUDGE_FAR_MM = 100;
     ActionRing,
     Alert,
     Button,
+    ConfirmDialog,
+    RoomWizard,
     DesignPlanView,
     DesignView3d,
     FinishesPanel,
@@ -417,6 +420,7 @@ const NUDGE_FAR_MM = 100;
                       (tidy)="tidy()"
                       (drawingChange)="setDrawing($event)"
                       (addWall)="addWall()"
+                      (wizard)="openWizard()"
                       (opening)="addOpening($event, openingWall()?.id ?? null)"
                       (added)="addItem($event)"
                       (favourite)="toggleFavourite($event)"
@@ -680,6 +684,33 @@ const NUDGE_FAR_MM = 100;
     } @else if (store.loading()) {
       <p class="sc-muted loading">Loading the design…</p>
     }
+    <dialog
+      #wizardDialog
+      class="sc-dialog--wide wizard-dialog"
+      aria-label="Room wizard"
+      (close)="wizardOpen.set(false)"
+    >
+      @if (wizardOpen()) {
+        <div class="sc-dialog__body">
+          <div class="wizard-dialog__head">
+            <h2>Room wizard</h2>
+            <button scButton="ghost" type="button" (click)="wizardDialog.close()">Cancel</button>
+          </div>
+          <sc-room-wizard
+            purpose="replace"
+            [units]="store.units()"
+            [initialCeilingMm]="store.geometry()?.ceilingHeightMm ?? 2500"
+            (finished)="useWizardRoom($event)"
+          />
+        </div>
+      }
+    </dialog>
+    <sc-confirm-dialog #confirmWizard heading="Replace this room?" confirmLabel="Replace the room">
+      <p>
+        The wizard's room replaces this one's shape, furniture and finishes. Other designs of the room take
+        the new shape too. Press Ctrl+Z (or Undo) to bring the old room back.
+      </p>
+    </sc-confirm-dialog>
   `,
 })
 export class DesignPlanner implements FlushesChanges {
@@ -749,6 +780,10 @@ export class DesignPlanner implements FlushesChanges {
   private readonly view3d = viewChild(DesignView3d);
   private readonly finishesPanel = viewChild(FinishesPanel);
   private readonly planView = viewChild(DesignPlanView);
+  private readonly wizardDialog = viewChild<ElementRef<HTMLDialogElement>>('wizardDialog');
+  private readonly confirmWizard = viewChild.required<ConfirmDialog>('confirmWizard');
+  /** The room wizard is mounted only while its dialog is open, so its 3D preview isn't kept running. */
+  protected readonly wizardOpen = signal(false);
   /** The Build page open behind a tile (ADR-134), kept while the panel is closed and opened again. */
   protected readonly buildPage = signal<BuildPage | null>(null);
   /** The selected room wall, where Build's doors and windows go (inside walls take none). */
@@ -1444,10 +1479,30 @@ export class DesignPlanner implements FlushesChanges {
     }
   }
 
+  protected openWizard(): void {
+    this.wizardOpen.set(true);
+    this.wizardDialog()?.nativeElement.showModal();
+  }
+
+  /** The wizard's room replaces this one in one step (one undo), after asking (PLAN 19.2). */
+  protected async useWizardRoom(result: WizardResult): Promise<void> {
+    this.wizardDialog()?.nativeElement.close();
+    if (!(await this.confirmWizard().ask())) return;
+    if (this.store.replaceRoom(result.geometry, result.scene)) {
+      const message = 'Room replaced with the wizard’s. Press Ctrl+Z to undo.';
+      this.store.say(message);
+      this.announce(message);
+    } else {
+      this.store.say('The wizard’s room could not be used.');
+    }
+  }
+
   /** A Build entry chosen in Search. */
   protected runBuildEntry(id: string): void {
     const [kind, style] = id.split(':');
-    if (id === 'draw-walls') {
+    if (id === 'room-wizard') {
+      this.openWizard();
+    } else if (id === 'draw-walls') {
       this.buildPage.set(null);
       this.panel.set('build');
       this.setDrawing(true);

@@ -691,6 +691,28 @@ describe('DesignPlannerStore room editing (ADR-121)', () => {
     expect(roomSize(store.geometry() as RoomGeometry).widthMm).toBe(4500);
   });
 
+  it("replaces the room and its scene with the wizard's in one undo step, and refuses an invalid room", async () => {
+    initial = design({ ...emptyScene(), items: [placed('sofa', SOFA, 2000, 1500)] });
+    const store = await loadedStore();
+    const wizardGeometry = buildGeometry({ kind: 'rectangle', widthMm: 3500, depthMm: 3200 });
+    const wizardScene = { ...emptyScene(), items: [placed('lamp', LAMP, 500, 500)] };
+
+    expect(
+      store.replaceRoom({ ...wizardGeometry, corners: wizardGeometry.corners.slice(0, 2) }, wizardScene),
+    ).toBe(false);
+    expect(store.dirty()).toBe(false);
+
+    expect(store.replaceRoom(wizardGeometry, wizardScene)).toBe(true);
+    expect(roomSize(store.geometry() as RoomGeometry)).toMatchObject({ widthMm: 3500, lengthMm: 3200 });
+    expect((store.scene() as SceneDocument).items.map((i) => i.id)).toEqual(['lamp']);
+    expect(store.dirty()).toBe(true);
+
+    store.undo();
+    expect(roomSize(store.geometry() as RoomGeometry).widthMm).toBe(4000);
+    expect((store.scene() as SceneDocument).items.map((i) => i.id)).toEqual(['sofa']);
+    expect(store.dirty()).toBe(false);
+  });
+
   it('saves a changed room with the scene in one request, both versions checked, then scenes alone again', async () => {
     const store = await loadedStore();
     expect(store.setRoomSize('length', 3600)).toBe(true);

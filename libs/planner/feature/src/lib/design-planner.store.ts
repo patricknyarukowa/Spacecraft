@@ -458,6 +458,23 @@ export const DesignPlannerStore = signalStore(
         return true;
       },
 
+      /**
+       * The room wizard in the planner (PLAN 19.2): a new shape and a new scene (furniture and finishes) as one step,
+       * so one undo brings the old room back. False when the geometry isn't valid; nothing is recorded then.
+       */
+      replaceRoom(geometry: RoomGeometry, scene: SceneDocument): boolean {
+        const history = store.history();
+        if (!history || validateGeometry(geometry).length > 0) return false;
+        patchState(store, {
+          history: record(history, { geometry, scene }, null),
+          selectedId: null,
+          error: null,
+          notice: null,
+        });
+        schedule();
+        return true;
+      },
+
       /** Starts or ends a drag that records several steps as one (an interior wall moving, say). */
       setGesture(on: boolean): void {
         if (on) patchState(store, { gesture: true });

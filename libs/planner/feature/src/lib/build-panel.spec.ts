@@ -69,7 +69,16 @@ describe('BuildPanel (ADR-134)', () => {
   it('shows Create room and Construction as tiles in groups that fold', async () => {
     const { fixture, el, labels } = await panel();
     expect(labels('.group')).toEqual(['Create room', 'Construction']);
-    expect(labels('#sc-build-create-tiles .label')).toEqual(['Size and shape', 'Draw walls', 'Add a wall']);
+    expect(labels('#sc-build-create-tiles .label')).toEqual([
+      'Size and shape',
+      'Draw walls',
+      'Room wizard',
+      'Add a wall',
+    ]);
+    let wizard = 0;
+    fixture.componentInstance.wizard.subscribe(() => wizard++);
+    el.querySelector<HTMLButtonElement>('[data-tile="wizard"]')?.click();
+    expect(wizard).toBe(1);
     expect(labels('#sc-build-construction-tiles .label')).toEqual([
       'Doors',
       'Windows',

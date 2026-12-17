@@ -407,7 +407,9 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
                   <input
                     type="checkbox"
                     [checked]="windowWallIds().includes(w.id)"
-                    [disabled]="!windowWallIds().includes(w.id) && windowWallIds().length >= limits.maxWindows"
+                    [disabled]="
+                      !windowWallIds().includes(w.id) && windowWallIds().length >= limits.maxWindows
+                    "
                     (change)="toggleWindow(w.id)"
                   />
                   {{ w.label }}
@@ -467,16 +469,18 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
               </button>
             </div>
           }
-          <sc-form-field [label]="nameLabel()" [error]="nameError()">
-            <input
-              scInput
-              type="text"
-              maxlength="100"
-              autocomplete="off"
-              [value]="name()"
-              (input)="setName($event)"
-            />
-          </sc-form-field>
+          @if (purpose() !== 'replace') {
+            <sc-form-field [label]="nameLabel()" [error]="nameError()">
+              <input
+                scInput
+                type="text"
+                maxlength="100"
+                autocomplete="off"
+                [value]="name()"
+                (input)="setName($event)"
+              />
+            </sc-form-field>
+          }
         }
       }
 
@@ -576,9 +580,7 @@ export class RoomWizard implements OnInit {
   private readonly loadFailed = signal(false);
 
   protected readonly name = computed(() => this.typedName() ?? WIZARD_ROOM_NAMES[this.roomType()]);
-  protected readonly nameError = computed(() =>
-    this.name().trim() === '' ? 'Give it a name.' : null,
-  );
+  protected readonly nameError = computed(() => (this.name().trim() === '' ? 'Give it a name.' : null));
   protected readonly nameLabel = computed(() =>
     this.purpose() === 'project' ? 'Project name' : 'Room name',
   );
@@ -650,7 +652,9 @@ export class RoomWizard implements OnInit {
     if (this.step() === 'size' || this.step() === 'openings' || this.step() === 'furniture') {
       // Problems from the size itself stop the wizard; a door or window that didn't fit is only a warning.
       const sizeOk = !this.problems().some((p) => /must be between/.test(p));
-      return sizeOk && (this.step() !== 'furniture' || this.nameError() === null);
+      return (
+        sizeOk && (this.step() !== 'furniture' || this.purpose() === 'replace' || this.nameError() === null)
+      );
     }
     return true;
   });
