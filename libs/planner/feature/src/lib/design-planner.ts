@@ -542,16 +542,14 @@ const NUDGE_FAR_MM = 100;
               />
             }
             @if (ring(); as r) {
-              <!-- Keyed by the selection, so a new selection pops a new ring out. -->
-              @for (key of [r.key]; track key) {
-                <sc-action-ring
-                  [actions]="r.actions"
-                  [layout]="r.layout"
-                  [name]="r.name"
-                  (action)="onRingAction($event)"
-                  (dismissed)="deselect()"
-                />
-              }
+              <sc-action-ring
+                [actions]="r.actions"
+                [layout]="r.layout"
+                [name]="r.name"
+                [key]="r.key"
+                (action)="onRingAction($event)"
+                (dismissed)="deselect()"
+              />
             }
             @if (store.notice(); as notice) {
               <div class="notice" role="status">

@@ -97,7 +97,8 @@ import { RING_BUTTON, type RingAction, type RingActionId, type RingLayout } from
     }
   `,
   template: `
-    @for (a of actions(); track a.id; let i = $index) {
+    <!-- Tracked by the selection too: a new selection gets new buttons, which pop out again. -->
+    @for (a of actions(); track key() + ':' + a.id; let i = $index) {
       @if (layout().buttons[i]; as at) {
         <button
           type="button"
@@ -123,6 +124,8 @@ export class ActionRing {
   readonly layout = input.required<RingLayout>();
   /** What the ring is for, as in "Actions for Sofa". */
   readonly name = input.required<string>();
+  /** The selection ("item:<id>", "wall:<id>", "room"): when it changes, the buttons pop out again. */
+  readonly key = input('');
 
   readonly action = output<RingActionId>();
   /** Esc: deselect. */
