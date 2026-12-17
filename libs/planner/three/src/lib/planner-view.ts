@@ -43,6 +43,8 @@ export interface PlannerViewEvents {
   openingSelect?(openingId: string): void;
   /** An interior wall is being dragged `dx`, `dy` mm from where it was when the drag began. */
   interiorWall?(wallId: string, dx: number, dy: number, phase: GesturePhase): void;
+  /** A frame was drawn (the camera or the design changed): anything placed over the view should follow. */
+  rendered?(): void;
 }
 
 export interface PlannerViewOptions {
@@ -247,6 +249,28 @@ export class PlannerView {
     return hit ? { x: Math.round(hit.x / MM), y: Math.round(-hit.z / MM) } : null;
   }
 
+  /**
+   * Plan points (millimetres, y north, `h` mm above the floor) in CSS pixels from the view's top-left, as the camera
+   * sees them now, with the view's size: where the action ring goes (ADR-133). Points behind the camera are left out.
+   */
+  project(points: readonly { x: number; y: number; h: number }[]): {
+    points: { x: number; y: number }[];
+    width: number;
+    height: number;
+  } {
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    this.camera.updateMatrixWorld();
+    const out: { x: number; y: number }[] = [];
+    const v = new Vector3();
+    for (const p of points) {
+      v.set(p.x * MM, p.h * MM, -p.y * MM).project(this.camera);
+      if (v.z > 1 || v.z < -1) continue;
+      out.push({ x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height });
+    }
+    return { points: out, width, height };
+  }
+
   /** Looks at the whole room from above one corner. */
   frameRoom(): void {
     if (!this.geometry) return;
@@ -325,6 +349,7 @@ export class PlannerView {
       this.lastFrame = now;
       if (this.walk.update(seconds)) this.updateWallVisibility();
       this.renderer.render(this.stage.scene, this.camera);
+      this.options.events.rendered?.();
       if (this.walk.moving) {
         this.requestRender();
       } else {

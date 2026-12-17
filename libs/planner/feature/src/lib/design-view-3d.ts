@@ -193,6 +193,8 @@ export class DesignView3d {
   readonly dragged = output<DragEvent3d>();
   readonly rotated = output<RotateEvent3d>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
+  /** A frame was drawn (the camera moved or the design changed): anything placed over the view should follow. */
+  readonly viewChanged = output<void>();
 
   protected readonly state = signal<'loading' | 'ready' | 'unsupported'>('loading');
   /** Every placed model has arrived (or shows its placeholder box): a render now shows the design as it is. */
@@ -236,6 +238,7 @@ export class DesignView3d {
               roomSelect: () => this.roomClicked.emit(),
               openingSelect: (id) => this.openingSelected.emit(id),
               interiorWall: (id, dx, dy, phase) => this.interiorWallMoved.emit({ id, dx, dy, phase }),
+              rendered: () => this.viewChanged.emit(),
             },
           }),
         );
@@ -285,6 +288,16 @@ export class DesignView3d {
     this.stage().nativeElement.dataset['models'] = count > 0 ? 'loading' : 'loaded';
     this.modelsReady.set(count === 0);
     if (count === 0) markOnce(MODELS_MARK);
+  }
+
+  /**
+   * Plan points (mm, `h` above the floor) in CSS pixels from the view's top-left as the camera sees them, with the
+   * view's size, for the action ring (ADR-133). Null before the view is ready.
+   */
+  project(
+    points: readonly { x: number; y: number; h: number }[],
+  ): { points: { x: number; y: number }[]; width: number; height: number } | null {
+    return this.view()?.project(points) ?? null;
   }
 
   /** The current view as a PNG data URL (null before the view is ready). */

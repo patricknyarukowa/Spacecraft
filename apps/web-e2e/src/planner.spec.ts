@@ -193,11 +193,29 @@ test.describe('Phase 6 planner', () => {
     await page.keyboard.press('l');
     await page.keyboard.press('Delete');
     await expect(lamp).toBeVisible();
-    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page
+      .getByRole('complementary', { name: 'Selected item' })
+      .getByRole('button', { name: 'Unlock' })
+      .click();
     await page.keyboard.press('Delete');
     await expect(lamp).toHaveCount(0);
     await page.keyboard.press('Control+z');
     await expect(lamp).toBeVisible();
+
+    // The action ring (ADR-133): round buttons pop out round the selected lamp; Turn 90° turns it, Esc closes it.
+    await lamp.click();
+    // The toolbar itself takes no room (only its buttons take clicks), so its buttons are what show.
+    const ring = page.getByRole('toolbar', { name: 'Actions for Floor lamp' });
+    await expect(ring.getByRole('button', { name: 'Turn 90°' })).toBeVisible();
+    const angle = Number(await page.getByLabel('Angle in degrees').inputValue());
+    await ring.getByRole('button', { name: 'Turn 90°' }).click();
+    await expect(page.getByLabel('Angle in degrees')).toHaveValue(String((angle + 90) % 360));
+    await expect(ring.getByRole('button', { name: 'Turn 90°' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(ring.getByRole('button', { name: 'Add to favourites' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(ring).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Selected item' })).toHaveCount(0);
   });
 
   test('a design saved in another tab is a conflict the user resolves @desktop-only', async ({

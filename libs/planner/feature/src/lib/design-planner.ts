@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -45,6 +47,7 @@ import {
   type Point,
   moveInteriorWall,
   removeInteriorWall,
+  removeOpening,
   ROOM_SHAPES,
   type RoomShape,
   setCeilingHeight,
@@ -59,6 +62,7 @@ import { type GeometryEdit, type OpeningChoice, PlanInspector } from '@spacecraf
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { RoomGeometry, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button } from '@spacecraft/shared/ui';
+import { ActionRing } from './action-ring';
 import { BUILD_ENTRIES, type BuildPage, BuildPanel } from './build-panel';
 import { StructureInspector, type StructureSelection } from './structure-inspector';
 import { DesignPlanView } from './design-plan-view';
@@ -72,6 +76,16 @@ import { ItemInspector } from './item-inspector';
 import { MyItemsPanel } from './my-items-panel';
 import { MyItemsStore } from './my-items.store';
 import { SearchPanel } from './search-panel';
+import {
+  type RingActionId,
+  type RingContext,
+  type RingTarget,
+  ringActions,
+  ringLayout,
+  ringName,
+  ringPoints,
+  ringShape,
+} from './selection-ring';
 import type { FlushesChanges } from './unsaved-design.guard';
 
 export type PlannerViewMode = 'orbit' | 'walk' | 'plan';
@@ -107,6 +121,7 @@ const NUDGE_FAR_MM = 100;
 @Component({
   selector: 'sc-design-planner',
   imports: [
+    ActionRing,
     Alert,
     Button,
     DesignPlanView,
@@ -498,6 +513,7 @@ const NUDGE_FAR_MM = 100;
                 (interiorWallMoved)="onInteriorWall($event)"
                 (openingSelected)="selectOpening($event)"
                 (openingMoved)="onOpeningMoved($event)"
+                (viewChanged)="viewTick.set(viewTick() + 1)"
               />
             } @else {
               <sc-design-view-3d
@@ -522,7 +538,20 @@ const NUDGE_FAR_MM = 100;
                 (rotated)="onRotate($event)"
                 (dropped)="onDrop($event)"
                 (wallMoved)="onWall($event)"
+                (viewChanged)="viewTick.set(viewTick() + 1)"
               />
+            }
+            @if (ring(); as r) {
+              <!-- Keyed by the selection, so a new selection pops a new ring out. -->
+              @for (key of [r.key]; track key) {
+                <sc-action-ring
+                  [actions]="r.actions"
+                  [layout]="r.layout"
+                  [name]="r.name"
+                  (action)="onRingAction($event)"
+                  (dismissed)="deselect()"
+                />
+              }
             }
             @if (store.notice(); as notice) {
               <div class="notice" role="status">
@@ -729,6 +758,54 @@ export class DesignPlanner implements FlushesChanges {
     const index = (this.store.geometry()?.walls ?? []).findIndex((w) => w.id === id);
     return id && index >= 0 ? { id, name: `wall ${index + 1}` } : null;
   });
+  /** Bumped whenever the plan or 3D view draws: the ring follows the selection on screen. */
+  protected readonly viewTick = signal(0);
+
+  /** What the action ring is around (ADR-133): nothing while dragging, measuring or drawing walls. */
+  private readonly ringTarget = computed<RingTarget | null>(() => {
+    if (this.store.gesture() || this.measuring() || this.drawingWalls()) return null;
+    const id = this.store.selectedId();
+    if (id) return { kind: 'item', id };
+    const s = this.structureView();
+    if (!s) return null;
+    return s.kind === 'room' ? { kind: 'room' } : { kind: s.kind, id: s.id };
+  });
+
+  private readonly ringContext = computed<RingContext | null>(() => {
+    const geometry = this.store.geometry();
+    const scene = this.store.scene();
+    if (!geometry || !scene) return null;
+    return {
+      geometry,
+      scene,
+      catalogue: this.store.catalogueById(),
+      favourites: this.myItems.favouriteIds(),
+      hiddenWalls: this.hiddenWalls(),
+    };
+  });
+
+  /** How much of the view the phone's item, wall or room sheet covers, in pixels from its bottom. */
+  private readonly sheetCover = signal(0);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** The ring's buttons and where they go on screen, following the camera; null when there is nothing to show. */
+  protected readonly ring = computed(() => {
+    const target = this.ringTarget();
+    const ctx = this.ringContext();
+    this.viewTick();
+    if (!target || !ctx) return null;
+    const actions = ringActions(target, ctx);
+    const points = ringPoints(target, ctx);
+    if (actions.length === 0 || !points) return null;
+    const projection =
+      this.view() === 'plan' ? this.planView()?.project(points) : this.view3d()?.project(points);
+    const layout = projection
+      ? ringLayout({ ...projection, covered: this.sheetCover() }, actions.length, ringShape(target))
+      : null;
+    if (!layout) return null;
+    const key = target.kind === 'room' ? 'room' : `${target.kind}:${target.id}`;
+    return { key, actions, layout, name: ringName(target, ctx) };
+  });
   private readonly saver = inject(IMAGE_SAVER);
   /** The last thumbnail upload: when, and the save it shows. */
   private lastCapture: { at: number; savedAt: number | null } | null = null;
@@ -795,6 +872,22 @@ export class DesignPlanner implements FlushesChanges {
   });
 
   constructor() {
+    // Measured after each draw: the ring keeps its buttons above the sheet on a phone (ADR-133).
+    afterRenderEffect(() => {
+      this.viewTick();
+      this.inspectorOpen();
+      const host = this.host.nativeElement;
+      const sheet = this.narrow() ? host.querySelector('aside.inspector') : null;
+      const view = host.querySelector('sc-design-view-3d, sc-design-plan-view');
+      let cover = 0;
+      if (sheet && view) {
+        cover = Math.max(
+          0,
+          Math.round(view.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top),
+        );
+      }
+      this.sheetCover.set(cover);
+    });
     effect(() => {
       const id = this.designId();
       untracked(() => {
@@ -1011,6 +1104,82 @@ export class DesignPlanner implements FlushesChanges {
       this.openingDrag = null;
       this.store.setGesture(false);
       if (o) this.announce(`${openingName(o)} moved.`);
+    }
+  }
+
+  /** Esc in the ring: nothing selected, and focus back on the view. */
+  protected deselect(): void {
+    this.store.select(null);
+    this.structure$.set(null);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('.canvas .stage [tabindex="0"], .canvas .stage[tabindex="0"]')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** A button in the action ring (ADR-133): the same actions as the side bar's, one press away. */
+  protected onRingAction(action: RingActionId): void {
+    const target = this.ringTarget();
+    if (!target) return;
+    if (target.kind === 'item') {
+      const item = this.store.scene()?.items.find((i) => i.id === target.id);
+      if (!item) return;
+      if (action === 'colour') {
+        afterNextRender(
+          () => {
+            const swatch = this.host.nativeElement.querySelector<HTMLElement>(
+              '#sc-item-variant + .swatches [aria-pressed="true"], #sc-item-variant + .swatches button',
+            );
+            swatch?.scrollIntoView({ block: 'nearest' });
+            swatch?.focus();
+          },
+          { injector: this.injector },
+        );
+      } else if (action === 'duplicate') this.duplicate(item.id);
+      else if (action === 'rotate') {
+        // Exactly a quarter turn from where it is (15 degrees becomes 105), not the next multiple of 90.
+        this.store.setRotation(item.id, item.rotationDeg + 90);
+        this.announce('Turned 90 degrees.');
+      } else if (action === 'favourite') this.toggleFavourite(item.catalogueItemId);
+      else if (action === 'lock') {
+        this.store.toggleLock(item.id);
+        this.announce(item.locked ? 'Unlocked.' : 'Locked in place.');
+      } else if (action === 'delete') this.remove(item.id);
+      return;
+    }
+    if (target.kind === 'wall') {
+      if (action === 'paint') this.paintFromBar(target.id);
+      else if (action === 'add-door') this.addOpening({ type: 'door', style: 'single' }, target.id);
+      else if (action === 'add-window') this.addOpening({ type: 'window', style: 'casement' }, target.id);
+      else if (action === 'hide') this.hideWall(target.id, !this.hiddenWalls().has(target.id));
+      else if (action === 'delete') this.deleteInteriorWall(target.id);
+      return;
+    }
+    if (target.kind === 'opening') {
+      const o = this.store.geometry()?.openings.find((x) => x.id === target.id);
+      if (!o) return;
+      if (action === 'flip') {
+        const door = o.door ?? { hinge: 'left', swing: 'in' };
+        const hinge = door.hinge === 'left' ? 'right' : 'left';
+        if (this.store.editRoom((g) => updateOpening(g, o.id, { door: { ...door, hinge } }))) {
+          this.announce(`Hinged on the ${hinge}.`);
+        }
+      } else if (action === 'delete') {
+        if (this.store.editRoom((g) => removeOpening(g, o.id))) {
+          this.structure$.set(null);
+          this.announce(`${openingName(o)} deleted. Press Ctrl+Z to undo.`);
+        }
+      }
+      return;
+    }
+    if (action === 'floor') this.openFinishes('floor');
+    else if (action === 'walls') this.paintFromBar(null);
+    else if (action === 'size') {
+      this.buildPage.set('room');
+      this.openPanel('build');
     }
   }
 

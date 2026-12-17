@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -715,9 +717,34 @@ export class DesignPlanView {
   readonly dragged = output<DragEvent3d>();
   readonly rotated = output<RotateEvent3d>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
+  /** The plan moved on screen (drawn again, re-framed or resized): anything placed over it should follow. */
+  readonly viewChanged = output<void>();
 
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /**
+   * Plan points (millimetres, y north) in CSS pixels from the view's top-left, with the view's size: where the action
+   * ring goes (ADR-133). Null before the plan is on screen.
+   */
+  project(points: readonly { x: number; y: number }[]): {
+    points: { x: number; y: number }[];
+    width: number;
+    height: number;
+  } | null {
+    const host = this.host.nativeElement;
+    const matrix = this.svg().nativeElement.getScreenCTM?.();
+    if (!matrix) return null;
+    const box = host.getBoundingClientRect();
+    return {
+      points: points.map((p) => ({
+        x: matrix.a * p.x + matrix.c * -p.y + matrix.e - box.left,
+        y: matrix.b * p.x + matrix.d * -p.y + matrix.f - box.top,
+      })),
+      width: host.clientWidth,
+      height: host.clientHeight,
+    };
+  }
 
   /** The plan as on screen, as a PNG at `scale` times its size, on the view's background. */
   /**
@@ -761,6 +788,18 @@ export class DesignPlanView {
     effect(() => {
       if (!this.drawingWalls()) this.wallDraft.set(null);
     });
+    // Once a new framing or scene is on screen, and whenever the view is resized, say so.
+    afterRenderEffect(() => {
+      this.viewBox();
+      this.scene();
+      this.geometry();
+      this.viewChanged.emit();
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const resize = new ResizeObserver(() => this.viewChanged.emit());
+      resize.observe(this.host.nativeElement);
+      inject(DestroyRef).onDestroy(() => resize.disconnect());
+    }
   }
 
   /**
