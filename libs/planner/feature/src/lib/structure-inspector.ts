@@ -12,8 +12,11 @@ import { LengthField } from '@spacecraft/planner/floorplan';
 import type { RoomGeometry } from '@spacecraft/shared/models';
 import { Button } from '@spacecraft/shared/ui';
 
-/** What the wall or room bar shows (ADR-132): a room wall, an interior wall, or the room. */
-export type StructureSelection = { readonly kind: 'wall'; readonly id: string } | { readonly kind: 'room' };
+/** What the wall, opening or room bar shows (ADR-132): a wall (room or interior), a door or window, or the room. */
+export type StructureSelection =
+  | { readonly kind: 'wall'; readonly id: string }
+  | { readonly kind: 'opening'; readonly id: string }
+  | { readonly kind: 'room' };
 
 /**
  * The selected wall or room (PLAN 18.4, ADR-132). A wall: its inside and outside length, thickness, Paint, Hide in

@@ -39,6 +39,10 @@ export interface PlannerViewEvents {
   wallSelect?(wallId: string): void;
   /** The floor was tapped, nothing on it. */
   roomSelect?(): void;
+  /** A door, window or doorway was tapped. */
+  openingSelect?(openingId: string): void;
+  /** An interior wall is being dragged `dx`, `dy` mm from where it was when the drag began. */
+  interiorWall?(wallId: string, dx: number, dy: number, phase: GesturePhase): void;
 }
 
 export interface PlannerViewOptions {
@@ -59,7 +63,7 @@ interface Gesture {
   readonly pointerId: number;
   readonly start: Vector2;
   readonly last: Vector2;
-  kind: 'pending' | 'drag' | 'rotate' | 'look' | 'wall';
+  kind: 'pending' | 'drag' | 'rotate' | 'look' | 'wall' | 'interior';
   readonly itemId: string | null;
   readonly plane: Plane;
   /** Drag: pointer-to-centre offset in plan mm. Rotate: pointer angle minus the item's rotation, in degrees. */
@@ -69,6 +73,8 @@ interface Gesture {
   readonly wall?: { readonly id: string; readonly nx: number; readonly ny: number; readonly from: Point };
   moved: boolean;
   lastOffset?: number;
+  /** Interior wall drag: how far it has moved, in plan mm. */
+  lastMove?: Point;
 }
 
 /**
@@ -91,6 +97,8 @@ export class PlannerView {
   private mode: CameraMode = 'orbit';
   private gesture: Gesture | null = null;
   private roomEditing = false;
+  /** The selected wall: it drags even with Build closed (ADR-132). */
+  private selectedWall: string | null = null;
   private readonly activePointers = new Set<number>();
   private frame = 0;
   private lastFrame = 0;
@@ -346,6 +354,7 @@ export class PlannerView {
 
   /** Outlines the selected wall (room or interior), or none. */
   setSelectedWall(wallId: string | null): void {
+    this.selectedWall = wallId;
     this.stage.setSelectedWall(wallId);
   }
 
@@ -392,8 +401,21 @@ export class PlannerView {
     }
 
     const itemId = this.itemAt(event);
-    if (!itemId && this.roomEditing) {
-      const wall = this.stage.wallAt(this.raycaster);
+    if (!itemId && (this.roomEditing || this.selectedWall)) {
+      const hit = this.stage.wallAt(this.raycaster);
+      // With Build open any wall drags; otherwise only the selected one.
+      const wall = hit && (this.roomEditing || hit.wallId === this.selectedWall) ? hit : null;
+      if (wall?.interior) {
+        this.controls.enabled = false;
+        this.beginGesture(event, {
+          kind: 'interior',
+          itemId: null,
+          start,
+          plane: new Plane(new Vector3(0, 1, 0), -wall.point.y),
+          wall: { id: wall.wallId, nx: 0, ny: 0, from: { x: wall.point.x / MM, y: -wall.point.z / MM } },
+        });
+        return;
+      }
       const frame = wall && this.stage.geometry ? wallFrame(this.stage.geometry, wall.wallId) : undefined;
       if (wall && frame) {
         // Dragged across the floor's plane at the height the wall was grabbed, so the wall follows the pointer.
@@ -450,6 +472,16 @@ export class PlannerView {
         g.lastOffset = offset;
         this.options.events.wall?.(g.wall.id, offset, 'move');
       }
+    } else if (g.kind === 'interior' && g.wall) {
+      const p = this.planPointOnPlane(event, g.plane);
+      if (p) {
+        const move = {
+          x: Math.round((p.x - g.wall.from.x) / 10) * 10,
+          y: Math.round((p.y - g.wall.from.y) / 10) * 10,
+        };
+        g.lastMove = move;
+        this.options.events.interiorWall?.(g.wall.id, move.x, move.y, 'move');
+      }
     } else if (g.kind === 'rotate' && g.itemId) {
       const item = this.design?.items.find((i) => i.id === g.itemId);
       const p = this.planPointOnPlane(event, g.plane);
@@ -471,7 +503,11 @@ export class PlannerView {
     this.gesture = null;
     this.controls.enabled = this.mode === 'orbit';
     if (event.type === 'pointercancel') return;
-    if (g.kind === 'wall' && g.wall) {
+    if (g.kind === 'interior' && g.wall) {
+      const m = g.lastMove;
+      if (g.moved && m) this.options.events.interiorWall?.(g.wall.id, m.x, m.y, 'end');
+      else this.tapStructure(event);
+    } else if (g.kind === 'wall' && g.wall) {
       if (g.moved) this.options.events.wall?.(g.wall.id, g.lastOffset ?? 0, 'end');
       else this.tapStructure(event);
     } else if (!g.moved && !g.itemId && g.kind === 'pending') {
@@ -493,12 +529,17 @@ export class PlannerView {
     }
   };
 
-  /** A tap off the furniture: a wall selects it, the floor selects the room, anything else clears the selection. */
+  /**
+   * A tap off the furniture: a door or window selects it, a wall selects it, the floor selects the room, anything
+   * else clears the selection.
+   */
   private tapStructure(event: PointerEvent): void {
     const events = this.options.events;
     this.pointerRay(event.clientX, event.clientY);
+    const opening = events.openingSelect ? this.stage.openingAt(this.raycaster) : null;
     const wall = this.stage.wallAt(this.raycaster);
-    if (wall && events.wallSelect) events.wallSelect(wall.wallId);
+    if (opening && events.openingSelect) events.openingSelect(opening);
+    else if (wall && events.wallSelect) events.wallSelect(wall.wallId);
     else if (events.roomSelect && this.stage.floorAt(this.raycaster)) events.roomSelect();
     else events.select(null);
   }
@@ -541,6 +582,8 @@ export class PlannerView {
     this.controls.enabled = this.mode === 'orbit';
     if (g?.kind === 'wall' && g.wall && g.moved)
       this.options.events.wall?.(g.wall.id, g.lastOffset ?? 0, 'end');
+    if (g?.kind === 'interior' && g.wall && g.moved && g.lastMove)
+      this.options.events.interiorWall?.(g.wall.id, g.lastMove.x, g.lastMove.y, 'end');
     if (g?.moved && g.itemId) {
       const item = this.design?.items.find((i) => i.id === g.itemId);
       if (item && g.kind === 'drag')

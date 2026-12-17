@@ -2,6 +2,7 @@ import { Component, provideZonelessChangeDetection, signal } from '@angular/core
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import {
   addInteriorWall,
+  addOpening,
   buildGeometry,
   emptyScene,
   findItem,
@@ -908,6 +909,44 @@ describe('DesignPlanView', () => {
     ]);
   });
 
+  it('selects a door by click; it slides along its wall once selected or with Build open (ADR-132)', async () => {
+    const south = wallFacing(geometry(), 0, -1);
+    const added = addOpening(geometry(), south, 'door', 'single');
+    const { fixture, el, svg, at } = await planView(emptyScene(), { geometry: added?.geometry });
+    const picked: string[] = [];
+    const moved: { id: string; offsetMm: number; phase: string }[] = [];
+    fixture.componentInstance.openingSelected.subscribe((id) => picked.push(id));
+    fixture.componentInstance.openingMoved.subscribe((m) => moved.push(m));
+    const door = el.querySelector<SVGPolygonElement>('.opening-hit');
+    const id = added?.openingId ?? '';
+    const offset = added?.geometry.openings[0].offsetMm ?? 0;
+    expect(door?.getAttribute('aria-label')).toMatch(/^Door in wall \d\. Press Enter to select it\.$/);
+
+    // Not selected, Build closed: a drag selects it as a click does, and nothing moves.
+    door?.dispatchEvent(at('pointerdown', 2000, 0));
+    svg.dispatchEvent(at('pointermove', 2500, 0));
+    svg.dispatchEvent(at('pointerup', 2500, 0));
+    door?.dispatchEvent(at('pointerdown', 2000, 0));
+    svg.dispatchEvent(at('pointerup', 2000, 0));
+    expect(picked).toEqual([id, id]);
+    expect(moved).toEqual([]);
+
+    fixture.componentRef.setInput('selectedOpeningId', id);
+    await fixture.whenStable();
+    const selected = el.querySelector<SVGPolygonElement>('.opening-hit');
+    selected?.dispatchEvent(at('pointerdown', 2000, 0));
+    svg.dispatchEvent(at('pointermove', 2304, 0));
+    svg.dispatchEvent(at('pointerup', 2304, 0));
+    selected?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    // The south wall runs west to east, so right is along it and left is back.
+    expect(moved).toEqual([
+      { id, offsetMm: offset + 300, phase: 'move' },
+      { id, offsetMm: offset + 300, phase: 'end' },
+      { id, offsetMm: offset - 10, phase: 'move' },
+      { id, offsetMm: offset - 10, phase: 'end' },
+    ]);
+  });
+
   it('draws interior walls click by click, snapped, with the length showing (PLAN 18.4)', async () => {
     const { fixture, el, svg, at } = await planView(emptyScene(), { drawingWalls: true });
     const drawn: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
@@ -1259,6 +1298,53 @@ describe('DesignPlanner', () => {
     key('Escape');
     await fixture.whenStable();
     expect(bar()).toBeNull();
+  });
+
+  it('edits a door from its bar, slides it within its wall, and moves a selected wall with arrows (ADR-132)', async () => {
+    const planView = () =>
+      fixture.debugElement.query((d) => d.componentInstance instanceof DesignPlanView)
+        ?.componentInstance as DesignPlanView;
+    rail('Build').click();
+    await fixture.whenStable();
+    button('sc-opening-gallery button', 'Door')?.click();
+    await fixture.whenStable();
+    const door = () => store().geometry()?.openings[0];
+    const id = door()?.id ?? '';
+    [...el().querySelectorAll<HTMLButtonElement>('[role=radio]')]
+      .find((b) => b.textContent?.includes('Plan'))
+      ?.click();
+    await fixture.whenStable();
+
+    planView().openingSelected.emit(id);
+    await fixture.whenStable();
+    const bar = () => el().querySelector('aside.inspector');
+    expect(bar()?.getAttribute('aria-label')).toBe('Selected opening');
+    const style = bar()?.querySelector('select') as HTMLSelectElement;
+    style.value = 'sliding';
+    style.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(door()?.style).toBe('sliding');
+
+    // A drag past the wall's end stops at the end, and undoes as one step.
+    const frame = wallFrames(store().geometry() as RoomGeometry).find((f) => f.wall.id === door()?.wallId);
+    const before = door()?.offsetMm;
+    planView().openingMoved.emit({ id, offsetMm: 50_000, phase: 'move' });
+    planView().openingMoved.emit({ id, offsetMm: 60_000, phase: 'end' });
+    await fixture.whenStable();
+    expect(door()?.offsetMm).toBe(Math.floor((frame?.length ?? 0) - (door()?.widthMm ?? 0)));
+    store().undo();
+    expect(door()?.offsetMm).toBe(before);
+
+    // A selected room wall moves out with the arrow nearest its outward normal.
+    const east = wallFrames(store().geometry() as RoomGeometry).find((f) => f.nx === 1);
+    planView().wallSelected.emit(east?.wall.id ?? '');
+    await fixture.whenStable();
+    const width = roomSize(store().geometry() as RoomGeometry).widthMm;
+    key('ArrowRight', { shiftKey: true });
+    await fixture.whenStable();
+    expect(roomSize(store().geometry() as RoomGeometry).widthMm).toBe(width + 100);
+    key('ArrowUp');
+    expect(roomSize(store().geometry() as RoomGeometry).widthMm).toBe(width + 100);
   });
 
   it('finds Build entries in Search and acts on them', async () => {

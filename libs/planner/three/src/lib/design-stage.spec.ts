@@ -1,4 +1,10 @@
-import { addInteriorWall, buildGeometry, emptyScene } from '@spacecraft/planner/engine';
+import {
+  addInteriorWall,
+  addOpening,
+  buildGeometry,
+  emptyScene,
+  wallFrames,
+} from '@spacecraft/planner/engine';
 import type { SceneItem } from '@spacecraft/shared/models';
 import { type Mesh, type MeshStandardMaterial, Raycaster, Vector3, type WebGLRenderer } from 'three';
 import type { AssetCache } from './assets';
@@ -160,5 +166,19 @@ describe('DesignStage walls (ADR-130, ADR-132)', () => {
     stage.scene.updateMatrixWorld(true);
     expect(stage.floorAt(new Raycaster(new Vector3(1, 1.2, -0.75), new Vector3(0, -1, 0)))).toBe(true);
     expect(stage.floorAt(new Raycaster(new Vector3(1, 1.2, -0.75), new Vector3(1, 0, 0)))).toBe(false);
+  });
+
+  it('finds the door under the pointer, but not through a wall (ADR-132)', async () => {
+    const stage = await stageWithRoom();
+    const north = wallFrames(geometry).find((f) => f.ny === 1)?.wall.id ?? '';
+    const withDoor = addOpening(geometry, north, 'door', 'single');
+    expect(withDoor).not.toBeNull();
+    await stage.setRoom(withDoor?.geometry ?? geometry);
+    stage.showFrom(new Vector3(2, 1, -1.5), false);
+    stage.scene.updateMatrixWorld(true);
+    const door = new Raycaster(new Vector3(2, 1, -1.5), new Vector3(0, 0, -1));
+    expect(stage.openingAt(door)).toBe(withDoor?.openingId);
+    const southWall = new Raycaster(new Vector3(1, 1, -1.5), new Vector3(0, 0, 1));
+    expect(stage.openingAt(southWall)).toBeNull();
   });
 });

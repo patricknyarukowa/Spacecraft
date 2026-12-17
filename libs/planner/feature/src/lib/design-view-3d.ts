@@ -188,6 +188,8 @@ export class DesignView3d {
   readonly wallMoved = output<WallMoveEvent>();
   readonly wallSelected = output<string>();
   readonly roomClicked = output<void>();
+  readonly openingSelected = output<string>();
+  readonly interiorWallMoved = output<{ id: string; dx: number; dy: number; phase: 'move' | 'end' }>();
   readonly dragged = output<DragEvent3d>();
   readonly rotated = output<RotateEvent3d>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
@@ -232,6 +234,8 @@ export class DesignView3d {
               wall: (wallId, offsetMm, phase) => this.wallMoved.emit({ wallId, offsetMm, phase }),
               wallSelect: (wallId) => this.wallSelected.emit(wallId),
               roomSelect: () => this.roomClicked.emit(),
+              openingSelect: (id) => this.openingSelected.emit(id),
+              interiorWall: (id, dx, dy, phase) => this.interiorWallMoved.emit({ id, dx, dy, phase }),
             },
           }),
         );

@@ -52,8 +52,10 @@ import {
   setInteriorWallThickness,
   setWallLengthKeepingAngles,
   setWallThickness,
+  updateOpening,
+  wallFrame,
 } from '@spacecraft/planner/engine';
-import type { OpeningChoice } from '@spacecraft/planner/floorplan';
+import { type GeometryEdit, type OpeningChoice, PlanInspector } from '@spacecraft/planner/floorplan';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { RoomGeometry, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button } from '@spacecraft/shared/ui';
@@ -113,6 +115,7 @@ const NUDGE_FAR_MM = 100;
     FurnishPanel,
     ItemInspector,
     BuildPanel,
+    PlanInspector,
     StructureInspector,
     MyItemsPanel,
     SearchPanel,
@@ -473,6 +476,7 @@ const NUDGE_FAR_MM = 100;
                 [drawingWalls]="drawingWalls()"
                 [selectedWallId]="selectedWallId()"
                 [roomSelected]="structureView()?.kind === 'room'"
+                [selectedOpeningId]="selectedOpeningId()"
                 [scene]="scene"
                 [catalogue]="store.catalogueById()"
                 [selectedId]="store.selectedId()"
@@ -490,6 +494,8 @@ const NUDGE_FAR_MM = 100;
                 (wallSelected)="selectWall($event)"
                 (roomClicked)="selectRoom()"
                 (interiorWallMoved)="onInteriorWall($event)"
+                (openingSelected)="selectOpening($event)"
+                (openingMoved)="onOpeningMoved($event)"
               />
             } @else {
               <sc-design-view-3d
@@ -508,6 +514,8 @@ const NUDGE_FAR_MM = 100;
                 (selected)="store.select($event)"
                 (wallSelected)="selectWall($event)"
                 (roomClicked)="selectRoom()"
+                (openingSelected)="selectOpening($event)"
+                (interiorWallMoved)="onInteriorWall($event)"
                 (dragged)="onDrag($event)"
                 (rotated)="onRotate($event)"
                 (dropped)="onDrop($event)"
@@ -580,35 +588,60 @@ const NUDGE_FAR_MM = 100;
               />
             </aside>
           } @else if (structureView(); as structure) {
-            <aside class="inspector" [attr.aria-label]="structure.kind === 'room' ? 'Room' : 'Selected wall'">
+            <aside
+              class="inspector"
+              [attr.aria-label]="
+                structure.kind === 'room'
+                  ? 'Room'
+                  : structure.kind === 'opening'
+                    ? 'Selected opening'
+                    : 'Selected wall'
+              "
+            >
               <button
                 class="inspector__close"
                 scButton="ghost"
                 size="sm"
                 type="button"
                 [attr.aria-label]="
-                  structure.kind === 'room' ? 'Close room properties' : 'Close wall properties'
+                  structure.kind === 'room'
+                    ? 'Close room properties'
+                    : structure.kind === 'opening'
+                      ? 'Close opening properties'
+                      : 'Close wall properties'
                 "
                 title="Deselect (Esc)"
                 (click)="structure$.set(null)"
               >
                 <svg lucideX aria-hidden="true"></svg>
               </button>
-              <sc-structure-inspector
-                [selection]="structure"
-                [geometry]="store.geometry() ?? room.geometry"
-                [units]="store.units()"
-                [roomName]="room.name"
-                [hidden]="structure.kind === 'wall' && hiddenWalls().has(structure.id)"
-                (lengthChanged)="setWallLength($event.wallId, $event.lengthMm)"
-                (thicknessChanged)="setThickness($event.wallId, $event.thicknessMm)"
-                (painting)="paintFromBar($event)"
-                (hide)="hideWall($event.wallId, $event.hidden)"
-                (removed)="deleteInteriorWall($event)"
-                (ceiling)="setCeiling($event)"
-                (floor)="openFinishes('floor')"
-                (build)="openPanel('build')"
-              />
+              @if (structure.kind === 'opening') {
+                <sc-plan-inspector
+                  [geometry]="store.geometry() ?? room.geometry"
+                  [selection]="structure"
+                  [units]="store.units()"
+                  [wallLabels]="wallLabels()"
+                  (edited)="onOpeningEdited($event)"
+                  (selected)="$event === null && structure$.set(null)"
+                  (said)="$event && store.say($event)"
+                />
+              } @else {
+                <sc-structure-inspector
+                  [selection]="structure"
+                  [geometry]="store.geometry() ?? room.geometry"
+                  [units]="store.units()"
+                  [roomName]="room.name"
+                  [hidden]="structure.kind === 'wall' && hiddenWalls().has(structure.id)"
+                  (lengthChanged)="setWallLength($event.wallId, $event.lengthMm)"
+                  (thicknessChanged)="setThickness($event.wallId, $event.thicknessMm)"
+                  (painting)="paintFromBar($event)"
+                  (hide)="hideWall($event.wallId, $event.hidden)"
+                  (removed)="deleteInteriorWall($event)"
+                  (ceiling)="setCeiling($event)"
+                  (floor)="openFinishes('floor')"
+                  (build)="openPanel('build')"
+                />
+              }
             </aside>
           }
         </div>
@@ -652,11 +685,22 @@ export class DesignPlanner implements FlushesChanges {
     const s = this.structure$();
     const g = this.store.geometry();
     if (!s || !g || s.kind === 'room') return s;
+    if (s.kind === 'opening') return g.openings.some((o) => o.id === s.id) ? s : null;
     const exists = g.walls.some((w) => w.id === s.id) || (g.interiorWalls ?? []).some((w) => w.id === s.id);
     return exists ? s : null;
   });
   /** The item, wall or room bar is showing: the workspace makes room for it, and on phones it covers the panel. */
   protected readonly inspectorOpen = computed(() => !!this.store.selectedItem() || !!this.structureView());
+  protected readonly selectedOpeningId = computed(() => {
+    const s = this.structureView();
+    return s?.kind === 'opening' ? s.id : null;
+  });
+  /** "wall 1"… for the opening bar's heading. */
+  protected readonly wallLabels = computed(
+    () => new Map((this.store.geometry()?.walls ?? []).map((w, i) => [w.id, `wall ${i + 1}`])),
+  );
+  /** The door or window being dragged, and the room when the drag began. */
+  private openingDrag: { id: string; base: RoomGeometry } | null = null;
   protected readonly selectedWallId = computed(() => {
     const s = this.structureView();
     return s?.kind === 'wall' ? s.id : null;
@@ -923,6 +967,43 @@ export class DesignPlanner implements FlushesChanges {
     this.announce(`${this.wallName(id)} selected.`);
   }
 
+  protected selectOpening(id: string): void {
+    this.store.select(null);
+    this.structure$.set({ kind: 'opening', id });
+    const o = this.store.geometry()?.openings.find((x) => x.id === id);
+    if (o) this.announce(`${openingName(o)} selected.`);
+  }
+
+  /** A change from the opening bar: style, size, sill, hinge, swing or removal. Refused if the room isn't valid. */
+  protected onOpeningEdited(edit: GeometryEdit): void {
+    if (!this.store.editRoom(() => edit.geometry, edit.mergeKey)) {
+      this.store.say('That does not fit: doors and windows must stay on their wall and not overlap.');
+    }
+  }
+
+  /** A door or window slid along its wall: kept on the wall, each step from where it was, one undo step. */
+  protected onOpeningMoved(event: { id: string; offsetMm: number; phase: 'move' | 'end' }): void {
+    if (!this.openingDrag || this.openingDrag.id !== event.id) {
+      const base = this.store.geometry();
+      if (!base) return;
+      this.openingDrag = { id: event.id, base };
+      this.store.setGesture(true);
+      this.structure$.set({ kind: 'opening', id: event.id });
+    }
+    const base = this.openingDrag.base;
+    const o = base.openings.find((x) => x.id === event.id);
+    const length = o ? (wallFrame(base, o.wallId)?.length ?? 0) : 0;
+    if (o) {
+      const offsetMm = Math.max(0, Math.min(Math.floor(length - o.widthMm), event.offsetMm));
+      this.store.editRoom(() => updateOpening(base, o.id, { offsetMm }), `opening:${o.id}`);
+    }
+    if (event.phase === 'end') {
+      this.openingDrag = null;
+      this.store.setGesture(false);
+      if (o) this.announce(`${openingName(o)} moved.`);
+    }
+  }
+
   protected selectRoom(): void {
     this.store.select(null);
     this.structure$.set({ kind: 'room' });
@@ -978,6 +1059,28 @@ export class DesignPlanner implements FlushesChanges {
       this.structure$.set(null);
       this.announce(`${name} deleted. Press Ctrl+Z to undo.`);
     }
+  }
+
+  /**
+   * Arrow keys move the selected wall 10 mm (100 mm with Shift): an inside wall in the arrow's direction, a room
+   * wall in or out along the arrow nearest its normal.
+   */
+  private nudgeWall(id: string, key: string, far: boolean): void {
+    const step = far ? 100 : 10;
+    const dx = key === 'arrowleft' ? -1 : key === 'arrowright' ? 1 : 0;
+    const dy = key === 'arrowup' ? 1 : key === 'arrowdown' ? -1 : 0;
+    if (this.isInterior(id)) {
+      for (const phase of ['move', 'end'] as const) {
+        this.onInteriorWall({ id, dx: dx * step, dy: dy * step, phase });
+      }
+      return;
+    }
+    const geometry = this.store.geometry();
+    const frame = geometry ? wallFrame(geometry, id) : undefined;
+    const along = frame ? dx * frame.nx + dy * frame.ny : 0;
+    if (Math.abs(along) < 0.5) return;
+    this.store.moveWall(id, step * Math.sign(along), 'move');
+    this.store.moveWall(id, step * Math.sign(along), 'end');
   }
 
   /** An interior wall dragged on the plan: each step from where it was when the drag began, one undo step. */
@@ -1240,6 +1343,11 @@ export class DesignPlanner implements FlushesChanges {
       ) {
         event.preventDefault();
         this.deleteInteriorWall(structure.id);
+        return;
+      }
+      if (key.startsWith('arrow') && structure.kind === 'wall' && this.view() !== 'walk') {
+        event.preventDefault();
+        this.nudgeWall(structure.id, key, event.shiftKey);
         return;
       }
     }

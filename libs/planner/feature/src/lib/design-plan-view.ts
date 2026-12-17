@@ -18,6 +18,7 @@ import {
   itemClearances,
   type LengthUnits,
   type Point,
+  openingName,
   openingSymbol,
   roomWalls,
   snapDrawPoint,
@@ -53,7 +54,7 @@ const ARROWS: Readonly<Record<string, Point>> = {
 
 interface Gesture {
   readonly pointerId: number;
-  readonly kind: 'drag' | 'rotate' | 'wall' | 'interior' | 'measure' | 'measure-end';
+  readonly kind: 'drag' | 'rotate' | 'wall' | 'interior' | 'opening' | 'measure' | 'measure-end';
   /** The item, wall or dimension line being dragged. */
   readonly id: string;
   /** Drag: pointer-to-centre offset. Wall: its outward normal. Measure end: which end (x 0 for a, 1 for b). */
@@ -63,6 +64,8 @@ interface Gesture {
   lastOffset?: number;
   /** Interior wall drag: how far it has moved, in mm. */
   lastMove?: Point;
+  /** Opening drag: where it started along its wall. */
+  readonly baseOffset?: number;
   /** Wall drag: where the pointer went down, in screen pixels. */
   readonly client?: Point;
 }
@@ -218,6 +221,25 @@ interface ItemView {
     @media (hover: hover) {
       .wall-hit:hover,
       .interior-hit:hover {
+        stroke: color-mix(in srgb, var(--sc-color-accent) 35%, transparent);
+      }
+    }
+    .opening-hit {
+      stroke: transparent;
+      fill: transparent;
+      cursor: pointer;
+      outline: none;
+      pointer-events: all;
+    }
+    .room-editing .opening-hit {
+      cursor: ew-resize;
+    }
+    .opening-hit:focus-visible,
+    .opening-hit--selected {
+      stroke: color-mix(in srgb, var(--sc-color-accent-strong) 55%, transparent);
+    }
+    @media (hover: hover) {
+      .opening-hit:hover {
         stroke: color-mix(in srgb, var(--sc-color-accent) 35%, transparent);
       }
     }
@@ -414,7 +436,7 @@ interface ItemView {
               [attr.aria-pressed]="w.id === selectedWallId()"
               [attr.aria-label]="
                 w.name +
-                (roomEditing()
+                (roomEditing() || w.id === selectedWallId()
                   ? '. Drag, or use the arrow keys, to move it in or out. Enter selects it.'
                   : '. Press Enter to select it.')
               "
@@ -437,7 +459,7 @@ interface ItemView {
               [attr.aria-pressed]="w.id === selectedWallId()"
               [attr.aria-label]="
                 w.name +
-                (roomEditing()
+                (roomEditing() || w.id === selectedWallId()
                   ? '. Drag, or use the arrow keys, to move it. Enter selects it.'
                   : '. Press Enter to select it.')
               "
@@ -445,6 +467,25 @@ interface ItemView {
               [attr.stroke-width]="fontSize()"
               (pointerdown)="onInteriorDown($event, w.id)"
               (keydown)="onInteriorKey($event, w.id)"
+            />
+          }
+          @for (o of openings(); track o.id) {
+            <polygon
+              class="opening-hit"
+              [class.opening-hit--selected]="o.id === selectedOpeningId()"
+              role="button"
+              tabindex="0"
+              [attr.aria-pressed]="o.id === selectedOpeningId()"
+              [attr.aria-label]="
+                o.name +
+                (roomEditing() || o.id === selectedOpeningId()
+                  ? '. Drag, or use the arrow keys, to move it along the wall. Enter selects it.'
+                  : '. Press Enter to select it.')
+              "
+              [attr.points]="o.gap"
+              [attr.stroke-width]="fontSize() * 0.8"
+              (pointerdown)="onOpeningDown($event, o)"
+              (keydown)="onOpeningKey($event, o)"
             />
           }
         </g>
@@ -638,6 +679,8 @@ export class DesignPlanView {
   readonly selectedWallId = input<string | null>(null);
   /** The room is selected: the floor is tinted. */
   readonly roomSelected = input(false);
+  /** The selected door, window or doorway (ADR-132). */
+  readonly selectedOpeningId = input<string | null>(null);
   /** The dimension-line tool is on: drag across the plan to add a line, drag its ends to move it (ADR-126). */
   readonly measuring = input(false);
   /**
@@ -652,6 +695,10 @@ export class DesignPlanView {
   readonly wallSelected = output<string>();
   /** The empty floor was clicked. */
   readonly roomClicked = output<void>();
+  /** A door, window or doorway was clicked, or chosen with Enter. */
+  readonly openingSelected = output<string>();
+  /** A door, window or doorway dragged along its wall: where it would start, in mm from the wall's start. */
+  readonly openingMoved = output<{ id: string; offsetMm: number; phase: 'move' | 'end' }>();
   /** An interior wall dragged (Build open): how far it has moved since the press, in mm. */
   readonly interiorWallMoved = output<{ id: string; dx: number; dy: number; phase: 'move' | 'end' }>();
   /** A dimension line was drawn (id null) or one was moved. */
@@ -807,6 +854,9 @@ export class DesignPlanView {
       return [
         {
           id: o.id,
+          name: `${openingName(o)} in wall ${frame.index + 1}`,
+          along: { x: frame.ux, y: frame.uy },
+          offsetMm: o.offsetMm,
           window: o.type === 'window',
           gap: symbol.gap.map((p) => `${p.x},${-p.y}`).join(' '),
           lines: symbol.lines.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
@@ -1004,6 +1054,54 @@ export class DesignPlanView {
     };
   }
 
+  /** A press on a door or window: a click selects it; with Build open or it selected, a drag slides it along. */
+  protected onOpeningDown(
+    event: PointerEvent,
+    opening: { id: string; along: Point; offsetMm: number },
+  ): void {
+    if (!this.interactive() || this.measuring() || event.button > 0) return;
+    event.stopPropagation();
+    const p = this.planPoint(event);
+    if (!p) return;
+    this.svg().nativeElement.setPointerCapture?.(event.pointerId);
+    this.heldBounds.set(this.bounds());
+    this.gesture = {
+      pointerId: event.pointerId,
+      kind: 'opening',
+      id: opening.id,
+      offset: opening.along,
+      start: p,
+      client: { x: event.clientX, y: event.clientY },
+      moved: false,
+      lastOffset: opening.offsetMm,
+      baseOffset: opening.offsetMm,
+    };
+  }
+
+  /** Enter selects a focused door or window; arrows along its wall move it 10 mm (100 mm with Shift). */
+  protected onOpeningKey(
+    event: KeyboardEvent,
+    opening: { id: string; along: Point; offsetMm: number },
+  ): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.openingSelected.emit(opening.id);
+      return;
+    }
+    const d = ARROWS[event.key];
+    if (!d || !this.canMove(opening.id)) return;
+    const along = d.x * opening.along.x + d.y * opening.along.y;
+    if (Math.abs(along) < 0.5) return;
+    event.preventDefault();
+    const offsetMm = opening.offsetMm + (event.shiftKey ? 100 : 10) * Math.sign(along);
+    for (const phase of ['move', 'end'] as const) this.openingMoved.emit({ id: opening.id, offsetMm, phase });
+  }
+
+  /** Walls, doors and windows move with Build open, or once selected (ADR-132). */
+  private canMove(id: string): boolean {
+    return this.roomEditing() || id === this.selectedWallId() || id === this.selectedOpeningId();
+  }
+
   /** A press on an interior wall: a click selects it, a drag (Build open) moves it. */
   protected onInteriorDown(event: PointerEvent, id: string): void {
     if (!this.interactive() || this.measuring() || event.button > 0) return;
@@ -1031,7 +1129,7 @@ export class DesignPlanView {
       return;
     }
     const d = ARROWS[event.key];
-    if (!d || !this.roomEditing()) return;
+    if (!d || !this.canMove(id)) return;
     event.preventDefault();
     const step = event.shiftKey ? 100 : 10;
     for (const phase of ['move', 'end'] as const) {
@@ -1046,7 +1144,7 @@ export class DesignPlanView {
       this.wallSelected.emit(wall.id);
       return;
     }
-    if (!this.roomEditing()) return;
+    if (!this.canMove(wall.id)) return;
     const arrows: Record<string, Point> = {
       ArrowUp: { x: 0, y: 1 },
       ArrowDown: { x: 0, y: -1 },
@@ -1158,8 +1256,8 @@ export class DesignPlanView {
     const p = this.planPoint(event);
     if (!p) return;
     if (!g.moved && Math.hypot(p.x - g.start.x, p.y - g.start.y) < this.fontSize() * 0.4) return;
-    // Walls move only with Build open; elsewhere a press on one just selects it.
-    if ((g.kind === 'wall' || g.kind === 'interior') && !this.roomEditing()) return;
+    // Walls and openings move with Build open or once selected; otherwise a press just selects.
+    if ((g.kind === 'wall' || g.kind === 'interior' || g.kind === 'opening') && !this.canMove(g.id)) return;
     g.moved = true;
     this.dragging.set(true);
     if (g.kind === 'wall') {
@@ -1168,6 +1266,11 @@ export class DesignPlanView {
       const offset = Math.round((d.x * g.offset.x + d.y * g.offset.y) / 10) * 10;
       g.lastOffset = offset;
       this.wallMoved.emit({ wallId: g.id, offsetMm: offset, phase: 'move' });
+    } else if (g.kind === 'opening') {
+      const d = this.planDelta(event.clientX - (g.client?.x ?? 0), event.clientY - (g.client?.y ?? 0));
+      const offset = Math.round(((g.baseOffset ?? 0) + d.x * g.offset.x + d.y * g.offset.y) / 10) * 10;
+      g.lastOffset = offset;
+      this.openingMoved.emit({ id: g.id, offsetMm: offset, phase: 'move' });
     } else if (g.kind === 'interior') {
       const d = this.planDelta(event.clientX - (g.client?.x ?? 0), event.clientY - (g.client?.y ?? 0));
       const moved = { x: Math.round(d.x / 10) * 10, y: Math.round(d.y / 10) * 10 };
@@ -1197,14 +1300,25 @@ export class DesignPlanView {
     if (!g || g.pointerId !== event.pointerId) return;
     this.gesture = null;
     this.dragging.set(false);
-    if (g.kind === 'wall' || g.kind === 'interior' || g.kind === 'measure' || g.kind === 'measure-end') {
+    if (
+      g.kind === 'wall' ||
+      g.kind === 'interior' ||
+      g.kind === 'opening' ||
+      g.kind === 'measure' ||
+      g.kind === 'measure-end'
+    ) {
       const draft = this.draft();
       this.draft.set(null);
       this.heldBounds.set(null);
       if (!g.moved) {
-        if ((g.kind === 'wall' || g.kind === 'interior') && event.type !== 'pointercancel') {
-          this.wallSelected.emit(g.id);
+        if (event.type !== 'pointercancel') {
+          if (g.kind === 'wall' || g.kind === 'interior') this.wallSelected.emit(g.id);
+          if (g.kind === 'opening') this.openingSelected.emit(g.id);
         }
+        return;
+      }
+      if (g.kind === 'opening') {
+        this.openingMoved.emit({ id: g.id, offsetMm: g.lastOffset ?? 0, phase: 'end' });
         return;
       }
       if (g.kind === 'wall') this.wallMoved.emit({ wallId: g.id, offsetMm: g.lastOffset ?? 0, phase: 'end' });

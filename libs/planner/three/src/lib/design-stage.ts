@@ -5,6 +5,7 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  type Object3D,
   Scene,
   type Group,
   type Raycaster,
@@ -206,6 +207,28 @@ export class DesignStage {
     return { wallId: hit.object.name.slice(prefix.length), point: hit.point, interior };
   }
 
+  /**
+   * The door, window or doorway the ray meets first (its frame, leaf or glass), unless a visible wall is in front;
+   * null when none. For selecting one in 3D (ADR-132).
+   */
+  openingAt(raycaster: Raycaster): string | null {
+    const room = this.room;
+    if (!room) return null;
+    const prefix = PART.opening('');
+    const groups: Object3D[] = [];
+    room.traverse((o) => {
+      if (o.name.startsWith(prefix) && visibleUpTo(o, room)) groups.push(o);
+    });
+    const hit = raycaster.intersectObjects(groups, true).find((h) => visibleUpTo(h.object, room));
+    if (!hit) return null;
+    const wall = this.wallAt(raycaster);
+    if (wall && wall.point.distanceTo(raycaster.ray.origin) < hit.distance - 1e-3) return null;
+    for (let o: Object3D | null = hit.object; o && o !== room; o = o.parent) {
+      if (o.name.startsWith(prefix)) return o.name.slice(prefix.length);
+    }
+    return null;
+  }
+
   /** True when the ray meets the floor before any visible wall: a tap there selects the room (ADR-132). */
   floorAt(raycaster: Raycaster): boolean {
     const room = this.room;
@@ -315,4 +338,12 @@ export class DesignStage {
     disposeObject(this.room, { has: (texture) => this.options.assets.isOwned(texture) });
     this.room = null;
   }
+}
+
+/** Whether `object` and every parent below `root` are visible. */
+function visibleUpTo(object: Object3D, root: Object3D): boolean {
+  for (let o: Object3D | null = object; o && o !== root; o = o.parent) {
+    if (!o.visible) return false;
+  }
+  return true;
 }
