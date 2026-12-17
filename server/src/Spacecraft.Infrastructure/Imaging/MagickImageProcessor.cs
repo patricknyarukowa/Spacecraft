@@ -81,6 +81,7 @@ public sealed partial class MagickImageProcessor : IImageProcessor, IDisposable
     public const int ThumbnailLongEdge = 512;
     public const int PhotoLongEdge = 4096;
     public const int PhotoThumbnailLongEdge = 480;
+    public const int PlanLongEdge = FloorPlanRules.MaxLongEdge;
 
     private static readonly string DimensionsMessage = $"Images can be at most {MaxSide} pixels on a side and {MaxPixels / 1_000_000} megapixels.";
 
@@ -158,9 +159,15 @@ public sealed partial class MagickImageProcessor : IImageProcessor, IDisposable
             image.ColorSpace = ColorSpace.sRGB;
             image.Strip();
 
-            var mainEdge = profile == ImageProfile.Photo ? PhotoLongEdge : ThumbnailLongEdge;
-            var main = Encode(image, mainEdge, profile == ImageProfile.Photo ? 82u : 80u);
-            byte[]? thumbnail = profile == ImageProfile.Photo ? Encode(image, PhotoThumbnailLongEdge, 75u).Bytes : null;
+            // Plans are mostly thin lines and small print, so they keep more pixels and a higher quality than photos.
+            var (mainEdge, quality) = profile switch
+            {
+                ImageProfile.Photo => (PhotoLongEdge, 82u),
+                ImageProfile.Plan => (PlanLongEdge, 90u),
+                _ => (ThumbnailLongEdge, 80u),
+            };
+            var main = Encode(image, mainEdge, quality);
+            byte[]? thumbnail = profile is ImageProfile.Photo or ImageProfile.Plan ? Encode(image, PhotoThumbnailLongEdge, 75u).Bytes : null;
 
             return Result.Success(new ProcessedImage(
                 main.Bytes,

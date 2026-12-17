@@ -1251,6 +1251,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1684,6 +1694,270 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/rooms/batch": {
+      "post": {
+        "tags": ["Rooms"],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoomsBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoomResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/floor-plans": {
+      "get": {
+        "tags": ["Floor plans"],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FloorPlanResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Floor plans"],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": ["file"],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloorPlanResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1745,6 +2019,196 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/floor-plans/{id}": {
+      "get": {
+        "tags": ["Floor plans"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloorPlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Floor plans"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFloorPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloorPlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Floor plans"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           },
           "404": {
             "description": "Not Found",
@@ -5980,9 +6444,19 @@
           "templateId": {
             "type": ["null", "string"],
             "format": "uuid"
+          },
+          "room": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NewRoomContent"
+              }
+            ]
           }
         },
-        "description": "`templateId` applies to Room projects, which are created with their one room."
+        "description": "`templateId` applies to Room projects, which are created with their one room. `room` gives that first room\r\n        instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with\r\n        one too. The project, room and design are saved together or not at all."
       },
       "CreateRoomRequest": {
         "required": ["name", "floorLevel", "templateId"],
@@ -5998,8 +6472,50 @@
           "templateId": {
             "type": ["null", "string"],
             "format": "uuid"
+          },
+          "geometry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoomGeometry"
+              }
+            ]
+          },
+          "scene": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SceneDocument"
+              }
+            ]
           }
-        }
+        },
+        "description": "`geometry` gives the room's shape instead of a template (the room wizard), and `scene` its first design;\r\n        a scene needs a geometry."
+      },
+      "CreateRoomsBatchRequest": {
+        "required": ["floorPlanId", "floorLevel", "rooms"],
+        "type": "object",
+        "properties": {
+          "floorPlanId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "floorLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TracedRoomRequest"
+            }
+          }
+        },
+        "description": "Creates rooms traced from a floor plan, all or none (ADR-138, ADR-139). `floorPlanId` is the plan they were\r\ntraced from (or null); each room's geometry carries its ceiling height."
       },
       "CreateWallTextureRequest": {
         "required": ["wallId", "corners"],
@@ -6173,6 +6689,42 @@
           }
         }
       },
+      "DraftOpening": {
+        "required": ["wallIndex", "type", "from", "to"],
+        "type": "object",
+        "properties": {
+          "wallIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "A door, window or passage on wall `WallIndex` (corner i to corner i + 1), from and to as fractions."
+      },
+      "DraftPoint": {
+        "required": ["x", "y"],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "DuplicateDesignRequest": {
         "required": ["name"],
         "type": "object",
@@ -6217,6 +6769,149 @@
             "format": "int32"
           }
         }
+      },
+      "FloorPlanDraft": {
+        "required": ["schemaVersion", "rooms"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TracedRoomDraft"
+            }
+          }
+        },
+        "description": "The outlines traced on a plan but not yet made into rooms (PLAN 19.4). Points are image pixels before any turn, so\r\nsetting the scale again or turning the plan moves them with it; openings sit on a wall as fractions of its length.\r\nThe client's engine (`draftProblems` in planner/engine) applies the same rules."
+      },
+      "FloorPlanResponse": {
+        "required": [
+          "id",
+          "projectId",
+          "originalFileName",
+          "sizeBytes",
+          "width",
+          "height",
+          "scale",
+          "mmPerPixel",
+          "rotation",
+          "floorLevel",
+          "draft",
+          "roomCount",
+          "uploadedAt",
+          "updatedAt",
+          "url",
+          "thumbnailUrl",
+          "urlsExpireAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalFileName": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FloorPlanScaleDto"
+              }
+            ]
+          },
+          "mmPerPixel": {
+            "type": ["null", "number"],
+            "format": "double"
+          },
+          "rotation": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "floorLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/FloorPlanDraft"
+          },
+          "roomCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string"
+          },
+          "urlsExpireAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "URLs are signed and short-lived (`urlsExpireAt`), like photo URLs; fetch the plan again for fresh ones.\r\n`mmPerPixel` is null until the scale is set. `roomCount` is how many rooms were created from it."
+      },
+      "FloorPlanScaleDto": {
+        "required": ["ax", "ay", "bx", "by", "lengthMm"],
+        "type": "object",
+        "properties": {
+          "ax": {
+            "type": "number",
+            "format": "double"
+          },
+          "ay": {
+            "type": "number",
+            "format": "double"
+          },
+          "bx": {
+            "type": "number",
+            "format": "double"
+          },
+          "by": {
+            "type": "number",
+            "format": "double"
+          },
+          "lengthMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "A line on the image (pixels, before any turn) and the real length it shows."
       },
       "GeometryCorner": {
         "required": ["id", "x", "y"],
@@ -6456,6 +7151,29 @@
           }
         },
         "description": "Exactly one of AuthSession? LoginResponse.Session, PasswordChangeChallenge? LoginResponse.PasswordChange and TwoFactorChallenge? LoginResponse.TwoFactor is set."
+      },
+      "NewRoomContent": {
+        "required": ["name", "geometry", "scene"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": ["null", "string"]
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/RoomGeometry"
+          },
+          "scene": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SceneDocument"
+              }
+            ]
+          }
+        },
+        "description": "A room's shape and its first design (ADR-137). `name` defaults to the project's name. The geometry goes through\r\nthe room-geometry checks and the scene through the scene checks, as for their own endpoints."
       },
       "PagedResponseOfAdminUserSummary": {
         "required": ["items", "page", "pageSize", "totalCount"],
@@ -7530,6 +8248,18 @@
           },
           "version": {
             "type": "string"
+          },
+          "planXMm": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "planYMm": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "floorPlanId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           }
         }
       },
@@ -7842,6 +8572,51 @@
           }
         }
       },
+      "TracedRoomDraft": {
+        "required": ["id", "name", "points", "openings"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftPoint"
+            }
+          },
+          "openings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftOpening"
+            }
+          }
+        }
+      },
+      "TracedRoomRequest": {
+        "required": ["name", "geometry", "planXMm", "planYMm"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/RoomGeometry"
+          },
+          "planXMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planYMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "A traced room: its geometry from 0,0 and where that origin sits on the plan, in millimetres, y down."
+      },
       "TwoFactorChallenge": {
         "required": ["challengeToken", "expiresIn"],
         "type": "object",
@@ -7952,6 +8727,34 @@
           }
         },
         "description": "Changes the room's shape from the planner (ADR-121): the room's new geometry and this design's scene, with its\r\nfurniture moved to suit, saved in one transaction. `If-Match` carries the design's version and\r\nstring UpdateDesignRoomRequest.RoomVersion the room's; either being stale is a 412 and nothing is written."
+      },
+      "UpdateFloorPlanRequest": {
+        "required": ["scale", "rotation", "floorLevel", "draft"],
+        "type": "object",
+        "properties": {
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FloorPlanScaleDto"
+              }
+            ]
+          },
+          "rotation": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "floorLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/FloorPlanDraft"
+          }
+        },
+        "description": "Replaces the plan's settings and draft. `scale` null clears it. Send the version from the last response as\r\n`If-Match`."
       },
       "UpdatePhotoRequest": {
         "required": ["wallTag"],
@@ -8105,6 +8908,9 @@
     },
     {
       "name": "Rooms"
+    },
+    {
+      "name": "Floor plans"
     },
     {
       "name": "Wall textures"

@@ -40,6 +40,17 @@ public sealed class Room : IOwned
 
     public Guid? TemplateId { get; private set; }
 
+    /// <summary>
+    /// Where the room's origin (its geometry's 0,0) sits on its floor, in millimetres from the plan's top-left, y down;
+    /// set for rooms traced from a floor plan (ADR-139). Phase 14 joins rooms from these positions.
+    /// </summary>
+    public int? PlanXMm { get; private set; }
+
+    public int? PlanYMm { get; private set; }
+
+    /// <summary>The plan the room was traced from; cleared when the plan is deleted, and the position kept.</summary>
+    public Guid? FloorPlanId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -74,6 +85,16 @@ public sealed class Room : IOwned
         };
         room.Rename(name, floorLevel, now);
         return room;
+    }
+
+    /// <summary>Records where the room sits on its floor, and the plan it was traced from (ADR-139).</summary>
+    public void PlaceOnPlan(Guid? floorPlanId, int planXMm, int planYMm)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(planXMm), FloorPlanRules.MaxPlanCoordinateMm, nameof(planXMm));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(planYMm), FloorPlanRules.MaxPlanCoordinateMm, nameof(planYMm));
+        FloorPlanId = floorPlanId;
+        PlanXMm = planXMm;
+        PlanYMm = planYMm;
     }
 
     public void Rename(string name, int floorLevel, DateTimeOffset now)

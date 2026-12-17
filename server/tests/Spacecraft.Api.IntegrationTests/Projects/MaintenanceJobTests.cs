@@ -94,6 +94,8 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         var room = (await roomsResponse.ReadAsync<IReadOnlyList<Application.Projects.RoomResponse>>()).Single();
         var photo = await user.AddPhotoAsync(room.Id);
         var texture = await user.AddWallTextureAsync(photo.Id, room.Geometry.Walls[0].Id);
+        var plan = await user.AddFloorPlanAsync(project.Id);
+        var planKeys = new[] { StorageKeys.FloorPlanMain(user.Account.Id, project.Id, plan.Id), StorageKeys.FloorPlanThumbnail(user.Account.Id, project.Id, plan.Id) };
 
         var storage = Factory.Services.GetRequiredService<IFileStorage>();
         var oldOrphan = StorageKeys.PhotoMain(user.Account.Id, project.Id, room.Id, Guid.NewGuid());
@@ -109,6 +111,13 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         await storage.PutAsync(orphanTexture, new MemoryStream([1, 2, 3]), "image/webp", _ct);
         Age(textureKey, TimeSpan.FromDays(2));
         Age(orphanTexture, TimeSpan.FromDays(2));
+        var orphanPlan = StorageKeys.FloorPlanMain(user.Account.Id, project.Id, Guid.NewGuid());
+        await storage.PutAsync(orphanPlan, new MemoryStream([1, 2, 3]), "image/webp", _ct);
+        Age(orphanPlan, TimeSpan.FromDays(2));
+        foreach (var key in planKeys)
+        {
+            Age(key, TimeSpan.FromDays(2));
+        }
 
         var swept = await RunAsync<OrphanBlobSweepJob>();
 
@@ -118,6 +127,8 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         File.Exists(PathOf(referenced)).Should().BeTrue();
         File.Exists(PathOf(textureKey)).Should().BeTrue("wall textures are referenced by WallTexture.StorageKey");
         File.Exists(PathOf(orphanTexture)).Should().BeFalse();
+        planKeys.Should().OnlyContain(k => File.Exists(PathOf(k)), "floor plans are referenced by FloorPlan.StorageKey and ThumbnailKey");
+        File.Exists(PathOf(orphanPlan)).Should().BeFalse();
         using var stillServed = await Factory.CreateClient().GetAsync(photo.Url, _ct);
         stillServed.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
     }

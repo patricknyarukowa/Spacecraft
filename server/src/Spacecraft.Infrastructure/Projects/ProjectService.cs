@@ -6,6 +6,7 @@ using Spacecraft.Application.Geometry;
 using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Scenes;
 using Spacecraft.Domain.Storage;
 using Spacecraft.Infrastructure.Configuration;
 using Spacecraft.Infrastructure.Persistence;
@@ -103,7 +104,20 @@ public sealed partial class ProjectService(
         var now = time.GetUtcNow();
         var project = Project.Create(userId, request.Name, request.Type, request.Description, now);
         Room? room = null;
-        if (request.Type == ProjectType.Room)
+        Design? design = null;
+        if (request.Room is not null)
+        {
+            // The room wizard (ADR-137): the room's shape and its first design, checked like their own endpoints.
+            var content = await RoomContentAsync(request.Room.Geometry, request.Room.Scene, cancellationToken);
+            if (!content.IsSuccess)
+            {
+                return content.Error;
+            }
+
+            room = Room.Create(project, request.Room.Name ?? project.Name, floorLevel: 0, sortOrder: 0, content.Value.Geometry, templateId: null, now);
+            design = Design.CreateCurrentState(room, now, content.Value.Scene);
+        }
+        else if (request.Type == ProjectType.Room)
         {
             var geometry = await GeometryForAsync(request.TemplateId, cancellationToken);
             if (!geometry.IsSuccess)
@@ -112,6 +126,7 @@ public sealed partial class ProjectService(
             }
 
             room = Room.Create(project, project.Name, floorLevel: 0, sortOrder: 0, geometry.Value, request.TemplateId, now);
+            design = Design.CreateCurrentState(room, now);
         }
 
         var outcome = await InTransactionAsync(AppLocks.Projects(userId), async ct =>
@@ -122,10 +137,10 @@ public sealed partial class ProjectService(
             }
 
             db.Projects.Add(project);
-            if (room is not null)
+            if (room is not null && design is not null)
             {
                 db.Rooms.Add(room);
-                db.Designs.Add(Design.CreateCurrentState(room, now));
+                db.Designs.Add(design);
             }
 
             await db.SaveChangesAsync(ct);
@@ -270,10 +285,27 @@ public sealed partial class ProjectService(
             return ProjectNotFound;
         }
 
-        var geometry = await GeometryForAsync(request.TemplateId, cancellationToken);
-        if (!geometry.IsSuccess)
+        RoomGeometryResult geometry;
+        SceneDocumentResult? scene = null;
+        if (request.Geometry is not null)
         {
-            return geometry.Error;
+            var content = await RoomContentAsync(request.Geometry, request.Scene, cancellationToken);
+            if (!content.IsSuccess)
+            {
+                return content.Error;
+            }
+
+            (geometry, scene) = (content.Value.Geometry, content.Value.Scene);
+        }
+        else
+        {
+            var fromTemplate = await GeometryForAsync(request.TemplateId, cancellationToken);
+            if (!fromTemplate.IsSuccess)
+            {
+                return fromTemplate.Error;
+            }
+
+            geometry = fromTemplate.Value;
         }
 
         Room? room = null;
@@ -282,16 +314,14 @@ public sealed partial class ProjectService(
             var count = await db.Rooms.CountAsync(r => r.ProjectId == projectId, ct);
             if (count >= ProjectRules.MaxRoomsFor(project.Type))
             {
-                return project.Type == ProjectType.Room
-                    ? AppError.Conflict("room_limit_reached", "A single-room project has one room. Change the project to a house to add more.")
-                    : AppError.Conflict("room_limit_reached", $"A project can have at most {ProjectRules.MaxRoomsPerProject} rooms.");
+                return RoomLimit(project.Type);
             }
 
             var now = time.GetUtcNow();
             var nextOrder = count == 0 ? 0 : await db.Rooms.Where(r => r.ProjectId == projectId).MaxAsync(r => r.SortOrder, ct) + 1;
-            room ??= Room.Create(project, request.Name, request.FloorLevel, nextOrder, geometry.Value, request.TemplateId, now);
+            room ??= Room.Create(project, request.Name, request.FloorLevel, nextOrder, geometry, request.TemplateId, now);
             db.Rooms.Add(room);
-            db.Designs.Add(Design.CreateCurrentState(room, now));
+            db.Designs.Add(Design.CreateCurrentState(room, now, scene));
             await db.SaveChangesAsync(ct);
             await TouchProjectAsync(projectId, now, ct);
             return null;
@@ -328,6 +358,89 @@ public sealed partial class ProjectService(
     /// geometry is edited for minutes at a time, so a blind write could silently undo work saved from another device.
     /// Photo tags on walls that no longer exist are cleared, and those walls' textures deleted, in the same transaction.
     /// </summary>
+    /// <summary>
+    /// Creates rooms traced from a floor plan, all or none (ADR-138, ADR-139): each with its geometry, its place on the
+    /// plan and an empty Current state design. The project's room limit counts them all.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<RoomResponse>>> CreateRoomsBatchAsync(Guid projectId, CreateRoomsBatchRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
+        if (project is null)
+        {
+            return ProjectNotFound;
+        }
+
+        // The Owner filter applies, so another user's plan is "not a plan of this project" too.
+        if (request.FloorPlanId is { } planId && !await db.FloorPlans.AnyAsync(p => p.Id == planId && p.ProjectId == projectId, cancellationToken))
+        {
+            return AppError.Validation("floorPlanId", "Choose a floor plan of this project.");
+        }
+
+        var geometries = new List<RoomGeometryResult>(request.Rooms.Count);
+        for (var i = 0; i < request.Rooms.Count; i++)
+        {
+            var reconstructed = await reconstruction.ReconstructAsync(new ManualReconstructionInput(request.Rooms[i].Geometry), cancellationToken);
+            if (!reconstructed.IsSuccess)
+            {
+                var messages = reconstructed.Error!.FieldErrors?.Values.SelectMany(v => v).ToArray() ?? [reconstructed.Error.Message];
+                return AppError.Validation(
+                    new Dictionary<string, string[]> { [$"rooms[{i}].geometry"] = messages },
+                    $"Room {i + 1} ({request.Rooms[i].Name}) is not a valid room.");
+            }
+
+            geometries.Add(reconstructed.Value);
+        }
+
+        var created = new List<Room>();
+        var outcome = await InTransactionAsync(AppLocks.Rooms(projectId), async ct =>
+        {
+            var count = await db.Rooms.CountAsync(r => r.ProjectId == projectId, ct);
+            if (count + request.Rooms.Count > ProjectRules.MaxRoomsFor(project.Type))
+            {
+                return RoomLimit(project.Type);
+            }
+
+            var now = time.GetUtcNow();
+            var nextOrder = count == 0 ? 0 : await db.Rooms.Where(r => r.ProjectId == projectId).MaxAsync(r => r.SortOrder, ct) + 1;
+            if (created.Count == 0)
+            {
+                for (var i = 0; i < request.Rooms.Count; i++)
+                {
+                    var traced = request.Rooms[i];
+                    var room = Room.Create(project, traced.Name, request.FloorLevel, nextOrder + i, geometries[i], templateId: null, now);
+                    room.PlaceOnPlan(request.FloorPlanId, traced.PlanXMm, traced.PlanYMm);
+                    created.Add(room);
+                }
+            }
+
+            foreach (var room in created)
+            {
+                db.Rooms.Add(room);
+                db.Designs.Add(Design.CreateCurrentState(room, now));
+            }
+
+            await db.SaveChangesAsync(ct);
+            await TouchProjectAsync(projectId, now, ct);
+            return null;
+        }, cancellationToken);
+        if (outcome is not null)
+        {
+            return outcome;
+        }
+
+        LogRoomsTraced(logger, project.OwnerId, projectId, created.Count);
+        var ids = created.Select(r => r.Id).ToList();
+        var rows = await RoomSummaries(db.Rooms.Where(r => ids.Contains(r.Id)).OrderBy(r => r.SortOrder)).ToListAsync(cancellationToken);
+        var items = new List<RoomResponse>(rows.Count);
+        foreach (var row in rows)
+        {
+            items.Add(await ToResponseAsync(row, cancellationToken));
+        }
+
+        return items;
+    }
+
     public async Task<Result<RoomResponse>> UpdateGeometryAsync(Guid id, RoomGeometry geometry, string? ifMatch, CancellationToken cancellationToken)
     {
         var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
@@ -429,6 +542,30 @@ public sealed partial class ProjectService(
     }
 
     // ---- Helpers ----
+
+    private static AppError RoomLimit(ProjectType type) => type == ProjectType.Room
+        ? AppError.Conflict("room_limit_reached", "A single-room project has one room. Change the project to a house to add more.")
+        : AppError.Conflict("room_limit_reached", $"A project can have at most {ProjectRules.MaxRoomsPerProject} rooms.");
+
+    private sealed record RoomContent(RoomGeometryResult Geometry, SceneDocumentResult? Scene);
+
+    /// <summary>A room's shape through the reconstruction provider and its first scene through the catalogue check.</summary>
+    private async Task<Result<RoomContent>> RoomContentAsync(RoomGeometry geometry, SceneDocument? scene, CancellationToken cancellationToken)
+    {
+        var reconstructed = await reconstruction.ReconstructAsync(new ManualReconstructionInput(geometry), cancellationToken);
+        if (!reconstructed.IsSuccess)
+        {
+            return reconstructed.Error!;
+        }
+
+        if (scene is null)
+        {
+            return new RoomContent(reconstructed.Value, null);
+        }
+
+        var validated = await SceneCatalogue.ValidateAsync(db, scene, cancellationToken);
+        return validated.IsValid ? new RoomContent(reconstructed.Value, validated) : SceneCatalogue.Invalid(validated);
+    }
 
     private static AppError ProjectLimit =>
         AppError.Conflict("project_limit_reached", $"You can have at most {ProjectRules.MaxProjectsPerUser} projects. Delete one to add another.");
@@ -577,7 +714,10 @@ public sealed partial class ProjectService(
             await CoverUrlAsync(row.CoverKey, cancellationToken),
             r.CreatedAt,
             r.UpdatedAt,
-            Convert.ToBase64String(r.RowVersion));
+            Convert.ToBase64String(r.RowVersion),
+            r.PlanXMm,
+            r.PlanYMm,
+            r.FloorPlanId);
     }
 
     private async Task<string?> CoverUrlAsync(string? key, CancellationToken cancellationToken) =>
@@ -595,4 +735,8 @@ public sealed partial class ProjectService(
     [LoggerMessage(EventId = 4013, EventName = "RoomGeometrySaved", Level = LogLevel.Information,
         Message = "User {UserId} saved the floor plan of room {RoomId} ({Corners} corners, {RemovedWalls} walls removed).")]
     private static partial void LogGeometrySaved(ILogger logger, Guid userId, Guid roomId, int corners, int removedWalls);
+
+    [LoggerMessage(EventId = 4016, EventName = "RoomsTraced", Level = LogLevel.Information,
+        Message = "User {UserId} created {Count} rooms traced from a floor plan in project {ProjectId}.")]
+    private static partial void LogRoomsTraced(ILogger logger, Guid userId, Guid projectId, int count);
 }

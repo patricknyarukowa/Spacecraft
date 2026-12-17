@@ -15,6 +15,8 @@ public static class AppLocks
 
     public static string Photos(Guid roomId) => $"spacecraft:photos:{roomId:N}";
 
+    public static string FloorPlans(Guid projectId) => $"spacecraft:floor-plans:{projectId:N}";
+
     public static string Designs(Guid roomId) => $"spacecraft:designs:{roomId:N}";
 
     /// <summary>Serialises replacing a design's thumbnail (one row per design).</summary>

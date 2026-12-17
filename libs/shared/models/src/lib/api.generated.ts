@@ -1543,6 +1543,15 @@ export interface paths {
             'application/problem+json': components['schemas']['ProblemDetails'];
           };
         };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
       };
     };
     delete?: never;
@@ -1955,6 +1964,246 @@ export interface paths {
             'application/problem+json': components['schemas']['ProblemDetails'];
           };
         };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/projects/{projectId}/rooms/batch': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          projectId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateRoomsBatchRequest'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['RoomResponse'][];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/projects/{projectId}/floor-plans': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          projectId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['FloorPlanResponse'][];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          projectId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'multipart/form-data': {
+            file: components['schemas']['IFormFile'];
+          };
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['FloorPlanResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
       };
     };
     delete?: never;
@@ -2026,6 +2275,179 @@ export interface paths {
     };
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/floor-plans/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['FloorPlanResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put: {
+      parameters: {
+        query?: never;
+        header?: {
+          'If-Match'?: string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateFloorPlanRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['FloorPlanResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Required */
+        428: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;
@@ -5728,20 +6150,42 @@ export interface components {
     CreateDesignRequest: {
       name: string;
     };
-    /** @description `templateId` applies to Room projects, which are created with their one room. */
+    /**
+     * @description `templateId` applies to Room projects, which are created with their one room. `room` gives that first room
+     *             instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with
+     *             one too. The project, room and design are saved together or not at all.
+     */
     CreateProjectRequest: {
       name: string;
       type: components['schemas']['ProjectType'];
       description: null | string;
       /** Format: uuid */
       templateId: null | string;
+      room?: null | components['schemas']['NewRoomContent'];
     };
+    /**
+     * @description `geometry` gives the room's shape instead of a template (the room wizard), and `scene` its first design;
+     *             a scene needs a geometry.
+     */
     CreateRoomRequest: {
       name: string;
       /** Format: int32 */
       floorLevel: number;
       /** Format: uuid */
       templateId: null | string;
+      geometry?: null | components['schemas']['RoomGeometry'];
+      scene?: null | components['schemas']['SceneDocument'];
+    };
+    /**
+     * @description Creates rooms traced from a floor plan, all or none (ADR-138, ADR-139). `floorPlanId` is the plan they were
+     *     traced from (or null); each room's geometry carries its ceiling height.
+     */
+    CreateRoomsBatchRequest: {
+      /** Format: uuid */
+      floorPlanId: null | string;
+      /** Format: int32 */
+      floorLevel: number;
+      rooms: components['schemas']['TracedRoomRequest'][];
     };
     /**
      * @description Marks a wall on a photo to use as its texture (ADR-034). `corners` are fractions of the photo's width and
@@ -5810,6 +6254,22 @@ export interface components {
       hinge: string;
       swing: string;
     };
+    /** @description A door, window or passage on wall `WallIndex` (corner i to corner i + 1), from and to as fractions. */
+    DraftOpening: {
+      /** Format: int32 */
+      wallIndex: number;
+      type: string;
+      /** Format: double */
+      from: number;
+      /** Format: double */
+      to: number;
+    };
+    DraftPoint: {
+      /** Format: double */
+      x: number;
+      /** Format: double */
+      y: number;
+    };
     /** @description A proposal that starts as a copy of the design. */
     DuplicateDesignRequest: {
       name: string;
@@ -5826,6 +6286,65 @@ export interface components {
       materialId: string;
       /** Format: int32 */
       rotationDeg: number;
+    };
+    /**
+     * @description The outlines traced on a plan but not yet made into rooms (PLAN 19.4). Points are image pixels before any turn, so
+     *     setting the scale again or turning the plan moves them with it; openings sit on a wall as fractions of its length.
+     *     The client's engine (`draftProblems` in planner/engine) applies the same rules.
+     */
+    FloorPlanDraft: {
+      /** Format: int32 */
+      schemaVersion: number;
+      rooms: components['schemas']['TracedRoomDraft'][];
+    };
+    /**
+     * @description URLs are signed and short-lived (`urlsExpireAt`), like photo URLs; fetch the plan again for fresh ones.
+     *     `mmPerPixel` is null until the scale is set. `roomCount` is how many rooms were created from it.
+     */
+    FloorPlanResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      projectId: string;
+      originalFileName: string;
+      /** Format: int64 */
+      sizeBytes: number;
+      /** Format: int32 */
+      width: number;
+      /** Format: int32 */
+      height: number;
+      scale: null | components['schemas']['FloorPlanScaleDto'];
+      /** Format: double */
+      mmPerPixel: null | number;
+      /** Format: int32 */
+      rotation: number;
+      /** Format: int32 */
+      floorLevel: number;
+      draft: components['schemas']['FloorPlanDraft'];
+      /** Format: int32 */
+      roomCount: number;
+      /** Format: date-time */
+      uploadedAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      url: string;
+      thumbnailUrl: string;
+      /** Format: date-time */
+      urlsExpireAt: string;
+      version: string;
+    };
+    /** @description A line on the image (pixels, before any turn) and the real length it shows. */
+    FloorPlanScaleDto: {
+      /** Format: double */
+      ax: number;
+      /** Format: double */
+      ay: number;
+      /** Format: double */
+      bx: number;
+      /** Format: double */
+      by: number;
+      /** Format: int32 */
+      lengthMm: number;
     };
     GeometryCorner: {
       id: string;
@@ -5908,6 +6427,15 @@ export interface components {
       session: null | components['schemas']['AuthSession'];
       passwordChange: null | components['schemas']['PasswordChangeChallenge'];
       twoFactor?: null | components['schemas']['TwoFactorChallenge'];
+    };
+    /**
+     * @description A room's shape and its first design (ADR-137). `name` defaults to the project's name. The geometry goes through
+     *     the room-geometry checks and the scene through the scene checks, as for their own endpoints.
+     */
+    NewRoomContent: {
+      name: null | string;
+      geometry: components['schemas']['RoomGeometry'];
+      scene: null | components['schemas']['SceneDocument'];
     };
     /** @description List envelope used by every paged endpoint (PLAN section 6). */
     PagedResponseOfAdminUserSummary: {
@@ -6324,6 +6852,12 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
       version: string;
+      /** Format: int32 */
+      planXMm?: null | number;
+      /** Format: int32 */
+      planYMm?: null | number;
+      /** Format: uuid */
+      floorPlanId?: null | string;
     };
     /**
      * @description `kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`), `current`, or
@@ -6463,6 +6997,21 @@ export interface components {
       /** Format: double */
       y: number;
     };
+    TracedRoomDraft: {
+      id: string;
+      name: string;
+      points: components['schemas']['DraftPoint'][];
+      openings: components['schemas']['DraftOpening'][];
+    };
+    /** @description A traced room: its geometry from 0,0 and where that origin sits on the plan, in millimetres, y down. */
+    TracedRoomRequest: {
+      name: string;
+      geometry: components['schemas']['RoomGeometry'];
+      /** Format: int32 */
+      planXMm: number;
+      /** Format: int32 */
+      planYMm: number;
+    };
     /** @description Returned instead of a session when the password was right and an authenticator code is needed next (ADR-105). */
     TwoFactorChallenge: {
       challengeToken: string;
@@ -6508,6 +7057,18 @@ export interface components {
       geometry: components['schemas']['RoomGeometry'];
       roomVersion: string;
       scene: components['schemas']['SceneDocument'];
+    };
+    /**
+     * @description Replaces the plan's settings and draft. `scale` null clears it. Send the version from the last response as
+     *     `If-Match`.
+     */
+    UpdateFloorPlanRequest: {
+      scale: null | components['schemas']['FloorPlanScaleDto'];
+      /** Format: int32 */
+      rotation: number;
+      /** Format: int32 */
+      floorLevel: number;
+      draft: components['schemas']['FloorPlanDraft'];
     };
     /** @description Sets or clears (`null`) the wall a photo shows. The wall must exist in the room's geometry. */
     UpdatePhotoRequest: {
@@ -6594,6 +7155,7 @@ export type ConfirmEmailRequest = components['schemas']['ConfirmEmailRequest'];
 export type CreateDesignRequest = components['schemas']['CreateDesignRequest'];
 export type CreateProjectRequest = components['schemas']['CreateProjectRequest'];
 export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
+export type CreateRoomsBatchRequest = components['schemas']['CreateRoomsBatchRequest'];
 export type CreateWallTextureRequest = components['schemas']['CreateWallTextureRequest'];
 export type DeleteAccountRequest = components['schemas']['DeleteAccountRequest'];
 export type DesignResponse = components['schemas']['DesignResponse'];
@@ -6601,10 +7163,15 @@ export type DesignRoomResponse = components['schemas']['DesignRoomResponse'];
 export type DesignSummary = components['schemas']['DesignSummary'];
 export type DisableTwoFactorRequest = components['schemas']['DisableTwoFactorRequest'];
 export type DoorProperties = components['schemas']['DoorProperties'];
+export type DraftOpening = components['schemas']['DraftOpening'];
+export type DraftPoint = components['schemas']['DraftPoint'];
 export type DuplicateDesignRequest = components['schemas']['DuplicateDesignRequest'];
 export type EmailRequest = components['schemas']['EmailRequest'];
 export type EnableTwoFactorRequest = components['schemas']['EnableTwoFactorRequest'];
 export type FloorFinish = components['schemas']['FloorFinish'];
+export type FloorPlanDraft = components['schemas']['FloorPlanDraft'];
+export type FloorPlanResponse = components['schemas']['FloorPlanResponse'];
+export type FloorPlanScaleDto = components['schemas']['FloorPlanScaleDto'];
 export type GeometryCorner = components['schemas']['GeometryCorner'];
 export type GeometryInteriorWall = components['schemas']['GeometryInteriorWall'];
 export type GeometryOpening = components['schemas']['GeometryOpening'];
@@ -6617,6 +7184,7 @@ export type IFormFile = components['schemas']['IFormFile'];
 export type LegalPartyResponse = components['schemas']['LegalPartyResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
+export type NewRoomContent = components['schemas']['NewRoomContent'];
 export type PagedResponseOfAdminUserSummary = components['schemas']['PagedResponseOfAdminUserSummary'];
 export type PagedResponseOfAuditLogEntry = components['schemas']['PagedResponseOfAuditLogEntry'];
 export type PagedResponseOfCatalogueItemResponse =
@@ -6668,6 +7236,8 @@ export type Sighting = components['schemas']['Sighting'];
 export type StartReconstructionRequest = components['schemas']['StartReconstructionRequest'];
 export type TemporaryPasswordRequest = components['schemas']['TemporaryPasswordRequest'];
 export type TexturePoint = components['schemas']['TexturePoint'];
+export type TracedRoomDraft = components['schemas']['TracedRoomDraft'];
+export type TracedRoomRequest = components['schemas']['TracedRoomRequest'];
 export type TwoFactorChallenge = components['schemas']['TwoFactorChallenge'];
 export type TwoFactorCodeRequest = components['schemas']['TwoFactorCodeRequest'];
 export type TwoFactorEnabledResponse = components['schemas']['TwoFactorEnabledResponse'];
@@ -6676,6 +7246,7 @@ export type TwoFactorSetupResponse = components['schemas']['TwoFactorSetupRespon
 export type TwoFactorStatusResponse = components['schemas']['TwoFactorStatusResponse'];
 export type UpdateDesignRequest = components['schemas']['UpdateDesignRequest'];
 export type UpdateDesignRoomRequest = components['schemas']['UpdateDesignRoomRequest'];
+export type UpdateFloorPlanRequest = components['schemas']['UpdateFloorPlanRequest'];
 export type UpdatePhotoRequest = components['schemas']['UpdatePhotoRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];

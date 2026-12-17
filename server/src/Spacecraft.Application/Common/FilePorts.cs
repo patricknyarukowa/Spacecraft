@@ -67,6 +67,9 @@ public enum ImageProfile
 
     /// <summary>Room photos (Phase 4): main WebP at 4096 px plus a 480 px thumbnail.</summary>
     Photo = 2,
+
+    /// <summary>Floor-plan images (ADR-138): main WebP at up to 6000 px, so thin lines stay readable, plus a thumbnail.</summary>
+    Plan = 3,
 }
 
 public sealed record ProcessedImage(

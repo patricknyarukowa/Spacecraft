@@ -47,6 +47,54 @@ public sealed class ProjectValidatorTests
         new ProjectQueryValidator().Validate(new ProjectQuery(null, type, null, null, null, null)).IsValid.Should().BeFalse();
 
     [Fact]
+    public void A_room_comes_from_a_template_or_a_shape_and_a_design_needs_the_shape()
+    {
+        var shape = Domain.Geometry.RoomShapes.Rectangle(3000, 4000);
+        var scene = Domain.Scenes.SceneLimits.Empty();
+        var projects = new CreateProjectRequestValidator();
+        var rooms = new CreateRoomRequestValidator();
+
+        projects.Validate(new CreateProjectRequest("Flat", ProjectType.Room, null, null, new NewRoomContent("Bedroom", shape, scene))).IsValid.Should().BeTrue();
+        projects.Validate(new CreateProjectRequest("Flat", ProjectType.Room, null, null, new NewRoomContent(null, shape, null))).IsValid.Should().BeTrue();
+        projects.Validate(new CreateProjectRequest("Flat", ProjectType.Room, null, Guid.NewGuid(), new NewRoomContent(null, shape, null))).Errors
+            .Should().ContainSingle(e => e.PropertyName == "TemplateId");
+        projects.Validate(new CreateProjectRequest("Flat", ProjectType.Room, null, null, new NewRoomContent(null, null!, scene))).IsValid.Should().BeFalse();
+        projects.Validate(new CreateProjectRequest("Flat", ProjectType.Room, null, null, new NewRoomContent("Bidi‮name", shape, null))).IsValid.Should().BeFalse();
+
+        rooms.Validate(new CreateRoomRequest("Study", 0, null, shape, scene)).IsValid.Should().BeTrue();
+        rooms.Validate(new CreateRoomRequest("Study", 0, Guid.NewGuid(), shape, null)).Errors.Should().ContainSingle(e => e.PropertyName == "TemplateId");
+        rooms.Validate(new CreateRoomRequest("Study", 0, null, null, scene)).Errors.Should().ContainSingle(e => e.PropertyName == "Geometry");
+    }
+
+    [Fact]
+    public void Traced_room_batches_are_bounded()
+    {
+        var validator = new CreateRoomsBatchRequestValidator();
+        TracedRoomRequest Room(string name = "Hall", int x = 0, int y = 0) => new(name, Domain.Geometry.RoomShapes.Rectangle(3000, 3000), x, y);
+
+        validator.Validate(new CreateRoomsBatchRequest(Guid.NewGuid(), 0, [Room(), Room("Kitchen", 3000, -FloorPlanRules.MaxPlanCoordinateMm)])).IsValid.Should().BeTrue();
+        validator.Validate(new CreateRoomsBatchRequest(null, 0, [])).IsValid.Should().BeFalse();
+        validator.Validate(new CreateRoomsBatchRequest(null, 0, null!)).IsValid.Should().BeFalse();
+        validator.Validate(new CreateRoomsBatchRequest(null, 0, [.. Enumerable.Range(0, ProjectRules.MaxRoomsPerProject + 1).Select(_ => Room())])).IsValid.Should().BeFalse();
+        validator.Validate(new CreateRoomsBatchRequest(null, 0, [null!])).IsValid.Should().BeFalse();
+        validator.Validate(new CreateRoomsBatchRequest(null, RoomRules.MaxFloorLevel + 1, [Room()])).IsValid.Should().BeFalse();
+        validator.Validate(new CreateRoomsBatchRequest(null, 0, [Room("")])).IsValid.Should().BeFalse();
+        validator.Validate(new CreateRoomsBatchRequest(null, 0, [Room(x: FloorPlanRules.MaxPlanCoordinateMm + 1)])).IsValid.Should().BeFalse();
+        validator.Validate(new CreateRoomsBatchRequest(null, 0, [Room() with { Geometry = null! }])).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Plan_updates_turn_in_quarter_turns_and_carry_a_draft()
+    {
+        var validator = new UpdateFloorPlanRequestValidator();
+
+        validator.Validate(new UpdateFloorPlanRequest(null, 270, -1, FloorPlanDraft.Empty())).IsValid.Should().BeTrue();
+        validator.Validate(new UpdateFloorPlanRequest(null, 45, 0, FloorPlanDraft.Empty())).IsValid.Should().BeFalse();
+        validator.Validate(new UpdateFloorPlanRequest(null, 0, RoomRules.MaxFloorLevel + 1, FloorPlanDraft.Empty())).IsValid.Should().BeFalse();
+        validator.Validate(new UpdateFloorPlanRequest(null, 0, 0, null!)).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
     public void Room_requests_are_bounded()
     {
         new CreateRoomRequestValidator().Validate(new CreateRoomRequest("R", RoomRules.MaxFloorLevel + 1, null)).IsValid.Should().BeFalse();

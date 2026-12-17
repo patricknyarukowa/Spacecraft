@@ -3,13 +3,24 @@ using Spacecraft.Application.Common;
 using Spacecraft.Domain.Common;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
+using Spacecraft.Domain.Scenes;
 
 namespace Spacecraft.Application.Projects;
 
 // Projects, rooms and photos (PLAN section 6). Every route is owner-only: another user's ids return 404 (PLAN section 4.4).
 
-/// <summary><c>templateId</c> applies to Room projects, which are created with their one room.</summary>
-public sealed record CreateProjectRequest(string Name, ProjectType Type, string? Description, Guid? TemplateId);
+/// <summary>
+/// <c>templateId</c> applies to Room projects, which are created with their one room. <c>room</c> gives that first room
+/// instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with
+/// one too. The project, room and design are saved together or not at all.
+/// </summary>
+public sealed record CreateProjectRequest(string Name, ProjectType Type, string? Description, Guid? TemplateId, NewRoomContent? Room = null);
+
+/// <summary>
+/// A room's shape and its first design (ADR-137). <c>name</c> defaults to the project's name. The geometry goes through
+/// the room-geometry checks and the scene through the scene checks, as for their own endpoints.
+/// </summary>
+public sealed record NewRoomContent(string? Name, RoomGeometry Geometry, SceneDocument? Scene);
 
 public sealed record UpdateProjectRequest(string Name, ProjectType Type, string? Description);
 
@@ -40,7 +51,20 @@ public enum ProjectSortField
     UpdatedAt,
 }
 
-public sealed record CreateRoomRequest(string Name, int FloorLevel, Guid? TemplateId);
+/// <summary>
+/// <c>geometry</c> gives the room's shape instead of a template (the room wizard), and <c>scene</c> its first design;
+/// a scene needs a geometry.
+/// </summary>
+public sealed record CreateRoomRequest(string Name, int FloorLevel, Guid? TemplateId, RoomGeometry? Geometry = null, SceneDocument? Scene = null);
+
+/// <summary>
+/// Creates rooms traced from a floor plan, all or none (ADR-138, ADR-139). <c>floorPlanId</c> is the plan they were
+/// traced from (or null); each room's geometry carries its ceiling height.
+/// </summary>
+public sealed record CreateRoomsBatchRequest(Guid? FloorPlanId, int FloorLevel, IReadOnlyList<TracedRoomRequest> Rooms);
+
+/// <summary>A traced room: its geometry from 0,0 and where that origin sits on the plan, in millimetres, y down.</summary>
+public sealed record TracedRoomRequest(string Name, RoomGeometry Geometry, int PlanXMm, int PlanYMm);
 
 /// <summary>Partial update: omitted (null) fields keep their value.</summary>
 public sealed record UpdateRoomRequest(string? Name, int? FloorLevel);
@@ -63,7 +87,10 @@ public sealed record RoomResponse(
     string? CoverThumbnailUrl,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string Version);
+    string Version,
+    int? PlanXMm = null,
+    int? PlanYMm = null,
+    Guid? FloorPlanId = null);
 
 /// <summary>
 /// Marks a wall on a photo to use as its texture (ADR-034). <c>corners</c> are fractions of the photo's width and
@@ -113,6 +140,10 @@ public sealed class CreateProjectRequestValidator : AbstractValidator<CreateProj
         RuleFor(r => r.Description).ValidDescription(ProjectRules.DescriptionMaxLength);
         RuleFor(r => r.TemplateId).Null().When(r => r.Type == ProjectType.House)
             .WithMessage("Choose a template when adding each room of a house.");
+        RuleFor(r => r.TemplateId).Null().When(r => r.Room is not null)
+            .WithMessage("Choose a template or give the room's shape, not both.");
+        RuleFor(r => r.Room!.Geometry).NotNull().WithMessage("Give the room's shape.").When(r => r.Room is not null);
+        RuleFor(r => r.Room!.Name!).ValidName(RoomRules.NameMaxLength).When(r => r.Room?.Name is not null);
     }
 }
 
@@ -142,6 +173,30 @@ public sealed class CreateRoomRequestValidator : AbstractValidator<CreateRoomReq
     {
         RuleFor(r => r.Name).ValidName(RoomRules.NameMaxLength);
         RuleFor(r => r.FloorLevel).InclusiveBetween(RoomRules.MinFloorLevel, RoomRules.MaxFloorLevel);
+        RuleFor(r => r.TemplateId).Null().When(r => r.Geometry is not null)
+            .WithMessage("Choose a template or give the room's shape, not both.");
+        RuleFor(r => r.Geometry).NotNull().When(r => r.Scene is not null)
+            .WithMessage("A room's first design needs the room's shape.");
+    }
+}
+
+public sealed class CreateRoomsBatchRequestValidator : AbstractValidator<CreateRoomsBatchRequest>
+{
+    public CreateRoomsBatchRequestValidator()
+    {
+        RuleFor(r => r.FloorLevel).InclusiveBetween(RoomRules.MinFloorLevel, RoomRules.MaxFloorLevel);
+        RuleFor(r => r.Rooms)
+            .NotNull()
+            .Must(rooms => rooms is { Count: > 0 and <= ProjectRules.MaxRoomsPerProject })
+            .WithMessage($"Create between 1 and {ProjectRules.MaxRoomsPerProject} rooms.");
+        RuleForEach(r => r.Rooms).NotNull().WithMessage("Give each room's name and shape.");
+        RuleForEach(r => r.Rooms).ChildRules(room =>
+        {
+            room.RuleFor(t => t.Name).ValidName(RoomRules.NameMaxLength);
+            room.RuleFor(t => t.Geometry).NotNull().WithMessage("Give the room's shape.");
+            room.RuleFor(t => t.PlanXMm).InclusiveBetween(-FloorPlanRules.MaxPlanCoordinateMm, FloorPlanRules.MaxPlanCoordinateMm);
+            room.RuleFor(t => t.PlanYMm).InclusiveBetween(-FloorPlanRules.MaxPlanCoordinateMm, FloorPlanRules.MaxPlanCoordinateMm);
+        }).When(r => r.Rooms is { Count: <= ProjectRules.MaxRoomsPerProject });
     }
 }
 

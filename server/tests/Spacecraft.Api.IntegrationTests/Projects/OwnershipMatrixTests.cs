@@ -18,14 +18,14 @@ using Spacecraft.Infrastructure.Persistence;
 namespace Spacecraft.Api.IntegrationTests.Projects;
 
 /// <summary>
-/// Horizontal privilege escalation (IDOR, CLAUDE.md section 7 A01). Every route under /projects, /rooms, /photos, /wall-textures, /designs and /reconstructions is
+/// Horizontal privilege escalation (IDOR, CLAUDE.md section 7 A01). Every route under /projects, /rooms, /photos, /floor-plans, /wall-textures, /designs and /reconstructions is
 /// discovered from the live endpoint list, so a new route can never be forgotten. User B calls each one with user A's
 /// ids and a valid body, and must get 404 (never 403, which would confirm the id exists) with no side effects.
 /// </summary>
 [Collection(DatabaseTests.Name)]
 public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
 {
-    private static readonly string[] OwnedPrefixes = ["/api/v1/projects", "/api/v1/rooms", "/api/v1/photos", "/api/v1/wall-textures", "/api/v1/designs", "/api/v1/reconstructions"];
+    private static readonly string[] OwnedPrefixes = ["/api/v1/projects", "/api/v1/rooms", "/api/v1/photos", "/api/v1/floor-plans", "/api/v1/wall-textures", "/api/v1/designs", "/api/v1/reconstructions"];
 
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
@@ -34,13 +34,13 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
     [Fact]
     public async Task Another_user_cannot_read_or_change_anything_and_learns_nothing()
     {
-        var (owner, project, room, photo, texture, proposal, job) = await OwnerWithDataAsync();
+        var (owner, project, room, photo, texture, proposal, job, plan) = await OwnerWithDataAsync();
         var intruder = await ProjectTestHelpers.SignInUserAsync(Factory);
         await intruder.GiveConsentAsync();
         var before = await SnapshotAsync(owner.Account.Id, project.Id);
 
         var routes = OwnedRoutes();
-        routes.Should().HaveCountGreaterThanOrEqualTo(32, "projects, rooms, photos, wall textures, designs and photo jobs expose at least 32 routes");
+        routes.Should().HaveCountGreaterThanOrEqualTo(38, "projects, rooms, photos, floor plans, wall textures, designs and photo jobs expose at least 38 routes");
         var failures = new List<string>();
         foreach (var (method, pattern) in routes)
         {
@@ -50,7 +50,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
             }
 
             // Design routes target a proposal with a thumbnail: unlike the current state, it can be deleted.
-            var path = Fill(pattern, project.Id, room.Id, photo.Id, texture.Id, proposal.Id, job);
+            var path = Fill(pattern, project.Id, room.Id, photo.Id, texture.Id, proposal.Id, job, plan.Id);
             using var request = new HttpRequestMessage(method, path) { Content = ValidBody(method, pattern, room, photo) };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", intruder.Token);
             using var response = await intruder.Client.SendAsync(request, _ct);
@@ -72,7 +72,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
     [Fact]
     public async Task A_room_or_template_id_from_another_user_cannot_be_used_as_a_parent()
     {
-        var (_, project, room, _, _, _, _) = await OwnerWithDataAsync();
+        var (_, project, room, _, _, _, _, plan) = await OwnerWithDataAsync();
         var intruder = await ProjectTestHelpers.SignInUserAsync(Factory);
         await intruder.GiveConsentAsync();
         var own = await intruder.CreateProjectAsync();
@@ -81,6 +81,13 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         using var reorder = await intruder.Send(HttpMethod.Put, $"/api/v1/projects/{own.Id}/rooms/order", new ReorderRoomsRequest([room.Id]));
         reorder.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Factory.WithDbAsync(d => d.Rooms.IgnoreQueryFilters().SingleAsync(r => r.Id == room.Id, _ct))).ProjectId.Should().Be(project.Id);
+
+        // Tracing rooms into the intruder's own project must not link them to the owner's plan.
+        using var batch = await intruder.Send(HttpMethod.Post, $"/api/v1/projects/{own.Id}/rooms/batch",
+            new CreateRoomsBatchRequest(plan.Id, 0, [new TracedRoomRequest("Traced", RoomShapes.Rectangle(3000, 4000), 0, 0)]));
+        batch.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await batch.ReadProblemAsync()).GetProperty("errors").TryGetProperty("floorPlanId", out _).Should().BeTrue();
+        (await Factory.WithDbAsync(d => d.Rooms.IgnoreQueryFilters().CountAsync(r => r.ProjectId == own.Id, _ct))).Should().Be(0);
     }
 
     [Fact]
@@ -90,7 +97,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         var failures = new List<string>();
         foreach (var (method, pattern) in OwnedRoutes())
         {
-            var path = Fill(pattern, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var path = Fill(pattern, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
             using var request = new HttpRequestMessage(method, path) { Content = ValidBody(method, pattern, room: null, photo: null) };
             using var response = await anonymous.SendAsync(request, _ct);
             if (response.StatusCode != HttpStatusCode.Unauthorized)
@@ -113,6 +120,8 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         (await context.Projects.CountAsync(_ct)).Should().Be(0);
         (await context.Rooms.CountAsync(_ct)).Should().Be(0);
         (await context.Photos.CountAsync(_ct)).Should().Be(0);
+        (await context.FloorPlans.CountAsync(_ct)).Should().Be(0);
+        (await context.FloorPlans.IgnoreQueryFilters().CountAsync(_ct)).Should().BePositive();
         (await context.WallTextures.CountAsync(_ct)).Should().Be(0);
         (await context.Designs.CountAsync(_ct)).Should().Be(0);
         (await context.DesignThumbnails.CountAsync(_ct)).Should().Be(0);
@@ -121,7 +130,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         (await context.Projects.IgnoreQueryFilters().CountAsync(_ct)).Should().BePositive();
     }
 
-    private async Task<(SignedIn Owner, ProjectResponse Project, RoomResponse Room, PhotoResponse Photo, WallTextureResponse Texture, DesignSummary Proposal, Guid Job)> OwnerWithDataAsync()
+    private async Task<(SignedIn Owner, ProjectResponse Project, RoomResponse Room, PhotoResponse Photo, WallTextureResponse Texture, DesignSummary Proposal, Guid Job, FloorPlanResponse Plan)> OwnerWithDataAsync()
     {
         var owner = await ProjectTestHelpers.SignInUserAsync(Factory);
         await owner.GiveConsentAsync();
@@ -134,7 +143,13 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         using var start = await owner.Send(HttpMethod.Post, $"/api/v1/rooms/{room.Id}/reconstructions", StartBody(room, photo));
         start.StatusCode.Should().Be(HttpStatusCode.Accepted, await start.Content.ReadAsStringAsync(_ct));
         var job = await start.ReadAsync<ReconstructionResponse>();
-        return (owner, project, room, photo, texture, proposal, job.Id);
+        var plan = await owner.AddFloorPlanAsync(project.Id);
+
+        // A traced room, so the plan has a room that points at it.
+        using var traced = await owner.Send(HttpMethod.Post, $"/api/v1/projects/{project.Id}/rooms/batch",
+            new CreateRoomsBatchRequest(plan.Id, 0, [new TracedRoomRequest("Owner's traced room", RoomShapes.Rectangle(3000, 4000), 1000, 2000)]));
+        traced.StatusCode.Should().Be(HttpStatusCode.Created, await traced.Content.ReadAsStringAsync(_ct));
+        return (owner, project, room, photo, texture, proposal, job.Id, plan);
     }
 
     /// <summary>Everything an intruder could have changed or deleted, as one comparable value.</summary>
@@ -143,7 +158,9 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         {
             var project = await d.Projects.IgnoreQueryFilters().AsNoTracking().SingleAsync(p => p.Id == projectId, _ct);
             var rooms = await d.Rooms.IgnoreQueryFilters().AsNoTracking().Where(r => r.ProjectId == projectId).OrderBy(r => r.Id)
-                .Select(r => $"{r.Id}:{r.Name}:{r.FloorLevel}:{r.SortOrder}:{Convert.ToBase64String(r.RowVersion)}").ToListAsync(_ct);
+                .Select(r => $"{r.Id}:{r.Name}:{r.FloorLevel}:{r.SortOrder}:{r.FloorPlanId}:{r.PlanXMm}:{r.PlanYMm}:{Convert.ToBase64String(r.RowVersion)}").ToListAsync(_ct);
+            var plans = await d.FloorPlans.IgnoreQueryFilters().AsNoTracking().Where(p => p.OwnerId == ownerId).OrderBy(p => p.Id)
+                .Select(p => $"{p.Id}:{p.DraftJson}:{p.Rotation}:{p.ScaleLengthMm}:{Convert.ToBase64String(p.RowVersion)}").ToListAsync(_ct);
             var photos = await d.Photos.IgnoreQueryFilters().AsNoTracking().Where(p => p.OwnerId == ownerId).OrderBy(p => p.Id)
                 .Select(p => $"{p.Id}:{p.WallTag}").ToListAsync(_ct);
             var textures = await d.WallTextures.IgnoreQueryFilters().AsNoTracking().Where(t => t.OwnerId == ownerId).OrderBy(t => t.Id)
@@ -158,7 +175,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
             var files = Directory.Exists(Path.Combine(Factory.StorageRoot, "users", ownerId.ToString("D")))
                 ? Directory.EnumerateFiles(Path.Combine(Factory.StorageRoot, "users", ownerId.ToString("D")), "*", SearchOption.AllDirectories).Count()
                 : 0;
-            return $"{project.Name}|{project.Type}|{project.DeletedAt}|{Convert.ToBase64String(project.RowVersion)}|{string.Join(",", rooms)}|{string.Join(",", photos)}|{string.Join(",", textures)}|{string.Join(",", designs)}|{string.Join(",", thumbnails)}|{string.Join(",", jobs)}|{project.RecentColoursJson}|outbox={outbox}|files={files}";
+            return $"{project.Name}|{project.Type}|{project.DeletedAt}|{Convert.ToBase64String(project.RowVersion)}|{string.Join(",", rooms)}|{string.Join(",", plans)}|{string.Join(",", photos)}|{string.Join(",", textures)}|{string.Join(",", designs)}|{string.Join(",", thumbnails)}|{string.Join(",", jobs)}|{project.RecentColoursJson}|outbox={outbox}|files={files}";
         });
 
     private List<(HttpMethod Method, string Pattern)> OwnedRoutes()
@@ -175,13 +192,14 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         || (pattern == "/api/v1/reconstructions/capabilities" && method == HttpMethod.Get); // nothing owned
 
     /// <summary>Route parameters by name: <c>{id}</c> means the resource the route prefix names.</summary>
-    private static string Fill(string pattern, Guid projectId, Guid roomId, Guid photoId, Guid textureId, Guid designId, Guid jobId)
+    private static string Fill(string pattern, Guid projectId, Guid roomId, Guid photoId, Guid textureId, Guid designId, Guid jobId, Guid planId)
     {
         var idFor = pattern.StartsWith("/api/v1/projects", StringComparison.Ordinal) ? projectId
             : pattern.StartsWith("/api/v1/rooms", StringComparison.Ordinal) ? roomId
             : pattern.StartsWith("/api/v1/wall-textures", StringComparison.Ordinal) ? textureId
             : pattern.StartsWith("/api/v1/designs", StringComparison.Ordinal) ? designId
             : pattern.StartsWith("/api/v1/reconstructions", StringComparison.Ordinal) ? jobId
+            : pattern.StartsWith("/api/v1/floor-plans", StringComparison.Ordinal) ? planId
             : photoId;
         return Parameter().Replace(pattern, m => m.Groups["name"].Value switch
         {
@@ -204,6 +222,10 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
             ("POST", "/api/v1/projects/{id:guid}/restore") => null,
             ("PUT", "/api/v1/projects/{id:guid}") => new UpdateProjectRequest("Hijacked", ProjectType.House, "x"),
             ("POST", "/api/v1/projects/{projectId:guid}/rooms") => new CreateRoomRequest("Intruder room", 0, null),
+            ("POST", "/api/v1/projects/{projectId:guid}/rooms/batch") => new CreateRoomsBatchRequest(
+                null, 0, [new TracedRoomRequest("Intruder room", RoomShapes.Rectangle(3000, 4000), 0, 0)]),
+            ("POST", "/api/v1/projects/{projectId:guid}/floor-plans") => "multipart",
+            ("PUT", "/api/v1/floor-plans/{id:guid}") => new UpdateFloorPlanRequest(new FloorPlanScaleDto(0, 0, 100, 0, 1000), 90, 1, FloorPlanDraft.Empty()),
             ("PUT", "/api/v1/projects/{projectId:guid}/rooms/order") => new ReorderRoomsRequest([room?.Id ?? Guid.NewGuid()]),
             ("PATCH", "/api/v1/rooms/{id:guid}") => new UpdateRoomRequest("Hijacked", 3),
             ("PATCH", "/api/v1/photos/{id:guid}") => new UpdatePhotoRequest(room?.Geometry.Walls[0].Id ?? "w1"),

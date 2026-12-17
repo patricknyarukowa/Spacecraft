@@ -51,6 +51,20 @@ public static class ProjectTestHelpers
         return await response.ReadAsync<PhotoResponse>();
     }
 
+    public static async Task<HttpResponseMessage> UploadFloorPlanAsync(this SignedIn who, Guid projectId, byte[] content, string fileName = "plan.png", string contentType = "image/png")
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/projects/{projectId}/floor-plans") { Content = TestFiles.Form(content, fileName, contentType) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", who.Token);
+        return await who.Client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public static async Task<FloorPlanResponse> AddFloorPlanAsync(this SignedIn who, Guid projectId, byte[]? content = null)
+    {
+        using var response = await who.UploadFloorPlanAsync(projectId, content ?? TestFiles.Png(800, 600));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<FloorPlanResponse>();
+    }
+
     public static async Task<DesignSummary> DuplicateDesignAsync(this SignedIn who, Guid designId, string name = "Proposal A")
     {
         using var response = await who.Send(HttpMethod.Post, $"/api/v1/designs/{designId}/duplicate", new DuplicateDesignRequest(name));

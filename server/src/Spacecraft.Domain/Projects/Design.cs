@@ -47,10 +47,19 @@ public sealed class Design : IOwned
 
     public byte[] RowVersion { get; private set; } = [];
 
-    public static Design CreateCurrentState(Room room, DateTimeOffset now)
+    /// <summary>
+    /// A room's first design. It is empty unless <paramref name="scene"/> gives it one, already validated against the
+    /// catalogue (the room wizard's furniture and finishes, ADR-137).
+    /// </summary>
+    public static Design CreateCurrentState(Room room, DateTimeOffset now, SceneDocumentResult? scene = null)
     {
         ArgumentNullException.ThrowIfNull(room);
-        var scene = SceneLimits.Empty();
+        if (scene is { IsValid: false })
+        {
+            throw new ArgumentException("Only a validated scene can be stored.", nameof(scene));
+        }
+
+        var json = scene?.CanonicalJson ?? SceneDocumentJson.Serialize(SceneLimits.Empty());
         return new Design
         {
             Id = Ids.New(now),
@@ -58,8 +67,8 @@ public sealed class Design : IOwned
             OwnerId = room.OwnerId,
             Name = DesignRules.CurrentStateName,
             IsCurrentState = true,
-            SceneJson = SceneDocumentJson.Serialize(scene),
-            SceneSchemaVersion = scene.SchemaVersion,
+            SceneJson = json,
+            SceneSchemaVersion = scene?.Scene?.SchemaVersion ?? SceneLimits.Empty().SchemaVersion,
             CreatedAt = now,
             UpdatedAt = now,
         };

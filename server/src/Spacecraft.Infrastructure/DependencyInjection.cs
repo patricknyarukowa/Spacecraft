@@ -67,6 +67,7 @@ public static class DependencyInjection
         AddAdmin(services);
         services.AddScoped<ProjectService>();
         services.AddScoped<PhotoService>();
+        services.AddScoped<FloorPlanService>();
         services.AddScoped<WallTextureService>();
         services.AddScoped<DesignService>();
 

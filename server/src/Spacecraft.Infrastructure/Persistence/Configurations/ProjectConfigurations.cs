@@ -51,8 +51,40 @@ internal sealed class RoomConfiguration : IEntityTypeConfiguration<Room>
 
         // Templates are never hard-deleted (they are retired), so the reference can stay a plain foreign key.
         builder.HasOne<RoomTemplate>().WithMany().HasForeignKey(r => r.TemplateId).OnDelete(DeleteBehavior.NoAction);
+
+        // Plans and rooms both cascade from projects. SQL Server refuses a second cascade path, so deleting a plan
+        // clears this reference in the same transaction (FloorPlanService) and keeps the room's position (ADR-139).
+        builder.HasOne<FloorPlan>().WithMany().HasForeignKey(r => r.FloorPlanId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(r => r.FloorPlanId);
         builder.HasIndex(r => new { r.ProjectId, r.SortOrder });
         builder.HasIndex(r => r.OwnerId);
+    }
+}
+
+internal sealed class FloorPlanConfiguration : IEntityTypeConfiguration<FloorPlan>
+{
+    public void Configure(EntityTypeBuilder<FloorPlan> builder)
+    {
+        builder.ToTable("FloorPlans");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.StorageKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
+        builder.Property(p => p.ThumbnailKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
+        builder.Property(p => p.OriginalFileName).HasMaxLength(Domain.Common.FileNames.MaxLength).IsRequired();
+        builder.Property(p => p.Sha256).HasMaxLength(64).IsFixedLength().IsUnicode(false).IsRequired();
+
+        // Bounded in code (FloorPlanDraft.MaxJsonBytes).
+        builder.Property(p => p.DraftJson).HasMaxLength(FloorPlanDraft.MaxJsonBytes).IsRequired();
+        builder.Property(p => p.RowVersion).IsRowVersion();
+        builder.Ignore(p => p.Scale);
+        builder.Ignore(p => p.StoragePrefix);
+
+        builder.HasOne<Project>().WithMany().HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => new { p.ProjectId, p.UploadedAt });
+        builder.HasIndex(p => p.OwnerId);
+
+        // The orphan sweeper looks blobs up by key.
+        builder.HasIndex(p => p.StorageKey);
     }
 }
 

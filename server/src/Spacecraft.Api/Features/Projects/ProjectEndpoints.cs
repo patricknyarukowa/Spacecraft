@@ -19,6 +19,9 @@ namespace Spacecraft.Api.Features.Projects;
 /// </summary>
 public static class ProjectEndpoints
 {
+    /// <summary>A room's geometry and its first design's scene in one body, with room for the rest of the request.</summary>
+    private const int RoomWithDesignBytes = RoomGeometryLimits.MaxJsonBytes + SceneLimits.MaxJsonBytes + 8192;
+
     public static RouteGroupBuilder MapProjectEndpoints(this RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
@@ -27,8 +30,10 @@ public static class ProjectEndpoints
 
         var projects = Owned("/projects", "Projects");
         projects.MapGet("/", ListProjects).Validate<ProjectQuery>().Produces<PagedResponse<ProjectResponse>>();
-        projects.MapPost("/", CreateProject).Validate<CreateProjectRequest>().Produces<ProjectResponse>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+        // A project can be created with its first room's shape and design (the room wizard, ADR-137): both documents' caps.
+        projects.MapPost("/", CreateProject).Validate<CreateProjectRequest>().WithMetadata(new RequestSizeLimitAttribute(RoomWithDesignBytes))
+            .Produces<ProjectResponse>(StatusCodes.Status201Created).ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge);
         projects.MapGet("/{id:guid}", GetProject).Produces<ProjectResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         projects.MapPut("/{id:guid}", UpdateProject).Validate<UpdateProjectRequest>().Produces<ProjectResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed);
@@ -41,7 +46,32 @@ public static class ProjectEndpoints
         projects.MapGet("/{projectId:guid}/rooms", ListRooms).WithTags("Rooms").Produces<IReadOnlyList<RoomResponse>>()
             .ProducesProblem(StatusCodes.Status404NotFound);
         projects.MapPost("/{projectId:guid}/rooms", CreateRoom).WithTags("Rooms").Validate<CreateRoomRequest>()
-            .Produces<RoomResponse>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+            .WithMetadata(new RequestSizeLimitAttribute(RoomWithDesignBytes))
+            .Produces<RoomResponse>(StatusCodes.Status201Created).ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status413PayloadTooLarge);
+
+        // Rooms traced from a floor plan, all or none (ADR-138, ADR-139).
+        projects.MapPost("/{projectId:guid}/rooms/batch", CreateRoomsBatch).WithTags("Rooms").Validate<CreateRoomsBatchRequest>()
+            .WithMetadata(new RequestSizeLimitAttribute((ProjectRules.MaxRoomsPerProject * RoomGeometryLimits.MaxJsonBytes) + 8192))
+            .Produces<IReadOnlyList<RoomResponse>>(StatusCodes.Status201Created).ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status413PayloadTooLarge);
+
+        projects.MapGet("/{projectId:guid}/floor-plans", ListFloorPlans).WithTags("Floor plans").Produces<IReadOnlyList<FloorPlanResponse>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        projects.MapPost("/{projectId:guid}/floor-plans", UploadFloorPlan).WithTags("Floor plans").AsUpload(MagickImageProcessor.MaxInputBytes)
+            .Produces<FloorPlanResponse>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        var plans = Owned("/floor-plans", "Floor plans");
+        plans.MapGet("/{id:guid}", GetFloorPlan).Produces<FloorPlanResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        // The draft is capped at 64 KB (PLAN 19.4); refuse bigger bodies before binding them.
+        plans.MapPut("/{id:guid}", UpdateFloorPlan).Validate<UpdateFloorPlanRequest>()
+            .WithMetadata(new RequestSizeLimitAttribute(FloorPlanDraft.MaxJsonBytes + 4096))
+            .Produces<FloorPlanResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+        plans.MapDelete("/{id:guid}", DeleteFloorPlan).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         projects.MapPut("/{projectId:guid}/rooms/order", ReorderRooms).WithTags("Rooms").Validate<ReorderRoomsRequest>()
             .Produces<IReadOnlyList<RoomResponse>>().ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -155,6 +185,9 @@ public static class ProjectEndpoints
             return TypedResults.Created($"/api/v1/rooms/{r.Id:D}", r);
         });
 
+    private static async Task<IResult> CreateRoomsBatch(Guid projectId, CreateRoomsBatchRequest request, ProjectService service, CancellationToken ct) =>
+        (await service.CreateRoomsBatchAsync(projectId, request, ct)).ToHttp(r => TypedResults.Created($"/api/v1/projects/{projectId:D}/rooms", r));
+
     private static async Task<IResult> ReorderRooms(Guid projectId, ReorderRoomsRequest request, ProjectService service, CancellationToken ct) =>
         (await service.ReorderRoomsAsync(projectId, request, ct)).ToHttp(r => TypedResults.Ok(r));
 
@@ -200,6 +233,32 @@ public static class ProjectEndpoints
         (await service.UpdateAsync(id, request, ct)).ToHttp(p => TypedResults.Ok(p));
 
     private static async Task<IResult> DeletePhoto(Guid id, PhotoService service, CancellationToken ct) =>
+        (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
+
+    // ---- Floor plans ----
+
+    private static async Task<IResult> ListFloorPlans(Guid projectId, FloorPlanService service, CancellationToken ct) =>
+        (await service.ListAsync(projectId, ct)).ToHttp(p => TypedResults.Ok(p));
+
+    private static async Task<IResult> UploadFloorPlan(Guid projectId, IFormFile file, FloorPlanService service, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return (await service.UploadAsync(projectId, stream, file.FileName, ct)).ToHttp(p => TypedResults.Created($"/api/v1/floor-plans/{p.Id:D}", p));
+    }
+
+    private static async Task<IResult> GetFloorPlan(Guid id, HttpContext http, FloorPlanService service, CancellationToken ct) =>
+        (await service.GetAsync(id, ct)).ToHttp(p => WithETag(http, p.Version, p));
+
+    private static async Task<IResult> UpdateFloorPlan(
+        Guid id,
+        UpdateFloorPlanRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        FloorPlanService service,
+        CancellationToken ct) =>
+        (await service.UpdateAsync(id, request, ifMatch, ct)).ToHttp(p => WithETag(http, p.Version, p));
+
+    private static async Task<IResult> DeleteFloorPlan(Guid id, FloorPlanService service, CancellationToken ct) =>
         (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
 
     // ---- Wall textures ----

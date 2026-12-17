@@ -468,6 +468,97 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.ToTable("DesignThumbnails", (string)null);
                 });
 
+            modelBuilder.Entity("Spacecraft.Domain.Projects.FloorPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DraftJson")
+                        .IsRequired()
+                        .HasMaxLength(65536)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FloorLevel")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Rotation")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<double?>("ScaleAX")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ScaleAY")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ScaleBX")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ScaleBY")
+                        .HasColumnType("float");
+
+                    b.Property<int?>("ScaleLengthMm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("ThumbnailKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("StorageKey");
+
+                    b.HasIndex("ProjectId", "UploadedAt");
+
+                    b.ToTable("FloorPlans", (string)null);
+                });
+
             modelBuilder.Entity("Spacecraft.Domain.Projects.Photo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -597,6 +688,9 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<int>("FloorLevel")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("FloorPlanId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("GeometryJson")
                         .IsRequired()
                         .HasMaxLength(65536)
@@ -612,6 +706,12 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("PlanXMm")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PlanYMm")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
@@ -632,6 +732,8 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FloorPlanId");
 
                     b.HasIndex("OwnerId");
 
@@ -1177,6 +1279,15 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Spacecraft.Domain.Projects.FloorPlan", b =>
+                {
+                    b.HasOne("Spacecraft.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Spacecraft.Domain.Projects.Photo", b =>
                 {
                     b.HasOne("Spacecraft.Domain.Projects.Room", null)
@@ -1197,6 +1308,11 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Spacecraft.Domain.Projects.Room", b =>
                 {
+                    b.HasOne("Spacecraft.Domain.Projects.FloorPlan", null)
+                        .WithMany()
+                        .HasForeignKey("FloorPlanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Spacecraft.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")

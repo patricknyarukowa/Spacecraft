@@ -59,6 +59,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<Photo> Photos => Set<Photo>();
 
+    public DbSet<FloorPlan> FloorPlans => Set<FloorPlan>();
+
     public DbSet<WallTexture> WallTextures => Set<WallTexture>();
 
     public DbSet<Design> Designs => Set<Design>();
@@ -76,6 +78,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         builder.Entity<Project>().HasQueryFilter(QueryFilterNames.SoftDelete, p => p.DeletedAt == null);
         builder.Entity<Room>().HasQueryFilter(QueryFilterNames.Owner, r => r.OwnerId == CurrentUserId);
         builder.Entity<Room>().HasQueryFilter(QueryFilterNames.SoftDelete, r => Projects.Any(p => p.Id == r.ProjectId));
+        builder.Entity<FloorPlan>().HasQueryFilter(QueryFilterNames.Owner, p => p.OwnerId == CurrentUserId);
+        builder.Entity<FloorPlan>().HasQueryFilter(QueryFilterNames.SoftDelete, p => Projects.Any(project => project.Id == p.ProjectId));
         builder.Entity<Photo>().HasQueryFilter(QueryFilterNames.Owner, p => p.OwnerId == CurrentUserId);
         builder.Entity<Photo>().HasQueryFilter(QueryFilterNames.SoftDelete, p => Rooms.Any(r => r.Id == p.RoomId));
         builder.Entity<WallTexture>().HasQueryFilter(QueryFilterNames.Owner, t => t.OwnerId == CurrentUserId);

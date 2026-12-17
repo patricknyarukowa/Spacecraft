@@ -404,20 +404,8 @@ public sealed partial class DesignService(
             : DesignNotFound;
     }
 
-    private async Task<Dictionary<Guid, CatalogueBounds>> CatalogueBoundsAsync(SceneDocument? scene, CancellationToken cancellationToken)
-    {
-        var ids = (scene?.Items ?? []).Where(i => i is not null).Select(i => i.CatalogueItemId).Distinct().ToList();
-        if (ids.Count == 0)
-        {
-            return [];
-        }
-
-        // Retired items stay valid in scenes that already place them; the planner only offers active ones.
-        var items = await db.CatalogueItems.AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(cancellationToken);
-        return items.ToDictionary(
-            c => c.Id,
-            c => new CatalogueBounds(c.WidthMm, c.DepthMm, c.HeightMm, c.MinScale, c.MaxScale, [.. c.Variants.Select(v => v.Name)]));
-    }
+    private Task<Dictionary<Guid, CatalogueBounds>> CatalogueBoundsAsync(SceneDocument? scene, CancellationToken cancellationToken) =>
+        SceneCatalogue.BoundsAsync(db, scene, cancellationToken);
 
     /// <summary>Adds the design if its room is under the limit, counting under an application lock (ADR-072).</summary>
     private async Task<Result<DesignSummary>> AddWithinLimitAsync(Design design, CancellationToken cancellationToken)

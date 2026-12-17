@@ -61,6 +61,16 @@ public static partial class StorageKeys
     public static string WallTexture(Guid ownerId, Guid projectId, Guid roomId, Guid photoId, Guid textureId) =>
         $"{PhotoPrefix(ownerId, projectId, roomId, photoId)}walls/{textureId:D}.webp";
 
+    /// <summary>
+    /// A floor-plan image and its thumbnail (ADR-138), under the project's prefix, so deleting the plan, the project
+    /// or the account removes them.
+    /// </summary>
+    public static string FloorPlanPrefix(Guid ownerId, Guid projectId, Guid planId) => $"{ProjectPrefix(ownerId, projectId)}plans/{planId:D}/";
+
+    public static string FloorPlanMain(Guid ownerId, Guid projectId, Guid planId) => FloorPlanPrefix(ownerId, projectId, planId) + "main.webp";
+
+    public static string FloorPlanThumbnail(Guid ownerId, Guid projectId, Guid planId) => FloorPlanPrefix(ownerId, projectId, planId) + "thumb.webp";
+
     /// <summary>Files of one design (its rendered thumbnail), under the room's prefix so room and project deletes cover them.</summary>
     public static string DesignPrefix(Guid ownerId, Guid projectId, Guid roomId, Guid designId) =>
         $"{RoomPrefix(ownerId, projectId, roomId)}designs/{designId:D}/";
