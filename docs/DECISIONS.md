@@ -819,6 +819,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   All geometry is built from boxes in code: no new model files and no new licences. Materials are shared across openings and released with the room.
 - **Consequences:** A few more meshes per opening; well within the 30-item load budget (re-measured at the gate).
 - **As built:** the backdrop shows in the walkthrough only. In the orbit view the camera is outside the room, so the sky would sit behind the walls and only add clutter. When a wall is hidden because it faces the orbit camera, its doors and windows are hidden with it.
+- **Amended 2026-12-17 (ADR-135):** the backdrop is replaced by a sky and ground that show in every 3D view, the orbit view included, at the owner's request.
 
 ### ADR-124: Stricter doors, measured windows and collapsed duplicates
 **Status:** Accepted (2026-12-16)
@@ -906,3 +907,45 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Decision:** Clicking a wall (plan or 3D) or empty floor selects it, and a bar under the canvas edits it: a wall's inside length and thickness (outside length shown), Paint, Hide in 3D and Delete for interior walls; the room's ceiling height, Floor and Paint all walls; an opening's style, size and door hinge and swing. A selected wall drags; dragging an unselected wall in 3D still orbits. Changing a wall's length moves the next wall, keeping angles. Hiding a wall lasts for the visit and is not saved.
 - **Consequences:** The planner's selection becomes item, wall, opening or room. Every change is undoable and saves with the design.
 - **As built (2026-12-17):** the bar sits beside the canvas on wide screens and in the bottom sheet on phones. An opening is selected by a click in the plan or a tap in 3D (a visible wall in front wins), and its bar is the floor-plan editor's inspector. Doors and windows slide along their wall in the plan (drag or arrow keys, one undo step per drag) but not in 3D. Inside walls drag in 3D as well as the plan. Arrow keys move the selected wall or opening wherever the focus is, except in the walkthrough, where they walk.
+
+### ADR-133: An action ring round the selection
+**Status:** Accepted (2026-12-17)
+- **Context:** The owner, after watching Planner 5D, asked for a ring of round buttons that pops out round whatever is clicked in 2D or 3D, keeping the side bar too. Until now every action was in the side bar or behind a shortcut.
+- **Decision:**
+  - **What it offers:**
+    - **an item:** Colour (when it has colours), Duplicate, Turn 90°, favourite, Lock in place and Delete; a locked item offers only Unlock, Duplicate and favourite;
+    - **a room wall:** Paint, Add a door, Add a window and Hide or Show in 3D;
+    - **an inside wall:** Paint, Hide or Show and Delete;
+    - **a door or window:** Delete, plus Hinge on the other side for hinged doors;
+    - **the floor:** Floor, Paint the walls and Room size and shape (opens Build's Size and shape).
+  - **Where it sits:** a ring of 44 px circles round an item's on-screen outline, and an arc above a wall's or opening's middle. It is placed from the camera's projection after each draw, so it follows orbit, zoom and pan. It stays inside the view and above a phone's bottom sheet. It is hidden while dragging, measuring or drawing walls.
+  - **Motion:** each button springs out from the middle, one after another (220 ms, 18 ms apart), only when the ring appears; with reduced motion they fade in.
+  - **Keyboard and screen readers:** the ring is a toolbar named "Actions for …". Tab reaches it after the view, arrow keys and Home and End move along it, and Esc closes it and clears the selection. Each button has a name, toggles say whether they are on, and every action is also in the side bar.
+  - Our own component and icons (Lucide); nothing taken from Planner 5D.
+- **Consequences:** The plan and 3D views report each draw and can project scene points to the screen; the planner measures the phone sheet after each draw. Turn 90° adds exactly 90° (15° becomes 105°), unlike the Q and E keys, which snap to the step.
+
+### ADR-134: Build in folding groups, and smaller tiles
+**Status:** Accepted (2026-12-17)
+- **Context:** Build was one long list (room fields, walls, all doors and windows, all construction items), and furniture cards were tall enough that only about two showed. The owner asked for Planner 5D's folding groups and at least two by two tiles in view.
+- **Decision:**
+  - Build has two groups that fold open and shut, both open at first:
+    - **Create room:** Size and shape, Draw walls, Add a wall, and Walls inside once there are any;
+    - **Construction:** Doors, Windows, Archways, Columns, Fireplaces and stoves, Partitions and Forms.
+  - Each group is a grid of tiles (two across in the side panel, three on a phone). Draw walls and Add a wall act at once; the others open a page with a back button. Focus moves to the page's heading on the way in and back to its tile on the way out.
+  - Door, window and archway tiles show our plan symbols; construction groups show the first item's thumbnail. Construction items are grouped by name, and anything unmatched goes to Forms.
+  - The planner keeps the open page while the panel is closed and opened again, and the floor's ring opens Size and shape directly.
+  - **Furniture cards** are smaller: a 4:3 picture, the name on up to two lines and the size on one line, cut short with its full text on hover. The accessible name ("Add Sofa 2.00 m × …") is unchanged.
+  - Phase 13 to 15 entries (import a plan, the wizard, roofs, stairs, outdoors) are left out until those phases.
+- **Consequences:** Finding a door takes one more press, as in Planner 5D. Search still finds every Build entry directly.
+
+### ADR-135: A sky, stars, a moon and a ground grid in every 3D view
+**Status:** Accepted (2026-12-17)
+- **Context:** The orbit view drew the room on plain white, and the evening on plain dark blue. The owner asked for a blue sky by day, a dark sky with stars and a moon at night, and a faint grid of small squares on the ground, in 2D and 3D. They want it everywhere: PNG export, compare, thumbnails and the walkthrough.
+- **Decision:**
+  - **Sky:** a dome just inside the camera's far plane, centred on the camera, with a gradient shader: blue overhead (#3f86d6) to pale at the horizon by day, near-black blue to deep blue at night.
+  - **Night only:** 900 stars from a fixed seed (the same sky every visit), and a moon. The moon is a camera-facing disc with a soft glow, ahead of the room's opening view and about 21° up.
+  - **Ground:** a large plane centred under the camera, just below the floor. Its shader draws a 0.5 m grid with a stronger line every 2 m, anti-aliased from screen-space derivatives. Lines fade where they would shimmer, and the ground fades into the horizon with distance, so there is no edge.
+  - Everything is procedural: no textures, images or new assets. The shaders convert to the screen's colour space like three.js's own materials.
+  - **2D plan:** the plan's grid is a quarter-metre grid with stronger whole-metre lines (half and one metre on larger rooms).
+  - It replaces ADR-123's walkthrough-only backdrop and shows in the orbit view, the walkthrough, compare, thumbnails and exports.
+- **Consequences:** Four more draws per frame (dome, stars, moon and ground, all small); within the frame budget on the software renderer used in CI. The 3D view's background colour is now only what shows before the first frame.
