@@ -7,6 +7,7 @@ import {
   LegalService,
   PRIVACY_NOTICE_VERSION,
 } from '@spacecraft/shared/data-access';
+import { PHOTO_NOTICE_VERSION } from '@spacecraft/projects/state';
 import type { AccountResponse, PrivacyContactsResponse } from '@spacecraft/shared/models';
 import { Privacy } from './pages/privacy';
 import { PrivacyUpdate } from './shared/privacy-update';
@@ -17,7 +18,7 @@ const user = (overrides: Partial<AccountResponse> = {}): AccountResponse => ({
   email: 'ada@example.com',
   displayName: 'Ada',
   roles: ['User'],
-  photoConsentVersion: 2,
+  photoConsentVersion: PHOTO_NOTICE_VERSION,
   privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
   twoFactorEnabled: false,
   ...overrides,

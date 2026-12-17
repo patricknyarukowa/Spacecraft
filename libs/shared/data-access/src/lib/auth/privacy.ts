@@ -9,7 +9,7 @@ import { ApiError } from '../api-error';
  * The privacy notice version people acknowledge at registration (PrivacyNotice.CurrentNoticeVersion, ADR-104).
  * Bump both together when the notice changes; signed-in users are then asked to read it once more.
  */
-export const PRIVACY_NOTICE_VERSION = 3;
+export const PRIVACY_NOTICE_VERSION = 4;
 
 /** True when a signed-in user has not yet acknowledged the current notice (accounts from before it changed). */
 export function needsPrivacyNotice(user: AccountResponse | null | undefined): boolean {

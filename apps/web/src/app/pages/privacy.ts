@@ -3,9 +3,9 @@ import { LegalService } from '@spacecraft/shared/data-access';
 import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
 
 /**
- * Privacy notice (POPIA section 18), notice version 3 (PrivacyNotice.CurrentNoticeVersion, PRIVACY_NOTICE_VERSION):
+ * Privacy notice (POPIA section 18), notice version 4 (PrivacyNotice.CurrentNoticeVersion, PRIVACY_NOTICE_VERSION):
  * changing it means bumping that version, so signed-in users are asked to read it again (ADR-104).
- * The "Room photos" section is photo notice version 2 (CurrentPhotoNoticeVersion): changing what it promises also
+ * The "Room photos and floor plans" section is photo notice version 3 (CurrentPhotoNoticeVersion): changing what it promises also
  * means bumping that version, so everyone is asked to consent to photos again.
  * The responsible party and Information Officer come from the API's Legal configuration.
  */
@@ -19,7 +19,7 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
       <h1>Privacy notice</h1>
       <p>
         Spacecraft collects only what it needs to run the service, in line with the Protection of Personal
-        Information Act (POPIA). Version 3.
+        Information Act (POPIA). Version 4.
       </p>
 
       <h2 id="who">Who is responsible for your information</h2>
@@ -58,8 +58,8 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
           email address and a password are needed for an account; without them we can't provide the service.
         </li>
         <li>
-          <strong>Room photos</strong>, only with your consent. They are optional: you can model and redesign
-          rooms without them.
+          <strong>Room photos and floor plans</strong>, only with your consent. They are optional: you can
+          model and redesign rooms without them.
         </li>
         <li>
           <strong>To keep accounts secure</strong> (the security log and sign-in records), which is in your
@@ -87,7 +87,7 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         our server.
       </p>
 
-      <h2 id="photos">Room photos</h2>
+      <h2 id="photos">Room photos and floor plans</h2>
       <p>
         Photos of your rooms show the inside of your home, so we treat them as personal information. We ask
         for your consent before your first upload, and record which version of this notice you agreed to.
@@ -106,6 +106,12 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
           don't save them.
         </li>
         <li>
+          <strong>Floor plans:</strong> a plan image you upload to trace your rooms from can show your address
+          or names, so it is treated like a photo: everything in this section applies to it too. We show it
+          back only to you, to trace on; nothing reads or analyses it automatically. We accept images only,
+          not PDFs.
+        </li>
+        <li>
           <strong>How they are processed:</strong> every photo is decoded and saved again on our server. This
           removes location (GPS), camera details and other hidden metadata. We also make a small preview copy.
         </li>
@@ -121,7 +127,8 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         <li>
           <strong>How long we keep them:</strong> until you delete the photo, its room or project, or your
           account. A deleted project can be restored for 30 days, then it and its photos are erased. A deleted
-          room or photo is erased straight away.
+          room, photo or floor plan is erased straight away; rooms you traced from a plan stay until you
+          delete them.
         </li>
         <li>
           <strong>Changing your mind:</strong> you can withdraw your consent at any time on your account page.
@@ -130,8 +137,8 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         </li>
       </ul>
       <p>
-        The name of each photo's original file is kept so you can recognise it. Rename files before uploading
-        if they contain anything you would rather we didn't store.
+        The name of each photo's or plan's original file is kept so you can recognise it. Rename files before
+        uploading if they contain anything you would rather we didn't store.
       </p>
 
       <h2>Who else handles it</h2>
@@ -237,7 +244,7 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
       <h2>Changes to this notice</h2>
       <p>
         If we change this notice, we'll ask you to read it the next time you sign in. If we change what we do
-        with room photos, we'll ask for your consent again before your next upload.
+        with room photos or floor plans, we'll ask for your consent again before your next upload.
       </p>
     </article>
   `,

@@ -12,8 +12,11 @@ export const PHOTO_RULES = {
   accept: 'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif',
 } as const;
 
-/** The photo privacy notice version the server currently requires consent to (UserRules.CurrentPhotoNoticeVersion). */
-export const PHOTO_NOTICE_VERSION = 2;
+/**
+ * The photo privacy notice version the server currently requires consent to (UserRules.CurrentPhotoNoticeVersion).
+ * Version 3 covers floor-plan images too (ADR-138).
+ */
+export const PHOTO_NOTICE_VERSION = 3;
 
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const EXTENSIONS = /\.(jpe?g|png|webp|hei[cf])$/i;

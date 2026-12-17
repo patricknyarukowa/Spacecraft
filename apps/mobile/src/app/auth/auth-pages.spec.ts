@@ -8,6 +8,7 @@ import {
   AuthService,
   PRIVACY_NOTICE_VERSION,
 } from '@spacecraft/shared/data-access';
+import { PHOTO_NOTICE_VERSION } from '@spacecraft/projects/state';
 import { AccountPage } from './account.page';
 import { ChangePasswordPage } from './change-password.page';
 import { ForgotPage } from './forgot.page';
@@ -315,7 +316,10 @@ describe('mobile AccountPage', () => {
   });
 
   it('withdraws photo consent after a second tap and keeps the photos', async () => {
-    const consenting = signal<Record<string, unknown>>({ ...user(), photoConsentVersion: 2 });
+    const consenting = signal<Record<string, unknown>>({
+      ...user(),
+      photoConsentVersion: PHOTO_NOTICE_VERSION,
+    });
     const withdrawPhotoConsent = vi.fn(() => {
       consenting.set({ ...consenting(), photoConsentVersion: null });
       return Promise.resolve(consenting());

@@ -59,6 +59,9 @@ import { environment } from '../../environments/environment';
                 They are never sent to an outside AI service.
               </li>
               <li>We never share your photos or use them to train AI or for advertising.</li>
+              <li>
+                Floor plans you upload are handled the same way, because they can show your address or names.
+              </li>
             </ul>
             <p>
               <!-- The WebView hands links to other hosts to the system browser (Capacitor's navigation policy). -->

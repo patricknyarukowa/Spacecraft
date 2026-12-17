@@ -4,9 +4,9 @@ import { PHOTO_NOTICE_VERSION } from '@spacecraft/projects/state';
 import { Alert, Button } from '@spacecraft/shared/ui';
 
 /**
- * Photo consent (POPIA, ADR-037). Room photos show the inside of someone's home, so before the first upload the
- * person reads what happens to them and agrees. The server records the notice version and refuses uploads and photo
- * jobs without it (ADR-116); this dialog only asks.
+ * Photo consent (POPIA, ADR-037). Room photos show the inside of someone's home, and a floor plan can show an address
+ * or names, so before the first upload the person reads what happens to them and agrees. The server records the notice
+ * version and refuses photo and plan uploads and photo jobs without it (ADR-116, ADR-138); this dialog only asks.
  */
 @Component({
   selector: 'sc-photo-consent',
@@ -30,7 +30,13 @@ import { Alert, Button } from '@spacecraft/shared/ui';
     <dialog #dialog class="sc-dialog--wide" aria-labelledby="consent-title" (close)="settle()">
       <div class="sc-dialog__body">
         <h2 id="consent-title">
-          {{ purpose() === 'analyse' ? 'Before we look at your photos' : 'Before you add photos' }}
+          {{
+            purpose() === 'analyse'
+              ? 'Before we look at your photos'
+              : purpose() === 'plan'
+                ? 'Before you add a floor plan'
+                : 'Before you add photos'
+          }}
         </h2>
         <p>Photos of your rooms show the inside of your home, so we treat them as personal information.</p>
         <ul>
@@ -48,6 +54,9 @@ import { Alert, Button } from '@spacecraft/shared/ui';
             are never sent to an outside AI service.
           </li>
           <li>We never share your photos or use them to train AI or for advertising.</li>
+          <li>
+            Floor plans you upload are handled the same way, because they can show your address or names.
+          </li>
         </ul>
         <p>
           Read the full
@@ -59,7 +68,13 @@ import { Alert, Button } from '@spacecraft/shared/ui';
         <div class="sc-dialog__actions">
           <button scButton type="button" (click)="agree()" [disabled]="busy()">
             {{
-              busy() ? 'Saving…' : purpose() === 'analyse' ? 'I agree, check photos' : 'I agree, add photos'
+              busy()
+                ? 'Saving…'
+                : purpose() === 'analyse'
+                  ? 'I agree, check photos'
+                  : purpose() === 'plan'
+                    ? 'I agree, add the plan'
+                    : 'I agree, add photos'
             }}
           </button>
           <button scButton="ghost" type="button" autofocus (click)="dialog.close()">Not now</button>
@@ -77,10 +92,10 @@ export class PhotoConsent {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   /** Same notice either way; only the heading and button say what happens next. */
-  protected readonly purpose = signal<'add' | 'analyse'>('add');
+  protected readonly purpose = signal<'add' | 'analyse' | 'plan'>('add');
 
   /** Opens the notice; resolves true once consent has been recorded by the server. */
-  ask(purpose: 'add' | 'analyse' = 'add'): Promise<boolean> {
+  ask(purpose: 'add' | 'analyse' | 'plan' = 'add'): Promise<boolean> {
     this.settle();
     this.purpose.set(purpose);
     this.agreed = false;
