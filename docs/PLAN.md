@@ -1061,7 +1061,12 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
     - **Gate:** every front-end project's lint, tests and build (88 planner-feature tests); spec types and the bundle check; E2E 96/96 in two consecutive runs with no retries. The server was unchanged.
     - **Found while checking:** on the phone project with four workers, two of four runs timed out waiting 5 s for the address of a page that opens 3D, although the app had navigated within a second. Software rendering held the page, as the planner tests already allow for. Those waits now allow 20 s, as the planner and photo tests do.
   - *Exit:* every Build and Furnish entry the owner listed (except outdoor, stairs and roofs, which are Phases 14 and 15) can be found from the rail and placed; a wall or the room can be selected and edited in 2D and 3D; favourites follow the user between the web and Android; every Definition of Done item holds.
-- [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan.** Designed at the end of Phase 12 (§19).
+- [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan** (§19, ADR-136 to ADR-139; the owner chose several rooms per traced plan, 2026-12-17).
+  - [ ] Engine: the wizard's furnishing rules and looks; tracing helpers (scale, snapping, outlines to rooms).
+  - [ ] Server: floor plans (upload pipeline, scale, drafts), batch rooms with positions, a project or room created with its first scene, photo notice version 3, deletion.
+  - [ ] Web: the three choices, the wizard, the trace page, Build → Room wizard.
+  - [ ] Android: the same.
+  - *Exit:* a furnished room can be made with the wizard and a two-room plan traced into two rooms with the right sizes and positions, on the web and Android; every Definition of Done item holds.
 - [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs.** Includes adding and changing rooms while staying in the 3D view (asked for on 2026-12-17; the owner placed it here because it needs the house of joined rooms).
 - [ ] **Phase 15: Outdoors: plot, paths, lawns, fences, trees, pools and garden.**
 - [ ] **Phase 16: Automatic floor-plan recognition from an image** (spike first).
@@ -1623,3 +1628,111 @@ The owner tried Phase 12 and asked for three more things before approving it, ag
   - **Unit:** the ring's actions, outline, layout (spacing, kept in view, above a sheet, arcs), the planner wiring every action, the Build pages and their focus, the sky's colours, stars, moon, ground and disposal, and the stage turning it to night.
   - **E2E:** the ring turns an item, arrow keys move along it and Esc closes it; Build's pages hold the room size, doors and columns; axe on the Build pages.
   - **Screenshots:** desktop and phone, day and night, low views of the horizon, the ring in both views and over the phone sheet, and an exported PNG.
+
+## 19. Phase 13 design: three ways to start, the room wizard and tracing a floor plan (2026-12-17)
+
+Planner 5D starts a project three ways: from scratch, with a wizard that sizes and furnishes a room, or from an uploaded floor plan. The owner asked for all three (2026-12-16; behaviour only, CLAUDE.md rule 8). They chose tracing before automatic recognition, which is Phase 16 (2026-12-16). They also chose (2026-12-17) that tracing a whole-house plan makes **several rooms**, one per outline traced, and keeps where each room sits so Phase 14 can join them without tracing again. Nothing goes to an outside service: the wizard places furniture with our own rules on the device, and floor-plan images stay on our server, as photos do.
+
+### 19.1 Three ways to start (ADR-136)
+
+- **New project** opens a choice of three:
+  - **Start from scratch:** today's dialog (name, a single room or a house). The room starts as a 3 × 4 m rectangle or an admin template.
+  - **Room wizard** (§19.2): makes a single-room project with a sized, finished and furnished room.
+  - **Trace a floor plan** (§19.3): makes a house project with one room per outline traced.
+- **A house's Add room** offers the same three. Tracing there adds rooms to the house's plan, or uploads a new plan.
+- **Build → Create room** gets the **Room wizard** entry left out in Phase 12. It runs on the open room and replaces its shape, finishes and furniture after asking. One undo puts everything back.
+- **Android** has the same choices.
+
+### 19.2 Room wizard (ADR-137)
+
+- **The steps** (one screen each, with Back and Next):
+  1. **Room type:** Living room, Bedroom, Kids' room, Kitchen, Dining room, Bathroom, Office or Hallway (the Furnish room photos).
+  2. **Shape and size:** the Phase 12 shapes, with width, length and ceiling height. The floor area shows.
+  3. **Door and windows:** the door's wall and where along it, and the number of windows and their walls. By default the door is near a corner of the south wall, with one window opposite.
+  4. **Look:** four curated looks. Each is a wall colour, floor and ceiling from our existing paints and floors (for example Light and natural, Calm, Warm, Dark and modern).
+  5. **Furniture:** Empty, Essentials or Fully furnished. **Try another layout** offers a different arrangement.
+- **Preview:** a live 3D preview sits beside the steps on desktop and below them on phones. **Create** saves the project, room and design in one request, then opens the planner.
+- **The furnishing rules** live in `planner/engine` (TypeScript, no Angular or Three.js). Each room type has an ordered list of pieces:
+  - **an anchor:** the bed, sofa, dining table, desk, bath, kitchen run and so on;
+  - **companions:** bedside tables either side of the bed, a coffee table in front of the sofa, chairs round the table;
+  - **wall pieces:** a wardrobe, a bookcase, a TV unit facing the sofa;
+  - **decor:** a rug, a plant, a lamp.
+
+  Each piece lists the catalogue items it can use and a placement rule: against the longest free wall, opposite the door, in a corner, centred, or facing another piece.
+- **Clearances:**
+  - nothing in the door's swing, and 900 mm clear inside the doorway;
+  - 600 mm walkways in front of beds, sofas and wardrobes, and 750 mm in front of drawers and kitchen runs;
+  - nothing taller than the sill in front of a window.
+
+  Placement uses the engine's footprints, wall snapping and overlap checks. A piece that doesn't fit is left out, and the wizard says which.
+- **Layouts:** choices between equally good walls or items come from a seed. The same seed always gives the same layout, which the tests rely on, and Try another layout changes the seed.
+- **Saving:** `POST /projects` takes an optional first room (name, geometry and the first design's scene), and `POST /projects/{id}/rooms` takes an optional scene. Both are checked by the same validators as the room and scene endpoints, so a project or room is never left half made.
+
+### 19.3 Tracing a floor plan (ADR-138)
+
+A full page at `/app/projects/{id}/plans/{planId}`, on the web and Android.
+
+1. **Upload** a floor-plan image: JPEG, PNG, WebP or HEIC, or the camera on Android for a paper plan.
+   - **Handling:** the photo pipeline as it is: magic bytes, size and pixel limits, re-encoded to WebP with the metadata stripped, random keys, signed URLs and the malware hook. Plans keep a long edge of up to 6000 px so thin lines and printed sizes stay readable.
+   - **PDF is not accepted:** rendering PDFs on the server is a large attack surface. The page explains how to save a page as an image.
+2. **Set the scale:** drag the ends of a line onto a length printed on the plan, or onto a wall you know, and type the length. A check follows ("this room is 3.62 × 4.10 m"). The scale can be set again at any time, and traced outlines follow it until the rooms are created. The plan turns in 90° steps.
+3. **Trace rooms:** click each inside corner of a room.
+   - **Snapping:** lines snap to right angles and 15° steps, and ends snap to the corners of rooms already traced, so shared walls line up. Each line's length shows as it is drawn.
+   - **Finishing a room:** clicking the first corner closes the outline. The room is named from a suggested list (the wizard's room types, or any name).
+   - **Keyboard:** arrow keys move a crosshair and Enter places a corner. Each closed outline lists its walls with length fields (the floor-plan editor's) so sizes can be typed.
+   - **Phones:** pinch to zoom and pan, with a magnifier above the finger while placing a corner.
+4. **Doors and windows** (optional): click a traced wall where the plan shows one, choose door, window or opening, and drag its ends to match.
+5. **Ceiling height and floor:** one ceiling height for the floor (2.4 m by default), and the floor level.
+6. **Create rooms:** every traced room is created at once, or none. Each gets its Current state design and opens in the planner like any room.
+
+**Privacy:** a plan can show an address or names, so it is handled like a room photo:
+- uploading needs photo consent, and the photo notice's version 3 names floor plans, so consent is asked again;
+- plans are deleted with the project or the account, through the existing deletion outbox;
+- a plan can be deleted on its own, and its rooms stay.
+
+### 19.4 Floor plans and room positions (ADR-139)
+
+- **`FloorPlan`** (owned, up to 10 per project, one or two per storey):
+  - the image: storage key, thumbnail key, width and height in pixels, SHA-256, the sanitised original file name and the upload time;
+  - placement: the scale (millimetres per pixel, with the two points and the typed length it came from), the rotation (0, 90, 180 or 270) and the floor level;
+  - **`DraftJson`**: outlines not yet made into rooms, saved as the user works (at most 64 KB, validated). A reload or another device keeps the work.
+- **`Room`** gains a nullable position on its floor: `PlanXMm`, `PlanYMm` (where the room's origin sits, in millimetres from the plan's top-left after scaling) and `FloorPlanId`. Deleting the plan clears `FloorPlanId` and keeps the position. The geometry stays room-local (each outline moves to start near 0,0), so the planner, photos and designs are unchanged. Phase 14 joins rooms from these positions. Traced rooms keep the plan's orientation, so no rotation is stored.
+- **Endpoints:**
+  - `POST /projects/{id}/floor-plans` (multipart; rate-limited like photo uploads; consent required);
+  - `GET /projects/{id}/floor-plans`, `GET /floor-plans/{id}`, `PUT /floor-plans/{id}` (scale, rotation, floor level, draft) and `DELETE /floor-plans/{id}`;
+  - `POST /projects/{id}/rooms/batch` with the floor plan, floor level, ceiling height and up to the project's room limit of rooms (name, geometry and position). It runs in one transaction.
+
+  Every endpoint has ownership checks and IDOR tests, and joins the route-discovered security matrix.
+
+### 19.5 Order of work
+
+1. Docs: this section, ADRs 136 to 139, CLAUDE.md.
+2. Engine:
+   - the wizard's rules and looks;
+   - tracing helpers: scale from two points, snapping, closing an outline, outline to room geometry with its origin, and shared corners.
+3. Server:
+   - `FloorPlan`, its migration, endpoints and upload pipeline;
+   - batch rooms;
+   - a project or room created with its first scene;
+   - photo notice version 3, and deletion.
+4. Web: the three choices, the wizard, the trace page and the Build entry.
+5. Android: the same.
+6. Docs and the full gate.
+
+### 19.6 Testing
+
+- **Unit:**
+  - wizard: every room type at several sizes. Nothing overlaps or leaves the walls; door swings, doorways and walkways stay clear; no tall item stands in front of a window. The same seed gives the same layout, and a room too small for a piece leaves it out and says so.
+  - tracing: scale from two points, snapping, closing an outline, outline to geometry and origin, shared corners;
+  - server: floor-plan rules and batch validation.
+- **Integration:**
+  - upload: magic bytes, decompression bombs and PDF refused, and consent required;
+  - ownership: IDOR on every endpoint;
+  - batch: all or nothing, and the room limit;
+  - deletion: deleting a plan keeps its rooms, and deleting the project or account removes the plan files.
+- **Components and E2E:**
+  - the three choices;
+  - the wizard makes a furnished bedroom that opens in the planner and survives a reload;
+  - tracing a two-room plan (an image we draw ourselves, with known sizes): set the scale, trace both rooms and a door, then create them. Both rooms are listed with the right sizes and positions.
+  - axe on every new page, and 360 px.
+- **Look at the result:** screenshots of every wizard step and of a result for each room type, and the trace page on desktop and a phone.

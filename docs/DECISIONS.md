@@ -953,3 +953,49 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **2D plan:** the plan's grid is a quarter-metre grid with stronger whole-metre lines (half and one metre on larger rooms).
   - It replaces ADR-123's walkthrough-only backdrop and shows in the orbit view, the walkthrough, compare, thumbnails and exports.
 - **Consequences:** Four more draws per frame (dome, stars, moon and ground, all small); within the frame budget on the software renderer used in CI. The 3D view's background colour is now only what shows before the first frame.
+
+### ADR-136: Three ways to start a project or a room
+**Status:** Accepted (2026-12-17)
+- **Context:** A project started only one way: a name and a type, then an empty 3 × 4 m room or an admin template. Planner 5D also offers a wizard and an uploaded floor plan, and the owner asked for both (PLAN §19).
+- **Decision:** New project and a house's Add room offer three choices: **Start from scratch** (today's dialog), **Room wizard** (ADR-137) and **Trace a floor plan** (ADR-138). Build → Create room gets the Room wizard, held back in Phase 12; there it replaces the open room's shape, finishes and furniture after asking, as one undo step. The web and Android show the same choices.
+- **Consequences:** Today's dialog becomes one of three, so existing users find it one click further in. The other two are full pages, not dialogs, because each has several steps.
+
+### ADR-137: The room wizard places furniture with our own rules, on the device
+**Status:** Accepted (2026-12-17)
+- **Context:** Planner 5D's wizard sizes a room and furnishes it. The owner wants that, without the AI features, and photos never go to an outside AI service. Furniture placement has to be predictable and testable.
+- **Decision:**
+  - **Steps:** room type, shape and size, door and windows, a look (one of four curated sets of wall colour, floor and ceiling from our paints and floors), then Empty, Essentials or Fully furnished, beside a live 3D preview.
+  - **Rules:** each room type has an ordered list of pieces (an anchor, companions, wall pieces and decor). Each piece has its catalogue items and a placement rule (longest free wall, opposite the door, a corner, centred, facing another piece).
+  - **Clearances:**
+    - door swings stay clear, with 900 mm inside the doorway;
+    - 600 mm walkways in front of beds, sofas and wardrobes, and 750 mm in front of drawers and kitchen runs;
+    - nothing taller than the sill in front of a window.
+  - **Placement** reuses the engine's footprints, wall snapping and overlap checks. A piece that doesn't fit is left out, and the user is told which.
+  - **Seeds:** choices between equal options come from a seed, so a seed always gives the same layout, and Try another layout changes it.
+  - **Where it runs:** in `planner/engine` on the device. Create saves the project, room and first design in one request (`POST /projects` takes an optional first room with its scene; `POST /projects/{id}/rooms` takes an optional scene), checked by the existing room and scene validators.
+- **Consequences:**
+  - The wizard works offline until Create, and its results can be tested exactly.
+  - It furnishes from rules, not from taste: the result is a reasonable start for the user to change.
+  - New catalogue items appear in the wizard only once a rule names them or their category.
+
+### ADR-138: Tracing an uploaded floor plan into several rooms
+**Status:** Accepted (2026-12-17)
+- **Context:** The owner chose tracing over automatic recognition, which comes in Phase 16 (2026-12-16). They also chose that a whole-house plan makes several rooms, keeping their positions for Phase 14 (2026-12-17).
+- **Decision:**
+  - **Upload:** JPEG, PNG, WebP or HEIC through the photo pipeline (ADR-010): magic bytes, limits, re-encoding to WebP with metadata stripped, random keys, signed URLs and the malware hook. Plans keep a long edge of up to 6000 px. **PDF is refused:** rendering it on the server would add an interpreter and a large attack surface for little gain, and the page explains how to save a plan page as an image.
+  - **Scale:** two points and a typed length; it can be set again, and outlines follow it until created. The plan turns in 90° steps.
+  - **Tracing:** click inside corners. Lines snap to right angles and 15° steps, and ends snap to other rooms' corners. Lengths show as you draw and can be typed afterwards; a keyboard crosshair and a phone magnifier are offered. Doors, windows and openings go on traced walls.
+  - **Saving work:** drafts are saved on the server as the user works.
+  - **Creating:** all traced rooms are created at once or none, with one ceiling height and floor level, each with its Current state design.
+  - **Privacy:** a plan is personal information like a photo. It needs photo consent (notice version 3 names plans, so consent is asked again), and it is deleted with its project or the account.
+- **Consequences:** Phase 16 can feed this page with suggested outlines for the user to correct. Users with a PDF plan take one extra step.
+
+### ADR-139: Floor plans in the data model, and room positions on a floor
+**Status:** Accepted (2026-12-17)
+- **Context:** Rooms are modelled on their own, in room-local millimetres. Traced rooms need to remember where they sit so Phase 14 can join them, without changing how a room's geometry, photos or designs work.
+- **Decision:**
+  - **`FloorPlan`:** owned, up to 10 per project. It holds the image keys and size, SHA-256, the sanitised file name, the scale (and the points and length it came from), the rotation, the floor level and `DraftJson` (at most 64 KB, validated).
+  - **`Room`:** gains nullable `PlanXMm`, `PlanYMm` and `FloorPlanId`. Deleting a plan clears the link and keeps the position.
+  - **Geometry:** each traced outline is moved to start near 0,0, so geometry stays room-local and no rotation is stored.
+  - **Endpoints:** create, list, get, update and delete plans, and `POST /projects/{id}/rooms/batch`, which runs in one transaction within the project's room limit. Every endpoint is owner-checked, IDOR-tested and in the security matrix.
+- **Consequences:** One migration adds a table and three columns. Existing rooms have no position until Phase 14 lets the user place them, and the API and the generated types gain the new fields.
