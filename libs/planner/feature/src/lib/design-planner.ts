@@ -59,7 +59,7 @@ import { type GeometryEdit, type OpeningChoice, PlanInspector } from '@spacecraf
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { RoomGeometry, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button } from '@spacecraft/shared/ui';
-import { BUILD_ENTRIES, BuildPanel } from './build-panel';
+import { BUILD_ENTRIES, type BuildPage, BuildPanel } from './build-panel';
 import { StructureInspector, type StructureSelection } from './structure-inspector';
 import { DesignPlanView } from './design-plan-view';
 import { DesignPlannerStore } from './design-planner.store';
@@ -392,6 +392,8 @@ const NUDGE_FAR_MM = 100;
                       [outsideCount]="store.outsideIds().size"
                       [duplicateCount]="duplicateCount()"
                       [drawing]="drawingWalls()"
+                      [selectedWall]="openingWall()?.name ?? null"
+                      [(page)]="buildPage"
                       (resized)="resizeRoom($event.axis, $event.sizeMm)"
                       (shaped)="shapeRoom($event)"
                       (ceiling)="setCeiling($event)"
@@ -399,7 +401,7 @@ const NUDGE_FAR_MM = 100;
                       (tidy)="tidy()"
                       (drawingChange)="setDrawing($event)"
                       (addWall)="addWall()"
-                      (opening)="addOpening($event)"
+                      (opening)="addOpening($event, openingWall()?.id ?? null)"
                       (added)="addItem($event)"
                       (favourite)="toggleFavourite($event)"
                     />
@@ -719,6 +721,14 @@ export class DesignPlanner implements FlushesChanges {
   private readonly view3d = viewChild(DesignView3d);
   private readonly finishesPanel = viewChild(FinishesPanel);
   private readonly planView = viewChild(DesignPlanView);
+  /** The Build page open behind a tile (ADR-134), kept while the panel is closed and opened again. */
+  protected readonly buildPage = signal<BuildPage | null>(null);
+  /** The selected room wall, where Build's doors and windows go (inside walls take none). */
+  protected readonly openingWall = computed(() => {
+    const id = this.selectedWallId();
+    const index = (this.store.geometry()?.walls ?? []).findIndex((w) => w.id === id);
+    return id && index >= 0 ? { id, name: `wall ${index + 1}` } : null;
+  });
   private readonly saver = inject(IMAGE_SAVER);
   /** The last thumbnail upload: when, and the save it shows. */
   private lastCapture: { at: number; savedAt: number | null } | null = null;
@@ -1208,6 +1218,7 @@ export class DesignPlanner implements FlushesChanges {
   protected runBuildEntry(id: string): void {
     const [kind, style] = id.split(':');
     if (id === 'draw-walls') {
+      this.buildPage.set(null);
       this.panel.set('build');
       this.setDrawing(true);
     } else if (id === 'add-wall') {

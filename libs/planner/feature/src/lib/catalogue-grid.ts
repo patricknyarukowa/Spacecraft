@@ -19,7 +19,8 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+      /* Two across in the side panel, three on a phone (more when widened), at least two rows in view (ADR-134). */
+      grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
       gap: var(--sc-space-2);
       margin: 0;
       padding: 0;
@@ -31,10 +32,10 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
     .card {
       display: flex;
       flex-direction: column;
-      gap: var(--sc-space-1);
+      gap: 0.125rem;
       width: 100%;
       height: 100%;
-      padding: var(--sc-space-2);
+      padding: var(--sc-space-1);
       border: var(--sc-border-width) solid var(--sc-color-border);
       border-radius: var(--sc-radius-md);
       background: var(--sc-color-surface);
@@ -57,19 +58,29 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
     .card img,
     .card .placeholder {
       width: 100%;
-      aspect-ratio: 1;
+      aspect-ratio: 4 / 3;
       object-fit: contain;
       border-radius: var(--sc-radius-sm);
       background: var(--sc-color-surface-sunken);
     }
     .name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      padding-inline: 0.125rem;
       font-size: var(--sc-text-sm, 0.875rem);
       font-weight: 500;
-      line-height: 1.3;
+      line-height: 1.25;
     }
     .size {
+      overflow: hidden;
+      padding-inline: 0.125rem;
       font-size: var(--sc-text-xs, 0.75rem);
+      line-height: 1.3;
       color: var(--sc-color-text-muted);
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
     .heart {
       position: absolute;
@@ -77,8 +88,8 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
       inset-inline-end: var(--sc-space-1);
       display: grid;
       place-items: center;
-      width: 2.25rem;
-      height: 2.25rem;
+      width: 2rem;
+      height: 2rem;
       padding: 0;
       border: none;
       border-radius: 999px;
@@ -124,7 +135,7 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
               <span class="placeholder"></span>
             }
             <span class="name"><span class="sc-visually-hidden">Add </span>{{ item.name }}</span>
-            <span class="size">{{ dimensions(item) }}</span>
+            <span class="size" [title]="dimensions(item)">{{ dimensions(item) }}</span>
           </button>
           <button
             class="heart"

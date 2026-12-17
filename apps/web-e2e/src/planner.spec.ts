@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { newAccount, signIn } from './support/accounts';
 import { expect, test } from './support/fixtures';
-import { openPanel, openTool } from './support/planner';
+import { openBuildPage, openPanel, openTool } from './support/planner';
 
 /** A signed-in user with a one-room project ("Bedroom", the default 3 m x 4 m), its planner open. */
 async function plannerPage(page: Page): Promise<void> {
@@ -307,7 +307,9 @@ test.describe('Phase 12 planner tools', () => {
     await bar.getByLabel('Length').press('Enter');
     expect((await sized).status()).toBe(200);
 
+    await openBuildPage(page, 'Doors');
     await page.getByRole('button', { name: /^Entry door/ }).click();
+    await openBuildPage(page, 'Columns');
     await page.getByRole('button', { name: /^Add Round column / }).click();
     await expect(page.getByRole('complementary', { name: 'Selected item' })).toBeVisible();
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
@@ -398,6 +400,11 @@ test.describe('Phase 12 planner tools', () => {
     await check('Search');
     await openPanel(page, 'Build');
     await check('Build');
+    await openBuildPage(page, 'Doors');
+    await check('Build, Doors');
+    await openBuildPage(page, 'Size and shape');
+    await check('Build, Size and shape');
+    await page.locator('sc-build-panel').getByRole('button', { name: 'Build', exact: true }).click();
     await openPanel(page, 'Furnish');
     await check('Furnish rooms');
     await page

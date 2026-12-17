@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import {
   openingSymbol,
   svgArcPath,
@@ -47,7 +47,8 @@ const CHOICES: readonly (OpeningChoice & { name: string; widthMm: number })[] = 
   { name: 'Fixed window', type: 'window', style: 'fixed', widthMm: 1200 },
 ];
 
-const TILES: readonly Tile[] = CHOICES.map((c) => {
+/** One opening's plan symbol on a stretch of wall, for gallery tiles and Build's group tiles (ADR-134). */
+function openingTile(c: OpeningChoice & { name: string; widthMm: number }): Tile {
   const opening: RoomGeometry['openings'][number] = {
     id: 'o',
     wallId: 'w',
@@ -69,7 +70,68 @@ const TILES: readonly Tile[] = CHOICES.map((c) => {
     arcs: symbol.arcs.map(svgArcPath),
     dashed: symbol.dashed.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
   };
-});
+}
+
+const TILES: readonly Tile[] = CHOICES.map(openingTile);
+
+/** The plan symbol of a door, window or doorway (a door, a casement window or an arch by default). */
+@Component({
+  selector: 'sc-opening-symbol',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: block;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .wall {
+      fill: var(--sc-color-text);
+    }
+    .gap {
+      fill: var(--sc-color-surface);
+    }
+    .line,
+    .arc {
+      fill: none;
+      stroke: var(--sc-color-text);
+      stroke-width: 1.25;
+      vector-effect: non-scaling-stroke;
+    }
+    .arc {
+      stroke-dasharray: 3 2;
+    }
+  `,
+  template: `
+    @let tile = drawing();
+    <svg viewBox="-100 -1050 2000 1250" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+      <rect class="wall" x="0" y="0" width="1800" height="100" />
+      <polygon class="gap" [attr.points]="tile.gap" />
+      @for (line of tile.lines; track $index) {
+        <line class="line" [attr.x1]="line[0]" [attr.y1]="line[1]" [attr.x2]="line[2]" [attr.y2]="line[3]" />
+      }
+      @for (arc of tile.arcs; track $index) {
+        <path class="arc" [attr.d]="arc" />
+      }
+      @for (line of tile.dashed; track $index) {
+        <line class="arc" [attr.x1]="line[0]" [attr.y1]="line[1]" [attr.x2]="line[2]" [attr.y2]="line[3]" />
+      }
+    </svg>
+  `,
+})
+export class OpeningSymbol {
+  readonly choice = input.required<OpeningChoice>();
+  protected readonly drawing = computed(() => {
+    const c = this.choice();
+    return (
+      TILES.find((t) => t.type === c.type && (t.style ?? null) === (c.style ?? null)) ??
+      TILES.find((t) => t.type === c.type) ??
+      TILES[0]
+    );
+  });
+}
 
 /**
  * The kinds of door and window to add to a wall (ADR-123), each drawn with the symbol it has on the plan. Picking
@@ -135,8 +197,8 @@ const TILES: readonly Tile[] = CHOICES.map((c) => {
     }
   `,
   template: `
-    <ul class="gallery" aria-label="Doors and windows to add">
-      @for (tile of tiles; track tile.name) {
+    <ul class="gallery" [attr.aria-label]="label()">
+      @for (tile of tiles(); track tile.name) {
         <li>
           <button type="button" (click)="chosen.emit(choice(tile))">
             <svg viewBox="-100 -1050 2000 1250" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
@@ -172,8 +234,14 @@ const TILES: readonly Tile[] = CHOICES.map((c) => {
   `,
 })
 export class OpeningGallery {
+  /** Only these kinds (Build shows doors, windows and archways apart, ADR-134); all of them by default. */
+  readonly types = input<readonly OpeningType[] | null>(null);
+  readonly label = input('Doors and windows to add');
   readonly chosen = output<OpeningChoice>();
-  protected readonly tiles = TILES;
+  protected readonly tiles = computed(() => {
+    const types = this.types();
+    return types ? TILES.filter((t) => types.includes(t.type)) : TILES;
+  });
 
   protected choice(tile: Tile): OpeningChoice {
     return tile.style ? { type: tile.type, style: tile.style } : { type: tile.type };

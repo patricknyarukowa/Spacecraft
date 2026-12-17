@@ -1081,6 +1081,13 @@ describe('DesignPlanner', () => {
       b.textContent?.trim().startsWith(text),
     );
   const rail = (label: string) => button('.rail__button', label) as HTMLButtonElement;
+  /** Opens a Build page behind its tile (ADR-134), from the groups or another page. */
+  async function buildPage(page: string): Promise<void> {
+    button('sc-build-panel .back', 'Build')?.click();
+    await fixture.whenStable();
+    el().querySelector<HTMLButtonElement>(`sc-build-panel .tile[data-page="${page}"]`)?.click();
+    await fixture.whenStable();
+  }
   async function categories(): Promise<void> {
     button('.mode', 'Categories')?.click();
     await fixture.whenStable();
@@ -1191,6 +1198,7 @@ describe('DesignPlanner', () => {
   it('types the room size in Build, and turns on Measure in the plan view', async () => {
     rail('Build').click();
     await fixture.whenStable();
+    await buildPage('room');
     const width = el().querySelector('sc-room-panel sc-length-field input') as HTMLInputElement;
     expect(width.value).toBe('4');
     width.value = '4.6';
@@ -1214,6 +1222,10 @@ describe('DesignPlanner', () => {
     await fixture.whenStable();
     expect(store().geometry()?.interiorWalls).toHaveLength(1);
 
+    await buildPage('doors');
+    expect(el().querySelector('#sc-build-page')?.textContent).toBe('Doors');
+    // Only doors on the Doors page.
+    expect(button('sc-opening-gallery button', 'Window')).toBeUndefined();
     button('sc-opening-gallery button', 'Entry door')?.click();
     await fixture.whenStable();
     expect(
@@ -1221,6 +1233,8 @@ describe('DesignPlanner', () => {
         .geometry()
         ?.openings.map((o) => o.style),
     ).toContain('entry');
+
+    await buildPage('room');
 
     el().querySelector<HTMLButtonElement>('[aria-label="Make the room L-shape"]')?.click();
     await fixture.whenStable();
@@ -1243,6 +1257,8 @@ describe('DesignPlanner', () => {
     await fixture.whenStable();
     expect(store().geometry()?.ceilingHeightMm).toBe(2700);
 
+    button('sc-build-panel .back', 'Build')?.click();
+    await fixture.whenStable();
     const draw = button('sc-build-panel button', 'Draw walls');
     draw?.click();
     await fixture.whenStable();
@@ -1324,6 +1340,7 @@ describe('DesignPlanner', () => {
         ?.componentInstance as DesignPlanView;
     rail('Build').click();
     await fixture.whenStable();
+    await buildPage('doors');
     button('sc-opening-gallery button', 'Door')?.click();
     await fixture.whenStable();
     const door = () => store().geometry()?.openings[0];
