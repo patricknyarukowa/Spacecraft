@@ -1057,6 +1057,9 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
       - on a phone the item sheet covered half the ring;
       - "back" in Build focused the wrong element;
       - Turn 90° snapped to multiples of 90°.
+  - [x] Closing the ring (owner, after trying it, 2026-12-17; ADR-133 amended): a Close button in every ring, and a press anywhere outside the view closes it too, keeping the selection; a click in the view away from the selection deselects.
+    - **Gate:** every front-end project's lint, tests and build (88 planner-feature tests); spec types and the bundle check; E2E 96/96 in two consecutive runs with no retries. The server was unchanged.
+    - **Found while checking:** on the phone project with four workers, two of four runs timed out waiting 5 s for the address of a page that opens 3D, although the app had navigated within a second. Software rendering held the page, as the planner tests already allow for. Those waits now allow 20 s, as the planner and photo tests do.
   - *Exit:* every Build and Furnish entry the owner listed (except outdoor, stairs and roofs, which are Phases 14 and 15) can be found from the rail and placed; a wall or the room can be selected and edited in 2D and 3D; favourites follow the user between the web and Android; every Definition of Done item holds.
 - [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan.** Designed at the end of Phase 12 (§19).
 - [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs.** Includes adding and changing rooms while staying in the 3D view (asked for on 2026-12-17; the owner placed it here because it needs the house of joined rooms).
@@ -1604,6 +1607,8 @@ The owner tried Phase 12 and asked for three more things before approving it, ag
   - **Floor:** Floor, Paint the walls and Room size and shape.
 
   It follows the camera, stays inside the view and above a phone's sheet, hides during drags, and is a keyboard toolbar (arrows, Esc).
+
+  After trying it, the owner asked for a way to close it: every ring ends with **Close**, and a press anywhere outside the view closes it too, keeping the selection in the side bar. A click in the view away from the selection deselects, so the first click on the floor closes the ring and the next selects the room.
 - **Build in groups (ADR-134).** Two groups that fold open and shut:
   - **Create room:** Size and shape, Draw walls, Add a wall, Walls inside;
   - **Construction:** Doors, Windows, Archways, Columns, Fireplaces and stoves, Partitions, Forms.

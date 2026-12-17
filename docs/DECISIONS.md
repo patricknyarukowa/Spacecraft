@@ -917,7 +917,11 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
     - **a room wall:** Paint, Add a door, Add a window and Hide or Show in 3D;
     - **an inside wall:** Paint, Hide or Show and Delete;
     - **a door or window:** Delete, plus Hinge on the other side for hinged doors;
-    - **the floor:** Floor, Paint the walls and Room size and shape (opens Build's Size and shape).
+    - **the floor:** Floor, Paint the walls and Room size and shape (opens Build's Size and shape);
+    - **every ring** ends with Close (amended 2026-12-17, the owner's last Phase 12 request).
+  - **Closing it** (amended 2026-12-17):
+    - **Close, or a press anywhere outside the view** (a panel, the side bar, the toolbar): the ring goes and the selection stays, so the side bar can still change it. Clicking the same thing again brings the ring back, and so does any new selection.
+    - **A click in the view away from the selection** clears the selection, which closes the ring. That includes the floor: with an item, wall, door or window selected, the first click on the floor deselects, and the next selects the room.
   - **Where it sits:** a ring of 44 px circles round an item's on-screen outline, and an arc above a wall's or opening's middle. It is placed from the camera's projection after each draw, so it follows orbit, zoom and pan. It stays inside the view and above a phone's bottom sheet. It is hidden while dragging, measuring or drawing walls.
   - **Motion:** each button springs out from the middle, one after another (220 ms, 18 ms apart), only when the ring appears; with reduced motion they fade in.
   - **Keyboard and screen readers:** the ring is a toolbar named "Actions for …". Tab reaches it after the view, arrow keys and Home and End move along it, and Esc closes it and clears the selection. Each button has a name, toggles say whether they are on, and every action is also in the side bar.
