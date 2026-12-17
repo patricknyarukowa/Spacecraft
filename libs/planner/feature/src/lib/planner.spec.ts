@@ -1032,6 +1032,24 @@ describe('DesignPlanView', () => {
     expect(removed).toEqual(['m1']);
   });
 
+  it('draws a quarter-metre grid with stronger lines on whole metres, reaching well past the room (ADR-135)', async () => {
+    const { el } = await planView(emptyScene());
+    const lines = [...el.querySelectorAll<SVGLineElement>('line.grid')];
+    const xs = lines
+      .filter((l) => l.getAttribute('x1') === l.getAttribute('x2'))
+      .map((l) => Number(l.getAttribute('x1')));
+    expect(xs[1] - xs[0]).toBe(250);
+    expect(Math.min(...xs)).toBeLessThan(-4000);
+    expect(Math.max(...xs)).toBeGreaterThan(8000);
+    const major = lines.filter((l) => l.classList.contains('grid--major'));
+    expect(major.length).toBeGreaterThan(0);
+    expect(
+      major.every(
+        (l) => Number(l.getAttribute('x1')) % 1000 === 0 || Number(l.getAttribute('y1')) % 1000 === 0,
+      ),
+    ).toBe(true);
+  });
+
   it('shows the gap to the nearest furniture when it is nearer than the wall', async () => {
     // The lamp is 500 mm east of the sofa's right side (x = 3000); the east wall is 1000 mm away.
     const { el } = await planView(

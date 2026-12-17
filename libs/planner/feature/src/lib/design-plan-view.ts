@@ -113,7 +113,10 @@ interface ItemView {
       stroke: var(--sc-color-border);
       stroke-width: 1;
       vector-effect: non-scaling-stroke;
-      opacity: 0.6;
+      opacity: 0.45;
+    }
+    .grid--major {
+      opacity: 0.9;
     }
     .floor {
       fill: var(--sc-color-surface-sunken);
@@ -333,6 +336,7 @@ interface ItemView {
         @for (line of grid(); track $index) {
           <line
             class="grid"
+            [class.grid--major]="line[4]"
             [attr.x1]="line[0]"
             [attr.y1]="line[1]"
             [attr.x2]="line[2]"
@@ -786,16 +790,23 @@ export class DesignPlanView {
     return Math.max(110, Math.round(Math.max(b.maxX - b.minX, b.maxY - b.minY) / 34));
   });
 
+  /**
+   * Small squares over the whole view, like the ground in 3D (ADR-135): a fine line every 250 mm (500 mm or 1 m in
+   * bigger rooms, so there are never too many) and a stronger one every metre. It reaches well past the room, so a
+   * wide or tall view has no bare edges.
+   */
   protected readonly grid = computed(() => {
     const b = this.bounds();
-    const step = 500;
-    const x0 = Math.floor((b.minX - MARGIN_MM) / step) * step;
-    const x1 = b.maxX + MARGIN_MM;
-    const y0 = Math.floor((b.minY - MARGIN_MM) / step) * step;
-    const y1 = b.maxY + MARGIN_MM;
-    const lines: [number, number, number, number][] = [];
-    for (let x = x0; x <= x1; x += step) lines.push([x, -y1, x, -y0]);
-    for (let y = y0; y <= y1; y += step) lines.push([x0, -y, x1, -y]);
+    const span = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+    const step = span <= 10_000 ? 250 : span <= 20_000 ? 500 : 1000;
+    const reach = MARGIN_MM + span * 1.5;
+    const x0 = Math.floor((b.minX - reach) / 1000) * 1000;
+    const x1 = Math.ceil((b.maxX + reach) / 1000) * 1000;
+    const y0 = Math.floor((b.minY - reach) / 1000) * 1000;
+    const y1 = Math.ceil((b.maxY + reach) / 1000) * 1000;
+    const lines: [number, number, number, number, boolean][] = [];
+    for (let x = x0; x <= x1; x += step) lines.push([x, -y1, x, -y0, x % 1000 === 0]);
+    for (let y = y0; y <= y1; y += step) lines.push([x0, -y, x1, -y, y % 1000 === 0]);
     return lines;
   });
 
