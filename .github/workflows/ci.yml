@@ -65,6 +65,8 @@ jobs:
         run: node scripts/check-spec-types.mjs
       - name: Furnish room collections match the catalogue script
         run: node scripts/catalogue/build-rooms.mjs --check
+      - name: Room wizard item index matches the catalogue manifest
+        run: node scripts/catalogue/build-wizard-items.mjs --check
       - name: Three.js and the icon library stay out of the initial bundle
         run: node scripts/check-initial-bundle.mjs dist/apps/web/browser
       - name: Mobile CSP allows only the API and bare https origins
