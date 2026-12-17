@@ -11,3 +11,4 @@ export * from './lib/design-compare-3d';
 export * from './lib/design-differences';
 export * from './lib/image-export';
 export * from './lib/unsaved-design.guard';
+export * from './lib/room-wizard';

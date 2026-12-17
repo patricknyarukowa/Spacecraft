@@ -13,7 +13,7 @@ import { LengthField } from '@spacecraft/planner/floorplan';
 import type { RoomGeometry } from '@spacecraft/shared/models';
 import { Button } from '@spacecraft/shared/ui';
 
-const SHAPE_LABELS: Readonly<Record<RoomShape, string>> = {
+export const SHAPE_LABELS: Readonly<Record<RoomShape, string>> = {
   rectangle: 'Rectangle',
   l: 'L-shape',
   t: 'T-shape',
@@ -22,8 +22,8 @@ const SHAPE_LABELS: Readonly<Record<RoomShape, string>> = {
   angled: 'Angled',
 };
 
-/** Each shape drawn small for its button, 4 m by 3 m, y flipped for SVG. */
-const SHAPE_TILES = ROOM_SHAPES.map((shape) => ({
+/** Each shape drawn small for its button, 4 m by 3 m, y flipped for SVG (viewBox -200 -3200 4400 3400). */
+export const SHAPE_TILES = ROOM_SHAPES.map((shape) => ({
   shape,
   label: SHAPE_LABELS[shape],
   points: roomShapeOutline(shape, 4000, 3000)
