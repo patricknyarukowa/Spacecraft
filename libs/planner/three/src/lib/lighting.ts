@@ -24,14 +24,15 @@ export interface LightingBounds {
 
 const MODES = {
   day: {
-    background: '#faf8f5',
+    // Behind the sky dome (ADR-135): its horizon colour, should a frame ever draw before it.
+    background: '#dceaf5',
     hemisphere: { sky: '#ffffff', ground: '#d8d2c8', intensity: 1.1 },
     sun: { colour: '#fff4e2', intensity: 2.2 },
     lamp: 0,
     environment: 0.55,
   },
   evening: {
-    background: '#2b2824',
+    background: '#1c2846',
     hemisphere: { sky: '#ffd8a8', ground: '#3a332c', intensity: 0.35 },
     sun: { colour: '#ff9a5a', intensity: 0.35 },
     lamp: 9,

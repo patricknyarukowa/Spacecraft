@@ -1,6 +1,5 @@
 import type { RoomGeometry } from '@spacecraft/shared/models';
 import { Box3, Mesh, MeshStandardMaterial, type Object3D } from 'three';
-import { Backdrop, BACKDROP_RADIUS } from './backdrop';
 import {
   archProfile,
   buildOpening,
@@ -226,29 +225,5 @@ describe('buildOpening (ADR-123)', () => {
     const all = bounds(group);
     expect(all.min[2]).toBe(-OPENING_SIZES.sillDepth);
     expect(all.min[1]).toBe(900 - OPENING_SIZES.sillThickness);
-  });
-});
-
-describe('Backdrop', () => {
-  it('is a sky above and ground below, hidden until the walkthrough, tinted for the evening', () => {
-    const backdrop = new Backdrop();
-    const colours = backdrop.mesh.geometry.getAttribute('color');
-    const position = backdrop.mesh.geometry.getAttribute('position');
-    let top = 0;
-    let bottom = 0;
-    for (let i = 0; i < position.count; i++) {
-      if (position.getY(i) > BACKDROP_RADIUS * 0.99) top = i;
-      if (position.getY(i) < -BACKDROP_RADIUS * 0.99) bottom = i;
-    }
-    // Blue sky overhead, warm ground underfoot.
-    expect(colours.getZ(top)).toBeGreaterThan(colours.getX(top));
-    expect(colours.getX(bottom)).toBeGreaterThan(colours.getZ(bottom));
-    expect(backdrop.mesh.visible).toBe(false);
-
-    backdrop.setMode('evening');
-    expect(backdrop.mesh.material.color.getHexString()).toBe('4a4038');
-    const dispose = vi.spyOn(backdrop.mesh.geometry, 'dispose');
-    backdrop.dispose();
-    expect(dispose).toHaveBeenCalled();
   });
 });

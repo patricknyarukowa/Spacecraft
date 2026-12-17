@@ -14,11 +14,11 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { AssetCache, FloorTextures } from './assets';
-import { Backdrop } from './backdrop';
 import { applyFinishes } from './finishes';
 import { FurnitureLayer, type FurnitureLookup } from './furniture';
 import { LightingRig } from './lighting';
 import { buildRoom, disposeObject, PART, roomBounds } from './room-builder';
+import { Sky } from './sky';
 import { wallsFacingCamera } from './view-helpers';
 
 const WALL_FACE_PREFIX = PART.wallFace('');
@@ -42,7 +42,8 @@ export interface DesignStageOptions {
 export class DesignStage {
   readonly scene = new Scene();
   private readonly lighting: LightingRig;
-  private readonly backdrop = new Backdrop();
+  /** The sky, ground, stars and moon around the room (ADR-135). */
+  private readonly sky = new Sky();
   private readonly furniture: FurnitureLayer;
   private room: Group | null = null;
   private wallTextures = new Map<string, Texture>();
@@ -67,7 +68,7 @@ export class DesignStage {
     this.furniture = new FurnitureLayer(options.assets, options.requestRender, (count) =>
       options.modelsPending?.(count),
     );
-    this.scene.add(this.furniture.group, this.backdrop.mesh);
+    this.scene.add(this.furniture.group, this.sky.group);
   }
 
   get geometry(): RoomGeometry | null {
@@ -121,7 +122,6 @@ export class DesignStage {
     this.outlineWall();
     const { centre, size } = roomBounds(geometry);
     this.lighting.fit({ centreX: centre.x, centreZ: centre.z, width: size.x, depth: size.z, height: size.y });
-    this.backdrop.centreOn(centre.x, centre.z);
     this.finishes = null;
     this.applyDesign();
     return true;
@@ -158,8 +158,8 @@ export class DesignStage {
 
   /**
    * Seen from orbit at `cameraPosition`, hides the walls between the camera and the room (with their doors and
-   * windows) and the ceiling, so you can see in. In the walkthrough (`orbit` false) every wall and the ceiling show,
-   * and the sky-and-ground backdrop outside the windows.
+   * windows) and the ceiling, so you can see in. In the walkthrough (`orbit` false) every wall and the ceiling show.
+   * The sky and ground (ADR-135) show from every camera.
    */
   showFrom(cameraPosition: Vector3, orbit: boolean): void {
     const geometry = this._geometry;
@@ -187,7 +187,6 @@ export class DesignStage {
     }
     const ceiling = room.getObjectByName(PART.ceiling);
     if (ceiling) ceiling.visible = !orbit;
-    this.backdrop.mesh.visible = !orbit;
   }
 
   /**
@@ -290,7 +289,7 @@ export class DesignStage {
     this.clearRoom();
     this.furniture.dispose();
     this.lighting.dispose();
-    this.backdrop.dispose();
+    this.sky.dispose();
   }
 
   private applyDesign(): void {
@@ -298,7 +297,7 @@ export class DesignStage {
     if (!design) return;
     if (design.lighting.mode !== this.lighting.current) {
       this.lighting.setMode(design.lighting.mode === 'evening' ? 'evening' : 'day');
-      this.backdrop.setMode(this.lighting.current);
+      this.sky.setMode(this.lighting.current);
     }
     if (this.room && this._geometry && design.finishes !== this.finishes) {
       this.finishes = design.finishes;

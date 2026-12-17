@@ -109,6 +109,22 @@ describe('DesignStage walls (ADR-130, ADR-132)', () => {
     return stage;
   }
 
+  it('draws the sky in every view and turns it to night with evening light (ADR-135)', async () => {
+    const stage = await stageWithRoom();
+    const sky = stage.scene.getObjectByName('sky');
+    expect(sky).toBeDefined();
+    const stars = () => sky?.children.find((c) => c.type === 'Points');
+    expect(stars()?.visible).toBe(false);
+    const scene = emptyScene();
+    stage.setDesign({ ...scene, lighting: { ...scene.lighting, mode: 'evening' } }, () => undefined);
+    expect(stars()?.visible).toBe(true);
+    // Shown whether the camera is outside the room (orbit) or inside it (walk).
+    stage.showFrom(new Vector3(20, 15, 20), true);
+    expect(sky?.visible).toBe(true);
+    stage.showFrom(new Vector3(1, 1.6, -1), false);
+    expect(sky?.visible).toBe(true);
+  });
+
   it('paints an interior wall with its own finish', async () => {
     const stage = await stageWithRoom();
     const wall = stage.scene.getObjectByName(PART.interiorWall('i1')) as Mesh;

@@ -14,9 +14,10 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildRoom, disposeObject, roomBounds, type RoomLook } from './room-builder';
+import { Sky } from './sky';
 
 export interface SceneHostOptions {
-  /** Background behind the room; the design system's warm off-white by default. */
+  /** Shown before the first frame, under the day sky (ADR-135); the design system's warm off-white by default. */
   readonly background?: string;
 }
 
@@ -28,6 +29,8 @@ export class SceneHost {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
+  /** The same day sky and ground grid as the planner, so the room looks the same in both (ADR-135). */
+  private readonly sky = new Sky();
   private readonly camera = new PerspectiveCamera(50, 1, 0.05, 200);
   private readonly controls: OrbitControls;
   private readonly resize: ResizeObserver;
@@ -54,6 +57,7 @@ export class SceneHost {
     container.appendChild(this.canvas);
 
     this.scene.background = new Color(options.background ?? '#faf8f5');
+    this.scene.add(this.sky.group);
     this.scene.add(new HemisphereLight('#ffffff', '#d8d2c8', 1.6));
     const sun = new DirectionalLight('#fff6e8', 1.4);
     sun.position.set(4, 8, 3);
@@ -126,6 +130,7 @@ export class SceneHost {
     this.resize.disconnect();
     this.controls.dispose();
     this.clearRoom();
+    this.sky.dispose();
     for (const texture of this.loaded) texture.dispose();
     this.loaded.clear();
     this.textures.clear();
