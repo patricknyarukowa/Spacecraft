@@ -869,6 +869,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Decision:** A vertical rail of labelled icons (Search, Build, Furnish, Finishes, My items) opens one panel at a time. The panel can be expanded or closed. On phones the rail is a bottom row and the panel the existing bottom sheet. The rail is a toolbar for assistive technology; each button is a disclosure with `aria-expanded`, and `aria-controls` only while its panel exists (the Phase 11 lesson).
 - **Rejected:** more tabs (they don't fit and can't be closed); a menu bar (hides the choices behind another click).
 - **Consequences:** The Room tab's tools move into Build; dimension lines get a toolbar button. E2E helpers that open tabs change.
+- **Style budget (2026-12-17):** the rail and the wall, opening and room bars took the planner's stylesheet to 7.5 kB, over the 6 kB per-component warning. The warning is now 8 kB in the web and mobile builds; the 10 kB error stays. If the planner grows again, the rail moves into its own component rather than the budget rising further.
 
 ### ADR-128: Furniture by room, with open-licence photos
 **Status:** Accepted (2026-12-16)
