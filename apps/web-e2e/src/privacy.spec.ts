@@ -31,6 +31,11 @@ test.describe('Phase 8 privacy', () => {
     await expect(page.getByRole('region', { name: "We've updated our privacy notice" })).toHaveCount(0);
 
     await page.locator('.page__header').getByRole('button', { name: 'New project' }).click();
+
+    await page
+      .getByRole('dialog', { name: 'New project' })
+      .getByRole('button', { name: /Start from scratch/ })
+      .click();
     const create = page.getByRole('dialog', { name: 'New project' });
     await create.getByLabel('Name').fill('Consent flat');
     await create.getByLabel('A single room').check();

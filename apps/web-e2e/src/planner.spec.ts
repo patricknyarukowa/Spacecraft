@@ -10,11 +10,19 @@ async function plannerPage(page: Page): Promise<void> {
   await signIn(page, email);
   await expect(page).toHaveURL(/\/app\/projects$/);
   await page.locator('.page__header').getByRole('button', { name: 'New project' }).click();
+  await page
+    .getByRole('dialog', { name: 'New project' })
+    .getByRole('button', { name: /Start from scratch/ })
+    .click();
   const create = page.getByRole('dialog', { name: 'New project' });
   await create.getByLabel('Name').fill('Planner flat');
   await create.getByLabel('A house').check();
   await create.getByRole('button', { name: 'Create project' }).click();
   await page.locator('.page__header').getByRole('button', { name: 'Add room' }).click();
+  await page
+    .getByRole('dialog', { name: 'Add room' })
+    .getByRole('button', { name: /Start from scratch/ })
+    .click();
   const add = page.getByRole('dialog', { name: 'Add room' });
   await add.getByLabel('Name').fill('Bedroom');
   await add.getByRole('button', { name: 'Add room' }).click();

@@ -71,6 +71,11 @@ test.describe('Phase 8 accessibility sweep', () => {
     await expectNoAxeViolations(page);
 
     await page.locator('.page__header').getByRole('button', { name: 'New project' }).click();
+
+    await page
+      .getByRole('dialog', { name: 'New project' })
+      .getByRole('button', { name: /Start from scratch/ })
+      .click();
     const create = page.getByRole('dialog', { name: 'New project' });
     await expectNoAxeViolations(page);
     await create.getByLabel('Name').fill('Accessible house');
@@ -80,6 +85,11 @@ test.describe('Phase 8 accessibility sweep', () => {
     await expectNoAxeViolations(page);
 
     await page.locator('.page__header').getByRole('button', { name: 'Add room' }).click();
+
+    await page
+      .getByRole('dialog', { name: 'Add room' })
+      .getByRole('button', { name: /Start from scratch/ })
+      .click();
     const addRoom = page.getByRole('dialog', { name: 'Add room' });
     await addRoom.getByLabel('Name').fill('Study');
     await addRoom.getByRole('button', { name: 'Add room' }).click();
@@ -145,13 +155,18 @@ test.describe('Phase 8 keyboard-only use', () => {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'New project' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel('Name')).toBeFocused();
+    // The dialog opens on the three ways to start, with the first one focused.
+    const scratch = dialog.getByRole('button', { name: /Start from scratch/ });
+    await expect(scratch).toBeFocused();
 
     // Escape closes the dialog and returns focus to the button that opened it.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(newProject).toBeFocused();
 
+    await page.keyboard.press('Enter');
+    await expect(scratch).toBeFocused();
+    // Choosing moves focus on to the form, not back to the page.
     await page.keyboard.press('Enter');
     await expect(dialog.getByLabel('Name')).toBeFocused();
     await page.keyboard.type('Keyboard flat');

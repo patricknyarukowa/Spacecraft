@@ -6,6 +6,8 @@ import {
   ElementRef,
   OnInit,
   computed,
+  Injector,
+  afterNextRender,
   inject,
   signal,
   viewChild,
@@ -279,6 +281,18 @@ export class Projects implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly createDialog = viewChild.required<ElementRef<HTMLDialogElement>>('createDialog');
+  private readonly injector = inject(Injector);
+
+  /** The chosen button disappears with the choices; keyboard focus moves on to the form's first field. */
+  private focusName(): void {
+    afterNextRender(
+      () =>
+        this.createDialog()
+          .nativeElement.querySelector<HTMLInputElement>('input[formcontrolname="name"]')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
 
   protected readonly restoreDays = RESTORE_DAYS;
   protected readonly notice = signal(readNotice(this.router));
@@ -387,6 +401,7 @@ export class Projects implements OnInit {
       return;
     }
     this.startWith.set(choice);
+    this.focusName();
   }
 
   protected resetCreate(): void {

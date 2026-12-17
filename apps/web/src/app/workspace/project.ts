@@ -3,6 +3,8 @@ import {
   Component,
   ElementRef,
   effect,
+  Injector,
+  afterNextRender,
   inject,
   input,
   signal,
@@ -293,6 +295,18 @@ export class Project {
   private readonly router = inject(Router);
   private readonly editDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editDialog');
   private readonly roomDialog = viewChild.required<ElementRef<HTMLDialogElement>>('roomDialog');
+  private readonly injector = inject(Injector);
+
+  /** The chosen button disappears with the choices; keyboard focus moves on to the form's first field. */
+  private focusName(): void {
+    afterNextRender(
+      () =>
+        this.roomDialog()
+          .nativeElement.querySelector<HTMLInputElement>('input[formcontrolname="name"]')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
   private readonly confirmProject = viewChild.required<ConfirmDialog>('confirmProject');
   private readonly confirmRoom = viewChild.required<ConfirmDialog>('confirmRoom');
 
@@ -376,6 +390,7 @@ export class Project {
   protected async chooseAdd(choice: StartChoice): Promise<void> {
     if (choice === 'scratch') {
       this.addWith.set('scratch');
+      this.focusName();
       return;
     }
     this.roomDialog().nativeElement.close();

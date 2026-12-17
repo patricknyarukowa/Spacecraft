@@ -14,6 +14,10 @@ async function signedInUser(page: Page): Promise<string> {
 async function createHouse(page: Page, name: string): Promise<string> {
   await page.getByRole('banner').waitFor();
   await page.locator('.page__header').getByRole('button', { name: 'New project' }).click();
+  await page
+    .getByRole('dialog', { name: 'New project' })
+    .getByRole('button', { name: /Start from scratch/ })
+    .click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.getByLabel('Name').fill(name);
   await dialog.getByLabel('A house').check();
@@ -24,6 +28,10 @@ async function createHouse(page: Page, name: string): Promise<string> {
 
 async function addRoom(page: Page, name: string): Promise<void> {
   await page.locator('.page__header').getByRole('button', { name: 'Add room' }).click();
+  await page
+    .getByRole('dialog', { name: 'Add room' })
+    .getByRole('button', { name: /Start from scratch/ })
+    .click();
   const dialog = page.getByRole('dialog', { name: 'Add room' });
   await dialog.getByLabel('Name').fill(name);
   await dialog.getByRole('button', { name: 'Add room' }).click();

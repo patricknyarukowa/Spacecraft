@@ -203,6 +203,8 @@ describe('Projects dashboard', () => {
     expect(dialog.textContent).toContain('Trace a floor plan');
     (dialog.querySelector('[data-choice="scratch"]') as HTMLButtonElement).click();
     await settle(fixture);
+    // The chosen button is gone; focus moves on to the form instead of being lost.
+    expect(document.activeElement).toBe(dialog.querySelector('input[formcontrolname="name"]'));
 
     buttonByText(dialog, 'Create project').click();
     await settle(fixture);
