@@ -44,7 +44,7 @@ export interface WallOption {
           <select scInput [value]="photo.wallTag ?? ''" [disabled]="dirty()" (change)="onTag(photo, $event)">
             <option value="">Not tagged</option>
             @for (w of walls(); track w.id) {
-              <option [value]="w.id">{{ w.label }}</option>
+              <option [value]="w.id" [selected]="w.id === photo.wallTag">{{ w.label }}</option>
             }
           </select>
         </sc-form-field>

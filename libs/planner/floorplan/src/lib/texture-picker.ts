@@ -67,7 +67,7 @@ export function cornersProblem(points: readonly TexturePoint[]): string | null {
         <sc-form-field label="Wall">
           <select scInput [value]="wallId()" (change)="wallId.set($any($event.target).value)">
             @for (w of walls(); track w.id) {
-              <option [value]="w.id">{{ w.label }}</option>
+              <option [value]="w.id" [selected]="w.id === wallId()">{{ w.label }}</option>
             }
           </select>
         </sc-form-field>

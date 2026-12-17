@@ -185,7 +185,7 @@ const SHEEN_LABELS: Readonly<Record<Sheen, string>> = { matte: 'Matte', satin: '
             <select [value]="target()" (change)="target.set($any($event.target).value)">
               <option value="">All walls</option>
               @for (w of walls(); track w.id) {
-                <option [value]="w.id">{{ w.label }}</option>
+                <option [value]="w.id" [selected]="w.id === target()">{{ w.label }}</option>
               }
             </select>
           </label>

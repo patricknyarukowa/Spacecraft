@@ -1,6 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { buildGeometry, setWallLength } from '@spacecraft/planner/engine';
+import { addOpening, buildGeometry, setWallLength } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
 import type {
@@ -11,6 +11,7 @@ import type {
 } from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GeometryEditor, type GeometryEdit } from './geometry-editor';
+import { PhotoReferencePanel } from './photo-reference-panel';
 import { PlanInspector } from './plan-inspector';
 import { RoomPlanStore, type PlanSelection } from './room-plan.store';
 import { RoomPlanner } from './room-planner';
@@ -391,6 +392,17 @@ class InspectorHost {
 }
 
 describe('PlanInspector', () => {
+  it("shows an opening's own style selected, not the list's first", async () => {
+    const fixture = TestBed.createComponent(InspectorHost);
+    const added = addOpening(rectangle(), 'w1', 'door', 'entry');
+    fixture.componentInstance.geometry.set(added?.geometry ?? rectangle());
+    fixture.componentInstance.selection.set({ kind: 'opening', id: added?.openingId ?? '' });
+    await fixture.whenStable();
+    const select = (fixture.nativeElement as HTMLElement).querySelector('select') as HTMLSelectElement;
+    expect(select.value).toBe('entry');
+    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Entry door');
+  });
+
   it('sets a wall length from typed text and explains bad input', async () => {
     const fixture = TestBed.createComponent(InspectorHost);
     await fixture.whenStable();
@@ -493,6 +505,21 @@ describe('PlanInspector', () => {
     width.dispatchEvent(new Event('input'));
     width.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(fixture.componentInstance.edits[0].geometry.corners.map((c) => c.x)).toEqual([0, 5000, 5000, 0]);
+  });
+});
+
+describe('PhotoReferencePanel', () => {
+  it("shows the photo's own wall selected, not the list's first", async () => {
+    const fixture = TestBed.createComponent(PhotoReferencePanel);
+    fixture.componentRef.setInput('photos', [photo('ph1', 'w3')]);
+    fixture.componentRef.setInput('walls', [
+      { id: 'w1', label: 'Wall 1' },
+      { id: 'w2', label: 'Wall 2' },
+      { id: 'w3', label: 'Wall 3' },
+    ]);
+    await fixture.whenStable();
+    const select = (fixture.nativeElement as HTMLElement).querySelector('select') as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Wall 3');
   });
 });
 

@@ -109,8 +109,11 @@ const L = GEOMETRY_LIMITS;
               [value]="o.style ?? defaultStyle(o.type) ?? ''"
               (change)="patch(o.id, { style: value($event) || null })"
             >
+              <!-- [selected] too: the select's value is set before these options exist, which would pick the first. -->
               @for (s of styles(o.type); track s.value) {
-                <option [value]="s.value">{{ s.label }}</option>
+                <option [value]="s.value" [selected]="s.value === (o.style ?? defaultStyle(o.type) ?? '')">
+                  {{ s.label }}
+                </option>
               }
             </select>
           </sc-form-field>

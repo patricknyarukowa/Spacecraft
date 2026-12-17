@@ -122,7 +122,7 @@ type SizeId = (typeof SIZES)[number]['id'];
       <span class="sc-visually-hidden">Size</span>
       <select [value]="size()" (change)="size.set($any($event.target).value)">
         @for (s of sizes; track s.id) {
-          <option [value]="s.id">{{ s.label }}</option>
+          <option [value]="s.id" [selected]="s.id === size()">{{ s.label }}</option>
         }
       </select>
     </label>
