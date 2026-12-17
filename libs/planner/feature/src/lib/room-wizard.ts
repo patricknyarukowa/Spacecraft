@@ -301,7 +301,7 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
       @switch (step()) {
         @case ('type') {
           <fieldset>
-            <legend class="visually-hidden">What kind of room is it?</legend>
+            <legend class="sc-visually-hidden">What kind of room is it?</legend>
             <div class="choices">
               @for (t of roomTypes; track t.id) {
                 <label class="choice">
@@ -421,7 +421,7 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
         }
         @case ('look') {
           <fieldset>
-            <legend class="visually-hidden">Choose a look</legend>
+            <legend class="sc-visually-hidden">Choose a look</legend>
             <div class="choices">
               @for (l of looks; track l.id) {
                 <label class="choice">
@@ -445,7 +445,7 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
         }
         @case ('furniture') {
           <fieldset>
-            <legend class="visually-hidden">How much furniture?</legend>
+            <legend class="sc-visually-hidden">How much furniture?</legend>
             @for (l of levels; track l) {
               <label class="row">
                 <input

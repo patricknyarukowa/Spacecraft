@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnDestroy,
   computed,
   effect,
@@ -38,6 +39,9 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
   imports: [LengthField, PlanTracer],
   providers: [PlanTraceStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
   styles: `
     :host {
       display: grid;
@@ -410,6 +414,7 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
 })
 export class PlanTraceEditor implements OnDestroy {
   protected readonly store = inject(PlanTraceStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly planId = input.required<string>();
   readonly created = output<RoomResponse[]>();
@@ -456,6 +461,18 @@ export class PlanTraceEditor implements OnDestroy {
     this.store.dispose();
   }
 
+  /**
+   * A reload or a closed tab runs no destroy hooks, so edits from the last second would be lost: start saving now
+   * and ask the browser to warn, as the other editors do.
+   */
+  protected onBeforeUnload(event: BeforeUnloadEvent): void {
+    const state = this.store.saveState();
+    if (state === 'unsaved' || state === 'saving') {
+      void this.store.flush();
+      event.preventDefault();
+    }
+  }
+
   /** Saves anything waiting; the page calls it before leaving. */
   flush(): Promise<void> {
     return this.store.flush();
@@ -479,6 +496,8 @@ export class PlanTraceEditor implements OnDestroy {
 
   protected startTracing(): void {
     this.store.startTracing();
+    // On a phone the plan sits above this panel: bring it back into view for the first click.
+    this.host.nativeElement.querySelector('sc-plan-tracer')?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected stopTracing(): void {

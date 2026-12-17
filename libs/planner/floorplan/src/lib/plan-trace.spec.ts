@@ -322,6 +322,32 @@ describe('PlanTracer', () => {
 });
 
 describe('PlanTraceEditor', () => {
+  it('saves at once and asks the browser to warn when the page is left with unsaved tracing', async () => {
+    const mock = api(scaled());
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), { provide: ProjectsApi, useValue: mock }],
+    });
+    const fixture = TestBed.createComponent(PlanTraceEditor);
+    fixture.componentRef.setInput('planId', 'fp1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const store = fixture.debugElement.injector.get(PlanTraceStore);
+    await store.load('fp1');
+
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    store.addRoom(traced.rooms[0].points, 'Kitchen');
+    expect(leave()).toBe(true);
+    expect(mock.updateFloorPlan).toHaveBeenCalledTimes(1);
+    await store.flush();
+    expect(leave()).toBe(false);
+    fixture.destroy();
+  });
+
   it('walks from the scale to tracing and shows the rooms, their sizes and the create button', async () => {
     vi.useFakeTimers();
     try {
