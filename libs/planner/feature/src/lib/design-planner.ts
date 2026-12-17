@@ -158,6 +158,7 @@ const NUDGE_FAR_MM = 100;
   styleUrl: './design-planner.scss',
   host: {
     '(document:keydown)': 'onKey($event)',
+    '(document:pointerdown)': 'onPagePointer($event)',
     '(window:beforeunload)': 'onBeforeUnload($event)',
   },
   template: `
@@ -499,7 +500,7 @@ const NUDGE_FAR_MM = 100;
                 [selectedId]="store.selectedId()"
                 [warnedIds]="store.warnedIds()"
                 [units]="store.units()"
-                (selected)="store.select($event)"
+                (selected)="selectItem($event)"
                 (dragged)="onDrag($event)"
                 (rotated)="onRotate($event)"
                 (dropped)="onDrop($event)"
@@ -529,7 +530,7 @@ const NUDGE_FAR_MM = 100;
                 [resolveUrl]="resolveMedia"
                 [selectedWallId]="selectedWallId()"
                 [hiddenWalls]="hiddenWalls()"
-                (selected)="store.select($event)"
+                (selected)="selectItem($event)"
                 (wallSelected)="selectWall($event)"
                 (roomClicked)="selectRoom()"
                 (openingSelected)="selectOpening($event)"
@@ -759,9 +760,27 @@ export class DesignPlanner implements FlushesChanges {
   /** Bumped whenever the plan or 3D view draws: the ring follows the selection on screen. */
   protected readonly viewTick = signal(0);
 
+  /** The selection as the ring knows it: "item:<id>", "wall:<id>", "opening:<id>" or "room". */
+  private readonly selectionKey = computed(() => {
+    const id = this.store.selectedId();
+    if (id) return `item:${id}`;
+    const s = this.structureView();
+    return s ? (s.kind === 'room' ? 'room' : `${s.kind}:${s.id}`) : null;
+  });
+  /**
+   * The selection whose ring was closed (its Close button, or a press outside the view), which stays selected with its
+   * side bar; a new selection, or clicking the same thing again, brings the ring back.
+   */
+  private readonly ringClosed = signal<string | null>(null);
+  private readonly newSelectionOpensRing = effect(() => {
+    this.selectionKey();
+    untracked(() => this.ringClosed.set(null));
+  });
+
   /** What the action ring is around (ADR-133): nothing while dragging, measuring or drawing walls. */
   private readonly ringTarget = computed<RingTarget | null>(() => {
     if (this.store.gesture() || this.measuring() || this.drawingWalls()) return null;
+    if (this.ringClosed() !== null && this.ringClosed() === this.selectionKey()) return null;
     const id = this.store.selectedId();
     if (id) return { kind: 'item', id };
     const s = this.structureView();
@@ -1061,14 +1080,22 @@ export class DesignPlanner implements FlushesChanges {
     return `Inside wall ${(g?.interiorWalls ?? []).findIndex((w) => w.id === id) + 1}`;
   }
 
+  /** An item clicked in the plan or 3D, or the empty space round the room (null). Opens its ring again if closed. */
+  protected selectItem(id: string | null): void {
+    this.ringClosed.set(null);
+    this.store.select(id);
+  }
+
   /** A wall clicked in the plan or 3D: its bar replaces the item's (ADR-132). */
   protected selectWall(id: string): void {
+    this.ringClosed.set(null);
     this.store.select(null);
     this.structure$.set({ kind: 'wall', id });
     this.announce(`${this.wallName(id)} selected.`);
   }
 
   protected selectOpening(id: string): void {
+    this.ringClosed.set(null);
     this.store.select(null);
     this.structure$.set({ kind: 'opening', id });
     const o = this.store.geometry()?.openings.find((x) => x.id === id);
@@ -1109,6 +1136,27 @@ export class DesignPlanner implements FlushesChanges {
   protected deselect(): void {
     this.store.select(null);
     this.structure$.set(null);
+    this.focusView();
+  }
+
+  /** The ring's Close button: the ring goes, the selection and its side bar stay, and focus goes back to the view. */
+  private closeRing(): void {
+    this.ringClosed.set(this.selectionKey());
+    this.focusView();
+  }
+
+  /**
+   * A press anywhere on the page outside the plan or 3D view and the ring (a panel, the side bar, the toolbar) closes
+   * the ring, keeping the selection so the side bar can still change it. Presses in the view select or deselect there.
+   */
+  protected onPagePointer(event: PointerEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element) || !this.ring()) return;
+    if (target.closest('sc-action-ring, .canvas .stage')) return;
+    this.ringClosed.set(this.selectionKey());
+  }
+
+  private focusView(): void {
     afterNextRender(
       () =>
         this.host.nativeElement
@@ -1122,6 +1170,10 @@ export class DesignPlanner implements FlushesChanges {
   protected onRingAction(action: RingActionId): void {
     const target = this.ringTarget();
     if (!target) return;
+    if (action === 'close') {
+      this.closeRing();
+      return;
+    }
     if (target.kind === 'item') {
       const item = this.store.scene()?.items.find((i) => i.id === target.id);
       if (!item) return;
@@ -1181,7 +1233,18 @@ export class DesignPlanner implements FlushesChanges {
     }
   }
 
+  /**
+   * The floor clicked in the plan or 3D. With an item, wall, door or window selected, a click on the floor away from it
+   * deselects and closes its ring, as a click anywhere else does; the next click selects the room.
+   */
   protected selectRoom(): void {
+    this.ringClosed.set(null);
+    const s = this.structureView();
+    if (this.store.selectedId() || (s && s.kind !== 'room')) {
+      this.store.select(null);
+      this.structure$.set(null);
+      return;
+    }
     this.store.select(null);
     this.structure$.set({ kind: 'room' });
   }

@@ -13,6 +13,7 @@ import {
   LucideRotateCw,
   LucideScaling,
   LucideTrash2,
+  LucideX,
   type LucideIcon,
 } from '@lucide/angular';
 import {
@@ -61,7 +62,8 @@ export type RingActionId =
   | 'flip'
   | 'floor'
   | 'walls'
-  | 'size';
+  | 'size'
+  | 'close';
 
 export interface RingAction {
   readonly id: RingActionId;
@@ -145,8 +147,16 @@ export function ringShape(target: RingTarget): RingShape {
   return target.kind === 'wall' || target.kind === 'opening' ? 'arc' : 'ring';
 }
 
-/** The buttons for the selection, in clockwise order from the top. */
+/** Last in every ring: closes it, leaving the selection and its side bar as they are. */
+const CLOSE: RingAction = { id: 'close', label: 'Close', icon: LucideX };
+
+/** The buttons for the selection, in clockwise order from the top, ending with Close. */
 export function ringActions(target: RingTarget, ctx: RingContext): RingAction[] {
+  const actions = selectionActions(target, ctx);
+  return actions.length > 0 ? [...actions, CLOSE] : [];
+}
+
+function selectionActions(target: RingTarget, ctx: RingContext): RingAction[] {
   const g = ctx.geometry;
   if (target.kind === 'item') {
     const item = ctx.scene.items.find((i) => i.id === target.id);

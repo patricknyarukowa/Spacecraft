@@ -20,9 +20,9 @@ async function plannerPage(page: Page): Promise<void> {
   await add.getByRole('button', { name: 'Add room' }).click();
   await page.getByRole('link', { name: 'Bedroom' }).click();
   await page.getByRole('link', { name: 'Furnish and decorate' }).click();
-  await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/);
   // Drawing the first 3D frames in software can freeze the page for several seconds just after the planner shows,
-  // longer than the default wait (seen in a trace: no frames painted for 4.7 s).
+  // longer than the default wait (seen in a trace: no frames painted for 4.7 s), and the address bar waits with it.
+  await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: 20_000 });
   await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible({ timeout: 20_000 });
 }
 
@@ -213,6 +213,19 @@ test.describe('Phase 6 planner', () => {
     await expect(ring.getByRole('button', { name: 'Turn 90°' })).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(ring.getByRole('button', { name: 'Add to favourites' })).toBeFocused();
+    // Close shuts the ring and keeps the lamp selected; clicking the lamp brings it back.
+    const selected = page.getByRole('complementary', { name: 'Selected item' });
+    await ring.getByRole('button', { name: 'Close' }).click();
+    await expect(ring).toHaveCount(0);
+    await expect(selected).toBeVisible();
+    await lamp.click();
+    await expect(ring.getByRole('button', { name: 'Close' })).toBeVisible();
+    // So does a click anywhere outside the view, here on the side bar.
+    await selected.getByRole('heading', { level: 2 }).click();
+    await expect(ring).toHaveCount(0);
+    await expect(selected).toBeVisible();
+    await lamp.click();
+    await ring.getByRole('button', { name: 'Turn 90°' }).focus();
     await page.keyboard.press('Escape');
     await expect(ring).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Selected item' })).toHaveCount(0);

@@ -1172,7 +1172,14 @@ describe('DesignPlanner', () => {
     await settleRing();
     expect(ring()?.getAttribute('role')).toBe('toolbar');
     expect(ring()?.getAttribute('aria-label')).toBe('Actions for Floor lamp');
-    expect(labels()).toEqual(['Duplicate', 'Turn 90°', 'Add to favourites', 'Lock in place', 'Delete']);
+    expect(labels()).toEqual([
+      'Duplicate',
+      'Turn 90°',
+      'Add to favourites',
+      'Lock in place',
+      'Delete',
+      'Close',
+    ]);
     expect(ring()?.style.transform).toBe('translate(200px, 400px)');
     store().setRotation('i1', 15);
     action('Turn 90°')?.click();
@@ -1181,7 +1188,7 @@ describe('DesignPlanner', () => {
     action('Lock in place')?.click();
     await settleRing();
     expect(store().selectedItem()?.locked).toBe(true);
-    expect(labels()).toEqual(['Unlock', 'Duplicate', 'Add to favourites']);
+    expect(labels()).toEqual(['Unlock', 'Duplicate', 'Add to favourites', 'Close']);
     expect(action('Unlock')?.getAttribute('aria-pressed')).toBe('true');
     action('Unlock')?.click();
     await settleRing();
@@ -1190,13 +1197,52 @@ describe('DesignPlanner', () => {
     action('Duplicate')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Turn 90°');
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Delete');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Duplicate');
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Duplicate');
     expect(store().selectedItem()?.position.x).toBe(1000);
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settleRing();
+    expect(store().selectedId()).toBeNull();
+    expect(ring()).toBeNull();
+
+    // Close: the ring goes, the item stays selected with its side bar; clicking the item again brings the ring back.
+    const planView = () =>
+      fixture.debugElement.query((d) => d.componentInstance instanceof DesignPlanView)
+        ?.componentInstance as DesignPlanView;
+    store().select('i1');
+    await settleRing();
+    action('Close')?.click();
+    await settleRing();
+    expect(ring()).toBeNull();
+    expect(store().selectedId()).toBe('i1');
+    expect(el().querySelector('sc-item-inspector')).not.toBeNull();
+    planView().selected.emit('i1');
+    await settleRing();
+    expect(labels()).toContain('Turn 90°');
+
+    // A press anywhere outside the view and the ring (here the side bar) closes it too, keeping the selection.
+    const press = (target: Element | null) =>
+      target?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    press(action('Duplicate') ?? null);
+    await settleRing();
+    expect(ring()).not.toBeNull();
+    press(el().querySelector('.canvas .stage'));
+    await settleRing();
+    expect(ring()).not.toBeNull();
+    press(el().querySelector('sc-item-inspector'));
+    await settleRing();
+    expect(ring()).toBeNull();
+    expect(store().selectedId()).toBe('i1');
+    // Another selection gets its ring.
+    planView().wallSelected.emit(store().geometry()?.walls[0].id ?? '');
+    await settleRing();
+    expect(ring()?.getAttribute('aria-label')).toBe('Actions for wall 1');
+
+    // A click on the floor away from the selection deselects and closes the ring; the next one selects the room.
+    planView().roomClicked.emit();
     await settleRing();
     expect(store().selectedId()).toBeNull();
     expect(ring()).toBeNull();
@@ -1211,14 +1257,11 @@ describe('DesignPlanner', () => {
     store().select(null);
 
     // A wall: an arc of buttons above it; a door goes on that wall.
-    const planView = () =>
-      fixture.debugElement.query((d) => d.componentInstance instanceof DesignPlanView)
-        ?.componentInstance as DesignPlanView;
     const wallId = store().geometry()?.walls[1].id ?? '';
     planView().wallSelected.emit(wallId);
     await settleRing();
     expect(ring()?.getAttribute('aria-label')).toBe('Actions for wall 2');
-    expect(labels()).toEqual(['Paint', 'Add a door', 'Add a window', 'Hide in 3D']);
+    expect(labels()).toEqual(['Paint', 'Add a door', 'Add a window', 'Hide in 3D', 'Close']);
     action('Add a door')?.click();
     await settleRing();
     expect(
@@ -1234,7 +1277,7 @@ describe('DesignPlanner', () => {
     const doorId = store().geometry()?.openings[0].id ?? '';
     planView().openingSelected.emit(doorId);
     await settleRing();
-    expect(labels()).toEqual(['Hinge on the other side', 'Delete door']);
+    expect(labels()).toEqual(['Hinge on the other side', 'Delete door', 'Close']);
     action('Hinge on the other side')?.click();
     await settleRing();
     expect(store().geometry()?.openings[0].door?.hinge).toBe('right');
@@ -1246,7 +1289,7 @@ describe('DesignPlanner', () => {
     // The floor: its size opens Build on Size and shape.
     planView().roomClicked.emit();
     await settleRing();
-    expect(labels()).toEqual(['Floor', 'Paint the walls', 'Room size and shape']);
+    expect(labels()).toEqual(['Floor', 'Paint the walls', 'Room size and shape', 'Close']);
     action('Room size and shape')?.click();
     await settleRing();
     expect(el().querySelector('#sc-tool-panel-title')?.textContent).toBe('Build');

@@ -53,7 +53,7 @@ function context(over: Partial<RingContext> = {}, items: SceneItem[] = [item()])
 const view = { width: 1000, height: 700 };
 
 describe('ringActions', () => {
-  it('offers an item colour, duplicate, turn, favourite, lock and delete; a locked one only what keeps it still', () => {
+  it('offers an item colour, duplicate, turn, favourite, lock and delete; a locked one only what keeps it still; every ring ends with Close', () => {
     expect(ringActions({ kind: 'item', id: 'i1' }, context()).map((a) => a.id)).toEqual([
       'colour',
       'duplicate',
@@ -61,6 +61,7 @@ describe('ringActions', () => {
       'favourite',
       'lock',
       'delete',
+      'close',
     ]);
     const liked = ringActions({ kind: 'item', id: 'i1' }, context({ favourites: new Set(['c1']) }));
     expect(liked.find((a) => a.id === 'favourite')).toMatchObject({
@@ -69,15 +70,16 @@ describe('ringActions', () => {
     });
 
     const locked = ringActions({ kind: 'item', id: 'i1' }, context({}, [item({ locked: true })]));
-    expect(locked.map((a) => a.id)).toEqual(['lock', 'duplicate', 'favourite']);
+    expect(locked.map((a) => a.id)).toEqual(['lock', 'duplicate', 'favourite', 'close']);
     expect(locked[0]).toMatchObject({ label: 'Unlock', pressed: true });
+    expect(locked.at(-1)).toMatchObject({ label: 'Close' });
     expect(ringActions({ kind: 'item', id: 'gone' }, context())).toEqual([]);
   });
 
   it('offers a room wall paint, a door, a window and hiding; an inside wall paint, hiding and delete', () => {
     const g = room();
     const outer = ringActions({ kind: 'wall', id: g.walls[0].id }, context());
-    expect(outer.map((a) => a.id)).toEqual(['paint', 'add-door', 'add-window', 'hide']);
+    expect(outer.map((a) => a.id)).toEqual(['paint', 'add-door', 'add-window', 'hide', 'close']);
     const hidden = ringActions(
       { kind: 'wall', id: g.walls[0].id },
       context({ hiddenWalls: new Set([g.walls[0].id]) }),
@@ -90,6 +92,7 @@ describe('ringActions', () => {
       'paint',
       'hide',
       'delete',
+      'close',
     ]);
   });
 
@@ -102,13 +105,18 @@ describe('ringActions', () => {
       ringActions({ kind: 'opening', id: r?.openingId ?? '' }, context({ geometry: r?.geometry })).map(
         (a) => a.id,
       );
-    expect(ids(door)).toEqual(['flip', 'delete']);
-    expect(ids(window)).toEqual(['delete']);
-    expect(ids(garage)).toEqual(['delete']);
+    expect(ids(door)).toEqual(['flip', 'delete', 'close']);
+    expect(ids(window)).toEqual(['delete', 'close']);
+    expect(ids(garage)).toEqual(['delete', 'close']);
   });
 
   it('offers the floor, the walls and the room size for the room', () => {
-    expect(ringActions({ kind: 'room' }, context()).map((a) => a.id)).toEqual(['floor', 'walls', 'size']);
+    expect(ringActions({ kind: 'room' }, context()).map((a) => a.id)).toEqual([
+      'floor',
+      'walls',
+      'size',
+      'close',
+    ]);
   });
 });
 
