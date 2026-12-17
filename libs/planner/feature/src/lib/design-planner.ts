@@ -1083,6 +1083,20 @@ export class DesignPlanner implements FlushesChanges {
     this.store.moveWall(id, step * Math.sign(along), 'end');
   }
 
+  /** Arrow keys slide the selected door or window 10 mm (100 mm with Shift) along its wall, by the arrow nearest it. */
+  private nudgeOpening(id: string, key: string, far: boolean): void {
+    const geometry = this.store.geometry();
+    const o = geometry?.openings.find((x) => x.id === id);
+    const frame = geometry && o ? wallFrame(geometry, o.wallId) : undefined;
+    if (!o || !frame) return;
+    const dx = key === 'arrowleft' ? -1 : key === 'arrowright' ? 1 : 0;
+    const dy = key === 'arrowup' ? 1 : key === 'arrowdown' ? -1 : 0;
+    const along = dx * frame.ux + dy * frame.uy;
+    if (Math.abs(along) < 0.5) return;
+    const offsetMm = o.offsetMm + (far ? 100 : 10) * Math.sign(along);
+    for (const phase of ['move', 'end'] as const) this.onOpeningMoved({ id, offsetMm, phase });
+  }
+
   /** An interior wall dragged on the plan: each step from where it was when the drag began, one undo step. */
   protected onInteriorWall(event: { id: string; dx: number; dy: number; phase: 'move' | 'end' }): void {
     if (!this.interiorDrag || this.interiorDrag.id !== event.id) {
@@ -1345,9 +1359,10 @@ export class DesignPlanner implements FlushesChanges {
         this.deleteInteriorWall(structure.id);
         return;
       }
-      if (key.startsWith('arrow') && structure.kind === 'wall' && this.view() !== 'walk') {
+      if (key.startsWith('arrow') && structure.kind !== 'room' && this.view() !== 'walk') {
         event.preventDefault();
-        this.nudgeWall(structure.id, key, event.shiftKey);
+        if (structure.kind === 'wall') this.nudgeWall(structure.id, key, event.shiftKey);
+        else this.nudgeOpening(structure.id, key, event.shiftKey);
         return;
       }
     }

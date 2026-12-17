@@ -1335,6 +1335,16 @@ describe('DesignPlanner', () => {
     store().undo();
     expect(door()?.offsetMm).toBe(before);
 
+    // Arrow keys slide the selected door along its wall wherever the focus is; across the wall does nothing.
+    const along = (frame?.ux ?? 0) !== 0 ? 'ArrowRight' : 'ArrowUp';
+    const across = along === 'ArrowRight' ? 'ArrowUp' : 'ArrowRight';
+    const sign = (frame?.ux ?? 0) + (frame?.uy ?? 0);
+    key(along, { shiftKey: true });
+    expect(door()?.offsetMm).toBe((before ?? 0) + 100 * sign);
+    key(across);
+    expect(door()?.offsetMm).toBe((before ?? 0) + 100 * sign);
+    store().undo();
+
     // A selected room wall moves out with the arrow nearest its outward normal.
     const east = wallFrames(store().geometry() as RoomGeometry).find((f) => f.nx === 1);
     planView().wallSelected.emit(east?.wall.id ?? '');
