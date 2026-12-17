@@ -10,6 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { LucideTrash2 } from '@lucide/angular';
 import { Router, RouterLink } from '@angular/router';
 import { formatLength } from '@spacecraft/planner/engine';
 import { LengthField } from '@spacecraft/planner/floorplan';
@@ -37,7 +38,7 @@ import {
 import { PHOTO_RULES, ProjectsApi, RoomPhotosStore, hasPhotoConsent } from '@spacecraft/projects/state';
 import { AuthService } from '@spacecraft/shared/data-access';
 import type { PhotoResponse, ProposedItem, RoomGeometry } from '@spacecraft/shared/models';
-import { Alert, Button, Input } from '@spacecraft/shared/ui';
+import { Alert, Button, ConfirmDialog, Input } from '@spacecraft/shared/ui';
 import { PhotoConsent } from './photo-consent';
 import { PhotoTutorial } from './photo-tutorial';
 
@@ -54,8 +55,10 @@ type Shape = 'walls' | 'current';
     RouterLink,
     Alert,
     Button,
+    ConfirmDialog,
     Input,
     LengthField,
+    LucideTrash2,
     PhotoConsent,
     PhotoTutorial,
     PhotoCropComponent,
@@ -101,6 +104,9 @@ type Shape = 'walls' | 'current';
         <sc-alert tone="info">Creating rooms from photos isn't available right now.</sc-alert>
       } @else if (photos.room(); as room) {
         @if (jobs.errorCode() !== 'design_not_empty' && jobs.error(); as error) {
+          <sc-alert tone="danger">{{ error }}</sc-alert>
+        }
+        @if (photos.error(); as error) {
           <sc-alert tone="danger">{{ error }}</sc-alert>
         }
 
@@ -327,7 +333,12 @@ type Shape = 'walls' | 'current';
                 @if (photos.photos().length === 0) {
                   <p class="sc-muted">This room has no photos yet. Add some below.</p>
                 }
-                <ul class="pick-list" aria-label="Photos to use">
+                @if (photos.photos().length > 0) {
+                  <p class="sc-muted" id="pick-hint">
+                    Choose the wall each photo shows. A photo without a wall isn't used.
+                  </p>
+                }
+                <ul class="pick-list" aria-label="Photos to use" aria-describedby="pick-hint">
                   @for (photo of photos.photos(); track photo.id; let i = $index) {
                     <li class="pick">
                       <img
@@ -338,21 +349,13 @@ type Shape = 'walls' | 'current';
                         loading="lazy"
                         (error)="imageFailed()"
                       />
-                      <label class="pick__use">
-                        <input
-                          type="checkbox"
-                          [checked]="chosen().has(photo.id)"
-                          (change)="choose(photo, $any($event.target).checked)"
-                        />
-                        <span
-                          >Photo {{ i + 1
-                          }}<span class="visually-hidden">: {{ photo.originalFileName }}</span></span
-                        >
-                      </label>
+                      <span class="pick__name"
+                        >Photo {{ i + 1
+                        }}<span class="visually-hidden">: {{ photo.originalFileName }}</span></span
+                      >
                       <select
                         scInput
                         [attr.aria-label]="'Wall shown in photo ' + (i + 1)"
-                        [disabled]="!chosen().has(photo.id)"
                         (focus)="focusWall.set(chosen().get(photo.id) ?? null)"
                         (change)="assign(photo, $any($event.target).value)"
                       >
@@ -363,6 +366,17 @@ type Shape = 'walls' | 'current';
                           </option>
                         }
                       </select>
+                      <button
+                        scButton="ghost"
+                        size="sm"
+                        type="button"
+                        class="pick__delete"
+                        [attr.aria-label]="'Delete photo ' + (i + 1)"
+                        title="Delete this photo"
+                        (click)="remove(photo)"
+                      >
+                        <svg lucideTrash2 aria-hidden="true"></svg>
+                      </button>
                     </li>
                   }
                 </ul>
@@ -719,6 +733,9 @@ type Shape = 'walls' | 'current';
 
     <sc-photo-tutorial #tutorial kind="web" />
     <sc-photo-consent #consent />
+    <sc-confirm-dialog #confirmDelete heading="Delete this photo?" confirmLabel="Delete photo" tone="danger">
+      <p>The photo is deleted permanently, from this room too.</p>
+    </sc-confirm-dialog>
   `,
 })
 export class RoomFromPhotos {
@@ -733,6 +750,7 @@ export class RoomFromPhotos {
   private readonly router = inject(Router);
   protected readonly tutorial = viewChild.required<PhotoTutorial>('tutorial');
   private readonly consent = viewChild.required<PhotoConsent>('consent');
+  private readonly confirmDelete = viewChild.required<ConfirmDialog>('confirmDelete');
 
   protected readonly fileTypes = PHOTO_RULES.accept;
   protected readonly enabled = signal(true);
@@ -746,7 +764,7 @@ export class RoomFromPhotos {
   protected readonly featureWidth = signal(600);
   protected readonly featureDepth = signal(400);
   protected readonly featureError = signal<string | null>(null);
-  /** Photo id -> wall id ('' until a wall is chosen), in the order chosen. */
+  /** Photo id -> the wall it shows, in the order chosen. A photo without a wall isn't used. */
   protected readonly chosen = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly focusWall = signal<string | null>(null);
   private lastRefresh = 0;
@@ -762,8 +780,7 @@ export class RoomFromPhotos {
   protected readonly startProblem = computed(() => {
     const picked = [...this.chosen().entries()];
     if (this.shape() === 'walls' && !this.editor.valid()) return 'Fix the room shape first.';
-    if (picked.length === 0) return 'Choose at least one photo.';
-    if (picked.some(([, wall]) => !wall)) return 'Choose a wall for every photo you use.';
+    if (picked.length === 0) return 'Choose the wall shown in at least one photo.';
     if (picked.length > 30) return 'Use at most 30 photos.';
     return null;
   });
@@ -820,9 +837,25 @@ export class RoomFromPhotos {
       const walls = new Set(this.plan().walls.map((w) => w.id));
       untracked(() => {
         const chosen = this.chosen();
-        if ([...chosen.values()].some((w) => w && !walls.has(w))) {
-          this.chosen.set(new Map([...chosen].map(([photo, wall]) => [photo, walls.has(wall) ? wall : ''])));
+        if ([...chosen.values()].some((w) => !walls.has(w))) {
+          this.chosen.set(new Map([...chosen].filter(([, wall]) => walls.has(wall))));
         }
+      });
+    });
+    // A photo already tagged with a wall of this plan (on the room page) starts with that wall, once.
+    const offered = new Set<string>();
+    effect(() => {
+      const photos = this.photos.photos();
+      const walls = new Set(this.plan().walls.map((w) => w.id));
+      untracked(() => {
+        const next = new Map(this.chosen());
+        for (const photo of photos) {
+          if (offered.has(photo.id)) continue;
+          offered.add(photo.id);
+          if (photo.wallTag && walls.has(photo.wallTag) && !next.has(photo.id))
+            next.set(photo.id, photo.wallTag);
+        }
+        if (next.size !== this.chosen().size) this.chosen.set(next);
       });
     });
   }
@@ -831,20 +864,23 @@ export class RoomFromPhotos {
     return this.projects.mediaUrl(path);
   }
 
-  protected choose(photo: PhotoResponse, use: boolean): void {
+  /** A wall chosen for a photo uses it; "Which wall?" leaves it out. */
+  protected assign(photo: PhotoResponse, wallId: string): void {
     const next = new Map(this.chosen());
-    if (use) {
-      const walls = new Set(this.plan().walls.map((w) => w.id));
-      next.set(photo.id, photo.wallTag && walls.has(photo.wallTag) ? photo.wallTag : '');
-    } else {
-      next.delete(photo.id);
-    }
+    if (wallId) next.set(photo.id, wallId);
+    else next.delete(photo.id);
     this.chosen.set(next);
+    this.focusWall.set(wallId || null);
   }
 
-  protected assign(photo: PhotoResponse, wallId: string): void {
-    this.chosen.set(new Map(this.chosen()).set(photo.id, wallId));
-    this.focusWall.set(wallId || null);
+  /** A photo uploaded by mistake: deleted for good (from the room too), after asking. */
+  protected async remove(photo: PhotoResponse): Promise<void> {
+    if (!(await this.confirmDelete().ask())) return;
+    if (await this.photos.remove(photo.id)) {
+      const next = new Map(this.chosen());
+      next.delete(photo.id);
+      this.chosen.set(next);
+    }
   }
 
   protected onPicked(picker: HTMLInputElement): void {

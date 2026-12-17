@@ -1,13 +1,14 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { ReconstructionApi } from '@spacecraft/projects/reconstruction';
+import { ReconstructionApi, rememberTutorialSeen } from '@spacecraft/projects/reconstruction';
 import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
 import { Project } from './project';
 import { Projects } from './projects';
 import { Room } from './room';
+import { RoomFromPhotos } from './room-from-photos';
 
 type ApiStub = Partial<Record<keyof ProjectsApi, ReturnType<typeof vi.fn>>>;
 
@@ -123,7 +124,13 @@ function setup(
         },
       },
       // The room page's photo-job note; no job by default.
-      { provide: ReconstructionApi, useValue: { list: vi.fn().mockResolvedValue([]) } },
+      {
+        provide: ReconstructionApi,
+        useValue: {
+          list: vi.fn().mockResolvedValue([]),
+          capabilities: vi.fn().mockResolvedValue({ enabled: true }),
+        },
+      },
       { provide: AccountService, useValue: account },
     ],
   });
@@ -512,5 +519,65 @@ describe('Room page', () => {
     img.dispatchEvent(new Event('error'));
     await settle(fixture);
     expect(listPhotos).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Room from photos page', () => {
+  function create(api: ApiStub) {
+    // The tutorial opens by itself only the first time.
+    rememberTutorialSeen(true);
+    setup({
+      getRoom: vi.fn().mockResolvedValue(room('r1')),
+      listPhotos: vi.fn().mockResolvedValue([{ ...photo('a'), wallTag: 'w2' }, photo('b')]),
+      getProject: vi.fn().mockResolvedValue(project()),
+      ...api,
+    });
+    const fixture = TestBed.createComponent(RoomFromPhotos);
+    fixture.componentRef.setInput('id', 'r1');
+    return fixture;
+  }
+  afterEach(() => rememberTutorialSeen(false));
+
+  const rows = (root: HTMLElement) => [...root.querySelectorAll('ul[aria-label="Photos to use"] li')];
+  const check = (root: HTMLElement) => buttonByText(root, 'Check photos');
+
+  it("picks each photo's wall straight from its list, with no tick box first", async () => {
+    const fixture = create({});
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(rows(root)).toHaveLength(2);
+    expect(root.querySelector('ul[aria-label="Photos to use"] input[type="checkbox"]')).toBeNull();
+    const [first, second] = rows(root).map((r) => r.querySelector('select') as HTMLSelectElement);
+    expect(first.disabled || second.disabled).toBe(false);
+    // A photo tagged with a wall on the room page starts with it; one without a wall isn't used.
+    expect(first.value).toBe('w2');
+    expect(second.value).toBe('');
+    expect(check(root).disabled).toBe(false);
+
+    type(first, '', 'change');
+    await settle(fixture);
+    expect(check(root).disabled).toBe(true);
+    expect(root.textContent).toContain('Choose the wall shown in at least one photo.');
+    type(second, 'w3', 'change');
+    await settle(fixture);
+    expect(check(root).disabled).toBe(false);
+  });
+
+  it('deletes a photo from the list only after confirmation', async () => {
+    const deletePhoto = vi.fn().mockResolvedValue(undefined);
+    const fixture = create({ deletePhoto });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    (root.querySelector('[aria-label="Delete photo 1"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(deletePhoto).not.toHaveBeenCalled();
+    buttonByText(root, 'Delete photo').click();
+    await settle(fixture);
+    expect(deletePhoto).toHaveBeenCalledWith('a');
+    expect(rows(root)).toHaveLength(1);
+    // The deleted photo's wall no longer counts: nothing is chosen.
+    expect(check(root).disabled).toBe(true);
   });
 });

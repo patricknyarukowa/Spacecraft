@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { provideIonicAngular } from '@ionic/angular';
+import { AlertController, provideIonicAngular } from '@ionic/angular';
 import { ReconstructionApi, rememberTutorialSeen } from '@spacecraft/projects/reconstruction';
 import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
 import { AccountService, AuthService } from '@spacecraft/shared/data-access';
@@ -88,7 +88,20 @@ const settle = async (fixture: { whenStable: () => Promise<unknown>; detectChang
   await fixture.whenStable();
 };
 
-function create(options: { photos?: PhotoResponse[]; jobs?: ReconstructionResponse[] } = {}) {
+function create(
+  options: {
+    photos?: PhotoResponse[];
+    jobs?: ReconstructionResponse[];
+    confirm?: 'destructive' | 'cancel';
+  } = {},
+) {
+  const deletePhoto = vi.fn().mockResolvedValue(undefined);
+  const alerts = {
+    create: vi.fn().mockResolvedValue({
+      present: vi.fn().mockResolvedValue(undefined),
+      onDidDismiss: vi.fn().mockResolvedValue({ role: options.confirm ?? 'cancel' }),
+    }),
+  };
   let uploaded = 0;
   const takePhoto = vi
     .fn()
@@ -118,8 +131,10 @@ function create(options: { photos?: PhotoResponse[]; jobs?: ReconstructionRespon
           listPhotos: vi.fn().mockResolvedValue(options.photos ?? []),
           getProject: vi.fn().mockResolvedValue({ id: 'p1', name: 'House' }),
           uploadPhoto,
+          deletePhoto,
         },
       },
+      { provide: AlertController, useValue: alerts },
       { provide: ReconstructionApi, useValue: reconstructions },
       {
         provide: AuthService,
@@ -135,7 +150,15 @@ function create(options: { photos?: PhotoResponse[]; jobs?: ReconstructionRespon
   vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const fixture = TestBed.createComponent(RoomFromPhotosPage);
   fixture.componentRef.setInput('id', 'r1');
-  return { fixture, c: fixture.componentInstance as Handle, uploadPhoto, takePhoto, reconstructions };
+  return {
+    fixture,
+    c: fixture.componentInstance as Handle,
+    uploadPhoto,
+    takePhoto,
+    reconstructions,
+    deletePhoto,
+    alerts,
+  };
 }
 
 describe('mobile rooms from photos', () => {
@@ -188,6 +211,50 @@ describe('mobile rooms from photos', () => {
         { photoId: 'shot-3', wallId: 'w2' },
       ],
     });
+  });
+
+  it('deletes a photo taken by mistake after asking, and asks for that wall again', async () => {
+    const { fixture, c, deletePhoto, alerts, reconstructions } = create({ confirm: 'destructive' });
+    await settle(fixture);
+    c.stage.set('capture');
+    c.facing.set('w1');
+    for (const wall of ['w1', 'w4', 'w3', 'w2']) await c.shoot(wall);
+    expect(c.facing()).toBeNull();
+    await settle(fixture);
+
+    const w4 = c.allShots().find((s: { wallId: string }) => s.wallId === 'w4');
+    await c.remove(w4);
+    await settle(fixture);
+    expect(alerts.create).toHaveBeenCalledWith(expect.objectContaining({ header: 'Delete this photo?' }));
+    expect(deletePhoto).toHaveBeenCalledWith('shot-2');
+    expect(c.allShots().map((s: { wallId: string }) => s.wallId)).toEqual(['w1', 'w3', 'w2']);
+    // The wall waits for a photo again: take one, or skip it.
+    expect(c.facing()).toBe('w4');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Skip this wall');
+
+    c.skip('w4');
+    await c.start();
+    expect(reconstructions.start).toHaveBeenCalledWith(
+      'r1',
+      expect.objectContaining({
+        photos: [
+          { photoId: 'shot-1', wallId: 'w1' },
+          { photoId: 'shot-3', wallId: 'w3' },
+          { photoId: 'shot-4', wallId: 'w2' },
+        ],
+      }),
+    );
+  });
+
+  it('keeps the photo when the delete is cancelled', async () => {
+    const { fixture, c, deletePhoto } = create({ confirm: 'cancel' });
+    await settle(fixture);
+    c.stage.set('capture');
+    c.facing.set('w1');
+    await c.shoot('w1');
+    await c.remove(c.allShots()[0]);
+    expect(deletePhoto).not.toHaveBeenCalled();
+    expect(c.allShots()).toHaveLength(1);
   });
 
   it('passes over the short sides of a box-out when turning right (ADR-120)', async () => {

@@ -72,7 +72,7 @@
 
 .pick {
   display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) minmax(8rem, 12rem);
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(8rem, 12rem) auto;
   align-items: center;
   gap: var(--sc-space-3);
 
@@ -85,7 +85,7 @@
   }
 
   @media (max-width: 30rem) {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
 
     img {
       width: 4.5rem;
@@ -94,11 +94,16 @@
 
     select {
       grid-column: 1 / -1;
+      grid-row: 2;
     }
   }
 }
 
-.pick__use,
+.pick__delete {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
 .found__keep {
   display: inline-flex;
   gap: var(--sc-space-2);

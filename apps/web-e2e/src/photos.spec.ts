@@ -87,7 +87,6 @@ test.describe('Phase 9 rooms from photos', () => {
       ['sofa-wall.png', 'Wall 3'],
     ]) {
       const row = photos.getByRole('listitem').filter({ hasText: file });
-      await row.getByRole('checkbox').check();
       await row.getByRole('combobox').selectOption({ label: wall });
     }
     await expectAccessible(page);
@@ -189,9 +188,20 @@ test.describe('Phase 9 rooms from photos', () => {
       ['suitcase-wall.png', 'Wall 7'],
     ]) {
       const row = photos.getByRole('listitem').filter({ hasText: file });
-      await row.getByRole('checkbox').check();
       await row.getByRole('combobox').selectOption({ label: wall });
     }
+    // A photo added by mistake is deleted from the list, here and from the room.
+    await photos
+      .getByRole('listitem')
+      .filter({ hasText: 'sofa-wall.png' })
+      .getByRole('button', { name: /^Delete photo/ })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Delete this photo?' })
+      .getByRole('button', { name: 'Delete photo' })
+      .click();
+    await expect(photos.getByRole('listitem')).toHaveCount(2);
+    await expect(photos.getByRole('listitem').filter({ hasText: 'sofa-wall.png' })).toHaveCount(0);
     const started = page.waitForRequest((r) => r.method() === 'POST' && /\/reconstructions$/.test(r.url()));
     await page.getByRole('button', { name: 'Check photos' }).click();
     const request = (await started).postDataJSON() as { shape: { kind: string; walls: unknown[] } };

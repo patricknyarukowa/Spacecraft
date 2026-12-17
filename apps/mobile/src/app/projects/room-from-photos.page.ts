@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+  AlertController,
   IonBackButton,
   IonButton,
   IonButtons,
@@ -351,6 +352,15 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
                       <ion-button slot="end" fill="clear" [disabled]="busy()" (click)="retake(shot)"
                         >Retake</ion-button
                       >
+                      <ion-button
+                        slot="end"
+                        fill="clear"
+                        color="danger"
+                        [disabled]="busy()"
+                        [attr.aria-label]="'Delete the photo of ' + wallName(shot.wallId)"
+                        (click)="remove(shot)"
+                        >Delete</ion-button
+                      >
                     </ion-item>
                   }
                 </ion-list>
@@ -627,6 +637,7 @@ export class RoomFromPhotosPage {
   private readonly projects = inject(ProjectsApi);
   private readonly reconstructions = inject(ReconstructionApi);
   private readonly auth = inject(AuthService);
+  private readonly alerts = inject(AlertController);
   private readonly router = inject(Router);
   protected readonly tutorial = viewChild.required(PhotoTutorialSheet);
   private readonly consent = viewChild.required(PhotoConsentSheet);
@@ -807,6 +818,39 @@ export class RoomFromPhotosPage {
 
   protected retake(shot: Shot): Promise<void> {
     return this.shoot(shot.wallId, this.isExtra(shot), shot.photo.id);
+  }
+
+  /**
+   * A photo taken by mistake: deleted for good (from the room too), after asking. A wall's own photo leaves that wall
+   * waiting for a photo again, so it can be retaken or skipped.
+   */
+  protected async remove(shot: Shot): Promise<void> {
+    const alert = await this.alerts.create({
+      header: 'Delete this photo?',
+      message: 'The photo is deleted permanently, from this room too.',
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Delete', role: 'destructive' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    if (role !== 'destructive') return;
+    const extra = this.isExtra(shot);
+    if (!(await this.photos.remove(shot.photo.id))) {
+      this.problem.set(`Couldn't delete the photo: ${this.photos.error() ?? 'please try again.'}`);
+      return;
+    }
+    if (extra) {
+      this.extras.update((list) => list.filter((s) => s.photo.id !== shot.photo.id));
+    } else {
+      this.shots.update((m) => {
+        const next = new Map(m);
+        next.delete(shot.wallId);
+        return next;
+      });
+      if (!this.facing()) this.facing.set(shot.wallId);
+    }
   }
 
   /** Retake from the photo check: replaces that photo (or adds one for a wall without), then checks again. */
