@@ -1035,12 +1035,13 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - *Exit:* the owner's crowded room can be made bigger from the planner without changing any item's size; rebuilt from the same photos it has no doors on cupboards and one item per real object; windows are see-through with frames and doors have a frame and leaf in 3D; every Definition of Done item holds.
   - *Approved:* Phases 10 and 11 approved by the owner on 2026-12-16 (moving on to the Planner 5D-style phases).
 - [ ] **Phase 12: Planner tool rail, Build and Furnish menus, interior walls, wall and room selection.** (requested 2026-12-16 after watching Planner 5D's editor; design in §18, ADR-127 to ADR-132)
-  - [ ] Docs: §18, ADRs, CLAUDE.md.
-  - [ ] Engine and schemas: interior walls, wall length, room shapes on an existing room, entry and garage doors, arched doorways (C#, TS, fixtures).
-  - [ ] Server: catalogue lists (favourites and recent) with tests; the Construction category; the new build items in the seed.
-  - [ ] Catalogue: columns, fireplaces, a partition screen and five forms, drawn by our script; room photos with licences in ASSETS.md.
-  - [ ] 3D and 2D: interior walls, entry and garage doors, arches; hide a wall or the ceiling.
-  - [ ] Planner: tool rail and panels, Furnish by room, My items, Build panel, draw walls, wall and room bars, Measure on the toolbar. Web and Android.
+  - [x] Docs: §18, ADRs, CLAUDE.md.
+  - [x] Engine and schemas: interior walls, wall length, room shapes on an existing room, entry and garage doors, arched doorways (C#, TS, fixtures).
+  - [x] Server: catalogue lists (favourites and recent) with tests; the Construction category; the new build items in the seed.
+  - [x] Catalogue: columns, fireplaces, a partition screen and five forms, drawn by our script; room photos with licences in ASSETS.md.
+  - [x] 3D and 2D: interior walls, entry and garage doors, arches; hide a wall (the ceiling already hides itself in the orbit view and shows in the walkthrough).
+  - [x] Planner: tool rail and panels, Furnish by room, My items, Build panel, draw walls, wall, opening and room bars, Measure on the toolbar. Web and Android.
+  - *As built (2026-12-17):* a wall, a door or window, or the room is selected by a click in the plan or a tap in 3D. A selected wall drags in both views with Build closed (any wall drags with Build open, as in Phase 11), inside walls drag in 3D too, and arrow keys move the selected wall or opening wherever the focus is. While a wall is dragged the plan's lengths beside each wall and the wall bar's inside and outside lengths update live; the 3D view shows them in the wall bar rather than in the scene. Doors and windows slide along their wall in the plan; in 3D they are selected and edited from their bar but not dragged.
   - [ ] Tests and the full gate.
   - *Exit:* every Build and Furnish entry the owner listed (except outdoor, stairs and roofs, which are Phases 14 and 15) can be found from the rail and placed; a wall or the room can be selected and edited in 2D and 3D; favourites follow the user between the web and Android; every Definition of Done item holds.
 - [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan.** Designed at the end of Phase 12 (§19).
@@ -1094,7 +1095,7 @@ Each is recorded as an ADR with its rationale. Changing any of them now is cheap
 
 ## 14. Future (document only)
 
-ARCore measurement (`ArCoreMeasurementProvider` via a Capacitor plugin; Phase 9 finds furniture in photos, §15), an automatic floor plan from photos (a metric-depth model such as MoGe-2, with guided capture from one spot; PHASE9-SPIKE.md), capturing a room by video (Phase 12, next), photo-textured cut-outs of real furniture, iOS build (Capacitor platform code is already isolated, and `capacitor://localhost` is reserved in CORS), multi-room house-plan stitching, view-only share links for clients, Google sign-in (Identity external logins), role-management UI (the roles table already supports it), furniture shopping links, dark mode (the tokens are ready), static prerendering of the landing page. From Planner 5D's public pages (Phase 11 review): AI design from a text or voice description, tracing an uploaded floor-plan image, auto-furnishing a room from its size and type, stairs.
+ARCore measurement (`ArCoreMeasurementProvider` via a Capacitor plugin; Phase 9 finds furniture in photos, §15), an automatic floor plan from photos (a metric-depth model such as MoGe-2, with guided capture from one spot; PHASE9-SPIKE.md), capturing a room by video (Phase 17), photo-textured cut-outs of real furniture, iOS build (Capacitor platform code is already isolated, and `capacitor://localhost` is reserved in CORS), multi-room house-plan stitching, view-only share links for clients, Google sign-in (Identity external logins), role-management UI (the roles table already supports it), furniture shopping links, dark mode (the tokens are ready), static prerendering of the landing page. From Planner 5D's public pages (Phase 11 review): AI design from a text or voice description, tracing an uploaded floor-plan image, auto-furnishing a room from its size and type, stairs.
 
 ---
 

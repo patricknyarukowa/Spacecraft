@@ -251,6 +251,12 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 - **Review crops (ADR-125).** The review draws each crop on a canvas from the signed thumbnail the page already shows. There's no new endpoint and no new copy of the photo, and the canvas is never read back, so a cross-origin thumbnail on Android needs no extra grant.
 - **Stricter detection (ADR-124).** Door, window and duplicate rules run on the server's own detections. Nothing new comes from the client.
 
+### 2.23 Planner tool rail, Build and Furnish, interior walls (Phase 12)
+- **Favourites and recent items (A01, ADR-129).** `GET /account/catalogue-lists`, `PUT` and `DELETE /account/catalogue-lists/favourites/{itemId}` and `PUT /account/catalogue-lists/recent/{itemId}` act only on the signed-in user (`http.UserId()`); the route names a catalogue item, never a user, so there is no other user's list to address. They sit in the `/account` group behind the fallback policy and the no-store filter. Only active catalogue items can be added (404 otherwise), and retired items drop out of the lists when read.
+- **Limits under concurrency (A04/A06).** Each change runs in a transaction under a per-user application lock (`AppLocks.CatalogueLists`), so the 200-favourite limit (409 beyond it) and the 24-item recent list hold even when requests arrive together; a unique key on user, list and item keeps one row per item. Rows cascade with the user (account deletion) and with the catalogue item.
+- **Interior walls, room shapes and opening styles (A05, ADR-130, ADR-131).** `interiorWalls` (at most 64, lengths, thicknesses and coordinates bounded, unique ids) and the new door and passage styles are checked by the C# and TS validators against the shared fixtures, and save through the existing owned, version-checked `PUT /designs/{id}/room` (§2.22). No new endpoint.
+- **Construction items and room photos (A08).** The columns, fireplaces, screen and forms are drawn by `scripts/catalogue/shapes.mjs` and seeded through the same GLB validation pipeline as every model. The nine Furnish room photos are open-licence (recorded in `ASSETS.md`), re-encoded to small WebP without metadata, and bundled with the app; nothing is fetched from a third party at run time.
+
 ---
 
 ## 3. Planned controls (by phase)
@@ -260,6 +266,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
 | P8 | **Done.** Re-audit against this document and ASVS L2 with fixes (§2.19): dependency review, privacy notice acknowledgement and consent withdrawal, responsible-party configuration, admin TOTP 2FA, CSP source validation, `FileProvider` narrowed, mobile origin check, HEIC test, Data Protection key ring (ADR-030), forwarded-header trust (ADR-107), quiet client aborts; signed Android release (RELEASE.md); production guide (PRODUCTION.md). |
 | P9 | **Done.** Rooms from photos (§2.20): owned jobs in the IDOR matrix, consent under photo notice version 2 (ADR-116), hashed and pinned models (ADR-113), job limits, strict result documents. |
 | P11 | **Done.** Resizing rooms from the planner (§2.22): one owned, version-checked transaction for room and furniture; opening styles and dimension lines validated on both sides. |
+| P12 | **Done.** Per-user catalogue lists acting only on the caller, with limits held under a per-user lock (§2.23); interior walls and new styles validated on both sides. |
 | Later | Synchronous malware scanning before decoding (owner decision, PRODUCTION.md §7.4); a durable email outbox if delivery guarantees are needed (ADR-051). |
 
 ---
@@ -301,6 +308,7 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `libs/planner/floorplan` specs | Plan store (save with version, conflict resolution, refusing invalid plans, counting tags and textures a save would clear); keyboard editing; client corner rules mirror the server |
 | E2E `modelling.spec.ts` | Edit with typed sizes, add a door, keyboard nudge and undo, save and reload the same plan; draw a new outline; tag a photo by clicking a wall; make a wall texture; the 3D view loads without CSP violations or console errors; WCAG 2.2 AA on the plan page |
 | `DesignTests` | Every room gets a current-state design; scene saves need `If-Match` (428) and the current version (412); scenes checked against the catalogue items they place (unknown ids and out-of-range sizes refused); a design keeps retired items and can still be saved; malformed and oversized scenes refused; designs go with their room and project; recent colours validated and kept per project |
+| `CatalogueListTests` | Favourites added once, newest first, removed; unknown and retired items refused, retired ones drop out; recent keeps the last 24; the favourite limit is exact under parallel requests; parallel toggles from several devices leave one row; one user never sees or changes another's lists; anonymous callers get 401; account deletion removes the lists |
 | `CatalogueSeedTests` | The shipped catalogue is seeded with fixed ids through the upload pipeline (every category, CC0, models served as `model/gltf-binary`); re-seeding keeps an admin's edits and only re-uploads a missing file |
 | `libs/planner/feature` specs | Planner store (autosave with the loaded version, gestures as one step, conflicts, edits during a save, refusing invalid scenes, locked items, recent colours); panels; plan view; keyboard |
 | E2E `planner.spec.ts` | Place, recolour, paint, floor, reload the same design; plan drag, turn, lock, delete and undo; a save from another tab is a conflict; WCAG 2.2 AA on the planner UI; load budget; no CSP violations or console errors |
