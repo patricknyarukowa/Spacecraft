@@ -1057,6 +1057,7 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
       - on a phone the item sheet covered half the ring;
       - "back" in Build focused the wrong element;
       - Turn 90° snapped to multiples of 90°.
+  - [x] Rooms from photos (owner, after trying it, 2026-12-17; §15.1 step 3): no tick box before choosing a photo's wall on the web, and Delete on the photo list on the web and Android.
   - [x] Closing the ring (owner, after trying it, 2026-12-17; ADR-133 amended): a Close button in every ring, and a press anywhere outside the view closes it too, keeping the selection; a click in the view away from the selection deselects.
     - **Gate:** every front-end project's lint, tests and build (88 planner-feature tests); spec types and the bundle check; E2E 96/96 in two consecutive runs with no retries. The server was unchanged.
     - **Found while checking:** on the phone project with four workers, two of four runs timed out waiting 5 s for the address of a page that opens 3D, although the app had navigated within a second. Software rendering held the page, as the planner tests already allow for. Those waits now allow 20 s, as the planner and photo tests do.
@@ -1150,7 +1151,8 @@ The room page's Photos tab gets **Create 3D room from photos** (web and Android)
    - **Keep my floor plan:** offered when the room has a plan drawn in the editor, of any shape.
 3. **Photos and walls.** A mini plan labels the walls. Every photo is assigned to the wall it mainly shows.
    - **Android:** a guided camera sequence. The user taps the wall they face first and takes the photo; "Turn right" moves to the next wall automatically until every wall has a photo, then come optional close-ups of the door and windows.
-   - **Web:** the user picks photos (new uploads or photos already in the room) and taps the wall for each. Wall tags already on the photos pre-fill the choice when the plan is kept.
+   - **Web:** each photo in the room (new uploads or photos already there) has a wall list. Choosing a wall uses the photo, and leaving "Which wall?" leaves it out; there is no tick box first (owner's request, 2026-12-17). Wall tags already on the photos pre-fill the list.
+   - **Deleting:** a photo uploaded or taken by mistake can be deleted from this list, on the web and Android, after a confirmation. It is deleted from the room too. On Android, the wall whose photo was deleted waits for a new photo or Skip.
    - Uploads go through the existing pipeline and consent gate (§4.5, §4.10).
 4. **Photo check** (§15.3). Photos that pass go straight on. Otherwise the user sees specific advice, such as "Photo 3 is blurry: retake it" or "No photo shows wall C", with:
    - **Retake** on Android, which opens the camera for that wall;
