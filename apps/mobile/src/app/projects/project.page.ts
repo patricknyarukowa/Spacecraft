@@ -82,6 +82,9 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
           <ion-button routerLink="/" fill="outline">Back to your projects</ion-button>
         </div>
       } @else if (store.project(); as project) {
+        @if (notice(); as notice) {
+          <sc-alert tone="success">{{ notice }}</sc-alert>
+        }
         @if (store.error(); as error) {
           <sc-alert tone="danger">{{ error }}</sc-alert>
         }
@@ -141,7 +144,7 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
         }
 
         @if (store.canAddRoom()) {
-          <ion-button expand="block" (click)="openRoom(null)">
+          <ion-button expand="block" (click)="addRoom()">
             <ion-icon slot="start" name="add" aria-hidden="true" /> Add room
           </ion-button>
         }
@@ -224,6 +227,8 @@ export class ProjectPage {
   protected readonly floorOptions = FLOOR_OPTIONS;
 
   protected readonly roomSheet = signal(false);
+  /** A message passed with the navigation here, such as rooms just created from a floor plan. */
+  protected readonly notice = signal<string | null>(null);
   protected readonly editing = signal<RoomResponse | null>(null);
   protected readonly busy = signal(false);
   protected readonly submitted = signal(false);
@@ -248,6 +253,10 @@ export class ProjectPage {
 
   /** Room counts and photos change on the room page; refresh when coming back to this one. */
   ionViewWillEnter(): void {
+    const state = (this.router.currentNavigation()?.extras.state ?? history.state) as {
+      notice?: unknown;
+    } | null;
+    this.notice.set(typeof state?.notice === 'string' ? state.notice : null);
     if (this.store.project()) void this.store.load(this.id());
   }
 
@@ -307,6 +316,28 @@ export class ProjectPage {
         await this.deleteRoom(room);
         break;
     }
+  }
+
+  /** A house offers the three ways to add a room (PLAN 19.1); a single-room project goes straight to the form. */
+  protected async addRoom(): Promise<void> {
+    if (this.store.project()?.type !== 'house') {
+      this.openRoom(null);
+      return;
+    }
+    const sheet = await this.actionSheets.create({
+      header: 'Add a room',
+      buttons: [
+        { text: 'Start from scratch', data: 'scratch' },
+        { text: 'Room wizard', data: 'wizard' },
+        { text: 'Trace a floor plan', data: 'trace' },
+        { text: 'Cancel', role: 'cancel' },
+      ],
+    });
+    await sheet.present();
+    const { data } = await sheet.onDidDismiss<string>();
+    if (data === 'scratch') this.openRoom(null);
+    else if (data === 'wizard') await this.router.navigate(['/projects', this.id(), 'wizard']);
+    else if (data === 'trace') await this.router.navigate(['/projects', this.id(), 'plans', 'new']);
   }
 
   protected openRoom(room: RoomResponse | null): void {

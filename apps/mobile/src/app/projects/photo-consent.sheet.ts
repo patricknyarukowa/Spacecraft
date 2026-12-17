@@ -40,7 +40,7 @@ import { environment } from '../../environments/environment';
         </ion-header>
         <ion-content class="ion-padding">
           <div class="consent">
-            <h2>Before you add photos</h2>
+            <h2>{{ purpose() === 'plan' ? 'Before you add a floor plan' : 'Before you add photos' }}</h2>
             <p>
               Photos of your rooms show the inside of your home, so we treat them as personal information.
             </p>
@@ -71,7 +71,9 @@ import { environment } from '../../environments/environment';
               <sc-alert tone="danger">{{ error() }}</sc-alert>
             }
             <ion-button expand="block" (click)="agree()" [disabled]="busy()">
-              {{ busy() ? 'Saving…' : 'I agree, add photos' }}
+              {{
+                busy() ? 'Saving…' : purpose() === 'plan' ? 'I agree, add the plan' : 'I agree, add photos'
+              }}
             </ion-button>
           </div>
         </ion-content>
@@ -86,12 +88,15 @@ export class PhotoConsentSheet {
 
   protected readonly privacyUrl = `${environment.webAppUrl}/privacy#photos`;
   protected readonly open = signal(false);
+  /** A floor plan gets its own heading and button (ADR-138); the notice is the same. */
+  protected readonly purpose = signal<'add' | 'plan'>('add');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
   /** Opens the notice; resolves true once consent has been recorded by the server. */
-  ask(): Promise<boolean> {
+  ask(purpose: 'add' | 'plan' = 'add'): Promise<boolean> {
     this.settle();
+    this.purpose.set(purpose);
     this.agreed = false;
     this.error.set(null);
     return new Promise<boolean>((resolve) => {

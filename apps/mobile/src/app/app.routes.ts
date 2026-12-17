@@ -20,6 +20,22 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./projects/project.page').then((m) => m.ProjectPage),
   },
   {
+    path: 'new/wizard',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/room-wizard.page').then((m) => m.RoomWizardPage),
+  },
+  {
+    path: 'projects/:id/wizard',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/room-wizard.page').then((m) => m.RoomWizardPage),
+  },
+  {
+    path: 'projects/:id/plans/:planId',
+    canActivate: [authGuard],
+    canDeactivate: [(page: { canLeave?: () => Promise<boolean> }) => page.canLeave?.() ?? true],
+    loadComponent: () => import('./projects/plan-trace.page').then((m) => m.PlanTracePage),
+  },
+  {
     path: 'rooms/:id',
     canActivate: [authGuard],
     loadComponent: () => import('./projects/room.page').then((m) => m.RoomPage),

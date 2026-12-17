@@ -10,6 +10,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
+  ActionSheetController,
   IonButton,
   IonButtons,
   IonContent,
@@ -209,7 +210,7 @@ const TONE: Record<ApiHealth, StatusTone> = {
           <ion-header>
             <ion-toolbar>
               <ion-buttons slot="start"><ion-button (click)="closeCreate()">Cancel</ion-button></ion-buttons>
-              <ion-title>New project</ion-title>
+              <ion-title>{{ startWith() === 'trace' ? 'New house from a plan' : 'New project' }}</ion-title>
             </ion-toolbar>
           </ion-header>
           <ion-content class="ion-padding">
@@ -227,11 +228,18 @@ const TONE: Record<ApiHealth, StatusTone> = {
                 [class.ion-invalid]="!!err(form.controls.name)"
                 [class.ion-touched]="!!err(form.controls.name)"
               />
-              <ion-segment formControlName="type" aria-label="Project type">
-                <ion-segment-button value="room"><ion-label>Single room</ion-label></ion-segment-button>
-                <ion-segment-button value="house"><ion-label>House</ion-label></ion-segment-button>
-              </ion-segment>
-              @if (form.controls.type.value === 'room') {
+              @if (startWith() === 'trace') {
+                <p class="muted">
+                  Name the house, then add a picture of its floor plan. Each room you trace becomes a room of
+                  the house.
+                </p>
+              } @else {
+                <ion-segment formControlName="type" aria-label="Project type">
+                  <ion-segment-button value="room"><ion-label>Single room</ion-label></ion-segment-button>
+                  <ion-segment-button value="house"><ion-label>House</ion-label></ion-segment-button>
+                </ion-segment>
+              }
+              @if (startWith() === 'scratch' && form.controls.type.value === 'room') {
                 <ion-select
                   label="Start from"
                   labelPlacement="stacked"
@@ -253,9 +261,11 @@ const TONE: Record<ApiHealth, StatusTone> = {
                 [autoGrow]="true"
               />
               <ion-button type="submit" expand="block" [disabled]="busy()">
-                {{ busy() ? 'Creating…' : 'Create project' }}
+                {{ busy() ? 'Creating…' : startWith() === 'trace' ? 'Next: add the plan' : 'Create project' }}
               </ion-button>
-              <ion-note>You can add rooms and photos next.</ion-note>
+              @if (startWith() === 'scratch') {
+                <ion-note>You can add rooms and photos next.</ion-note>
+              }
             </form>
           </ion-content>
         </ng-template>
@@ -269,12 +279,15 @@ export class HomePage implements OnInit, OnDestroy {
   private readonly api = inject(ProjectsApi);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly actionSheets = inject(ActionSheetController);
   protected readonly label = LABEL;
   protected readonly tone = TONE;
 
   protected readonly notice = signal<string | null>(null);
   protected readonly deletedView = computed(() => this.store.query().deleted === true);
   protected readonly creating = signal(false);
+  /** How the project starts (PLAN 19.1): the form for scratch, a name only for a traced house. */
+  protected readonly startWith = signal<'scratch' | 'trace'>('scratch');
   protected readonly busy = signal(false);
   protected readonly submitted = signal(false);
   protected readonly createError = signal<string | null>(null);
@@ -352,7 +365,28 @@ export class HomePage implements OnInit, OnDestroy {
     return controlError(control, this.submitted());
   }
 
+  /** New project offers the three ways to start (PLAN 19.1). */
   protected async openCreate(): Promise<void> {
+    const sheet = await this.actionSheets.create({
+      header: 'How do you want to start?',
+      buttons: [
+        { text: 'Start from scratch', data: 'scratch' },
+        { text: 'Room wizard', data: 'wizard' },
+        { text: 'Trace a floor plan', data: 'trace' },
+        { text: 'Cancel', role: 'cancel' },
+      ],
+    });
+    await sheet.present();
+    const { data } = await sheet.onDidDismiss<string>();
+    if (data === 'wizard') {
+      await this.router.navigate(['/new', 'wizard']);
+    } else if (data === 'scratch' || data === 'trace') {
+      this.startWith.set(data);
+      await this.openForm();
+    }
+  }
+
+  private async openForm(): Promise<void> {
     this.creating.set(true);
     if (this.templates().length === 0) {
       try {
@@ -374,7 +408,9 @@ export class HomePage implements OnInit, OnDestroy {
     this.submitted.set(true);
     this.createError.set(null);
     if (this.form.invalid) return;
-    const { name, type, templateId, description } = this.form.getRawValue();
+    const { name, templateId, description } = this.form.getRawValue();
+    const tracing = this.startWith() === 'trace';
+    const type: ProjectType = tracing ? 'house' : this.form.controls.type.value;
     this.busy.set(true);
     try {
       const project = await this.store.create({
@@ -384,7 +420,9 @@ export class HomePage implements OnInit, OnDestroy {
         templateId: type === 'room' && templateId ? templateId : null,
       });
       this.closeCreate();
-      await this.router.navigate(['/projects', project.id]);
+      await this.router.navigate(
+        tracing ? ['/projects', project.id, 'plans', 'new'] : ['/projects', project.id],
+      );
     } catch (e) {
       const apiError = ApiError.from(e);
       const nameError = apiError.fieldError('name');

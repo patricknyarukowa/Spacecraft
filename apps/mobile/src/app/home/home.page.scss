@@ -84,3 +84,8 @@ ion-thumbnail {
   display: grid;
   gap: var(--sc-space-4);
 }
+
+.muted {
+  margin: 0;
+  color: var(--sc-color-text-muted);
+}

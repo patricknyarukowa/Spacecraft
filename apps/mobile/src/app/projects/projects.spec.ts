@@ -382,3 +382,112 @@ describe('mobile RoomPage', () => {
     expect(deletePhoto).not.toHaveBeenCalled();
   });
 });
+
+describe('mobile Phase 13 pages', () => {
+  it("offers a house's Add room through the wizard or a floor plan", async () => {
+    const { navigate, actionSheets } = setup(
+      { getProject: vi.fn().mockResolvedValue(project()), listRooms: vi.fn().mockResolvedValue([]) },
+      { sheet: { data: 'trace' } },
+    );
+    const fixture = TestBed.createComponent(ProjectPage);
+    fixture.componentRef.setInput('id', 'p1');
+    await settle(fixture);
+    await (fixture.componentInstance as Handle).addRoom();
+    const buttons = actionSheets.create.mock.calls[0][0].buttons.map((b: { text: string }) => b.text);
+    expect(buttons).toEqual(['Start from scratch', 'Room wizard', 'Trace a floor plan', 'Cancel']);
+    expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'plans', 'new']);
+  });
+
+  it('adds the wizard room to the house with its design, then opens the planner in place of the wizard', async () => {
+    const createRoom = vi.fn().mockResolvedValue(room('r9', 0));
+    const { navigate } = setup({ createRoom, listWholeCatalogue: vi.fn().mockResolvedValue([]) });
+    const { RoomWizardPage } = await import('./room-wizard.page');
+    const fixture = TestBed.createComponent(RoomWizardPage);
+    fixture.componentRef.setInput('id', 'p1');
+    const result = { name: 'Study', roomType: 'office', geometry: { g: 1 }, scene: { s: 1 } };
+    await (fixture.componentInstance as Handle).save(result);
+    expect(createRoom).toHaveBeenCalledWith('p1', {
+      name: 'Study',
+      floorLevel: 0,
+      templateId: null,
+      geometry: result.geometry,
+      scene: result.scene,
+    });
+    expect(navigate).toHaveBeenCalledWith(['/designs', room('r9', 0).currentDesignId], { replaceUrl: true });
+  }, 30_000); // The first import of the planner library is slow.
+
+  describe('plan upload', () => {
+    async function create(api: ApiStub, options: Parameters<typeof setup>[1] = {}) {
+      const result = setup({ listFloorPlans: vi.fn().mockResolvedValue([]), ...api }, options);
+      const { PlanTracePage } = await import('./plan-trace.page');
+      const fixture = TestBed.createComponent(PlanTracePage);
+      fixture.componentRef.setInput('id', 'p1');
+      fixture.componentRef.setInput('planId', 'new');
+      await settle(fixture);
+      return { fixture, page: fixture.componentInstance as Handle, ...result };
+    }
+
+    it('does not open the camera before consent is given', async () => {
+      const takePhoto = vi.fn();
+      const { fixture, page } = await create({}, { consent: null, capture: { takePhoto } });
+      const taking = page.takePhoto();
+      await settle(fixture);
+      // Ionic renders the sheet's content only on a device; its heading follows the purpose.
+      expect(page.consent().purpose()).toBe('plan');
+      page.consent().settle(); // "Not now"
+      await taking;
+      expect(takePhoto).not.toHaveBeenCalled();
+    });
+
+    it('uploads a photographed plan and opens it for tracing', async () => {
+      const file = new File(['x'], 'plan.jpg', { type: 'image/jpeg' });
+      const uploadFloorPlan = vi.fn().mockResolvedValue({ id: 'fp3' });
+      const { page, navigate } = await create(
+        { uploadFloorPlan },
+        { capture: { takePhoto: vi.fn().mockResolvedValue(file) } },
+      );
+      await page.takePhoto();
+      expect(uploadFloorPlan).toHaveBeenCalledWith('p1', file, 'plan.jpg');
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'plans', 'fp3'], { replaceUrl: true });
+    });
+
+    it('explains that a PDF needs to be a picture, and sends nothing', async () => {
+      const uploadFloorPlan = vi.fn();
+      const pdf = new File(['%PDF'], 'plan.pdf', { type: 'application/pdf' });
+      const { fixture, page } = await create(
+        { uploadFloorPlan },
+        { capture: { chooseFromGallery: vi.fn().mockResolvedValue([pdf]) } },
+      );
+      await page.choose();
+      await settle(fixture);
+      expect(fixture.nativeElement.textContent).toContain('PDFs can’t be traced yet');
+      expect(uploadFloorPlan).not.toHaveBeenCalled();
+    });
+
+    it('deletes an earlier plan only when the alert is confirmed', async () => {
+      const deleteFloorPlan = vi.fn().mockResolvedValue(undefined);
+      const plan = {
+        id: 'fp1',
+        originalFileName: 'ground.png',
+        thumbnailUrl: '/t',
+        uploadedAt: '2026-12-17T10:00:00Z',
+        draft: { schemaVersion: 1, rooms: [] },
+      };
+      const { fixture, page } = await create(
+        { listFloorPlans: vi.fn().mockResolvedValue([plan]), deleteFloorPlan },
+        { alert: { role: 'cancel' } },
+      );
+      expect(fixture.nativeElement.textContent).toContain('ground.png');
+      await page.remove(plan);
+      expect(deleteFloorPlan).not.toHaveBeenCalled();
+      TestBed.inject(AlertController).create = vi.fn().mockResolvedValue({
+        present: vi.fn().mockResolvedValue(undefined),
+        onDidDismiss: vi.fn().mockResolvedValue({ role: 'destructive' }),
+      });
+      await page.remove(plan);
+      await settle(fixture);
+      expect(deleteFloorPlan).toHaveBeenCalledWith('fp1');
+      expect(fixture.nativeElement.textContent).not.toContain('ground.png');
+    });
+  });
+});
