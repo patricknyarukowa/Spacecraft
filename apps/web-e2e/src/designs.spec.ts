@@ -38,6 +38,13 @@ async function expectPng(download: Download, name: RegExp): Promise<void> {
   await test.info().attach(download.suggestedFilename(), { body: bytes, contentType: 'image/png' });
 }
 
+/**
+ * Opening the planner or compare starts 3D views, and drawing the first frames in software rendering (CI and these runs,
+ * four workers at once) can freeze the page for seconds, and the address the test sees with it (seen twice on the phone
+ * project: the planner had already fetched the new design, yet the address was still the room's 5 s later).
+ */
+const PLANNER_OPENS = 20_000;
+
 test.describe('Phase 7 designs', () => {
   // One WebGL page at a time per project, as in the planner journeys (software rendering in CI).
   test.describe.configure({ mode: 'default', timeout: 90_000 });
@@ -79,7 +86,7 @@ test.describe('Phase 7 designs', () => {
     await expect(dialog.getByLabel('Name')).toHaveValue('Proposal A');
     await expect(dialog.getByLabel('Start from')).toHaveValue(/.+/); // a copy of the current state
     await dialog.getByRole('button', { name: 'Create design' }).click();
-    await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/);
+    await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: PLANNER_OPENS });
 
     // The copy has the sofa; repaint it.
     await page.getByRole('radio', { name: 'Plan', exact: true }).click();
@@ -95,7 +102,7 @@ test.describe('Phase 7 designs', () => {
       'Proposal A',
     ]);
     await page.getByRole('link', { name: 'Compare Proposal A with Current state' }).click();
-    await expect(page).toHaveURL(/\/app\/compare\?a=[^&]+&b=[^&]+$/);
+    await expect(page).toHaveURL(/\/app\/compare\?a=[^&]+&b=[^&]+$/, { timeout: PLANNER_OPENS });
     // Software WebGL can hold the page for seconds while the two scenes first draw.
     const differs = page.getByRole('region', { name: 'What differs' });
     await expect(differs.getByRole('rowheader', { name: /\(different\)/ })).toHaveText(
@@ -130,7 +137,7 @@ test.describe('Phase 7 designs', () => {
       .getByLabel('Start from')
       .selectOption({ label: 'The empty room (no furniture, default finishes)' });
     await dialog.getByRole('button', { name: 'Create design' }).click();
-    await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/);
+    await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: PLANNER_OPENS });
     await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Lounge' }).click();
 
     await expect(page.getByRole('button', { name: 'Delete Current state' })).toHaveCount(0);
@@ -166,7 +173,7 @@ test.describe('Phase 7 designs', () => {
       .getByRole('dialog', { name: 'New design' })
       .getByRole('button', { name: 'Create design' })
       .click();
-    await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/);
+    await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: PLANNER_OPENS });
     await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Lounge' }).click();
     await expect(designs(page).getByRole('heading', { level: 3 })).toHaveCount(2);
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
