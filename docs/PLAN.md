@@ -1738,3 +1738,20 @@ A full page at `/app/projects/{id}/plans/{planId}`, on the web and Android.
   - tracing a two-room plan (an image we draw ourselves, with known sizes): set the scale, trace both rooms and a door, then create them. Both rooms are listed with the right sizes and positions.
   - axe on every new page, and 360 px.
 - **Look at the result:** screenshots of every wizard step and of a result for each room type, and the trace page on desktop and a phone.
+
+### 19.7 As built (2026-12-18)
+
+Where the build differs from the design above, or settles something it left open:
+
+- **Batch rooms:** the request has no separate ceiling field. Each room's geometry carries its ceiling height, and the trace page gives every room the one height typed for the floor. The default is 2.5 m, like every other new room, not the 2.4 m written above.
+- **Notice versions:** the photo notice is version 3 and the privacy notice version 4, so everyone is asked for photo consent again before their next upload.
+- **Drafts:** the server re-serialises a saved draft, so unknown fields are dropped rather than refused. Missing lists (`rooms`, a room's `points` or `openings`) are refused with 400.
+- **Access:** `FloorPlan` has an owner filter and a soft-delete filter that goes through `Projects`, which has its own owner filter. The owner filter is therefore a second layer: a probe that removed it alone left the IDOR tests green, and removing both turned them red.
+- **Room names:** a traced room is called "Room 1", "Room 2" and so on until renamed; the wizard's room types are offered as suggestions, and any name can be typed.
+- **Saving the tracing:** the draft saves a second after each change with the plan's version. A 412 stops saving and asks for a reload, so two tabs can't overwrite each other. Leaving the page saves at once, and a reload or closed tab with unsaved tracing starts the save and asks the browser to warn, as the room and design editors do.
+- **Doors and windows from a plan** start at their usual widths (door 820 mm, window 1200 mm, opening 900 mm) centred on the click, with the opening defaults for height and sill. Doors hinge left and open inwards; the planner changes that.
+- **Build → Room wizard** asks once the wizard finishes, then replaces the shape and the whole scene (furniture and finishes) as one undo step. The room's other designs take the new shape, as with any shape change.
+- **Phones:** when tracing starts, the plan scrolls back into view (it sits above the panel). A tap places a corner where the finger lifts, under the magnifier.
+- **Android:** the three ways to start are an action sheet. A plan can be photographed or picked from the gallery, and consent is asked before the camera opens.
+- **Positions:** rooms keep `PlanXMm`, `PlanYMm` and their plan, but nothing shows them yet; Phase 14 uses them.
+

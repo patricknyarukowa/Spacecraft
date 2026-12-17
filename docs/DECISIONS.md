@@ -989,6 +989,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Creating:** all traced rooms are created at once or none, with one ceiling height and floor level, each with its Current state design.
   - **Privacy:** a plan is personal information like a photo. It needs photo consent (notice version 3 names plans, so consent is asked again), and it is deleted with its project or the account.
 - **Consequences:** Phase 16 can feed this page with suggested outlines for the user to correct. Users with a PDF plan take one extra step.
+- **As built (2026-12-18):** drafts save a second after each change with `If-Match`; a conflict stops saving instead of overwriting, and leaving or reloading the page saves at once. The photo notice is version 3 and the privacy notice version 4. Details in PLAN §19.7.
 
 ### ADR-139: Floor plans in the data model, and room positions on a floor
 **Status:** Accepted (2026-12-17)
@@ -999,3 +1000,4 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Geometry:** each traced outline is moved to start near 0,0, so geometry stays room-local and no rotation is stored.
   - **Endpoints:** create, list, get, update and delete plans, and `POST /projects/{id}/rooms/batch`, which runs in one transaction within the project's room limit. Every endpoint is owner-checked, IDOR-tested and in the security matrix.
 - **Consequences:** One migration adds a table and three columns. Existing rooms have no position until Phase 14 lets the user place them, and the API and the generated types gain the new fields.
+- **As built (2026-12-18):** the batch request carries each room's ceiling height in its geometry rather than in a separate field. Unknown draft fields are dropped when saved, and missing lists are refused. The plan's owner filter is a second layer behind its soft-delete filter, which goes through the owner-filtered `Projects`.
