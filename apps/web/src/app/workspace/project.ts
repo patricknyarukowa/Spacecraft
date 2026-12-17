@@ -18,6 +18,7 @@ import type { ProjectType, RoomResponse } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog, FormField, Input, controlError } from '@spacecraft/shared/ui';
 import { PlanPreview } from '../shared/plan-preview';
 import { readNotice } from './projects';
+import { StartChoices, type StartChoice } from './start-choices';
 
 const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label: floorLabel(level) }));
 
@@ -32,6 +33,7 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
     ConfirmDialog,
     FormField,
     Input,
+    StartChoices,
     PlanPreview,
     LucideArrowDown,
     LucideArrowUp,
@@ -212,40 +214,54 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
     </dialog>
 
     <dialog #roomDialog aria-labelledby="room-title" (close)="formError.set(null)">
-      <form class="sc-dialog__body sc-form" [formGroup]="roomForm" (ngSubmit)="saveRoom()" novalidate>
-        <h2 id="room-title">{{ editingRoom() ? 'Rename room' : 'Add room' }}</h2>
-        @if (formError()) {
-          <sc-alert tone="danger">{{ formError() }}</sc-alert>
-        }
-        <sc-form-field label="Name" [error]="error(roomForm.controls.name)">
-          <input scInput type="text" formControlName="name" maxlength="100" autocomplete="off" />
-        </sc-form-field>
-        @if (store.project()?.type === 'house') {
-          <sc-form-field label="Floor">
-            <select scInput formControlName="floorLevel">
-              @for (option of floorOptions; track option.level) {
-                <option [ngValue]="option.level">{{ option.label }}</option>
-              }
-            </select>
-          </sc-form-field>
-        }
-        @if (!editingRoom()) {
-          <sc-form-field label="Start from" hint="You can change the shape and size later.">
-            <select scInput formControlName="templateId">
-              <option value="">A plain 3 × 4 m room</option>
-              @for (template of store.templates() ?? []; track template.id) {
-                <option [value]="template.id">{{ template.name }}</option>
-              }
-            </select>
-          </sc-form-field>
-        }
-        <div class="sc-dialog__actions">
-          <button scButton type="submit" [disabled]="busy()">
-            {{ busy() ? 'Saving…' : editingRoom() ? 'Save' : 'Add room' }}
-          </button>
-          <button scButton="ghost" type="button" (click)="roomDialog.close()">Cancel</button>
+      @if (!editingRoom() && addWith() === null) {
+        <div class="sc-dialog__body sc-form">
+          <h2 id="room-title">Add room</h2>
+          <sc-start-choices
+            label="How do you want to add the room?"
+            scratchText="Name it and start from a plain room or a template."
+            (chosen)="chooseAdd($event)"
+          />
+          <div class="sc-dialog__actions">
+            <button scButton="ghost" type="button" (click)="roomDialog.close()">Cancel</button>
+          </div>
         </div>
-      </form>
+      } @else {
+        <form class="sc-dialog__body sc-form" [formGroup]="roomForm" (ngSubmit)="saveRoom()" novalidate>
+          <h2 id="room-title">{{ editingRoom() ? 'Rename room' : 'Add room' }}</h2>
+          @if (formError()) {
+            <sc-alert tone="danger">{{ formError() }}</sc-alert>
+          }
+          <sc-form-field label="Name" [error]="error(roomForm.controls.name)">
+            <input scInput type="text" formControlName="name" maxlength="100" autocomplete="off" />
+          </sc-form-field>
+          @if (store.project()?.type === 'house') {
+            <sc-form-field label="Floor">
+              <select scInput formControlName="floorLevel">
+                @for (option of floorOptions; track option.level) {
+                  <option [ngValue]="option.level">{{ option.label }}</option>
+                }
+              </select>
+            </sc-form-field>
+          }
+          @if (!editingRoom()) {
+            <sc-form-field label="Start from" hint="You can change the shape and size later.">
+              <select scInput formControlName="templateId">
+                <option value="">A plain 3 × 4 m room</option>
+                @for (template of store.templates() ?? []; track template.id) {
+                  <option [value]="template.id">{{ template.name }}</option>
+                }
+              </select>
+            </sc-form-field>
+          }
+          <div class="sc-dialog__actions">
+            <button scButton type="submit" [disabled]="busy()">
+              {{ busy() ? 'Saving…' : editingRoom() ? 'Save' : 'Add room' }}
+            </button>
+            <button scButton="ghost" type="button" (click)="roomDialog.close()">Cancel</button>
+          </div>
+        </form>
+      }
     </dialog>
 
     <sc-confirm-dialog
@@ -354,7 +370,24 @@ export class Project {
     }, this.editForm.controls.name);
   }
 
+  /** Null while Add room shows the three ways to add one; a single-room project goes straight to the form. */
+  protected readonly addWith = signal<StartChoice | null>(null);
+
+  protected async chooseAdd(choice: StartChoice): Promise<void> {
+    if (choice === 'scratch') {
+      this.addWith.set('scratch');
+      return;
+    }
+    this.roomDialog().nativeElement.close();
+    await this.router.navigate(
+      choice === 'wizard'
+        ? ['/app/projects', this.id(), 'wizard']
+        : ['/app/projects', this.id(), 'plans', 'new'],
+    );
+  }
+
   protected openRoom(room: RoomResponse | null): void {
+    this.addWith.set(this.store.project()?.type === 'house' ? null : 'scratch');
     this.editingRoom.set(room);
     this.submitted.set(false);
     this.roomForm.reset({ name: room?.name ?? '', floorLevel: room?.floorLevel ?? 0, templateId: '' });

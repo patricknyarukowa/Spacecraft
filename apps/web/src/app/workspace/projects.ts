@@ -17,6 +17,7 @@ import { ProjectsApi, ProjectsStore, type ProjectQuery } from '@spacecraft/proje
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { ProjectResponse, ProjectType, RoomTemplateResponse } from '@spacecraft/shared/models';
 import { Alert, Button, FormField, Input, Pagination, controlError } from '@spacecraft/shared/ui';
+import { StartChoices, type StartChoice } from './start-choices';
 
 const RESTORE_DAYS = 30;
 
@@ -34,6 +35,7 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
     FormField,
     Input,
     Pagination,
+    StartChoices,
     LucideBox,
     LucideHouse,
     LucidePlus,
@@ -198,45 +200,75 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
     </div>
 
     <dialog #createDialog class="sc-dialog--wide" aria-labelledby="create-title" (close)="resetCreate()">
-      <form class="sc-dialog__body sc-form" [formGroup]="createForm" (ngSubmit)="create()" novalidate>
-        <h2 id="create-title">New project</h2>
-        @if (createError()) {
-          <sc-alert tone="danger">{{ createError() }}</sc-alert>
-        }
-        <sc-form-field label="Name" [error]="error(createForm.controls.name)">
-          <input scInput type="text" formControlName="name" maxlength="100" autocomplete="off" />
-        </sc-form-field>
-        <fieldset class="radio-group">
-          <legend>What are you planning?</legend>
-          <label>
-            <input type="radio" formControlName="type" value="room" />
-            <span>A single room<small>One room, such as a bedroom you want to redecorate.</small></span>
-          </label>
-          <label>
-            <input type="radio" formControlName="type" value="house" />
-            <span>A house<small>Several rooms on one or more floors.</small></span>
-          </label>
-        </fieldset>
-        @if (createForm.controls.type.value === 'room') {
-          <sc-form-field label="Start from" hint="You can change the shape and size later.">
-            <select scInput formControlName="templateId">
-              <option value="">A plain 3 × 4 m room</option>
-              @for (template of templates(); track template.id) {
-                <option [value]="template.id">{{ template.name }}</option>
-              }
-            </select>
-          </sc-form-field>
-        }
-        <sc-form-field label="Description" [optional]="true" [error]="error(createForm.controls.description)">
-          <textarea scInput formControlName="description" rows="3" maxlength="1000"></textarea>
-        </sc-form-field>
-        <div class="sc-dialog__actions">
-          <button scButton type="submit" [disabled]="creating()">
-            {{ creating() ? 'Creating…' : 'Create project' }}
-          </button>
-          <button scButton="ghost" type="button" (click)="createDialog.close()">Cancel</button>
+      @if (startWith() === null) {
+        <div class="sc-dialog__body sc-form">
+          <h2 id="create-title">New project</h2>
+          <sc-start-choices label="How do you want to start?" (chosen)="choose($event)" />
+          <div class="sc-dialog__actions">
+            <button scButton="ghost" type="button" (click)="createDialog.close()">Cancel</button>
+          </div>
         </div>
-      </form>
+      } @else {
+        <form class="sc-dialog__body sc-form" [formGroup]="createForm" (ngSubmit)="create()" novalidate>
+          <h2 id="create-title">
+            {{ startWith() === 'trace' ? 'New house from a floor plan' : 'New project' }}
+          </h2>
+          @if (startWith() === 'trace') {
+            <p class="sc-muted">
+              Name the house, then upload a picture of its floor plan. Each room you trace becomes a room of
+              the house.
+            </p>
+          }
+          @if (createError()) {
+            <sc-alert tone="danger">{{ createError() }}</sc-alert>
+          }
+          <sc-form-field label="Name" [error]="error(createForm.controls.name)">
+            <input scInput type="text" formControlName="name" maxlength="100" autocomplete="off" />
+          </sc-form-field>
+          @if (startWith() === 'scratch') {
+            <fieldset class="radio-group">
+              <legend>What are you planning?</legend>
+              <label>
+                <input type="radio" formControlName="type" value="room" />
+                <span>A single room<small>One room, such as a bedroom you want to redecorate.</small></span>
+              </label>
+              <label>
+                <input type="radio" formControlName="type" value="house" />
+                <span>A house<small>Several rooms on one or more floors.</small></span>
+              </label>
+            </fieldset>
+          }
+          @if (startWith() === 'scratch' && createForm.controls.type.value === 'room') {
+            <sc-form-field label="Start from" hint="You can change the shape and size later.">
+              <select scInput formControlName="templateId">
+                <option value="">A plain 3 × 4 m room</option>
+                @for (template of templates(); track template.id) {
+                  <option [value]="template.id">{{ template.name }}</option>
+                }
+              </select>
+            </sc-form-field>
+          }
+          <sc-form-field
+            label="Description"
+            [optional]="true"
+            [error]="error(createForm.controls.description)"
+          >
+            <textarea scInput formControlName="description" rows="3" maxlength="1000"></textarea>
+          </sc-form-field>
+          <div class="sc-dialog__actions">
+            <button scButton type="submit" [disabled]="creating()">
+              {{
+                creating()
+                  ? 'Creating…'
+                  : startWith() === 'trace'
+                    ? 'Next: upload the plan'
+                    : 'Create project'
+              }}
+            </button>
+            <button scButton="ghost" type="button" (click)="startWith.set(null)">Back</button>
+          </div>
+        </form>
+      }
     </dialog>
   `,
 })
@@ -260,6 +292,8 @@ export class Projects implements OnInit {
   protected readonly creating = signal(false);
   protected readonly submitted = signal(false);
   protected readonly createError = signal<string | null>(null);
+  /** Null while the dialog shows the three ways to start. */
+  protected readonly startWith = signal<StartChoice | null>(null);
   private readonly brokenThumbnails = signal<ReadonlySet<string>>(new Set());
 
   protected readonly filters = new FormGroup({
@@ -346,7 +380,17 @@ export class Projects implements OnInit {
     }
   }
 
+  protected async choose(choice: StartChoice): Promise<void> {
+    if (choice === 'wizard') {
+      this.createDialog().nativeElement.close();
+      await this.router.navigate(['/app/new/wizard']);
+      return;
+    }
+    this.startWith.set(choice);
+  }
+
   protected resetCreate(): void {
+    this.startWith.set(null);
     this.createForm.reset();
     this.submitted.set(false);
     this.createError.set(null);
@@ -358,7 +402,9 @@ export class Projects implements OnInit {
     if (this.createForm.invalid) {
       return;
     }
-    const { name, type, templateId, description } = this.createForm.getRawValue();
+    const { name, templateId, description } = this.createForm.getRawValue();
+    const tracing = this.startWith() === 'trace';
+    const type: ProjectType = tracing ? 'house' : this.createForm.controls.type.value;
     this.creating.set(true);
     try {
       const project = await this.store.create({
@@ -368,7 +414,9 @@ export class Projects implements OnInit {
         templateId: type === 'room' && templateId ? templateId : null,
       });
       this.createDialog().nativeElement.close();
-      await this.router.navigate(['/app/projects', project.id]);
+      await this.router.navigate(
+        tracing ? ['/app/projects', project.id, 'plans', 'new'] : ['/app/projects', project.id],
+      );
     } catch (e) {
       const apiError = ApiError.from(e);
       const nameError = apiError.fieldError('name');

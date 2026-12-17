@@ -199,6 +199,10 @@ describe('Projects dashboard', () => {
     await settle(fixture);
     const dialog = root.querySelector('dialog') as HTMLDialogElement;
     expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain('Room wizard');
+    expect(dialog.textContent).toContain('Trace a floor plan');
+    (dialog.querySelector('[data-choice="scratch"]') as HTMLButtonElement).click();
+    await settle(fixture);
 
     buttonByText(dialog, 'Create project').click();
     await settle(fixture);
@@ -217,6 +221,48 @@ describe('Projects dashboard', () => {
       templateId: 't1',
     });
     expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p9']);
+  });
+
+  it('opens the room wizard from New project, without creating anything yet', async () => {
+    const createProject = vi.fn();
+    const { navigate } = setup({ listProjects: vi.fn().mockResolvedValue(paged([])), createProject });
+    const fixture = TestBed.createComponent(Projects);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    buttonByText(root.querySelector('.page__header') as HTMLElement, 'New project').click();
+    await settle(fixture);
+    (root.querySelector('[data-choice="wizard"]') as HTMLButtonElement).click();
+    await settle(fixture);
+
+    expect(navigate).toHaveBeenCalledWith(['/app/new/wizard']);
+    expect(createProject).not.toHaveBeenCalled();
+    expect((root.querySelector('dialog') as HTMLDialogElement).open).toBe(false);
+  });
+
+  it('starts a house from a floor plan: asks only for a name, then goes to the upload', async () => {
+    const createProject = vi.fn().mockResolvedValue(project({ id: 'p7' }));
+    const { navigate } = setup({ listProjects: vi.fn().mockResolvedValue(paged([])), createProject });
+    const fixture = TestBed.createComponent(Projects);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    buttonByText(root.querySelector('.page__header') as HTMLElement, 'New project').click();
+    await settle(fixture);
+    (root.querySelector('[data-choice="trace"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    const dialog = root.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.querySelector('input[type="radio"]')).toBeNull();
+    expect(dialog.querySelector('select')).toBeNull();
+    type(dialog.querySelector('input[formcontrolname="name"]') as HTMLInputElement, 'Our house');
+    buttonByText(dialog, 'Next: upload the plan').click();
+    await settle(fixture);
+
+    expect(createProject).toHaveBeenCalledWith({
+      name: 'Our house',
+      type: 'house',
+      description: null,
+      templateId: null,
+    });
+    expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p7', 'plans', 'new']);
   });
 
   it('offers undo after a delete elsewhere and restores from recently deleted', async () => {
@@ -289,6 +335,8 @@ describe('Project page', () => {
     await settle(fixture);
 
     const dialog = [...root.querySelectorAll('dialog')].find((d) => d.open) as HTMLDialogElement;
+    (dialog.querySelector('[data-choice="scratch"]') as HTMLButtonElement).click();
+    await settle(fixture);
     type(dialog.querySelector('input') as HTMLInputElement, 'Study');
     const floor = dialog.querySelector('select[formcontrolname="floorLevel"]') as HTMLSelectElement;
     floor.selectedIndex = [...floor.options].findIndex((o) => o.textContent?.trim() === 'First floor');
@@ -298,6 +346,30 @@ describe('Project page', () => {
 
     expect(createRoom).toHaveBeenCalledWith('p1', { name: 'Study', floorLevel: 1, templateId: null });
     expect(root.textContent).toContain('Study');
+  });
+
+  it("offers a house's Add room through the wizard or a floor plan too", async () => {
+    const { fixture, navigate } = create({
+      getProject: vi.fn().mockResolvedValue(project()),
+      listRooms: vi.fn().mockResolvedValue([]),
+      listTemplates: vi.fn().mockResolvedValue([]),
+    });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const addRoom = () =>
+      buttonByText(root.querySelector('.page__header') as HTMLElement, 'Add room').click();
+
+    addRoom();
+    await settle(fixture);
+    (root.querySelector('dialog[open] [data-choice="wizard"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(navigate).toHaveBeenLastCalledWith(['/app/projects', 'p1', 'wizard']);
+
+    addRoom();
+    await settle(fixture);
+    (root.querySelector('dialog[open] [data-choice="trace"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(navigate).toHaveBeenLastCalledWith(['/app/projects', 'p1', 'plans', 'new']);
   });
 
   it('shows not found for a project that is not yours', async () => {
@@ -579,5 +651,141 @@ describe('Room from photos page', () => {
     expect(rows(root)).toHaveLength(1);
     // The deleted photo's wall no longer counts: nothing is chosen.
     expect(check(root).disabled).toBe(true);
+  });
+});
+
+describe('Room wizard page', () => {
+  const result = {
+    name: 'Guest bedroom',
+    roomType: 'bedroom' as const,
+    geometry: { schemaVersion: 1 } as never,
+    scene: { schemaVersion: 1, items: [] } as never,
+  };
+
+  it('makes a single-room project with the furnished room in one request and opens the planner', async () => {
+    const createProject = vi.fn().mockResolvedValue(project({ id: 'p5', type: 'room' }));
+    const listRooms = vi.fn().mockResolvedValue([room('r5', { currentDesignId: 'd5' })]);
+    const { navigate } = setup({
+      createProject,
+      listRooms,
+      listWholeCatalogue: vi.fn().mockResolvedValue([]),
+    });
+    const { RoomWizardPage } = await import('./room-wizard-page');
+    const fixture = TestBed.createComponent(RoomWizardPage);
+    const page = fixture.componentInstance as unknown as { save: (r: typeof result) => Promise<void> };
+    await page.save(result);
+
+    expect(createProject).toHaveBeenCalledWith({
+      name: 'Guest bedroom',
+      type: 'room',
+      description: null,
+      templateId: null,
+      room: { name: 'Bedroom', geometry: result.geometry, scene: result.scene },
+    });
+    expect(navigate).toHaveBeenCalledWith(['/app/designs', 'd5']);
+  });
+
+  it("adds the room to the house it was opened from, and shows the server's reason when refused", async () => {
+    const createRoom = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(400, null, 'Invalid', null, { scene: ['Unknown catalogue item.'] }))
+      .mockResolvedValue(room('r6', { currentDesignId: 'd6' }));
+    const { navigate } = setup({ createRoom, listWholeCatalogue: vi.fn().mockResolvedValue([]) });
+    const { RoomWizardPage } = await import('./room-wizard-page');
+    const fixture = TestBed.createComponent(RoomWizardPage);
+    fixture.componentRef.setInput('id', 'p1');
+    const page = fixture.componentInstance as unknown as {
+      save: (r: typeof result) => Promise<void>;
+      error: () => string | null;
+    };
+    await page.save(result);
+    expect(page.error()).toBe('Unknown catalogue item.');
+    expect(navigate).not.toHaveBeenCalled();
+
+    await page.save(result);
+    expect(createRoom).toHaveBeenLastCalledWith('p1', {
+      name: 'Guest bedroom',
+      floorLevel: 0,
+      templateId: null,
+      geometry: result.geometry,
+      scene: result.scene,
+    });
+    expect(navigate).toHaveBeenCalledWith(['/app/designs', 'd6']);
+  });
+});
+
+describe('Floor plan page', () => {
+  async function create(api: ApiStub, consentVersion: number | null = PHOTO_NOTICE_VERSION) {
+    const result = setup(api, consentVersion, { recordPhotoConsent: vi.fn().mockResolvedValue({}) });
+    const { PlanTracePage } = await import('./plan-trace-page');
+    const fixture = TestBed.createComponent(PlanTracePage);
+    fixture.componentRef.setInput('id', 'p1');
+    fixture.componentRef.setInput('planId', 'new');
+    return { fixture, ...result };
+  }
+
+  function pick(root: HTMLElement, file: File) {
+    const input = root.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+  }
+
+  it('explains that PDFs need saving as an image, and sends nothing', async () => {
+    const uploadFloorPlan = vi.fn();
+    const { fixture } = await create({ listFloorPlans: vi.fn().mockResolvedValue([]), uploadFloorPlan });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('input[type="file"]')?.getAttribute('accept')).not.toContain('pdf');
+
+    pick(root, new File(['%PDF-1.7'], 'plan.pdf', { type: 'application/pdf' }));
+    await settle(fixture);
+    expect(root.textContent).toContain('PDFs can’t be traced yet');
+    expect(uploadFloorPlan).not.toHaveBeenCalled();
+  });
+
+  it('asks for consent with the floor-plan wording first, then uploads and opens the plan', async () => {
+    const uploadFloorPlan = vi.fn().mockResolvedValue({ id: 'fp9' });
+    const { fixture, navigate } = await create(
+      { listFloorPlans: vi.fn().mockResolvedValue([]), uploadFloorPlan },
+      null,
+    );
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    pick(root, new File(['x'], 'plan.png', { type: 'image/png' }));
+    await settle(fixture);
+    const consent = [...root.querySelectorAll('dialog')].find((d) => d.open) as HTMLDialogElement;
+    expect(consent.textContent).toContain('Before you add a floor plan');
+    expect(uploadFloorPlan).not.toHaveBeenCalled();
+    buttonByText(consent, 'I agree, add the plan').click();
+    await settle(fixture);
+
+    expect(uploadFloorPlan).toHaveBeenCalledWith('p1', expect.any(File), 'plan.png');
+    expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p1', 'plans', 'fp9'], { replaceUrl: true });
+  });
+
+  it('lists plans uploaded before to carry on tracing, and deletes one after confirmation', async () => {
+    const listFloorPlans = vi.fn().mockResolvedValue([
+      {
+        id: 'fp1',
+        originalFileName: 'ground.png',
+        thumbnailUrl: '/media/t',
+        uploadedAt: '2026-12-17T10:00:00Z',
+        draft: { schemaVersion: 1, rooms: [{ id: 'r1' }, { id: 'r2' }] },
+      },
+    ]);
+    const deleteFloorPlan = vi.fn().mockResolvedValue(undefined);
+    const { fixture } = await create({ listFloorPlans, deleteFloorPlan });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('ground.png');
+    expect(root.textContent).toContain('2 rooms traced');
+    expect(root.querySelector('.plans a')?.getAttribute('href')).toBe('/app/projects/p1/plans/fp1');
+
+    buttonByText(root.querySelector('.plans') as HTMLElement, 'Delete').click();
+    await settle(fixture);
+    buttonByText(root, 'Delete plan').click();
+    await settle(fixture);
+    expect(deleteFloorPlan).toHaveBeenCalledWith('fp1');
+    expect(root.querySelector('.plans')).toBeNull();
   });
 });

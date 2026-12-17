@@ -21,6 +21,22 @@ export const workspaceRoutes: Route[] = [
         title: 'Project · Spacecraft',
       },
       {
+        path: 'new/wizard',
+        loadComponent: () => import('./room-wizard-page').then((m) => m.RoomWizardPage),
+        title: 'Room wizard · Spacecraft',
+      },
+      {
+        path: 'projects/:id/wizard',
+        loadComponent: () => import('./room-wizard-page').then((m) => m.RoomWizardPage),
+        title: 'Room wizard · Spacecraft',
+      },
+      {
+        path: 'projects/:id/plans/:planId',
+        loadComponent: () => import('./plan-trace-page').then((m) => m.PlanTracePage),
+        canDeactivate: [(page: { canLeave?: () => Promise<boolean> }) => page.canLeave?.() ?? true],
+        title: 'Trace a floor plan · Spacecraft',
+      },
+      {
         path: 'rooms/:id',
         loadComponent: () => import('./room').then((m) => m.Room),
         title: 'Room · Spacecraft',
