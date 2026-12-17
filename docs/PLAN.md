@@ -1,6 +1,6 @@
 # Spacecraft: Project Plan
 
-> Status: **Phase 12 (planner tool rail, Build and Furnish menus, interior walls, wall and room selection) in progress.** Written 2026-11-30, updated 2026-12-16. Plan approved 2026-12-01.
+> Status: **Phase 12 (planner tool rail, Build and Furnish menus, interior walls, wall and room selection) built and verified, awaiting the owner's approval.** Written 2026-11-30, updated 2026-12-16. Plan approved 2026-12-01.
 > This plan refines `CLAUDE.md`, which remains the brief. Decisions referenced as **ADR-nnn** are recorded in [`DECISIONS.md`](DECISIONS.md).
 
 ---
@@ -1042,7 +1042,8 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] 3D and 2D: interior walls, entry and garage doors, arches; hide a wall (the ceiling already hides itself in the orbit view and shows in the walkthrough).
   - [x] Planner: tool rail and panels, Furnish by room, My items, Build panel, draw walls, wall, opening and room bars, Measure on the toolbar. Web and Android.
   - *As built (2026-12-17):* a wall, a door or window, or the room is selected by a click in the plan or a tap in 3D. A selected wall drags in both views with Build closed (any wall drags with Build open, as in Phase 11), inside walls drag in 3D too, and arrow keys move the selected wall or opening wherever the focus is. While a wall is dragged the plan's lengths beside each wall and the wall bar's inside and outside lengths update live; the 3D view shows them in the wall bar rather than in the scene. Doors and windows slide along their wall in the plan; in 3D they are selected and edited from their bar but not dragged.
-  - [ ] Tests and the full gate.
+  - [x] Tests and the full gate, 2026-12-17: 844 server tests (coverage 98.6% Domain, 98.4% Application), 260 engine, 72 planner-feature, 43 three, 24 floorplan, 75 web, 43 mobile and the other libraries' tests; every front-end project's lint, tests and build; two consecutive full E2E runs (96/96 each, no retries); gitleaks over 168 commits; npm audit and the NuGet check clean at high/critical; API types current; `dotnet format` clean; debug APK built. Found while checking: selects showed their first option instead of the saved choice (a door's style, a photo's wall tag and three more), a double-click didn't stop drawing walls in Chrome, an axe contrast failure that was a mid-fade colour, and the planner's stylesheet over its warning budget (ADR-127).
+  - [ ] Gaps: no Android device. In the phone emulation the 3D view shows a large light rectangle while a bottom sheet is open (WebGL output, not a page element; it also happens with the item sheet, so it predates Phase 12), which needs a look on a real phone. Doors and windows slide along their wall in the plan but not in 3D. npm audit lists 13 moderate or low advisories in the Nx dev tools (no change to the lock file since 3 December).
   - *Exit:* every Build and Furnish entry the owner listed (except outdoor, stairs and roofs, which are Phases 14 and 15) can be found from the rail and placed; a wall or the room can be selected and edited in 2D and 3D; favourites follow the user between the web and Android; every Definition of Done item holds.
 - [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan.** Designed at the end of Phase 12 (§19).
 - [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs.**
