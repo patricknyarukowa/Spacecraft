@@ -371,6 +371,12 @@ describe('PlanTraceEditor', () => {
         b.textContent?.includes('Create 1 room'),
       ) as HTMLButtonElement;
       expect(create.disabled).toBe(false);
+      // Each room's name suggests the room types, and any name can be typed.
+      const name = fixture.nativeElement.querySelector('ol.rooms input[type="text"]') as HTMLInputElement;
+      const list = fixture.nativeElement.querySelector(
+        `datalist#${name.getAttribute('list')}`,
+      ) as HTMLDataListElement;
+      expect([...list.options].map((o) => o.value)).toEqual(expect.arrayContaining(['Bedroom', 'Kitchen']));
       fixture.destroy();
     } finally {
       vi.useRealTimers();

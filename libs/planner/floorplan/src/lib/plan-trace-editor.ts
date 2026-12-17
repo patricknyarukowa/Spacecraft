@@ -16,6 +16,7 @@ import {
   type LengthUnits,
   type OpeningType,
   TRACE_LIMITS,
+  WIZARD_ROOM_NAMES,
   formatLength,
 } from '@spacecraft/planner/engine';
 import type { RoomResponse } from '@spacecraft/shared/models';
@@ -289,6 +290,11 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
           @if (store.rooms().length === 0) {
             <p class="status">No rooms traced yet.</p>
           } @else {
+            <datalist id="sc-trace-room-names">
+              @for (name of roomNames; track name) {
+                <option [value]="name"></option>
+              }
+            </datalist>
             <ol class="rooms">
               @for (view of store.rooms(); track view.room.id) {
                 <li [class.selected]="view.room.id === store.selectedRoomId()">
@@ -296,6 +302,7 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
                     Name
                     <input
                       type="text"
+                      list="sc-trace-room-names"
                       [value]="view.room.name"
                       [attr.maxlength]="maxName"
                       (change)="rename(view.room.id, $event)"
@@ -433,6 +440,8 @@ export class PlanTraceEditor implements OnDestroy {
   protected readonly minCeilingMm = GEOMETRY_LIMITS.minCeilingHeightMm;
   protected readonly maxCeilingMm = GEOMETRY_LIMITS.maxCeilingHeightMm;
   protected readonly floors = [-1, 0, 1, 2, 3, 4, 5];
+  /** Suggested as each traced room's name (any name can be typed). */
+  protected readonly roomNames = Object.values(WIZARD_ROOM_NAMES);
 
   protected readonly saveText = computed(() => {
     switch (this.store.saveState()) {
