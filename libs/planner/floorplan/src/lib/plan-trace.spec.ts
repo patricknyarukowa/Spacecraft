@@ -57,17 +57,20 @@ function api(initial: FloorPlanResponse) {
   let version = 1;
   return {
     getFloorPlan: vi.fn(async () => initial),
-    updateFloorPlan: vi.fn(async (_id: string, request: UpdateFloorPlanRequest) => {
-      version++;
-      return {
-        ...initial,
-        scale: request.scale ?? null,
-        rotation: request.rotation,
-        floorLevel: request.floorLevel,
-        draft: request.draft,
-        version: `v${version}`,
-      };
-    }),
+    updateFloorPlan: vi.fn(
+      async (...args: [id: string, request: UpdateFloorPlanRequest, version: string]) => {
+        const request = args[1];
+        version++;
+        return {
+          ...initial,
+          scale: request.scale ?? null,
+          rotation: request.rotation,
+          floorLevel: request.floorLevel,
+          draft: request.draft,
+          version: `v${version}`,
+        };
+      },
+    ),
     createRoomsBatch: vi.fn(async () => [{ id: 'room1', name: 'Kitchen' } as RoomResponse]),
     mediaUrl: (p: string) => p,
   };
