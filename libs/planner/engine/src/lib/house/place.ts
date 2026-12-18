@@ -35,7 +35,7 @@ export function toRoom(room: Pick<HouseRoom, 'x' | 'y' | 'rotationDeg'>, p: Poin
 }
 
 /** The server stores the plan's top-left frame, y down (ADR-139). */
-export const fromPlanPosition = (planXMm: number, planYMm: number): Point => ({ x: planXMm, y: -planYMm });
+export const fromPlanPosition = (planXMm: number, planYMm: number): Point => ({ x: planXMm, y: -planYMm || 0 });
 export const toPlanPosition = (p: Point): { planXMm: number; planYMm: number } => ({
   planXMm: Math.round(p.x),
   planYMm: Math.round(-p.y) || 0,
