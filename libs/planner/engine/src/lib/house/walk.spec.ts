@@ -149,6 +149,17 @@ describe('walking outside (PLAN section 21.7)', () => {
     },
   });
   const inside = { x: 2000, y: 1450 };
+  // Level by the house, then a plane rising eastwards from x 5500, sampled every 500 mm (1.5 in 1 is 75 mm a
+  // 50 mm stride, which the step rule alone would let through).
+  const rise = (gradient: number): HeightPoint[] =>
+    Array.from({ length: 21 }, (_, i) => 3000 + i * 500).flatMap((x) =>
+      [-2000, -1000, 0, 1000, 2000, 3000, 4000, 5000].map((y) => ({
+        id: `h${x}_${y}`,
+        x,
+        y,
+        heightMm: Math.round(gradient * Math.max(0, x - 5500)),
+      })),
+    );
   const garden = (g: Partial<HouseGarden>): HouseGarden => ({ ...EMPTY_GARDEN, ...g });
   const fence = (gates: GardenFence['gates'] = []): GardenFence => ({
     id: 'fe1',
@@ -212,13 +223,7 @@ describe('walking outside (PLAN section 21.7)', () => {
   });
 
   it("walks up a gentle slope at the ground's height, but not up a steep one", () => {
-    const gentle: HeightPoint[] = [
-      { id: 'h0', x: -5000, y: -5000, heightMm: 0 },
-      { id: 'h3', x: -5000, y: 10000, heightMm: 0 },
-      { id: 'h1', x: 15000, y: -5000, heightMm: 800 },
-      { id: 'h2', x: 15000, y: 10000, heightMm: 800 },
-    ];
-    const map = walkMap({ rooms, layout: plotted(gentle) });
+    const map = walkMap({ rooms, layout: plotted(rise(0.1)) });
     const end = { x: 14000, y: 1450 };
     const reached = walk(map, inside, end);
     expect(reached).toMatchObject({ outdoors: true });
@@ -227,26 +232,22 @@ describe('walking outside (PLAN section 21.7)', () => {
     if (!out) throw new Error('the plot has an outdoor walk');
     expect(reached?.heightMm).toBeCloseTo(heightAt(out.grid, end, out.pad), 6);
 
-    const cliff: HeightPoint[] = [{ id: 'h1', x: 9000, y: 1450, heightMm: 20000 }];
+    // Ground well above the house's level pad: the retaining edge is too high a step.
+    const cliff: HeightPoint[] = [{ id: 'h1', x: 9000, y: 1450, heightMm: 2000 }];
     expect(walk(walkMap({ rooms, layout: plotted(cliff) }), inside, { x: 9000, y: 1450 })).toBeNull();
   });
 
   it('is stopped by ground steeper than 45 degrees, even in steps small enough to climb', () => {
-    // Level by the house, then a plane rising eastwards from x 5500, sampled every 500 mm (1.5 in 1 is 75 mm a
-    // 50 mm stride, which the step rule alone would let through).
-    const rise = (gradient: number): HeightPoint[] =>
-      Array.from({ length: 21 }, (_, i) => 3000 + i * 500).flatMap((x) =>
-        [-2000, -1000, 0, 1000, 2000, 3000, 4000, 5000].map((y) => ({
-          id: `h${x}_${y}`,
-          x,
-          y,
-          heightMm: Math.round(gradient * Math.max(0, x - 5500)),
-        })),
-      );
-    expect(walk(walkMap({ rooms, layout: plotted(rise(1.5)) }), inside, { x: 8000, y: 1450 })).toBeNull();
-    expect(walk(walkMap({ rooms, layout: plotted(rise(0.6)) }), inside, { x: 8000, y: 1450 })).toMatchObject({
-      outdoors: true,
-    });
+    // Starting out on the slope, clear of the step at the house's pad.
+    const climb = (gradient: number): Ground | null => {
+      const map = walkMap({ rooms, layout: plotted(rise(gradient)) });
+      const out = map.outdoors;
+      if (!out) throw new Error('the plot has an outdoor walk');
+      const from = { x: 6000, y: 1450 };
+      return walk(map, from, { x: 8000, y: 1450 }, heightAt(out.grid, from, out.pad));
+    };
+    expect(climb(1.5)).toBeNull();
+    expect(climb(0.6)).toMatchObject({ outdoors: true });
   });
 
   it('steps onto a low deck but not onto a high one', () => {

@@ -134,7 +134,7 @@ function outdoorWalk(
   const ground = rooms.filter((r) => r.floorLevel === 0);
   return {
     plot: plot.outline,
-    grid: groundGrid(plot, pad),
+    grid: groundGrid(plot),
     pad,
     buildings: ground.map((r) =>
       offsetPolygon(placedPolygon(r), Math.max(0, ...r.geometry.walls.map((w) => w.thicknessMm))),

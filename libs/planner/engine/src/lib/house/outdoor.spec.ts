@@ -202,7 +202,7 @@ describe('the ground', () => {
       ...sloped(),
       ground: { ...sloped().ground, mode: 'flat', points: [{ id: 'h1', x: 0, y: 0, heightMm: 5000 }] },
     };
-    const grid = groundGrid(plot, []);
+    const grid = groundGrid(plot);
     expect(grid.sloped).toBe(false);
     expect(heightAt(grid, { x: 0, y: 0 })).toBe(0);
   });
@@ -214,7 +214,7 @@ describe('the ground', () => {
     ];
     expect(naturalHeight(points, { x: 20000, y: 0 })).toBe(4000);
     expect(naturalHeight(points, { x: 0, y: 0 })).toBeCloseTo(2000);
-    const grid = groundGrid({ ...sloped(), ground: { ...sloped().ground, points } }, []);
+    const grid = groundGrid({ ...sloped(), ground: { ...sloped().ground, points } });
     const h = heightAt(grid, { x: 10000, y: 5000 });
     expect(h).toBeGreaterThan(2000);
     expect(h).toBeLessThan(4000);
@@ -225,10 +225,12 @@ describe('the ground', () => {
     const pad = housePad(rooms);
     expect(pad).toHaveLength(1);
     const points = [{ id: 'h1', x: 0, y: 0, heightMm: 3000 }];
-    const grid = groundGrid({ ...sloped(), ground: { ...sloped().ground, points } }, pad);
+    const grid = groundGrid({ ...sloped(), ground: { ...sloped().ground, points } });
     expect(heightAt(grid, { x: 2000, y: 1500 }, pad)).toBe(0);
     expect(heightAt(grid, { x: -900, y: 1500 }, pad)).toBe(0);
     expect(heightAt(grid, { x: -8000, y: 1500 }, pad)).toBeGreaterThan(0);
+    // Just past the pad the natural ground begins: a step (the retaining edge), not a ramp across a cell.
+    expect(heightAt(grid, { x: -1200, y: 1500 }, pad)).toBeCloseTo(3000, 6);
   });
 
   it('tilts the plot through the house, falling towards the direction given', () => {
@@ -239,7 +241,7 @@ describe('the ground', () => {
     const west = must(tilted.points.find((p) => p.x === -20000 && p.y === -20000));
     expect(east.heightMm).toBe(-2000);
     expect(west.heightMm).toBe(2000);
-    const grid = groundGrid({ ...sloped(), ground: { ...sloped().ground, points: tilted.points } }, []);
+    const grid = groundGrid({ ...sloped(), ground: { ...sloped().ground, points: tilted.points } });
     expect(slopeAt(grid, { x: 0, y: 0 })).toBeGreaterThan(0.02);
   });
 

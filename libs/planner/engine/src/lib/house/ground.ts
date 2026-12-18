@@ -51,8 +51,12 @@ export function naturalHeight(points: readonly HeightPoint[], p: Point): number 
 const inPad = (pad: readonly (readonly Point[])[], p: Point): boolean =>
   pad.some((poly) => pointInPolygon(p, poly));
 
-/** The grid for the plot, with the house's pad (see `housePad`) levelled at 0. */
-export function groundGrid(plot: HousePlot, pad: readonly (readonly Point[])[]): GroundGrid {
+/**
+ * The grid for the plot: the natural ground at every node. The house's pad (see `housePad`) is applied by
+ * {@link heightAt}, so where the slope meets it the ground steps (a retaining edge or a plinth, PLAN section 21.3)
+ * rather than ramping across a cell.
+ */
+export function groundGrid(plot: HousePlot): GroundGrid {
   const outline = plot.outline.length >= 3 ? plot.outline : [{ x: 0, y: 0 }];
   const xs = outline.map((p) => p.x);
   const ys = outline.map((p) => p.y);
@@ -68,7 +72,7 @@ export function groundGrid(plot: HousePlot, pad: readonly (readonly Point[])[]):
     for (let r = 0; r <= rows; r++) {
       for (let c = 0; c <= cols; c++) {
         const p = { x: minX + c * cellMm, y: minY + r * cellMm };
-        heights[r * (cols + 1) + c] = inPad(pad, p) ? 0 : naturalHeight(plot.ground.points, p);
+        heights[r * (cols + 1) + c] = naturalHeight(plot.ground.points, p);
       }
     }
   }
