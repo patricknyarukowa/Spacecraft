@@ -1,0 +1,358 @@
+import type { RoomGeometry, SceneDocument, WallFinish } from '@spacecraft/shared/models';
+import { boundsOf, overlappingRooms, placedPolygon, rotatePoint } from './place';
+import { addFloor, canRemoveFloor, ceilingProblems, ensureFloors } from './floors';
+import { placeItemInHouse } from './items';
+import { coverFloor } from './roofs';
+import { stairProblem } from './stairs';
+import { setWallFinish } from '../scene/edit';
+import {
+  HOUSE_LIMITS,
+  type HouseFinishes,
+  type HouseFloor,
+  type HouseLayout,
+  type HouseRoof,
+  type HouseRoom,
+  type HouseStair,
+  type QuarterTurn,
+  type RoofType,
+} from './types';
+import { validateHouseFinishes, validateHouseLayout } from './validate';
+
+/**
+ * The house editor's document (PLAN section 20.1, ADR-140): the structure every version shares, the open version's
+ * scene for each room, and its outside finishes. One undo history covers it all (`History<HouseDocument>`), so adding
+ * a room, moving furniture between rooms or painting a floor is one step. Every edit here is pure and either returns
+ * the new document or the reason it was refused; nothing is half applied.
+ */
+export interface HouseDocument {
+  readonly layout: HouseLayout;
+  readonly rooms: readonly HouseRoom[];
+  /** The open version's scene of each room, by room id. */
+  readonly scenes: Readonly<Record<string, SceneDocument>>;
+  readonly finishes: HouseFinishes;
+}
+
+export type HouseEdit =
+  { readonly ok: true; readonly doc: HouseDocument } | { readonly ok: false; readonly reason: string };
+
+const ok = (doc: HouseDocument): HouseEdit => ({ ok: true, doc });
+const refuse = (reason: string): HouseEdit => ({ ok: false, reason });
+
+/** Rooms made in the editor carry this prefix until the save gives them their ids. */
+export const NEW_ROOM_PREFIX = 'new-';
+export const isNewRoom = (id: string): boolean => id.startsWith(NEW_ROOM_PREFIX);
+
+export function newRoomKey(doc: HouseDocument): string {
+  let n = 1;
+  while (doc.rooms.some((r) => r.id === `${NEW_ROOM_PREFIX}${n}`)) {
+    n++;
+  }
+  return `${NEW_ROOM_PREFIX}${n}`;
+}
+
+/** A short id for a stair or roof that the layout doesn't use yet. */
+export function nextLayoutId(layout: HouseLayout, prefix: 's' | 'r'): string {
+  const used = new Set([...layout.stairs.map((s) => s.id), ...layout.roofs.map((r) => r.id)]);
+  let n = 1;
+  while (used.has(`${prefix}${n}`)) {
+    n++;
+  }
+  return `${prefix}${n}`;
+}
+
+const overlapReason = (doc: HouseDocument, room: HouseRoom): string | null => {
+  const hits = overlappingRooms(room, doc.rooms);
+  if (hits.length === 0) {
+    return null;
+  }
+  const names = hits.map((id) => doc.rooms.find((r) => r.id === id)?.name ?? 'another room');
+  return `${room.name} would overlap ${names.join(', ')}.`;
+};
+
+function withRoom(doc: HouseDocument, room: HouseRoom): HouseDocument {
+  return { ...doc, rooms: doc.rooms.map((r) => (r.id === room.id ? room : r)) };
+}
+
+/** Floors kept complete for the rooms, then checked: ceilings must fit their floors, stairs their rooms. */
+function settle(doc: HouseDocument): HouseEdit {
+  const floors = ensureFloors(doc.layout.floors, doc.rooms);
+  const next: HouseDocument = { ...doc, layout: { ...doc.layout, floors } };
+  const ceilings = ceilingProblems(floors, next.rooms);
+  if (ceilings.length > 0) {
+    return refuse(ceilings[0]);
+  }
+  for (const stair of next.layout.stairs) {
+    const problem = stairProblem(stair, floors, next.rooms, next.layout.stairs);
+    if (problem) {
+      return refuse(`A stair can't stay where it is: ${problem}`);
+    }
+  }
+  return ok(next);
+}
+
+// ---- Rooms ----
+
+export function addRoom(doc: HouseDocument, room: HouseRoom, scene: SceneDocument): HouseEdit {
+  if (doc.rooms.length >= HOUSE_LIMITS.maxRooms) {
+    return refuse(`A house has at most ${HOUSE_LIMITS.maxRooms} rooms.`);
+  }
+  if (doc.rooms.some((r) => r.id === room.id)) {
+    return refuse('That room is already in the house.');
+  }
+  const overlap = overlapReason(doc, room);
+  if (overlap) {
+    return refuse(overlap);
+  }
+  return settle({ ...doc, rooms: [...doc.rooms, room], scenes: { ...doc.scenes, [room.id]: scene } });
+}
+
+export function moveRoom(
+  doc: HouseDocument,
+  id: string,
+  x: number,
+  y: number,
+  floorLevel?: number,
+): HouseEdit {
+  const room = doc.rooms.find((r) => r.id === id);
+  if (!room) {
+    return refuse('That room is not in the house.');
+  }
+  const moved: HouseRoom = {
+    ...room,
+    x: Math.round(x),
+    y: Math.round(y),
+    floorLevel: floorLevel ?? room.floorLevel,
+  };
+  const overlap = overlapReason(doc, moved);
+  return overlap ? refuse(overlap) : settle(withRoom(doc, moved));
+}
+
+/** Turns the room a quarter turn anticlockwise (or `by`) about the centre of its outline; furniture turns with it. */
+export function turnRoom(doc: HouseDocument, id: string, by: QuarterTurn = 90): HouseEdit {
+  const room = doc.rooms.find((r) => r.id === id);
+  if (!room) {
+    return refuse('That room is not in the house.');
+  }
+  const b = boundsOf(placedPolygon(room));
+  const centre = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+  const origin = rotatePoint({ x: room.x - centre.x, y: room.y - centre.y }, by);
+  const turned: HouseRoom = {
+    ...room,
+    rotationDeg: ((room.rotationDeg + by) % 360) as QuarterTurn,
+    x: Math.round(centre.x + origin.x),
+    y: Math.round(centre.y + origin.y),
+  };
+  const overlap = overlapReason(doc, turned);
+  return overlap ? refuse(overlap) : settle(withRoom(doc, turned));
+}
+
+export function renameRoom(doc: HouseDocument, id: string, name: string): HouseEdit {
+  const room = doc.rooms.find((r) => r.id === id);
+  const trimmed = name.trim();
+  if (!room) {
+    return refuse('That room is not in the house.');
+  }
+  if (trimmed.length === 0 || trimmed.length > 100) {
+    return refuse('A room name is 1 to 100 characters.');
+  }
+  return ok(withRoom(doc, { ...room, name: trimmed }));
+}
+
+/** A new shape for the room (and its scene, with furniture moved to suit, ADR-121). */
+export function reshapeRoom(
+  doc: HouseDocument,
+  id: string,
+  geometry: RoomGeometry,
+  scene: SceneDocument,
+): HouseEdit {
+  const room = doc.rooms.find((r) => r.id === id);
+  if (!room) {
+    return refuse('That room is not in the house.');
+  }
+  const reshaped: HouseRoom = { ...room, geometry };
+  const overlap = overlapReason(doc, reshaped);
+  if (overlap) {
+    return refuse(overlap);
+  }
+  return settle({ ...withRoom(doc, reshaped), scenes: { ...doc.scenes, [id]: scene } });
+}
+
+/** Removes the room and its furniture, and any stair standing in it. */
+export function removeRoom(doc: HouseDocument, id: string): HouseEdit {
+  if (!doc.rooms.some((r) => r.id === id)) {
+    return refuse('That room is not in the house.');
+  }
+  const rooms = doc.rooms.filter((r) => r.id !== id);
+  const scenes = { ...doc.scenes };
+  delete scenes[id];
+  const floors = doc.layout.floors;
+  const stairs = doc.layout.stairs.filter((s) => stairProblem(s, floors, rooms, doc.layout.stairs) === null);
+  return settle({ ...doc, rooms, scenes, layout: { ...doc.layout, stairs } });
+}
+
+// ---- Furniture and finishes ----
+
+/** Moves an item to a house point; into the room there if that is another room. */
+export function moveItemInHouse(
+  doc: HouseDocument,
+  fromRoomId: string,
+  itemId: string,
+  at: { x: number; y: number },
+  rotationDeg: number,
+): HouseEdit & { roomId?: string; itemId?: string } {
+  const move = placeItemInHouse(doc.rooms, doc.scenes, fromRoomId, itemId, at, rotationDeg);
+  if (!move) {
+    return refuse('Furniture stays inside the rooms.');
+  }
+  return { ok: true, doc: { ...doc, scenes: move.scenes }, roomId: move.roomId, itemId: move.itemId };
+}
+
+export function setRoomScene(doc: HouseDocument, roomId: string, scene: SceneDocument): HouseEdit {
+  if (!doc.scenes[roomId]) {
+    return refuse('That room is not in the house.');
+  }
+  return doc.scenes[roomId] === scene ? ok(doc) : ok({ ...doc, scenes: { ...doc.scenes, [roomId]: scene } });
+}
+
+/** Paints every wall of every room on the floor (one undo step). */
+export function paintFloor(doc: HouseDocument, level: number, finish: WallFinish): HouseEdit {
+  const scenes = { ...doc.scenes };
+  for (const room of doc.rooms.filter((r) => r.floorLevel === level)) {
+    const scene = scenes[room.id];
+    if (scene) {
+      scenes[room.id] = setWallFinish(scene, null, finish);
+    }
+  }
+  return ok({ ...doc, scenes });
+}
+
+export function setOutsideFinishes(doc: HouseDocument, finishes: HouseFinishes): HouseEdit {
+  const errors = validateHouseFinishes(finishes);
+  return errors.length > 0 ? refuse(errors[0]) : ok({ ...doc, finishes });
+}
+
+// ---- Floors ----
+
+export function addHouseFloor(doc: HouseDocument, where: 'above' | 'below'): HouseEdit {
+  const floors = addFloor(doc.layout.floors, where);
+  return floors
+    ? ok({ ...doc, layout: { ...doc.layout, floors } })
+    : refuse(`A house has at most ${HOUSE_LIMITS.maxFloors} floors.`);
+}
+
+export function removeHouseFloor(doc: HouseDocument, level: number): HouseEdit {
+  const levelsInUse = new Set([
+    ...doc.layout.stairs.flatMap((s) => [s.level, s.level + 1]),
+    ...doc.layout.roofs.map((r) => r.level),
+  ]);
+  if (!canRemoveFloor(doc.layout.floors, level, { rooms: doc.rooms, levelsInUse })) {
+    return refuse('Only an empty top or bottom floor, other than the ground floor, can be removed.');
+  }
+  return ok({
+    ...doc,
+    layout: { ...doc.layout, floors: doc.layout.floors.filter((f) => f.level !== level) },
+  });
+}
+
+export function updateFloor(
+  doc: HouseDocument,
+  level: number,
+  change: Partial<Pick<HouseFloor, 'name' | 'heightMm'>>,
+): HouseEdit {
+  if (!doc.layout.floors.some((f) => f.level === level)) {
+    return refuse('That floor is not in the house.');
+  }
+  const floors = doc.layout.floors.map((f) => (f.level === level ? { ...f, ...change } : f));
+  const layout = { ...doc.layout, floors };
+  const errors = validateHouseLayout(layout);
+  return errors.length > 0 ? refuse(errors[0]) : settle({ ...doc, layout });
+}
+
+// ---- Stairs and roofs ----
+
+export function putStair(doc: HouseDocument, stair: HouseStair): HouseEdit {
+  const stairs = doc.layout.stairs.some((s) => s.id === stair.id)
+    ? doc.layout.stairs.map((s) => (s.id === stair.id ? stair : s))
+    : [...doc.layout.stairs, stair];
+  const layout = { ...doc.layout, stairs };
+  const errors = validateHouseLayout(layout);
+  if (errors.length > 0) {
+    return refuse(errors[0]);
+  }
+  const problem = stairProblem(stair, layout.floors, doc.rooms, stairs);
+  return problem ? refuse(problem) : ok({ ...doc, layout });
+}
+
+export function removeStair(doc: HouseDocument, id: string): HouseEdit {
+  return ok({ ...doc, layout: { ...doc.layout, stairs: doc.layout.stairs.filter((s) => s.id !== id) } });
+}
+
+export function putRoof(doc: HouseDocument, roof: HouseRoof): HouseEdit {
+  const roofs = doc.layout.roofs.some((r) => r.id === roof.id)
+    ? doc.layout.roofs.map((r) => (r.id === roof.id ? roof : r))
+    : [...doc.layout.roofs, roof];
+  const layout = { ...doc.layout, roofs };
+  const errors = validateHouseLayout(layout);
+  return errors.length > 0 ? refuse(errors[0]) : ok({ ...doc, layout });
+}
+
+export function removeRoof(doc: HouseDocument, id: string): HouseEdit {
+  return ok({ ...doc, layout: { ...doc.layout, roofs: doc.layout.roofs.filter((r) => r.id !== id) } });
+}
+
+/** Cover the house: the floor's roof pieces are replaced by new ones over its rooms. */
+export function coverHouse(doc: HouseDocument, level: number, type: RoofType): HouseEdit {
+  const kept = doc.layout.roofs.filter((r) => r.level !== level);
+  const used = new Set([...doc.layout.stairs.map((s) => s.id), ...kept.map((r) => r.id)]);
+  let n = 1;
+  const pieces = coverFloor(doc.rooms, level, type, () => {
+    while (used.has(`r${n}`)) {
+      n++;
+    }
+    used.add(`r${n}`);
+    return `r${n}`;
+  });
+  if (pieces.length === 0) {
+    return refuse('There are no rooms on this floor to cover.');
+  }
+  const next = { ...doc.layout, roofs: [...kept, ...pieces] };
+  const errors = validateHouseLayout(next);
+  return errors.length > 0 ? refuse(errors[0]) : ok({ ...doc, layout: next });
+}
+
+// ---- Saving ----
+
+/** What changed since the last save: what the one house save sends (PLAN section 20.7). */
+export interface HouseChanges {
+  readonly layout: boolean;
+  readonly finishes: boolean;
+  /** Rooms made since, to create (client keys). */
+  readonly created: string[];
+  /** Saved rooms no longer in the house, to delete. */
+  readonly deleted: string[];
+  /** Saved rooms whose name, floor, position, turn or shape changed. */
+  readonly rooms: string[];
+  /** Rooms (saved or new) whose scene changed. */
+  readonly scenes: string[];
+}
+
+const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+export function houseChanges(saved: HouseDocument, current: HouseDocument): HouseChanges {
+  const before = new Map(saved.rooms.map((r) => [r.id, r]));
+  const now = new Set(current.rooms.map((r) => r.id));
+  const created = current.rooms.filter((r) => !before.has(r.id)).map((r) => r.id);
+  return {
+    layout: !same(saved.layout, current.layout),
+    finishes: !same(saved.finishes, current.finishes),
+    created,
+    deleted: saved.rooms.filter((r) => !now.has(r.id)).map((r) => r.id),
+    rooms: current.rooms.filter((r) => before.has(r.id) && !same(before.get(r.id), r)).map((r) => r.id),
+    scenes: current.rooms
+      .filter((r) => !before.has(r.id) || !same(saved.scenes[r.id], current.scenes[r.id]))
+      .map((r) => r.id),
+  };
+}
+
+export const hasHouseChanges = (c: HouseChanges): boolean =>
+  c.layout || c.finishes || c.created.length + c.deleted.length + c.rooms.length + c.scenes.length > 0;

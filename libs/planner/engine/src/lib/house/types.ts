@@ -86,6 +86,8 @@ export interface HouseFinishes {
 export const HOUSE_LIMITS = {
   schemaVersion: 1,
   maxFloors: 12,
+  /** ProjectRules.MaxRoomsPerProject. */
+  maxRooms: 50,
   minLevel: -5,
   maxLevel: 100,
   floorNameMaxLength: 50,
