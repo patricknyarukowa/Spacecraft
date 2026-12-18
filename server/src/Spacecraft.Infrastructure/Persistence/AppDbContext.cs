@@ -67,6 +67,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<DesignThumbnail> DesignThumbnails => Set<DesignThumbnail>();
 
+    public DbSet<HouseLayout> HouseLayouts => Set<HouseLayout>();
+
+    public DbSet<HouseVersion> HouseVersions => Set<HouseVersion>();
+
+    public DbSet<HouseVersionThumbnail> HouseVersionThumbnails => Set<HouseVersionThumbnail>();
+
     public DbSet<Reconstruction> Reconstructions => Set<Reconstruction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -88,6 +94,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         builder.Entity<Design>().HasQueryFilter(QueryFilterNames.SoftDelete, d => Rooms.Any(r => r.Id == d.RoomId));
         builder.Entity<DesignThumbnail>().HasQueryFilter(QueryFilterNames.Owner, t => t.OwnerId == CurrentUserId);
         builder.Entity<DesignThumbnail>().HasQueryFilter(QueryFilterNames.SoftDelete, t => Designs.Any(d => d.Id == t.DesignId));
+        builder.Entity<HouseLayout>().HasQueryFilter(QueryFilterNames.Owner, l => l.OwnerId == CurrentUserId);
+        builder.Entity<HouseLayout>().HasQueryFilter(QueryFilterNames.SoftDelete, l => Projects.Any(p => p.Id == l.ProjectId));
+        builder.Entity<HouseVersion>().HasQueryFilter(QueryFilterNames.Owner, v => v.OwnerId == CurrentUserId);
+        builder.Entity<HouseVersion>().HasQueryFilter(QueryFilterNames.SoftDelete, v => Projects.Any(p => p.Id == v.ProjectId));
+        builder.Entity<HouseVersionThumbnail>().HasQueryFilter(QueryFilterNames.Owner, t => t.OwnerId == CurrentUserId);
+        builder.Entity<HouseVersionThumbnail>().HasQueryFilter(QueryFilterNames.SoftDelete, t => HouseVersions.Any(v => v.Id == t.HouseVersionId));
         builder.Entity<Reconstruction>().HasQueryFilter(QueryFilterNames.Owner, r => r.OwnerId == CurrentUserId);
         builder.Entity<Reconstruction>().HasQueryFilter(QueryFilterNames.SoftDelete, r => Rooms.Any(room => room.Id == r.RoomId));
     }

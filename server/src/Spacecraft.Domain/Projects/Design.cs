@@ -41,6 +41,9 @@ public sealed class Design : IOwned
     /// <summary>The design this one was copied from, for display only: no foreign key, so either can be deleted.</summary>
     public Guid? DuplicatedFromId { get; private set; }
 
+    /// <summary>The house version this design is the room's part of (ADR-141); null in a Room project.</summary>
+    public Guid? HouseVersionId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -110,6 +113,62 @@ public sealed class Design : IOwned
         CreatedAt = now,
         UpdatedAt = now,
     };
+
+    /// <summary>
+    /// Makes this design the room's part of <paramref name="version"/>, taking the version's name (ADR-141). Used when a
+    /// house is first opened and when a room is added to a house.
+    /// </summary>
+    public void AttachTo(HouseVersion version, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        if (version.IsCurrentState != IsCurrentState)
+        {
+            throw new InvalidOperationException("A room's current state belongs to the house's current state, and only there.");
+        }
+
+        HouseVersionId = version.Id;
+        Name = version.Name;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Back to a design of its room alone, when a house becomes a Room project again.</summary>
+    public void Detach(DateTimeOffset now)
+    {
+        HouseVersionId = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// The room's part of another house version, starting as a copy of this design (a duplicated version, or a room
+    /// added to a house with proposals). The stored scene was validated when saved, so it is copied as it is.
+    /// </summary>
+    public Design CopyFor(HouseVersion version, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return new Design
+        {
+            Id = Ids.New(now),
+            RoomId = RoomId,
+            OwnerId = OwnerId,
+            Name = version.Name,
+            IsCurrentState = version.IsCurrentState,
+            SceneJson = SceneJson,
+            SceneSchemaVersion = SceneSchemaVersion,
+            HouseVersionId = version.Id,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+    }
+
+    /// <summary>An empty design of the room for a blank house version.</summary>
+    public static Design BlankFor(Room room, HouseVersion version, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(version);
+        var design = CreateProposal(room, version.Name, now);
+        design.HouseVersionId = version.Id;
+        return design;
+    }
 
     public void Rename(string name, DateTimeOffset now)
     {

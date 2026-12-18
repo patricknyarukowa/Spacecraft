@@ -392,6 +392,9 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DuplicatedFromId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("HouseVersionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsCurrentState")
                         .HasColumnType("bit");
 
@@ -425,6 +428,8 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("HouseVersionId");
+
                     b.HasIndex("OwnerId");
 
                     b.HasIndex("RoomId")
@@ -433,6 +438,11 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                         .HasFilter("[IsCurrentState] = 1");
 
                     b.HasIndex("RoomId", "CreatedAt");
+
+                    b.HasIndex("RoomId", "HouseVersionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Designs_RoomId_HouseVersionId")
+                        .HasFilter("[HouseVersionId] IS NOT NULL");
 
                     b.ToTable("Designs", (string)null);
                 });
@@ -557,6 +567,128 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId", "UploadedAt");
 
                     b.ToTable("FloorPlans", (string)null);
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.HouseLayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .HasMaxLength(131072)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("HouseLayouts", (string)null);
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.HouseVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("DuplicatedFromId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FinishesJson")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsCurrentState")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_HouseVersions_ProjectId_CurrentState")
+                        .HasFilter("[IsCurrentState] = 1");
+
+                    b.HasIndex("ProjectId", "CreatedAt");
+
+                    b.ToTable("HouseVersions", (string)null);
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.HouseVersionThumbnail", b =>
+                {
+                    b.Property<Guid>("HouseVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RenderedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("HouseVersionId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("StorageKey");
+
+                    b.ToTable("HouseVersionThumbnails", (string)null);
                 });
 
             modelBuilder.Entity("Spacecraft.Domain.Projects.Photo", b =>
@@ -707,6 +839,11 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("PlanRotationDeg")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<int?>("PlanXMm")
                         .HasColumnType("int");
 
@@ -741,7 +878,10 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProjectId", "SortOrder");
 
-                    b.ToTable("Rooms", (string)null);
+                    b.ToTable("Rooms", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Rooms_PlanRotationDeg", "[PlanRotationDeg] IN (0, 90, 180, 270)");
+                        });
                 });
 
             modelBuilder.Entity("Spacecraft.Domain.Projects.WallTexture", b =>
@@ -1263,6 +1403,11 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Spacecraft.Domain.Projects.Design", b =>
                 {
+                    b.HasOne("Spacecraft.Domain.Projects.HouseVersion", null)
+                        .WithMany()
+                        .HasForeignKey("HouseVersionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Spacecraft.Domain.Projects.Room", null)
                         .WithMany()
                         .HasForeignKey("RoomId")
@@ -1284,6 +1429,33 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.HasOne("Spacecraft.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.HouseLayout", b =>
+                {
+                    b.HasOne("Spacecraft.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.HouseVersion", b =>
+                {
+                    b.HasOne("Spacecraft.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spacecraft.Domain.Projects.HouseVersionThumbnail", b =>
+                {
+                    b.HasOne("Spacecraft.Domain.Projects.HouseVersion", null)
+                        .WithOne()
+                        .HasForeignKey("Spacecraft.Domain.Projects.HouseVersionThumbnail", "HouseVersionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

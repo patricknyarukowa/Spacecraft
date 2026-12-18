@@ -51,6 +51,9 @@ public sealed class Room : IOwned
     /// <summary>The plan the room was traced from; cleared when the plan is deleted, and the position kept.</summary>
     public Guid? FloorPlanId { get; private set; }
 
+    /// <summary>The room's turn in its house, anticlockwise about its position: 0, 90, 180 or 270 (ADR-142).</summary>
+    public int PlanRotationDeg { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -95,6 +98,25 @@ public sealed class Room : IOwned
         FloorPlanId = floorPlanId;
         PlanXMm = planXMm;
         PlanYMm = planYMm;
+    }
+
+    /// <summary>
+    /// Places the room in its house (ADR-142): its floor, where its geometry's origin sits on the plan (whose y runs
+    /// down, ADR-139) and its turn.
+    /// </summary>
+    public void PlaceInHouse(int floorLevel, int planXMm, int planYMm, int rotationDeg, DateTimeOffset now)
+    {
+        if (!HouseRules.IsQuarterTurn(rotationDeg))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rotationDeg), "A room turns in quarter turns.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(planXMm), FloorPlanRules.MaxPlanCoordinateMm, nameof(planXMm));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(planYMm), FloorPlanRules.MaxPlanCoordinateMm, nameof(planYMm));
+        Rename(Name, floorLevel, now);
+        PlanXMm = planXMm;
+        PlanYMm = planYMm;
+        PlanRotationDeg = rotationDeg;
     }
 
     public void Rename(string name, int floorLevel, DateTimeOffset now)

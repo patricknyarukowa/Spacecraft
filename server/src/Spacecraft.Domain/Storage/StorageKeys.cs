@@ -79,6 +79,13 @@ public static partial class StorageKeys
     public static string DesignThumbnail(Guid ownerId, Guid projectId, Guid roomId, Guid designId, string sha256Hex) =>
         $"{DesignPrefix(ownerId, projectId, roomId, designId)}thumb-{Short(sha256Hex)}.webp";
 
+    /// <summary>Files of one house version (its rendered thumbnail), under the project's prefix so a project delete covers them.</summary>
+    public static string HouseVersionPrefix(Guid ownerId, Guid projectId, Guid versionId) =>
+        $"{ProjectPrefix(ownerId, projectId)}house-versions/{versionId:D}/";
+
+    public static string HouseVersionThumbnail(Guid ownerId, Guid projectId, Guid versionId, string sha256Hex) =>
+        $"{HouseVersionPrefix(ownerId, projectId, versionId)}thumb-{Short(sha256Hex)}.webp";
+
     private static string Short(string sha256Hex)
     {
         if (sha256Hex is not { Length: 64 } || !sha256Hex.All(Uri.IsHexDigit))

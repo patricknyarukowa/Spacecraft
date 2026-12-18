@@ -38,7 +38,7 @@ internal sealed class RoomConfiguration : IEntityTypeConfiguration<Room>
 {
     public void Configure(EntityTypeBuilder<Room> builder)
     {
-        builder.ToTable("Rooms");
+        builder.ToTable("Rooms", t => t.HasCheckConstraint("CK_Rooms_PlanRotationDeg", "[PlanRotationDeg] IN (0, 90, 180, 270)"));
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Name).HasMaxLength(RoomRules.NameMaxLength).IsRequired();
@@ -56,6 +56,7 @@ internal sealed class RoomConfiguration : IEntityTypeConfiguration<Room>
         // clears this reference in the same transaction (FloorPlanService) and keeps the room's position (ADR-139).
         builder.HasOne<FloorPlan>().WithMany().HasForeignKey(r => r.FloorPlanId).OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(r => r.FloorPlanId);
+        builder.Property(r => r.PlanRotationDeg).HasDefaultValue(0);
         builder.HasIndex(r => new { r.ProjectId, r.SortOrder });
         builder.HasIndex(r => r.OwnerId);
     }
@@ -152,6 +153,13 @@ internal sealed class DesignConfiguration : IEntityTypeConfiguration<Design>
 
         // Exactly one current-state design per room.
         builder.HasIndex(d => d.RoomId).IsUnique().HasFilter("[IsCurrentState] = 1").HasDatabaseName("IX_Designs_RoomId_CurrentState");
+
+        // One design per room per house version (ADR-141). Rooms and versions both cascade from projects, and SQL
+        // Server refuses a second cascade path, so deleting a version deletes its designs in the same transaction.
+        builder.HasOne<HouseVersion>().WithMany().HasForeignKey(d => d.HouseVersionId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(d => new { d.RoomId, d.HouseVersionId }).IsUnique().HasFilter("[HouseVersionId] IS NOT NULL")
+            .HasDatabaseName("IX_Designs_RoomId_HouseVersionId");
+        builder.HasIndex(d => d.HouseVersionId);
         builder.HasIndex(d => new { d.RoomId, d.CreatedAt });
         builder.HasIndex(d => d.OwnerId);
     }
@@ -166,6 +174,58 @@ internal sealed class DesignThumbnailConfiguration : IEntityTypeConfiguration<De
         builder.Property(t => t.DesignId).ValueGeneratedNever();
         builder.Property(t => t.StorageKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
         builder.HasOne<Design>().WithOne().HasForeignKey<DesignThumbnail>(t => t.DesignId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(t => t.OwnerId);
+        builder.HasIndex(t => t.StorageKey);
+    }
+}
+
+internal sealed class HouseLayoutConfiguration : IEntityTypeConfiguration<HouseLayout>
+{
+    public void Configure(EntityTypeBuilder<HouseLayout> builder)
+    {
+        builder.ToTable("HouseLayouts");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+
+        // Bounded in code (HouseRules.MaxLayoutJsonBytes).
+        builder.Property(l => l.LayoutJson).HasMaxLength(HouseRules.MaxLayoutJsonBytes).IsRequired();
+        builder.Property(l => l.RowVersion).IsRowVersion();
+        builder.HasOne<Project>().WithMany().HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.Cascade);
+
+        // One layout per house.
+        builder.HasIndex(l => l.ProjectId).IsUnique();
+        builder.HasIndex(l => l.OwnerId);
+    }
+}
+
+internal sealed class HouseVersionConfiguration : IEntityTypeConfiguration<HouseVersion>
+{
+    public void Configure(EntityTypeBuilder<HouseVersion> builder)
+    {
+        builder.ToTable("HouseVersions");
+        builder.HasKey(v => v.Id);
+        builder.Property(v => v.Id).ValueGeneratedNever();
+        builder.Property(v => v.Name).HasMaxLength(DesignRules.NameMaxLength).IsRequired();
+        builder.Property(v => v.FinishesJson).HasMaxLength(HouseRules.MaxFinishesJsonBytes).IsRequired();
+        builder.Property(v => v.RowVersion).IsRowVersion();
+        builder.HasOne<Project>().WithMany().HasForeignKey(v => v.ProjectId).OnDelete(DeleteBehavior.Cascade);
+
+        // Exactly one current state per house.
+        builder.HasIndex(v => v.ProjectId).IsUnique().HasFilter("[IsCurrentState] = 1").HasDatabaseName("IX_HouseVersions_ProjectId_CurrentState");
+        builder.HasIndex(v => new { v.ProjectId, v.CreatedAt });
+        builder.HasIndex(v => v.OwnerId);
+    }
+}
+
+internal sealed class HouseVersionThumbnailConfiguration : IEntityTypeConfiguration<HouseVersionThumbnail>
+{
+    public void Configure(EntityTypeBuilder<HouseVersionThumbnail> builder)
+    {
+        builder.ToTable("HouseVersionThumbnails");
+        builder.HasKey(t => t.HouseVersionId);
+        builder.Property(t => t.HouseVersionId).ValueGeneratedNever();
+        builder.Property(t => t.StorageKey).HasMaxLength(StorageKeys.MaxLength).IsRequired();
+        builder.HasOne<HouseVersion>().WithOne().HasForeignKey<HouseVersionThumbnail>(t => t.HouseVersionId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(t => t.OwnerId);
         builder.HasIndex(t => t.StorageKey);
     }

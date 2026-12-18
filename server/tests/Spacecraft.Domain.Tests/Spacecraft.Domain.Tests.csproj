@@ -19,6 +19,7 @@
     <None Include="..\..\..\fixtures\room-geometry\cases.json" Link="Fixtures\room-geometry-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\fixtures\scene-document\cases.json" Link="Fixtures\scene-document-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\fixtures\password-checks\cases.json" Link="Fixtures\password-checks-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\fixtures\house-layout\cases.json" Link="Fixtures\house-layout-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -208,6 +208,7 @@ public sealed partial class OrphanBlobSweepJob(AppDbContext db, IFileStorage sto
         found.UnionWith(await db.FloorPlans.IgnoreQueryFilters().Where(p => keys.Contains(p.ThumbnailKey)).Select(p => p.ThumbnailKey).ToListAsync(cancellationToken));
         found.UnionWith(await db.WallTextures.IgnoreQueryFilters().Where(t => keys.Contains(t.StorageKey)).Select(t => t.StorageKey).ToListAsync(cancellationToken));
         found.UnionWith(await db.DesignThumbnails.IgnoreQueryFilters().Where(t => keys.Contains(t.StorageKey)).Select(t => t.StorageKey).ToListAsync(cancellationToken));
+        found.UnionWith(await db.HouseVersionThumbnails.IgnoreQueryFilters().Where(t => keys.Contains(t.StorageKey)).Select(t => t.StorageKey).ToListAsync(cancellationToken));
         found.UnionWith(await db.CatalogueItems.Where(i => i.ModelKey != null && keys.Contains(i.ModelKey)).Select(i => i.ModelKey!).ToListAsync(cancellationToken));
         found.UnionWith(await db.CatalogueItems.Where(i => i.ThumbnailKey != null && keys.Contains(i.ThumbnailKey)).Select(i => i.ThumbnailKey!).ToListAsync(cancellationToken));
         found.UnionWith(await db.RoomTemplates.Where(t => t.ThumbnailKey != null && keys.Contains(t.ThumbnailKey)).Select(t => t.ThumbnailKey!).ToListAsync(cancellationToken));
@@ -217,7 +218,7 @@ public sealed partial class OrphanBlobSweepJob(AppDbContext db, IFileStorage sto
     /// <summary>The storage-key columns <see cref="ReferencedAsync"/> checks, as <c>Entity.Property</c> (for the guard test).</summary>
     public static readonly IReadOnlySet<string> CheckedColumns = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Photo.StorageKey", "Photo.ThumbnailKey", "FloorPlan.StorageKey", "FloorPlan.ThumbnailKey", "WallTexture.StorageKey", "DesignThumbnail.StorageKey", "CatalogueItem.ModelKey", "CatalogueItem.ThumbnailKey", "RoomTemplate.ThumbnailKey",
+        "Photo.StorageKey", "Photo.ThumbnailKey", "FloorPlan.StorageKey", "FloorPlan.ThumbnailKey", "WallTexture.StorageKey", "DesignThumbnail.StorageKey", "HouseVersionThumbnail.StorageKey", "CatalogueItem.ModelKey", "CatalogueItem.ThumbnailKey", "RoomTemplate.ThumbnailKey",
     };
 
     [LoggerMessage(EventId = 5004, EventName = "OrphanBlobsSwept", Level = LogLevel.Information, Message = "Deleted {Count} orphaned files ({Scanned} scanned).")]

@@ -22,6 +22,9 @@ public static class AppLocks
     /// <summary>Serialises replacing a design's thumbnail (one row per design).</summary>
     public static string DesignThumbnail(Guid designId) => $"spacecraft:design-thumbnail:{designId:N}";
 
+    /// <summary>Serialises replacing a house version's thumbnail (one row per version).</summary>
+    public static string HouseVersionThumbnail(Guid versionId) => $"spacecraft:house-version-thumbnail:{versionId:N}";
+
     /// <summary>Serialises replacing a wall's texture (one per wall, enforced by a unique index as well).</summary>
     public static string WallTextures(Guid roomId) => $"spacecraft:wall-textures:{roomId:N}";
 
