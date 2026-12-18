@@ -152,9 +152,15 @@ describe('HouseStage', () => {
     expect(up.visible).toBe(true);
     expect(roof.visible).toBe(true);
     // The floors above are scenery: no furniture there in orbit.
+    // Editing the top floor, its roof shows with Roofs on (just added, it must be seen), and goes with Roofs off.
     s.setView({ ...DEFAULT_HOUSE_VIEW, level: 1, showRoofs: true });
-    expect(roof.visible).toBe(false);
+    expect(roof.visible).toBe(true);
     expect(named(s.scene, HOUSE_PART.floor(0)).visible).toBe(true);
+    s.setView({ ...DEFAULT_HOUSE_VIEW, level: 1, showRoofs: false });
+    expect(roof.visible).toBe(false);
+    // Editing the ground floor, the roof over the first floor needs the floors above.
+    s.setView({ ...DEFAULT_HOUSE_VIEW, level: 0, showRoofs: true });
+    expect(roof.visible).toBe(false);
   });
 
   it('shows every floor, ceiling and roof in the walkthrough', async () => {

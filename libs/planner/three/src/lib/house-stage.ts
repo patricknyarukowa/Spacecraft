@@ -494,7 +494,8 @@ export class HouseStage {
     if (roofs) {
       for (const roof of roofs.children) {
         const roofLevel = (roof.userData as { level?: number }).level ?? 0;
-        roof.visible = all || (showRoofs && (roofLevel < level || showAbove));
+        // Roofs on shows the roofs up to the edited floor's; the ones higher up come with the floors above.
+        roof.visible = all || (showRoofs && (roofLevel <= level || showAbove));
       }
     }
     built.group.traverse((o) => {
