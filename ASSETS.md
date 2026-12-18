@@ -345,6 +345,19 @@ From [ambientCG](https://ambientcg.com), CC0 1.0. Built by `node scripts/catalog
 | `carpet-beige` | [Carpet016](https://ambientcg.com/a/Carpet016) | CC0 1.0 |
 | `concrete` | [Concrete034](https://ambientcg.com/a/Concrete034) | CC0 1.0 |
 
+### Ground and garden materials (`libs/planner/three/src/assets/ground/`)
+
+Phase 15 (ADR-151). From [ambientCG](https://ambientcg.com), CC0 1.0, built the same way as the floors (`node scripts/catalogue/build-floors.mjs <folder or zip>...`, every zip's SHA-256 checked). Decking uses the wood floors and concrete the floor's concrete.
+
+| Material id | ambientCG set | Tile | Licence |
+|---|---|---|---|
+| `grass` | [Grass004](https://ambientcg.com/a/Grass004) | 1.4 m | CC0 1.0 |
+| `soil` | [Ground048](https://ambientcg.com/a/Ground048) | 1.4 m | CC0 1.0 |
+| `sand` | [Ground080](https://ambientcg.com/a/Ground080) | 2 m | CC0 1.0 |
+| `rock` | [Rock020](https://ambientcg.com/a/Rock020) | 2 m | CC0 1.0 |
+| `gravel` | [Gravel023](https://ambientcg.com/a/Gravel023) | 1.5 m | CC0 1.0 |
+| `pool-tiles` | [Tiles132A](https://ambientcg.com/a/Tiles132A) | 1 m | CC0 1.0 |
+
 ## HDRIs
 
 None. Image-based lighting uses three.js's procedural `RoomEnvironment` (MIT, part of the three package).

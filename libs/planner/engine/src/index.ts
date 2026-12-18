@@ -30,6 +30,7 @@ export * from './lib/house/document';
 export * from './lib/house/floors';
 export * from './lib/house/garden';
 export * from './lib/house/ground';
+export * from './lib/house/ground-materials';
 export * from './lib/house/items';
 export * from './lib/house/join';
 export * from './lib/house/outline';
