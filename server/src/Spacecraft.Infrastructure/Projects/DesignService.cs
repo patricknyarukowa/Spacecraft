@@ -49,13 +49,9 @@ public sealed partial class DesignService(
     private static AppError DesignLimit =>
         AppError.Conflict("design_limit_reached", $"A room can have at most {DesignRules.MaxDesignsPerRoom} designs. Delete one to add another.");
 
-    private static AppError HouseRoom => AppError.Conflict(
-        "house_room",
-        "This room is part of a house, whose versions cover every room. Add, copy, rename or delete versions from the house.");
+    private static AppError HouseRoom => HouseRooms.Refusal;
 
-    /// <summary>Rooms of a house have one design per house version (ADR-141), so their designs are managed there.</summary>
-    private Task<bool> InHouseAsync(Guid roomId, CancellationToken cancellationToken) =>
-        db.Rooms.Where(r => r.Id == roomId).AnyAsync(r => db.Projects.Any(p => p.Id == r.ProjectId && p.Type == ProjectType.House), cancellationToken);
+    private Task<bool> InHouseAsync(Guid roomId, CancellationToken cancellationToken) => HouseRooms.IsInHouseAsync(db, roomId, cancellationToken);
 
     public async Task<Result<IReadOnlyList<DesignSummary>>> ListAsync(Guid roomId, CancellationToken cancellationToken)
     {

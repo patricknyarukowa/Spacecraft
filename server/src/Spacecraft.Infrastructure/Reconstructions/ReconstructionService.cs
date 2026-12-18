@@ -261,6 +261,11 @@ public sealed partial class ReconstructionService(
             return RoomNotFound;
         }
 
+        if (request.Target == AcceptTargets.NewDesign && await HouseRooms.IsInHouseAsync(db, room.Id, cancellationToken))
+        {
+            return HouseRooms.Refusal;
+        }
+
         var input = ReconstructionDocuments.Read<PhotoJobInput>(job.InputJson);
         if (!string.Equals(Convert.ToBase64String(room.RowVersion), input.RoomVersion, StringComparison.Ordinal))
         {

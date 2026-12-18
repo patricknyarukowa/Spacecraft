@@ -174,7 +174,7 @@ public sealed class ReconstructionTests(SqlServerFixture db)
     public async Task The_current_floor_plan_can_be_kept_and_furniture_go_into_a_new_design()
     {
         await SeedCatalogueAsync();
-        var (user, room, photos) = await UserWithPhotosAsync(Red);
+        var (user, room, photos) = await UserWithPhotosAsync(ProjectType.Room, Red);
         var walls = room.Geometry.Walls.Select(w => w.Id).ToList();
         var job = await StartAsync(user, room.Id, new StartReconstructionRequest(new RoomShapeRequest(ShapeKinds.Current, null, null), null,
             [new PhotoAssignmentRequest(photos[0].Id, walls[0])]));
@@ -200,6 +200,30 @@ public sealed class ReconstructionTests(SqlServerFixture db)
             design.IsCurrentState.Should().BeFalse();
             design.Scene().Items.Should().ContainSingle().Which.CatalogueItemId.Should().Be(swapped);
         });
+    }
+
+    [Fact]
+    public async Task A_room_in_a_house_gets_no_design_of_its_own_from_photos()
+    {
+        // A house room's designs are the house's versions (ADR-141): "new design" is refused as on the design endpoints.
+        await SeedCatalogueAsync();
+        var (user, room, photos) = await UserWithPhotosAsync(Red);
+        using (var open = await user.Send(HttpMethod.Get, $"/api/v1/projects/{room.ProjectId}/house"))
+        {
+            open.StatusCode.Should().Be(HttpStatusCode.OK, await open.Content.ReadAsStringAsync(_ct));
+        }
+
+        var job = await ProposedAsync(user, room.Id, photos);
+        var bed = (await user.GetAsync<ReconstructionResponse>($"/api/v1/reconstructions/{job}")).Proposal!.Items.Single(i => i.Label == "bed");
+        var designsBefore = await Factory.WithDbAsync(d => d.Designs.IgnoreQueryFilters().CountAsync(x => x.RoomId == room.Id, _ct));
+
+        var newDesign = new AcceptReconstructionRequest([new AcceptedItem(bed.Id, bed.CatalogueItemId)], [], AcceptTargets.NewDesign);
+        (await ExpectAsync(user, job, newDesign, HttpStatusCode.Conflict)).Should().Be("house_room");
+        (await Factory.WithDbAsync(d => d.Designs.IgnoreQueryFilters().CountAsync(x => x.RoomId == room.Id, _ct))).Should().Be(designsBefore);
+
+        // The current state (the house's) still takes the furniture.
+        using var current = await user.Send(HttpMethod.Post, $"/api/v1/reconstructions/{job}/accept", newDesign with { Target = AcceptTargets.Current });
+        current.StatusCode.Should().Be(HttpStatusCode.OK, await current.Content.ReadAsStringAsync(_ct));
     }
 
     [Fact]
@@ -512,12 +536,17 @@ public sealed class ReconstructionTests(SqlServerFixture db)
         placed.DimensionsMm.Should().Be(box.DimensionsMm);
     }
 
-    private async Task<(SignedIn User, RoomResponse Room, List<PhotoResponse> Photos)> UserWithPhotosAsync(params byte[][] files)
+    private Task<(SignedIn User, RoomResponse Room, List<PhotoResponse> Photos)> UserWithPhotosAsync(params byte[][] files) =>
+        UserWithPhotosAsync(ProjectType.House, files);
+
+    private async Task<(SignedIn User, RoomResponse Room, List<PhotoResponse> Photos)> UserWithPhotosAsync(ProjectType type, params byte[][] files)
     {
         var user = await ProjectTestHelpers.SignInUserAsync(Factory);
         await user.GiveConsentAsync();
-        var project = await user.CreateProjectAsync(ProjectType.House);
-        var room = await user.CreateRoomAsync(project.Id, "Bedroom");
+        var project = await user.CreateProjectAsync(type);
+        var room = type == ProjectType.Room
+            ? (await user.GetAsync<List<RoomResponse>>($"/api/v1/projects/{project.Id}/rooms")).Single()
+            : await user.CreateRoomAsync(project.Id, "Bedroom");
         var photos = new List<PhotoResponse>();
         foreach (var file in files)
         {
