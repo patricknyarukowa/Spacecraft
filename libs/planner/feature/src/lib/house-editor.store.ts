@@ -88,6 +88,9 @@ import {
   type RoofType,
   fromPlanPosition,
   stairProblem,
+  findGardenElement,
+  GARDEN,
+  type GardenKind,
 } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
@@ -114,7 +117,9 @@ export type HouseEditorSelection =
   | { readonly kind: 'wall'; readonly roomId: string; readonly wallId: string; readonly interior: boolean }
   | { readonly kind: 'room'; readonly roomId: string }
   | { readonly kind: 'stair'; readonly stairId: string }
-  | { readonly kind: 'roof'; readonly roofId: string };
+  | { readonly kind: 'roof'; readonly roofId: string }
+  /** A surface, path, fence or pool of the open version's garden (PLAN section 21.4). */
+  | { readonly kind: 'garden'; readonly gardenKind: GardenKind; readonly id: string };
 
 /** How much of the house shows around the edited floor in 3D. */
 export interface HouseShow {
@@ -348,9 +353,9 @@ export const HouseEditorStore = signalStore(
       }),
       selectedItem: computed(() => {
         const s = store.selection();
-        return s?.kind === 'item'
-          ? (doc()?.scenes[s.roomId]?.items.find((i) => i.id === s.itemId) ?? null)
-          : null;
+        if (s?.kind !== 'item') return null;
+        const items = s.roomId === GARDEN ? doc()?.garden.items : doc()?.scenes[s.roomId]?.items;
+        return items?.find((i) => i.id === s.itemId) ?? null;
       }),
       selectedStair: computed(() => {
         const s = store.selection();
@@ -416,9 +421,12 @@ export const HouseEditorStore = signalStore(
       const s = store.selection();
       const doc = present();
       if (!s || !doc) return;
+      const inGarden = 'roomId' in s && s.roomId === GARDEN;
+      const items = inGarden ? doc.garden.items : 'roomId' in s ? doc.scenes[s.roomId]?.items : undefined;
       const gone =
-        (s.kind === 'item' && !doc.scenes[s.roomId]?.items.some((i) => i.id === s.itemId)) ||
-        ('roomId' in s && !doc.rooms.some((r) => r.id === s.roomId)) ||
+        (s.kind === 'item' && !items?.some((i) => i.id === s.itemId)) ||
+        ('roomId' in s && !inGarden && !doc.rooms.some((r) => r.id === s.roomId)) ||
+        (s.kind === 'garden' && !findGardenElement(doc.garden, s.id)) ||
         (s.kind === 'stair' && !doc.layout.stairs.some((x) => x.id === s.stairId)) ||
         (s.kind === 'roof' && !doc.layout.roofs.some((x) => x.id === s.roofId));
       if (gone) patchState(store, { selection: null });

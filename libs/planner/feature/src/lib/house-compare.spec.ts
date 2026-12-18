@@ -32,6 +32,7 @@ class FakeView {
   }
   setHouse = vi.fn(async () => undefined);
   setScenes = vi.fn();
+  setGarden = vi.fn();
   setViewState = vi.fn();
   setSelection = vi.fn();
   setCameraMode = vi.fn();

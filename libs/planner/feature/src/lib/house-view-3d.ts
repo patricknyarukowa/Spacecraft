@@ -265,7 +265,7 @@ export class HouseView3d {
         .then(() => markOnce(HOUSE_MARK));
     });
 
-    // Furniture and finishes: cheap, incremental, on every edit.
+    // Furniture, finishes and the garden: cheap, incremental, on every edit.
     effect(() => {
       const view = this.view();
       if (!view) return;
@@ -281,7 +281,10 @@ export class HouseView3d {
           : undefined;
       };
       const s = this.selection();
-      const scenes = new Map(Object.entries(this.house().scenes));
+      const house = this.house();
+      const scenes = new Map(Object.entries(house.scenes));
+      // The garden first: setScenes draws its items too, with this lookup and selection.
+      view.setGarden(house.layout.plot ? house.garden : null);
       view.setScenes(
         scenes,
         lookup,

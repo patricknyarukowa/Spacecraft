@@ -11,7 +11,9 @@ import {
   LucideX,
 } from '@lucide/angular';
 import {
+  findGardenElement,
   footprintCorners,
+  GARDEN,
   type HouseDocument,
   itemFootprint,
   openingName,
@@ -19,16 +21,30 @@ import {
   roofOutline,
   stairPlan,
   toHouse,
+  poolOutline,
   wallFrame,
 } from '@spacecraft/planner/engine';
-import type { CatalogueItemResponse } from '@spacecraft/shared/models';
+import type { CatalogueItemResponse, SceneItem } from '@spacecraft/shared/models';
 import type { HouseEditorSelection } from './house-editor.store';
 import type { RingAction, RingPoint, RingShape } from './selection-ring';
 
 /**
  * The action ring in the house editor (ADR-133 over the house, PLAN section 20.1): what the selected item, room,
- * wall, door, stair or roof offers, where it is in the house, and its name.
+ * wall, door, stair, roof or garden element offers, where it is in the house, and its name.
  */
+
+/** A selected item: in a room's scene, or in the garden (room id `GARDEN`, placed in house coordinates). */
+function selectedItem(doc: HouseDocument, roomId: string, itemId: string): SceneItem | undefined {
+  const items = roomId === GARDEN ? doc.garden.items : doc.scenes[roomId]?.items;
+  return items?.find((i) => i.id === itemId);
+}
+
+const GARDEN_NAMES = {
+  surfaces: 'the surface',
+  paths: 'the path',
+  fences: 'the fence',
+  pools: 'the pool',
+} as const;
 
 /** The selection's outline in house millimetres, `h` above its floor. Null when it is gone. */
 export function houseRingPoints(selection: HouseEditorSelection, doc: HouseDocument): RingPoint[] | null {
@@ -36,11 +52,11 @@ export function houseRingPoints(selection: HouseEditorSelection, doc: HouseDocum
   switch (selection.kind) {
     case 'item': {
       const room = roomOf(selection.roomId);
-      const item = doc.scenes[selection.roomId]?.items.find((i) => i.id === selection.itemId);
-      if (!room || !item) return null;
+      const item = selectedItem(doc, selection.roomId, selection.itemId);
+      if (!item || (!room && selection.roomId !== GARDEN)) return null;
       const base = item.position.elevationMm;
       return footprintCorners(itemFootprint(item)).flatMap((c) => {
-        const p = toHouse(room, c);
+        const p = room ? toHouse(room, c) : c;
         return [
           { x: p.x, y: p.y, h: base },
           { x: p.x, y: p.y, h: base + item.dimensionsMm.h },
@@ -85,6 +101,15 @@ export function houseRingPoints(selection: HouseEditorSelection, doc: HouseDocum
       if (!roof || !floor) return null;
       return roofOutline(roof).map((p) => ({ ...p, h: floor.heightMm }));
     }
+    case 'garden': {
+      const found = findGardenElement(doc.garden, selection.id);
+      if (!found) return null;
+      const e = found.element;
+      const outline =
+        'outline' in e && found.kind === 'surfaces' ? e.outline : 'points' in e ? e.points : null;
+      const points = found.kind === 'pools' ? poolOutline(e as Parameters<typeof poolOutline>[0]) : outline;
+      return points ? points.map((p) => ({ x: p.x, y: p.y, h: 0 })) : null;
+    }
   }
 }
 
@@ -97,7 +122,7 @@ export function houseRingActions(selection: HouseEditorSelection, doc: HouseDocu
   const close: RingAction = { id: 'close', label: 'Close', icon: LucideX };
   switch (selection.kind) {
     case 'item': {
-      const item = doc.scenes[selection.roomId]?.items.find((i) => i.id === selection.itemId);
+      const item = selectedItem(doc, selection.roomId, selection.itemId);
       return [
         { id: 'rotate', label: 'Turn 15 degrees', icon: LucideRotateCw },
         { id: 'duplicate', label: 'Duplicate', icon: LucideCopy },
@@ -137,6 +162,16 @@ export function houseRingActions(selection: HouseEditorSelection, doc: HouseDocu
         { id: 'delete', label: 'Delete the roof', icon: LucideTrash2, danger: true },
         close,
       ];
+    case 'garden':
+      return [
+        {
+          id: 'delete',
+          label: `Delete ${GARDEN_NAMES[selection.gardenKind]}`,
+          icon: LucideTrash2,
+          danger: true,
+        },
+        close,
+      ];
   }
 }
 
@@ -149,7 +184,7 @@ export function houseRingName(
   const room = 'roomId' in selection ? doc.rooms.find((r) => r.id === selection.roomId) : undefined;
   switch (selection.kind) {
     case 'item': {
-      const item = doc.scenes[selection.roomId]?.items.find((i) => i.id === selection.itemId);
+      const item = selectedItem(doc, selection.roomId, selection.itemId);
       return item?.label ?? (item ? catalogue.get(item.catalogueItemId)?.name : undefined) ?? 'the item';
     }
     case 'room':
@@ -166,5 +201,7 @@ export function houseRingName(
       return 'the stair';
     case 'roof':
       return 'the roof';
+    case 'garden':
+      return GARDEN_NAMES[selection.gardenKind];
   }
 }
