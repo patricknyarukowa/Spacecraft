@@ -10,7 +10,7 @@ import {
   floorElevations,
 } from './floors';
 import { itemInHouse, placeItemInHouse } from './items';
-import { sharedStretches, wallPieces } from './join';
+import { borrowedOpenings, sharedStretches, wallPieces } from './join';
 import {
   autoLayout,
   boundsOf,
@@ -233,6 +233,26 @@ describe('joined rooms', () => {
     expect(shared.openings).toEqual([
       expect.objectContaining({ roomId: 'a', offsetMm: 500, fromOtherSide: false }),
     ]);
+  });
+
+  it("lends a door to the other room's face on the shared wall, in that wall's coordinates", () => {
+    // a's east wall runs south to north from (4000, 0); a door 1000 mm along spans house y 1000 to 1800. b's west
+    // wall runs north to south from (4100, 2500), so the door starts 700 mm along it.
+    const a = room('a', 4000, 3000, 0, 0, 0, {}, [door('w2', 1000)]);
+    const b = room('b', 3000, 2000, 4100, 500);
+    expect(borrowedOpenings([a, b])).toEqual([
+      {
+        roomId: 'b',
+        wallId: 'w4',
+        ownerRoomId: 'a',
+        opening: expect.objectContaining({ id: 'o1', wallId: 'w4', offsetMm: 700, widthMm: 800 }),
+      },
+    ]);
+    // Turned round, the same door lands at the same place.
+    const turned = { ...b, x: 7100, y: 2500, rotationDeg: 180 as const };
+    expect(borrowedOpenings([a, turned])[0]).toMatchObject({ wallId: 'w2', opening: { offsetMm: 700 } });
+    // A door outside the shared stretch is not lent.
+    expect(borrowedOpenings([room('a', 4000, 3000, 0, 0, 0, {}, [door('w2', 2600)]), b])).toEqual([]);
   });
 
   it('makes a shared wall as tall as the taller room', () => {

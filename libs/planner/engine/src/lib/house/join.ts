@@ -1,4 +1,4 @@
-import type { DoorProperties } from '@spacecraft/shared/models';
+import type { DoorProperties, GeometryOpening } from '@spacecraft/shared/models';
 import type { Point } from '../geometry/math';
 import { along, facing, gapBetween, overlapAlong, type PlacedWall, placedWalls } from './place';
 import { HOUSE_LIMITS, type HouseRoom } from './types';
@@ -250,4 +250,58 @@ export function otherSideAt(
     }
   }
   return null;
+}
+
+/** A neighbour's door or window on a shared wall, in this room's wall coordinates, for cutting this side's face. */
+export interface BorrowedOpening {
+  readonly roomId: string;
+  readonly wallId: string;
+  /** The opening as this wall sees it: its offset measured along this wall from its `from` corner. */
+  readonly opening: GeometryOpening;
+  /** The room that owns it. */
+  readonly ownerRoomId: string;
+}
+
+/**
+ * The openings each room's wall faces must show although another room owns them: a door placed from one side of a
+ * shared wall cuts through both (PLAN section 20.2). Only openings whose centre lies in the shared stretch count.
+ */
+export function borrowedOpenings(rooms: readonly HouseRoom[]): BorrowedOpening[] {
+  const walls = new Map<string, PlacedWall>();
+  for (const room of rooms) {
+    for (const w of placedWalls(room)) {
+      walls.set(`${w.roomId}/${w.wallId}`, w);
+    }
+  }
+  const result: BorrowedOpening[] = [];
+  const lend = (
+    from: { roomId: string; wallId: string; from: number; to: number },
+    to: { roomId: string; wallId: string },
+  ) => {
+    const owner = walls.get(`${from.roomId}/${from.wallId}`);
+    const target = walls.get(`${to.roomId}/${to.wallId}`);
+    if (!owner || !target) {
+      return;
+    }
+    for (const o of owner.openings) {
+      const centre = o.offsetMm + o.widthMm / 2;
+      if (centre < from.from || centre > from.to) {
+        continue;
+      }
+      // The walls run opposite ways, so the opening's far end on the owner's wall is its near end on this one.
+      const end = o.offsetMm + o.widthMm;
+      const start = along(target, { x: owner.a.x + owner.u.x * end, y: owner.a.y + owner.u.y * end });
+      result.push({
+        roomId: to.roomId,
+        wallId: to.wallId,
+        ownerRoomId: from.roomId,
+        opening: { ...o, wallId: to.wallId, offsetMm: Math.round(start) },
+      });
+    }
+  };
+  for (const s of sharedStretches(rooms)) {
+    lend(s.a, s.b);
+    lend(s.b, s.a);
+  }
+  return result;
 }
