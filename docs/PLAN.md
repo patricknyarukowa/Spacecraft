@@ -1062,13 +1062,22 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
     - **Gate:** every front-end project's lint, tests and build (88 planner-feature tests); spec types and the bundle check; E2E 96/96 in two consecutive runs with no retries. The server was unchanged.
     - **Found while checking:** on the phone project with four workers, two of four runs timed out waiting 5 s for the address of a page that opens 3D, although the app had navigated within a second. Software rendering held the page, as the planner tests already allow for. Those waits now allow 20 s, as the planner and photo tests do.
   - *Exit:* every Build and Furnish entry the owner listed (except outdoor, stairs and roofs, which are Phases 14 and 15) can be found from the rail and placed; a wall or the room can be selected and edited in 2D and 3D; favourites follow the user between the web and Android; every Definition of Done item holds.
-- [ ] **Phase 13: New-project choices, smart wizard and tracing a floor plan** (§19, ADR-136 to ADR-139; the owner chose several rooms per traced plan, 2026-12-17).
-  - [ ] Engine: the wizard's furnishing rules and looks; tracing helpers (scale, snapping, outlines to rooms).
-  - [ ] Server: floor plans (upload pipeline, scale, drafts), batch rooms with positions, a project or room created with its first scene, photo notice version 3, deletion.
-  - [ ] Web: the three choices, the wizard, the trace page, Build → Room wizard.
-  - [ ] Android: the same.
+- [x] **Phase 13: New-project choices, smart wizard and tracing a floor plan** (§19, ADR-136 to ADR-139; the owner chose several rooms per traced plan, 2026-12-17).
+  - [x] Engine: the wizard's furnishing rules and looks; tracing helpers (scale, snapping, outlines to rooms).
+  - [x] Server: floor plans (upload pipeline, scale, drafts), batch rooms with positions, a project or room created with its first scene, photo notice version 3, deletion.
+  - [x] Web: the three choices, the wizard, the trace page, Build → Room wizard.
+  - [x] Android: the same.
+  - [x] Gate (2026-12-18; approved the same day): every front-end project's lint, tests and build; spec types, catalogue, bundle and Android release checks; server 885/885 tests (Domain 98.1%, Application 97.9% coverage); E2E 100/100 in two consecutive runs with no retries; gitleaks over 204 commits clean. As built in §19.7.
+    - **Found while checking:** tracing lost the last second of edits on reload; the plan was off-screen on phones when tracing started; focus was lost after choosing a way to start; hidden headings showed; the tracer never measured its real size (labels, handles and the snap radius were half size on phones); the scale length showed "0".
+    - **Not checked:** the Android camera and gallery flow on a real phone (unit tests, build and release check only).
   - *Exit:* a furnished room can be made with the wizard and a two-room plan traced into two rooms with the right sizes and positions, on the web and Android; every Definition of Done item holds.
-- [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs.** Includes adding and changing rooms while staying in the 3D view (asked for on 2026-12-17; the owner placed it here because it needs the house of joined rooms).
+- [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs** (§20, ADR-140 to ADR-145). Includes adding and changing rooms while staying in the 3D view (asked for on 2026-12-17). The owner chose one house editor for building and furnishing, and whole-house versions (2026-12-18).
+  - [ ] Engine: house transforms and auto-layout; joining and shared walls; items between rooms; floors; stairs; roofs; the house document and undo.
+  - [ ] Server: `HouseLayout`, `HouseVersion`, room turns and designs per version, with the data migration for existing houses; the house endpoints and the one save.
+  - [ ] 3D: the house builder (shared walls, stairs, holes, railings, roofs), floor visibility, cut-away walls, instancing, walkthrough across rooms and floors.
+  - [ ] Web: the house editor, rooms in 2D and 3D, stairs and roofs, house versions, compare and export.
+  - [ ] Android: the same.
+  - *Exit:* a traced two-room house opens joined; rooms can be added and changed in 2D and 3D; furniture moves between rooms; a second floor with stairs and a roof saves and reloads; Proposal A covers the whole house and compares with the current state; the house budget holds; every Definition of Done item holds.
 - [ ] **Phase 15: Outdoors: plot, paths, lawns, fences, trees, pools and garden.**
 - [ ] **Phase 16: Automatic floor-plan recognition from an image** (spike first).
 - [ ] **Phase 17: Rooms from video.** (owner's choice, 2026-12-16; moved after Phases 12 to 16 the same day) Not designed yet. Planned with a spike, as Phase 9 was.
@@ -1755,3 +1764,158 @@ Where the build differs from the design above, or settles something it left open
 - **Android:** the three ways to start are an action sheet. A plan can be photographed or picked from the gallery, and consent is asked before the camera opens.
 - **Positions:** rooms keep `PlanXMm`, `PlanYMm` and their plan, but nothing shows them yet; Phase 14 uses them.
 
+
+## 20. Phase 14 design: a whole house in one editor (2026-12-18)
+
+A house project today is a list of rooms, each modelled and furnished on its own. Phase 14 joins them into one house: rooms placed on floors, sharing walls, with stairs between floors and roofs on top, all built and furnished in one editor in 2D and 3D, as Planner 5D does (behaviour only, CLAUDE.md rule 8). The owner chose (2026-12-18):
+- **one house editor:** build (rooms, walls, doors and windows, stairs, roofs) and furnish and paint any room in the same 2D and 3D editor, with one undo history. Furniture moved into another room belongs to that room. Room projects keep today's single-room planner.
+- **whole-house versions:** "Current state", "Proposal A" and so on cover the whole house. Duplicating and comparing work on the whole house, and each room's part is still stored with that room.
+
+Earlier asks folded in here: adding and changing rooms without leaving 3D (2026-12-17), and joining the rooms traced in Phase 13 from the positions they kept (ADR-139).
+
+### 20.1 What the house editor does (ADR-140)
+
+- **Where:** a house project's page gets **Open house** (web and Android). A room's "Furnish and decorate" opens the house editor framed on that room. The single-room planner stays for Room projects.
+- **Layout:** today's planner layout. The tool rail (Search, Build, Furnish, Finishes, My items), the 2D plan and the 3D views (orbit and walkthrough), the action ring and the side bar work as they do for a room, over the whole house.
+- **Floors bar:** the floors as tabs (Basement, Ground floor, First floor and so on), with **Add floor above** and **Add floor below**, and each floor's height. The 2D plan shows one floor at a time with the floor below faded, and the traced floor plan behind it if there is one (toggle). The 3D view shows the floors up to the current one; the floors above can be shown or hidden, and walls can be lowered to see in (**Walls: full, cut away, low**).
+- **Selecting:** clicking a room's floor selects the room; a wall, an opening, an item, a stair or a roof selects that. The ring and side bar offer what fits:
+  - **room:** rename, change type, resize (type the size, or drag a wall as in Phase 11), move, turn 90°, duplicate, delete, paint the room;
+  - **wall:** length, thickness, paint, add a door or window, split; a wall shared by two rooms is one wall;
+  - **item:** today's tools. An item dragged across a wall into another room moves to that room (§20.3);
+  - **stair or roof:** their settings (§20.5, §20.6).
+- **Adding rooms in 2D or 3D:** Build → Create room offers today's shapes and the room wizard. The new room follows the pointer and **snaps against the outside of a wall** of a room on the same floor, so the two share that wall. Its size can be typed straight away. Draw walls (Phase 12) also draws a new room when the outline closes outside every room.
+- **Saving:** autosave a second and a half after the last change, and Save, as today. Every change in one save lands together or not at all (§20.7).
+- **Undo:** one history for the house: adding a room, moving furniture between rooms, a stair, a roof, a paint job across rooms. Each is one step.
+- **Phones:** the same editor with bottom sheets (ADR-094) and the floors bar as a compact menu.
+
+### 20.2 Floors and placing rooms (ADR-142)
+
+- **Floors:** a house has an ordered list of floors, from level −2 to 9, each with a name and a **floor-to-floor height** (by default the highest ceiling on it plus a 250 mm slab, at least 2.6 m). Elevations follow from the heights. A room's ceiling can't be higher than its floor's height minus the slab.
+- **Placing a room:** each room keeps a position on its floor (`PlanXMm`, `PlanYMm`, from Phase 13) and gains a **turn** of 0, 90, 180 or 270°. Furniture positions stay room-local, so turning a room turns its furniture with it. Free angles are left for later; houses are drawn square.
+- **Rooms with no position:** rooms made before Phase 14, from scratch or with the wizard, are laid out left to right on their floor with 1 m gaps when the house first opens, and the user drags them into place. The layout is saved with the first change.
+- **Traced rooms** open where they were traced, on the plan's floor, without tracing again.
+- **Joining:** rooms join where two walls face each other on the same floor, run parallel and overlap along their length, with the gap between their inside faces no larger than the thicker wall plus 20 mm.
+  - **Placed by snapping,** the gap is exactly the wall's thickness, and the two walls are one.
+  - **Traced rooms** whose corners were snapped together have no gap. The shared wall is then centred on the joint at its thickness, so each room loses half the thickness along that wall. The plan's measurements still show inside sizes.
+  - **Over part of a wall,** only the overlapping stretch is shared; the rest stays an outside wall.
+- **One shared wall:** the editor works out the shared stretches from the placed rooms every time; nothing extra is stored. A shared stretch is drawn and selected as one wall. A door or window on it belongs to the room it was placed from and cuts through both sides, and painting a shared wall paints the side you clicked.
+- **Overlaps:** rooms on the same floor can't overlap (a 10 mm tolerance). A move or resize that would overlap is refused with the reason, as walls are today.
+
+### 20.3 Furniture and finishes across rooms
+
+- **Which room an item belongs to:** the room containing the centre of its footprint, on the current floor. Dropping an item into another room moves it into that room's design: its position becomes local to the new room, and the move is one undo step.
+- **Outside every room:** items stay inside rooms (outdoors is Phase 15). An item dropped between rooms goes back to its last place, with the reason shown.
+- **Collision and snapping** work as today inside each room, and against the walls of the rooms next to it.
+- **Painting:** Finishes paints a wall, a whole room or, new here, **every room on the floor** (one step).
+- **Outside:** a house version also has the **outside walls' colour** and the roofs' colours and materials (§20.6), which a room design can't hold.
+- **Lighting:** day and evening for the whole house.
+
+### 20.4 Whole-house versions (ADR-141)
+
+- **`HouseVersion`** (owned): the project, name, `IsCurrentState`, the outside finishes (`FinishesJson`, versioned and validated), what it was duplicated from, created and updated times, a thumbnail and a row version. Up to 20 per house, as for a room's designs.
+- **Each room has one design per house version** (`Design.HouseVersionId`, unique per room). The design keeps the room's furniture and finishes for that version, as today, so the scene format, validators and single-room code don't change.
+- **Shared by every version:** the structure. Rooms, their shapes and positions, walls, doors and windows, floors, stairs and roofs are the same in every version (a room's shape is already shared by its designs today). Versions differ in furniture, finishes, the outside colour and the roof materials. Versions that change the structure (a knocked-through wall in Proposal B only) are a future item; they would need geometry per version.
+- **Duplicate** copies every room's design for that version, and the outside finishes, in one transaction. **Blank** starts every room empty with today's default finishes. **Delete** removes every room's design for that version; the current state can't be deleted. **Rename** and **thumbnails** work as for designs.
+- **Adding a room** gives it a design in every version: the current state gets its first scene (the wizard's, or empty), and each proposal gets a copy of it. **Deleting a room** deletes its designs.
+- **Compare:** the Phase 7 compare (side by side, or toggle) works on two house versions, with the floor and camera kept in step. The list of differences is grouped by room.
+- **PNG export** of any house view, as today.
+- **Existing house projects** are moved over by a data migration:
+  - their rooms' current-state designs become the house's **Current state**;
+  - proposals with the same name in several rooms (names compared ignoring case and spaces at the ends) become one house version. A room without a design of that name gets a copy of its current state, so it looks as it does now;
+  - a house that ends up with more than 20 versions keeps them all, but can't add another until it has fewer.
+- **The room designs page** of a room in a house points to the house's versions; the room-level create, duplicate and delete endpoints refuse rooms in a house (409), because versions now belong to the house.
+- **Room projects** are unchanged: their designs have no house version.
+
+### 20.5 Stairs (ADR-143)
+
+- **Build → Stairs:** straight, L-shaped (quarter landing), U-shaped (half landing) and spiral, placed in a room like an item and turned in 90° steps (15° for spiral).
+- **Settings:** width (600 to 2000 mm), which way it climbs, the landing side for L and U, handrails (none, one side, both), and its colour or material.
+- **Sizes follow the floors:** the stair goes from its floor to the one above. The number of steps comes from the floor-to-floor height with risers of 150 to 220 mm, and treads of 220 to 300 mm (a 2Rise + Going rule of 550 to 700 mm). A stair whose footprint doesn't fit in its room, or that has no room above it to arrive in, is refused with the reason.
+- **The floor above gets a hole** over the stair's arriving end, with a railing along its open sides. The hole and railing are worked out from the stair, so nothing extra is stored.
+- **Walkthrough** climbs the stairs and walks between rooms through doors and openings; walls stop it as they do in a room today.
+- **Furniture** can't overlap a stair, and the room's walkways (Phase 13's clearances) treat it as an obstacle.
+- **Stored** with the house (§20.7), at most 20 per house.
+
+### 20.6 Roofs (ADR-144)
+
+- **Build → Roofs:** flat, shed (lean-to), gable, hip and pyramid. Each is a rectangle of roof placed on top of a floor, turned in 90° steps, with a pitch of 0 to 60°, an overhang of 0 to 1000 mm, a ridge direction, and a material and colour.
+- **Cover the house:** one click roofs the top of a floor. Its outline (the rooms and their outside walls) is split into as few rectangles as possible, up to 8, each with the chosen roof type. Each piece can then be changed or deleted. Shapes that aren't right-angled are covered by their bounding rectangle.
+- **Gable ends** are filled with wall in the outside colour. A floor above a roof's floor hides that roof where they overlap; covering a lower floor leaves out the area under the floor above.
+- **Materials:** a few colours and two or three CC0 roof textures (tiles, metal sheet, slate), recorded in ASSETS.md and stored like the floor textures (ADR-088).
+- **Hiding:** roofs can be hidden in 3D (with the floors above) to see in, and are drawn as outlines on the top floor's 2D plan.
+- **Stored** with the house, at most 30 roof pieces.
+
+### 20.7 Data model and API (ADR-140, ADR-141, ADR-145)
+
+- **`HouseLayout`** (owned, one per house project): `LayoutJson` (schema version 1: floors, stairs and roofs; at most 128 KB, validated) and a row version.
+- **`Room`** gains `PlanRotationDeg` (0, 90, 180 or 270). `FloorLevel`, `PlanXMm` and `PlanYMm` already exist.
+- **`HouseVersion`** as in §20.4, and `Design.HouseVersionId` (nullable; set for every design in a house).
+- **Endpoints:**
+  - `GET /projects/{id}/house`: the layout, every room (geometry, position, floor and versions) and the house versions;
+  - `GET /house-versions/{id}`: the version's outside finishes and every room's scene for it;
+  - `PUT /projects/{id}/house`: **one save** for everything the editor changed: the layout, rooms created, changed or deleted, and the scenes and outside finishes of the open version. Each part carries the version it was read at; any mismatch fails the whole save with 412 and lists what changed, so nothing is half saved and another tab is never overwritten. New rooms carry a client key and come back with their ids. Requests are limited to 8 MB, 50 rooms and the existing per-part limits (geometry 64 KB, scene 256 KB);
+  - `POST /projects/{id}/house-versions` (blank or duplicate), `PATCH` and `DELETE /house-versions/{id}`, and `PUT /house-versions/{id}/thumbnail`.
+- **Checks:** every endpoint is owner-checked, and every room, design and version id in a save must belong to the project, or the whole save is refused with 404. All of them join the route-discovered security matrix, with IDOR tests for each part of a save.
+- **Deletion:** deleting a room in a save goes through the same path as `DELETE /rooms/{id}`: photos, wall textures and files are removed through the deletion outbox.
+
+### 20.8 Performance
+
+- **Target:** a typical house (two floors, 8 rooms, 150 items) opens in under 5 seconds on a mid-range Android phone and keeps 30 fps there, and 60 fps on desktop (CLAUDE.md section 5 for one room: 3 seconds and 30 items).
+- **How:**
+  - one renderer and scene for the house;
+  - repeated catalogue models drawn as instances;
+  - the floors above the current one, when shown, without their furniture;
+  - meshes and materials disposed of when a room or floor goes away, as today.
+- **Measured** with in-app performance marks, and an E2E budget test on a generated two-floor house.
+
+### 20.9 Order of work
+
+1. Docs: this section, ADR-140 to ADR-145, CLAUDE.md.
+2. Engine (`planner/engine`, no Angular or Three.js):
+   - house transforms (room to house and back) and auto-layout;
+   - joining: shared stretches, openings through them, overlap checks and snapping against outside walls;
+   - which room an item belongs to, and moving it between rooms;
+   - floors: heights, elevations and ceiling limits;
+   - stairs: step counts, footprints, holes and railings;
+   - roofs: shapes and splitting an outline into rectangles;
+   - the house document, its validation and undo.
+3. Server:
+   - `HouseLayout`, `HouseVersion`, `Room.PlanRotationDeg` and `Design.HouseVersionId`, with the migration and the data migration for existing houses;
+   - the house endpoints and the one save;
+   - room-level design endpoints refusing house rooms;
+   - versions for rooms added by any path (scratch, wizard, tracing).
+4. 3D (`planner/three`): the house builder (rooms placed, shared walls once, stairs, holes, railings, roofs, gable ends), floor visibility and cut-away walls, instancing, and walkthrough across rooms and floors.
+5. Web: the house editor (floors bar, rooms in 2D and 3D, snapping new rooms, stairs and roof panels, house versions, compare and export), and the project and room pages pointing to it.
+6. Android: the same editor and routes.
+7. Docs, then the full gate.
+
+### 20.10 Testing
+
+- **Unit (engine):**
+  - joining, for touching, overlapping, partly overlapping and gapped walls, at each turn;
+  - openings through shared walls;
+  - overlap refusals and snapping;
+  - items moving between rooms, keeping their place in the house;
+  - auto-layout;
+  - floor heights and ceiling limits;
+  - stair step rules for every type at several floor heights, with refusals;
+  - roof splitting for rectangles, L, T and U outlines;
+  - house undo across rooms.
+- **Server:**
+  - domain rules for the layout, versions and limits;
+  - the data migration on houses with matching, missing and too many proposal names;
+  - the save: all or nothing, each 412, new-room keys, room deletion removing files, and limits;
+  - IDOR for every endpoint and each part of a save (another user's room, design or version in your save);
+  - a parallel test that two saves can't both win;
+  - the security matrix.
+- **Components:** the floors bar, room selection and ring, stair and roof settings, version switching.
+- **E2E (desktop and phone):**
+  - a two-room traced house opens joined, with one shared wall;
+  - add a room in 3D against an outside wall and type its size;
+  - a door through the shared wall;
+  - move a chair from one room to the other, then reload;
+  - add a floor, a straight stair and a gable roof, then reload;
+  - Proposal A for the whole house, with a change in it, compared with the current state;
+  - the house budget test;
+  - axe and 360 px checks on the new screens.
+- **Look at the result:** screenshots of a two-floor house in 3D with stairs and each roof type, the cut-away and low walls, the 2D floors, and the phone layout.

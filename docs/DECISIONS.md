@@ -1001,3 +1001,76 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Endpoints:** create, list, get, update and delete plans, and `POST /projects/{id}/rooms/batch`, which runs in one transaction within the project's room limit. Every endpoint is owner-checked, IDOR-tested and in the security matrix.
 - **Consequences:** One migration adds a table and three columns. Existing rooms have no position until Phase 14 lets the user place them, and the API and the generated types gain the new fields.
 - **As built (2026-12-18):** the batch request carries each room's ceiling height in its geometry rather than in a separate field. Unknown draft fields are dropped when saved, and missing lists are refused. The plan's owner filter is a second layer behind its soft-delete filter, which goes through the owner-filtered `Projects`.
+
+### ADR-140: One house editor for building and furnishing
+**Status:** Proposed (2026-12-18)
+- **Context:** A house project is a list of rooms, each furnished in its own planner. The owner wants a whole house built and furnished in one place, as Planner 5D does (behaviour only, CLAUDE.md rule 8), and chose one editor over a separate house view (2026-12-18).
+- **Decision:**
+  - **One editor** for house projects, built from the planner's existing parts (tool rail, 2D plan, orbit and walkthrough, ring, side bar), working over every room and floor of the house. Room projects keep the single-room planner.
+  - **Storage stays per room:** rooms keep their geometry, and each room's design holds its furniture and finishes. The editor loads them into one house document in memory.
+  - **One undo history** over the house document. Adding a room, moving an item between rooms, a stair, a roof or painting across rooms is one step each.
+  - **Saving:** autosave and Save send only what changed, in one request (ADR-145).
+  - **The engine** gets the house logic (transforms, joining, items between rooms, floors, stairs, roofs) with no Angular or Three.js, so it is unit-tested like the rest of the engine.
+- **Consequences:**
+  - The scene and geometry formats, their validators and the single-room planner don't change.
+  - The house document can be large (50 rooms), so history steps share unchanged parts, and 3D work is limited to what changed.
+  - The house editor and the room planner share components, so changes to one are tested in both.
+
+### ADR-141: Design versions for the whole house
+**Status:** Proposed (2026-12-18)
+- **Context:** Designs (Current state, Proposal A…) belong to a room today. The owner chose versions that cover the whole house (2026-12-18).
+- **Decision:**
+  - **`HouseVersion`** (owned): name, `IsCurrentState`, outside finishes (`FinishesJson`, versioned), duplicated-from, thumbnail, times and row version. Up to 20 per house.
+  - **One design per room per version** (`Design.HouseVersionId`, unique per room). Room projects' designs have none.
+  - **The structure is shared** by every version: rooms, shapes, positions, walls, openings, floors, stairs and roofs. Versions differ in furniture, finishes, the outside colour and roof materials. Structure per version is a future item.
+  - **Duplicate, blank, rename, delete and compare** act on the whole house in one transaction. A new room gets a design in every version (the proposals copy its first scene); a deleted room loses them all.
+  - **Room-level design endpoints** refuse rooms in a house with 409.
+  - **Existing houses** are migrated: current-state designs make the Current state, and proposals with the same name (case and end spaces ignored) make one version, with a copy of the current state for rooms that lack one. A house left with more than 20 versions keeps them but can't add more until it has fewer.
+- **Consequences:**
+  - Every scene stays a room's scene, so the validators, thumbnails and differences list are reused, now grouped by room.
+  - A proposal that knocks a wall through can't be modelled yet. The owner should know this before approving.
+  - The data migration is tested on copies of each case before it runs.
+
+### ADR-142: Floors, placing rooms and shared walls
+**Status:** Proposed (2026-12-18)
+- **Context:** Rooms are modelled in room-local millimetres with walls built outwards from the inside outline. Traced rooms keep a position (ADR-139), and other rooms have none.
+- **Decision:**
+  - **Floors:** levels −2 to 9 with a name and a floor-to-floor height (default the highest ceiling plus a 250 mm slab, at least 2.6 m). A ceiling can't exceed its floor's height minus the slab.
+  - **Placement:** a position (`PlanXMm`, `PlanYMm`) and a turn of 0, 90, 180 or 270° (`Room.PlanRotationDeg`). Rooms without a position are laid out in a row on their floor until moved.
+  - **Joining is worked out, not stored:** facing, parallel, overlapping walls with a gap no larger than the thicker wall plus 20 mm are one wall over the overlapping stretch. With no gap (traced rooms snapped together) the wall is centred on the joint. Snapping a room against an outside wall leaves a gap of exactly the wall's thickness.
+  - **Openings** belong to the room they were placed from and cut through the shared wall. Painting a shared wall paints the side clicked.
+  - **Rooms on one floor can't overlap** (10 mm tolerance).
+- **Consequences:**
+  - Nothing to keep in step when a room moves, because shared walls are recomputed.
+  - Traced rooms snapped together lose half a wall's thickness along the joint, as a real plan drawn on wall centres would.
+  - Free angles between rooms wait for later.
+
+### ADR-143: Stairs
+**Status:** Proposed (2026-12-18)
+- **Context:** Floors need a way up, in 3D and in the walkthrough.
+- **Decision:**
+  - **Types:** straight, L (quarter landing), U (half landing) and spiral, placed in a room and turned in 90° steps (15° for spiral). Width 600 to 2000 mm, direction, landing side, handrails, material.
+  - **Steps follow the floor height:** risers of 150 to 220 mm, treads of 220 to 300 mm, and 2 × rise + going between 550 and 700 mm. A stair that doesn't fit its room or has no room above to arrive in is refused with the reason.
+  - **The hole** in the floor above and its railing are worked out from the stair.
+  - **Stored** in the house layout, at most 20 per house. Furniture can't overlap a stair, and the walkthrough climbs it.
+- **Consequences:** Stairs are structure, so they are the same in every version (ADR-141). Building-code checks beyond these comfort rules are not attempted.
+
+### ADR-144: Roofs as placed pieces, with Cover the house
+**Status:** Proposed (2026-12-18)
+- **Context:** A general roof over any outline needs a straight-skeleton algorithm, which is hard to make robust. Planner 5D places roof pieces the user sizes.
+- **Decision:**
+  - **Pieces:** flat, shed, gable, hip and pyramid. Each is a rectangle on top of a floor, turned in 90° steps, with pitch 0 to 60°, overhang 0 to 1000 mm, ridge direction, material and colour. At most 30 per house.
+  - **Cover the house** splits a floor's outline into as few rectangles as possible (up to 8) and puts a piece on each. Non-right-angled outlines get their bounding rectangle.
+  - **Gable ends** are filled in the outside colour. Floors above hide the roof beneath them.
+  - **Materials:** colours and two or three CC0 textures, recorded in ASSETS.md.
+- **Consequences:** Where two pieces meet, their slopes cross rather than forming a valley, which looks right from most views. A full roof generator can replace Cover the house later without changing how roofs are stored.
+
+### ADR-145: One save for the house
+**Status:** Proposed (2026-12-18)
+- **Context:** One editor change can touch the layout, several rooms and several designs (moving a sofa between rooms, adding a room, painting a floor). Saving them one by one could leave a house half saved, and another tab could overwrite parts.
+- **Decision:**
+  - **`PUT /projects/{id}/house`** takes the layout, rooms created (with client keys), changed (geometry, position, floor, name) or deleted, and the open version's changed scenes and outside finishes. Each part carries the version it was read at.
+  - **All or nothing:** one transaction; any version mismatch fails the whole save with 412 and names the parts. Room deletions use the existing deletion path (photos, textures and files through the outbox).
+  - **Limits:** 8 MB per request, 50 rooms, and the existing part limits (geometry 64 KB, scene 256 KB, layout 128 KB).
+  - **Access:** owner-checked; every id must belong to the project or the save is refused with 404. Every part has IDOR tests, and a parallel test shows two saves can't both win.
+- **Consequences:** The editor's save is one code path to test, and conflicts read like today's (reload or keep mine). The per-room endpoints remain for room projects and the room page.
