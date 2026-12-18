@@ -91,6 +91,34 @@ import {
   findGardenElement,
   GARDEN,
   type GardenKind,
+  addGardenItems,
+  addHill,
+  addPlotCorner,
+  flattenArea,
+  gardenScene,
+  gardenWarnings,
+  type GroundCover,
+  type GroundEdit,
+  type GroundMode,
+  inGarden,
+  moveGardenElement,
+  movePlotCorner,
+  nextGardenId,
+  onPlot,
+  placedPolygon,
+  type PlotPoint,
+  putGardenShape,
+  removeGardenShape,
+  removeHeightPoint,
+  removePlotCorner,
+  resizePlotRectangle,
+  scatterRocks,
+  setGardenItems,
+  setGround,
+  setHeightPoint,
+  setPlotOutline,
+  smoothGround,
+  tiltPlot,
 } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
@@ -107,6 +135,13 @@ import type {
   WallTextureResponse,
 } from '@spacecraft/shared/models';
 import { AUTOSAVE_DELAY_MS } from './design-planner.store';
+import { OUTDOOR_GROUPS, ROCK_ITEM_IDS } from './outdoor-groups.generated';
+
+/** Catalogue items in the Pool and water group: the only things that can stand in a pool without a warning. */
+const POOL_ITEMS = new Set(OUTDOOR_GROUPS.find((g) => g.id === 'water')?.itemIds ?? []);
+
+/** A garden item's place: the garden is drawn in house coordinates, as a room at the origin with no turn. */
+const GARDEN_PLACE = { x: 0, y: 0, rotationDeg: 0 } as const;
 
 const RECENT_COLOURS_DELAY_MS = 1000;
 
@@ -119,7 +154,11 @@ export type HouseEditorSelection =
   | { readonly kind: 'stair'; readonly stairId: string }
   | { readonly kind: 'roof'; readonly roofId: string }
   /** A surface, path, fence or pool of the open version's garden (PLAN section 21.4). */
-  | { readonly kind: 'garden'; readonly gardenKind: GardenKind; readonly id: string };
+  | { readonly kind: 'garden'; readonly gardenKind: GardenKind; readonly id: string }
+  /** The plot itself (its corners and size, the ground setting). */
+  | { readonly kind: 'plot' }
+  /** A height point of a sloped plot. */
+  | { readonly kind: 'height'; readonly id: string };
 
 /** How much of the house shows around the edited floor in 3D. */
 export interface HouseShow {
@@ -214,8 +253,9 @@ export function houseDocumentOf(house: HouseResponse, version: HouseVersionRespo
   // save keeps it, rather than every save being refused.
   const fitted: HouseLayout = { ...layout, floors: fitFloorsToCeilings(layout.floors, rooms).floors };
   return {
-    // A plot with no outline yet (a house created as sloped) gets one round the house, kept by the first save (ADR-147).
-    layout: fitted.plot && fitted.plot.outline.length === 0 ? withPlot(fitted, laidOut) : fitted,
+    // A house with no plot yet (opened for the first time since Phase 15, or created as sloped) gets one 5 m round
+    // the house, kept by the first save (ADR-147).
+    layout: !fitted.plot || fitted.plot.outline.length === 0 ? withPlot(fitted, laidOut) : fitted,
     rooms: laidOut,
     scenes,
     finishes: version.finishes as HouseFinishes,
@@ -249,6 +289,50 @@ export function renameRooms(doc: HouseDocument, ids: Readonly<Record<string, str
   const scenes: Record<string, SceneDocument> = {};
   for (const [id, scene] of Object.entries(doc.scenes)) scenes[ids[id] ?? id] = scene;
   return { ...doc, rooms: doc.rooms.map((r) => (ids[r.id] ? { ...r, id: ids[r.id] } : r)), scenes };
+}
+
+/** The middle of the house's ground floor (the plot's middle with no rooms): where a tilt is level. */
+function houseCentre(rooms: readonly HouseRoom[]): Point {
+  const corners = rooms.filter((r) => r.floorLevel === 0).flatMap((r) => placedPolygon(r));
+  if (corners.length === 0) return { x: 0, y: 0 };
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
+/**
+ * Where an item pressed in from the Outdoor panel goes: the spot on the plot outside the house nearest the house,
+ * clear of the garden's other items, tried on a 500 mm grid; null when the plot is full or has no outline.
+ */
+function freeGardenSpot(doc: HouseDocument, item: CatalogueItemResponse): Point | null {
+  const outline = doc.layout.plot?.outline ?? [];
+  if (outline.length < 3) return null;
+  const centre = houseCentre(doc.rooms);
+  const reach = Math.max(item.widthMm, item.depthMm) / 2;
+  const clear = (p: Point) =>
+    doc.garden.items.every(
+      (i) =>
+        Math.hypot(i.position.x - p.x, i.position.y - p.y) >
+        reach + Math.max(i.dimensionsMm.w, i.dimensionsMm.d) / 2,
+    ) &&
+    // The whole footprint outside the house and on the plot.
+    [
+      { x: p.x - reach, y: p.y - reach },
+      { x: p.x + reach, y: p.y - reach },
+      { x: p.x + reach, y: p.y + reach },
+      { x: p.x - reach, y: p.y + reach },
+      p,
+    ].every((q) => inGarden(doc, q));
+  const xs = outline.map((p) => p.x);
+  const ys = outline.map((p) => p.y);
+  const spots: Point[] = [];
+  for (let x = Math.min(...xs) + 250; x < Math.max(...xs); x += 500) {
+    for (let y = Math.min(...ys) + 250; y < Math.max(...ys); y += 500) spots.push({ x, y });
+  }
+  spots.sort(
+    (a, b) => Math.hypot(a.x - centre.x, a.y - centre.y) - Math.hypot(b.x - centre.x, b.y - centre.y),
+  );
+  return spots.find(clear) ?? null;
 }
 
 const placeable = (item: CatalogueItemResponse) => ({
@@ -311,7 +395,17 @@ export const HouseEditorStore = signalStore(
         for (const id of itemsOnStairs(room, scene, d.layout.floors, d.layout.stairs))
           out.add(`${room.id}/${id}`);
       }
+      // The garden's items and shapes (overlaps, things in a pool, anything past the plot): `garden/{id}`.
+      for (const id of gardenWarnings(d.garden, d.layout.plot, (c) => POOL_ITEMS.has(c)))
+        out.add(`${GARDEN}/${id}`);
       return out;
+    });
+    /** Rooms on the ground floor that reach past the plot: outlined in red, not refused (PLAN section 21.2). */
+    const roomsOffPlot = computed(() => {
+      const d = doc();
+      const plot = d?.layout.plot;
+      if (!d || !plot || plot.outline.length < 3) return new Set<string>();
+      return new Set(d.rooms.filter((r) => placedPolygon(r).some((p) => !onPlot(plot, p))).map((r) => r.id));
     });
     return {
       doc,
@@ -322,6 +416,9 @@ export const HouseEditorStore = signalStore(
       boundsOf,
       changes,
       warned,
+      roomsOffPlot,
+      plot: computed(() => doc()?.layout.plot ?? null),
+      garden: computed(() => doc()?.garden ?? null),
       dirty: computed(() => {
         const c = changes();
         return !!c && hasHouseChanges(c);
@@ -412,8 +509,27 @@ export const HouseEditorStore = signalStore(
       mergeKey?: string,
     ): void => {
       const doc = present();
+      if (doc && roomId === GARDEN) {
+        commit(setGardenItems(doc, change(gardenScene(doc.garden)).items), mergeKey ?? null);
+        return;
+      }
       const scene = doc?.scenes[roomId];
       if (doc && scene) commit(setRoomScene(doc, roomId, change(scene)), mergeKey ?? null);
+    };
+
+    /** Where a room (or the garden) sits in the house, for turning item positions and angles. */
+    const placeOf = (doc: HouseDocument, roomId: string) =>
+      roomId === GARDEN ? GARDEN_PLACE : doc.rooms.find((r) => r.id === roomId);
+
+    /** A ground edit (each tool is one undo step) applied to the plot's height points. */
+    const groundEdit = (edit: GroundEdit, mergeKey: string | null = null): boolean => {
+      const doc = present();
+      if (!doc) return false;
+      if (!edit.ok) {
+        patchState(store, { notice: edit.reason });
+        return false;
+      }
+      return commit(setGround(doc, { points: edit.points }), mergeKey);
     };
 
     /** Drops a selection that an undo, a removal or a save took away. */
@@ -427,6 +543,8 @@ export const HouseEditorStore = signalStore(
         (s.kind === 'item' && !items?.some((i) => i.id === s.itemId)) ||
         ('roomId' in s && !inGarden && !doc.rooms.some((r) => r.id === s.roomId)) ||
         (s.kind === 'garden' && !findGardenElement(doc.garden, s.id)) ||
+        (s.kind === 'height' && !doc.layout.plot?.ground.points.some((p) => p.id === s.id)) ||
+        (s.kind === 'plot' && !doc.layout.plot) ||
         (s.kind === 'stair' && !doc.layout.stairs.some((x) => x.id === s.stairId)) ||
         (s.kind === 'roof' && !doc.layout.roofs.some((x) => x.id === s.roofId));
       if (gone) patchState(store, { selection: null });
@@ -859,14 +977,39 @@ export const HouseEditorStore = signalStore(
         const item = store.catalogueById().get(catalogueItemId);
         if (!doc || !item) return null;
         const selected = store.selectedRoom();
+        const outdoor = item.category === 'outdoor';
         const room = at
           ? roomAt(doc.rooms, store.level(), at)
-          : selected?.floorLevel === store.level()
-            ? selected
-            : store.roomsOnLevel()[0];
+          : outdoor
+            ? undefined
+            : selected?.floorLevel === store.level()
+              ? selected
+              : store.roomsOnLevel()[0];
         const scene = room ? doc.scenes[room.id] : undefined;
         if (!room || !scene) {
-          patchState(store, { notice: 'Furniture goes inside a room. Add a room to this floor first.' });
+          // Onto the plot (PLAN section 21.4): where it was dropped, or a free spot for an outdoor item.
+          const spot = at ?? (outdoor || store.level() === 0 ? freeGardenSpot(doc, item) : null);
+          if (store.level() === 0 && spot && inGarden(doc, spot)) {
+            const added = addGardenItems(doc, [
+              {
+                catalogueItemId: item.id,
+                variant: null,
+                position: { x: Math.round(spot.x), y: Math.round(spot.y), elevationMm: item.elevationMm },
+                rotationDeg: 0,
+                dimensionsMm: { w: item.widthMm, d: item.depthMm, h: item.heightMm },
+                locked: false,
+              },
+            ]);
+            const id = added.ok ? added.ids?.[0] : undefined;
+            if (!commit(added) || !id) return null;
+            patchState(store, { selection: { kind: 'item', roomId: GARDEN, itemId: id } });
+            return { roomId: GARDEN, itemId: id };
+          }
+          patchState(store, {
+            notice: outdoor
+              ? 'Outdoor items go on the plot: switch to the ground floor.'
+              : 'Furniture goes inside a room. Add a room to this floor first.',
+          });
           return null;
         }
         const size = { rotationDeg: 0, dimensionsMm: { w: item.widthMm, d: item.depthMm, h: item.heightMm } };
@@ -904,8 +1047,10 @@ export const HouseEditorStore = signalStore(
         if (itemDrag?.from !== from) itemDrag = { from, roomId, itemId };
         const doc = present();
         const now = itemDrag;
-        const room = doc?.rooms.find((r) => r.id === now.roomId);
-        const item = doc?.scenes[now.roomId]?.items.find((i) => i.id === now.itemId);
+        const room = doc ? placeOf(doc, now.roomId) : undefined;
+        const item = (now.roomId === GARDEN ? doc?.garden.items : doc?.scenes[now.roomId]?.items)?.find(
+          (i) => i.id === now.itemId,
+        );
         if (!doc || !room || !item || item.locked) {
           if (phase === 'end') endGesture();
           return;
@@ -920,10 +1065,10 @@ export const HouseEditorStore = signalStore(
         );
         if (moved.ok && moved.roomId && moved.itemId) {
           let next = moved.doc;
-          const target = next.rooms.find((r) => r.id === moved.roomId) as HouseRoom;
-          const placed = next.scenes[target.id].items.find((i) => i.id === moved.itemId);
+          const target = next.rooms.find((r) => r.id === moved.roomId);
+          const placed = target ? next.scenes[target.id].items.find((i) => i.id === moved.itemId) : undefined;
           const snapped =
-            snap && placed
+            snap && placed && target
               ? snapToWalls(
                   placed.position,
                   placed.rotationDeg,
@@ -932,7 +1077,7 @@ export const HouseEditorStore = signalStore(
                   target.geometry,
                 )
               : null;
-          if (snapped && placed) {
+          if (snapped && placed && target) {
             const scene = rotateItem(
               moveItem(next.scenes[target.id], placed.id, snapped.position),
               placed.id,
@@ -960,7 +1105,8 @@ export const HouseEditorStore = signalStore(
         phase: 'move' | 'end',
         free = false,
       ): void {
-        const room = present()?.rooms.find((r) => r.id === roomId);
+        const doc = present();
+        const room = doc ? placeOf(doc, roomId) : undefined;
         if (!room) return;
         patchState(store, { gesture: phase === 'move' });
         const local = normaliseDegrees(houseDeg - room.rotationDeg);
@@ -985,8 +1131,10 @@ export const HouseEditorStore = signalStore(
       /** Arrow-key nudges, in house millimetres. */
       nudgeItem(roomId: string, itemId: string, dx: number, dy: number): void {
         const doc = present();
-        const room = doc?.rooms.find((r) => r.id === roomId);
-        const item = doc?.scenes[roomId]?.items.find((i) => i.id === itemId);
+        const room = doc ? placeOf(doc, roomId) : undefined;
+        const item = (roomId === GARDEN ? doc?.garden.items : doc?.scenes[roomId]?.items)?.find(
+          (i) => i.id === itemId,
+        );
         if (!room || !item) return;
         const at = toHouse(room, item.position);
         const local = toRoom(room, { x: at.x + dx, y: at.y + dy });
@@ -1029,7 +1177,8 @@ export const HouseEditorStore = signalStore(
       },
 
       duplicateItem(roomId: string, itemId: string): void {
-        const scene = present()?.scenes[roomId];
+        const doc = present();
+        const scene = roomId === GARDEN && doc ? gardenScene(doc.garden) : doc?.scenes[roomId];
         const copy = scene ? duplicateItem(scene, itemId) : null;
         if (!copy) return;
         editScene(roomId, () => copy.scene);
@@ -1039,6 +1188,238 @@ export const HouseEditorStore = signalStore(
       removeItem(roomId: string, itemId: string): void {
         editScene(roomId, (s) => removeItem(s, itemId));
         checkSelection();
+      },
+
+      // ---- The plot, the ground and the garden (PLAN section 21) ----
+
+      /** Selects the plot, or a garden shape or height point. Garden things are edited on the ground floor. */
+      selectOutdoors(selection: HouseEditorSelection): void {
+        if (store.level() !== 0 && store.floors().some((f) => f.level === 0)) patchState(store, { level: 0 });
+        patchState(store, { selection });
+      },
+
+      setPlotOutline(outline: readonly PlotPoint[], mergeKey: string | null = null): boolean {
+        const doc = present();
+        return !!doc && commit(setPlotOutline(doc, outline), mergeKey);
+      },
+
+      /** A rectangular plot of the typed size, centred where it is. */
+      setPlotSize(widthMm: number, depthMm: number): boolean {
+        const outline = store.plot()?.outline ?? [];
+        return this.setPlotOutline(resizePlotRectangle(outline, widthMm, depthMm));
+      },
+
+      /** A drag step of plot corner `index`, snapped to 100 mm and squared up with its neighbours. */
+      dragPlotCorner(index: number, to: Point, phase: 'move' | 'end'): void {
+        const history = store.history();
+        if (!history) return;
+        const key = `plot:${index}`;
+        if (drag?.key !== key) drag = { key, base: history.present };
+        const outline = drag.base.layout.plot?.outline ?? [];
+        patchState(store, { gesture: phase === 'move' });
+        if (outline[index]) {
+          commit(
+            setPlotOutline(drag.base, movePlotCorner(outline, index, to)),
+            `${key}:${gestureCount}`,
+            true,
+          );
+        }
+        if (phase === 'end') {
+          gestureCount++;
+          endGesture();
+        }
+      },
+
+      addPlotCorner(sideIndex: number): void {
+        const outline = store.plot()?.outline ?? [];
+        if (outline.length >= 3) this.setPlotOutline(addPlotCorner(outline, sideIndex));
+      },
+
+      removePlotCorner(index: number): void {
+        const outline = store.plot()?.outline ?? [];
+        if (outline.length <= 3) {
+          patchState(store, { notice: 'A plot has at least 3 corners.' });
+          return;
+        }
+        this.setPlotOutline(removePlotCorner(outline, index));
+      },
+
+      /** Flat or sloped; the heights stay stored while the ground is flat (ADR-148). */
+      setGroundMode(mode: GroundMode): void {
+        const doc = present();
+        if (doc) commit(setGround(doc, { mode }));
+        if (mode === 'flat' && store.selection()?.kind === 'height') patchState(store, { selection: null });
+      },
+
+      setGroundCover(cover: GroundCover): void {
+        const doc = present();
+        if (doc) commit(setGround(doc, { cover }));
+      },
+
+      /** A height point at `at` (or the one within 300 mm moved there), selected. */
+      addHeightPoint(at: Point, heightMm: number): string | null {
+        const points = store.plot()?.ground.points ?? [];
+        if (!groundEdit(setHeightPoint(points, at, heightMm))) return null;
+        const after = store.plot()?.ground.points ?? [];
+        const point = after.find((p) => Math.hypot(p.x - at.x, p.y - at.y) <= 300);
+        if (point) patchState(store, { selection: { kind: 'height', id: point.id } });
+        return point?.id ?? null;
+      },
+
+      setHeightPointHeight(id: string, heightMm: number): void {
+        const points = store.plot()?.ground.points ?? [];
+        const point = points.find((p) => p.id === id);
+        if (point) groundEdit(setHeightPoint(points, point, heightMm), `height:${id}`);
+      },
+
+      /** A drag step of a height point across the plot. */
+      dragHeightPoint(id: string, to: Point, phase: 'move' | 'end'): void {
+        const history = store.history();
+        if (!history) return;
+        const key = `height:${id}`;
+        if (drag?.key !== key) drag = { key, base: history.present };
+        const points = drag.base.layout.plot?.ground.points ?? [];
+        patchState(store, { gesture: phase === 'move' });
+        if (points.some((p) => p.id === id)) {
+          const moved = points.map((p) =>
+            p.id === id ? { ...p, x: Math.round(to.x / 100) * 100, y: Math.round(to.y / 100) * 100 } : p,
+          );
+          commit(setGround(drag.base, { points: moved }), `${key}:${gestureCount}`, true);
+        }
+        if (phase === 'end') {
+          gestureCount++;
+          endGesture();
+        }
+      },
+
+      removeHeightPoint(id: string): void {
+        const doc = present();
+        const point = store.plot()?.ground.points.find((p) => p.id === id);
+        if (!doc || !point) return;
+        commit(setGround(doc, { points: removeHeightPoint(doc.layout.plot?.ground.points ?? [], point) }));
+        checkSelection();
+      },
+
+      /** Tilts the plot through the house: falls by `gradient` towards `towardsDeg` (anticlockwise from east). */
+      tiltPlot(towardsDeg: number, gradient: number): void {
+        const plot = store.plot();
+        if (plot) groundEdit(tiltPlot(plot, towardsDeg, gradient, houseCentre(store.rooms())));
+      },
+
+      /** A hill (positive height) or a hollow (negative). */
+      addHill(centre: Point, radiusMm: number, heightMm: number): void {
+        const plot = store.plot();
+        if (plot) groundEdit(addHill(plot, centre, radiusMm, heightMm));
+      },
+
+      flattenArea(centre: Point, radiusMm: number, heightMm: number): void {
+        const plot = store.plot();
+        if (plot) groundEdit(flattenArea(plot, centre, radiusMm, heightMm));
+      },
+
+      smoothGround(): void {
+        groundEdit(smoothGround(store.plot()?.ground.points ?? []));
+      },
+
+      /** An area of the plot in another natural cover (a rocky outcrop, a sandy patch). */
+      addCoverArea(cover: GroundCover, outline: readonly PlotPoint[]): string | null {
+        const doc = present();
+        const plot = store.plot();
+        if (!doc || !plot) return null;
+        const used = new Set(plot.ground.areas.map((a) => a.id));
+        let n = 1;
+        while (used.has(`ca${n}`)) n++;
+        const id = `ca${n}`;
+        const area = { id, cover, outline: outline.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) };
+        return commit(setGround(doc, { areas: [...plot.ground.areas, area] })) ? id : null;
+      },
+
+      removeCoverArea(id: string): void {
+        const doc = present();
+        const plot = store.plot();
+        if (doc && plot) commit(setGround(doc, { areas: plot.ground.areas.filter((a) => a.id !== id) }));
+      },
+
+      /** A new surface, path, fence or pool, selected. */
+      addGardenShape<K extends GardenKind>(
+        kind: K,
+        element: Omit<HouseGarden[K][number], 'id'>,
+      ): string | null {
+        const doc = present();
+        if (!doc) return null;
+        const id = nextGardenId(doc.garden, kind);
+        const shape = { ...element, id } as HouseGarden[K][number];
+        if (!commit(putGardenShape(doc, kind, shape))) return null;
+        this.selectOutdoors({ kind: 'garden', gardenKind: kind, id });
+        return id;
+      },
+
+      /** A changed surface, path, fence (and its gates) or pool; typing in one field merges into one step. */
+      updateGardenShape<K extends GardenKind>(
+        kind: K,
+        element: HouseGarden[K][number],
+        mergeKey: string | null = null,
+      ): boolean {
+        const doc = present();
+        return !!doc && commit(putGardenShape(doc, kind, element), mergeKey);
+      },
+
+      removeGardenShape(kind: GardenKind, id: string): void {
+        const doc = present();
+        if (doc) commit(removeGardenShape(doc, kind, id));
+        checkSelection();
+      },
+
+      /** A drag step of a whole shape, `dx`, `dy` mm from where it was. */
+      dragGardenShape(kind: GardenKind, id: string, dx: number, dy: number, phase: 'move' | 'end'): void {
+        const history = store.history();
+        if (!history) return;
+        const key = `garden:${id}`;
+        if (drag?.key !== key) drag = { key, base: history.present };
+        const base = drag.base;
+        patchState(store, { gesture: phase === 'move' });
+        const step = (v: number) => Math.round(v / 50) * 50;
+        const found = findGardenElement(base.garden, id);
+        if (found && found.kind === kind) {
+          const moved = moveGardenElement(
+            kind,
+            found.element as HouseGarden[typeof kind][number],
+            step(dx),
+            step(dy),
+          );
+          commit(putGardenShape(base, kind, moved), `${key}:${gestureCount}`, true);
+        }
+        if (phase === 'end') {
+          gestureCount++;
+          endGesture();
+        }
+      },
+
+      /** Scatters rocks of varied sizes and turns over an outline, the same each time (a fixed seed). */
+      addRockyArea(outline: readonly Point[]): number {
+        const doc = present();
+        if (!doc) return 0;
+        const rocks = ROCK_ITEM_IDS.flatMap((id) => {
+          const c = store.catalogueById().get(id);
+          return c
+            ? [
+                {
+                  catalogueItemId: id,
+                  widthMm: c.widthMm,
+                  depthMm: c.depthMm,
+                  heightMm: c.heightMm,
+                  minScale: 0.6,
+                  maxScale: 1.6,
+                },
+              ]
+            : [];
+        });
+        const items = scatterRocks(outline, rocks).filter((i) => inGarden(doc, i.position));
+        if (items.length === 0) {
+          patchState(store, { notice: 'No rocks fit there: draw the area on the plot, outside the house.' });
+          return 0;
+        }
+        return commit(addGardenItems(doc, items)) ? items.length : 0;
       },
 
       // ---- Finishes ----

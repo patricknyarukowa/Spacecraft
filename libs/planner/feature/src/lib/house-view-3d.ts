@@ -298,7 +298,11 @@ export class HouseView3d {
       const show = this.show();
       view?.setViewState({ level: this.level(), ...show });
     });
-    effect(() => this.view()?.setSelection(this.selection()));
+    effect(() => {
+      // The plot and height points are picked in the plan; in 3D they select nothing to outline.
+      const s = this.selection();
+      this.view()?.setSelection(s?.kind === 'plot' || s?.kind === 'height' ? null : s);
+    });
     effect(() => this.view()?.setCameraMode(this.mode()));
   }
 

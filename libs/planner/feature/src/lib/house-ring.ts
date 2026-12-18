@@ -101,6 +101,12 @@ export function houseRingPoints(selection: HouseEditorSelection, doc: HouseDocum
       if (!roof || !floor) return null;
       return roofOutline(roof).map((p) => ({ ...p, h: floor.heightMm }));
     }
+    case 'plot':
+      return doc.layout.plot ? doc.layout.plot.outline.map((p) => ({ x: p.x, y: p.y, h: 0 })) : null;
+    case 'height': {
+      const point = doc.layout.plot?.ground.points.find((p) => p.id === selection.id);
+      return point ? [{ x: point.x, y: point.y, h: 0 }] : null;
+    }
     case 'garden': {
       const found = findGardenElement(doc.garden, selection.id);
       if (!found) return null;
@@ -162,6 +168,10 @@ export function houseRingActions(selection: HouseEditorSelection, doc: HouseDocu
         { id: 'delete', label: 'Delete the roof', icon: LucideTrash2, danger: true },
         close,
       ];
+    case 'plot':
+      return [close];
+    case 'height':
+      return [{ id: 'delete', label: 'Remove the height point', icon: LucideTrash2, danger: true }, close];
     case 'garden':
       return [
         {
@@ -203,5 +213,9 @@ export function houseRingName(
       return 'the roof';
     case 'garden':
       return GARDEN_NAMES[selection.gardenKind];
+    case 'plot':
+      return 'the plot';
+    case 'height':
+      return 'the height point';
   }
 }

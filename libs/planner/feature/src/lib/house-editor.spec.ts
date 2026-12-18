@@ -22,6 +22,7 @@ import type {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTOSAVE_DELAY_MS } from './design-planner.store';
 import { HouseEditorStore, renameRooms } from './house-editor.store';
+import { ROCK_ITEM_IDS } from './outdoor-groups.generated';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -48,6 +49,25 @@ const LAMP: CatalogueItemResponse = {
   version: 'c1',
 } as CatalogueItemResponse;
 
+const TREE: CatalogueItemResponse = {
+  ...LAMP,
+  id: 'c-tree',
+  name: 'Oak tree',
+  category: 'outdoor',
+  widthMm: 3000,
+  depthMm: 3000,
+  heightMm: 6000,
+};
+const BOULDER: CatalogueItemResponse = {
+  ...LAMP,
+  id: ROCK_ITEM_IDS[0],
+  name: 'Boulder',
+  category: 'outdoor',
+  widthMm: 900,
+  depthMm: 800,
+  heightMm: 600,
+};
+
 function houseRoom(id: string, name: string, x: number, placed: boolean): HouseRoomResponse {
   return {
     id,
@@ -73,7 +93,7 @@ function apiMock() {
     getHouse: vi.fn(async () => house),
     getHouseVersion: vi.fn(async () => version),
     getProject: vi.fn(async () => ({ name: 'Home', recentColours: [] as string[] })),
-    listWholeCatalogue: vi.fn(async () => [LAMP]),
+    listWholeCatalogue: vi.fn(async () => [LAMP, TREE, BOULDER]),
     listWallTextures: vi.fn(async () => []),
     saveRecentColours: vi.fn(async (_id: string, colours: readonly string[]) => [...colours]),
     saveHouse: vi.fn(async (_id: string, request: SaveHouseRequest): Promise<SaveHouseResponse> => {
@@ -119,11 +139,21 @@ beforeEach(() => {
   house = {
     projectId: 'p1',
     projectName: 'Home',
+    // A house saved since Phase 15: it has its plot, 20 x 15 m round the rooms.
     layout: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       floors: [{ level: 0, name: 'Ground floor', heightMm: 2800 }],
       stairs: [],
       roofs: [],
+      plot: {
+        outline: [
+          { x: -6000, y: -6000 },
+          { x: 14000, y: -6000 },
+          { x: 14000, y: 9000 },
+          { x: -6000, y: 9000 },
+        ],
+        ground: { mode: 'flat', points: [], cover: 'grass', areas: [] },
+      },
     },
     layoutVersion: 'l1',
     rooms: [houseRoom('a', 'Lounge', 0, true), houseRoom('b', 'Kitchen', 0, true)],
@@ -319,13 +349,27 @@ describe('HouseEditorStore', () => {
     expect(saves[0].finishesVersion).toBeNull();
   });
 
-  it('keeps furniture inside the rooms', async () => {
+  it('keeps furniture inside the rooms or on the plot', async () => {
     const store = await loaded();
     const added = store.addItem('c-lamp', { x: 1000, y: 1500 });
-    store.dragItem('a', itemOf(added), { x: 1000, y: 9000 }, 'end');
+    store.dragItem('a', itemOf(added), { x: 1000, y: 20000 }, 'end');
     expect(docOf(store).scenes['a'].items[0].position).toMatchObject({ x: 1000, y: 1500 });
-    expect(store.notice()).toBe('Furniture stays inside the rooms.');
-    expect(store.addItem('c-lamp', { x: 1000, y: 9000 })).toBeNull();
+    expect(store.notice()).toBe('Furniture stays inside the rooms or on the plot.');
+    expect(store.addItem('c-lamp', { x: 1000, y: 20000 })).toBeNull();
+  });
+
+  it('draws a plot round a house saved before Phase 15, and the first save keeps it (ADR-147)', async () => {
+    house = {
+      ...house,
+      layout: { schemaVersion: 1, floors: house.layout.floors, stairs: [], roofs: [] },
+    };
+    const store = await loaded();
+    expect(docOf(store).layout.plot?.outline).toHaveLength(4);
+    expect(docOf(store).layout.plot?.ground.mode).toBe('flat');
+    expect(store.dirty()).toBe(true);
+    await store.flush();
+    expect(saves[0].layout?.schemaVersion).toBe(2);
+    expect(saves[0].layout?.plot?.outline).toHaveLength(4);
   });
 
   it('adds a room snapped against its neighbour, saves it under its key and takes its id everywhere', async () => {
@@ -481,6 +525,164 @@ describe('HouseEditorStore', () => {
     const store = await loaded();
     expect(store.notFound()).toBe(true);
     expect(store.doc()).toBeNull();
+  });
+});
+
+describe('HouseEditorStore outdoors (PLAN section 21)', () => {
+  const fence = {
+    style: 'picket' as const,
+    points: [
+      { x: 10000, y: -5000 },
+      { x: 10000, y: 8000 },
+    ],
+    heightMm: 1200,
+    colour: '#FFFFFF',
+    gates: [],
+  };
+
+  it('puts an outdoor item on the plot beside the house, and moves furniture between the garden and the rooms', async () => {
+    const store = await loaded();
+    const tree = store.addItem('c-tree');
+    expect(tree?.roomId).toBe('garden');
+    const placed = docOf(store).garden.items[0];
+    // Clear of the house (rooms reach x 4000, y 3000, with their walls) and on the plot.
+    const p = placed.position;
+    expect(p.x - 1500 >= 4000 || p.y - 1500 >= 3000 || p.x + 1500 <= 0 || p.y + 1500 <= 0).toBe(true);
+    expect(store.selection()).toEqual({ kind: 'item', roomId: 'garden', itemId: placed.id });
+    // A lamp dropped on the plot outside the rooms joins the garden...
+    const lamp = store.addItem('c-lamp', { x: 8000, y: 6000 });
+    expect(lamp?.roomId).toBe('garden');
+    // ...and carried into a room, moves into it.
+    store.dragItem('garden', itemOf(lamp), { x: 1000, y: 1500 }, 'end');
+    expect(docOf(store).garden.items).toHaveLength(1);
+    expect(docOf(store).scenes['a'].items).toHaveLength(1);
+    store.undo();
+    expect(docOf(store).garden.items).toHaveLength(2);
+  });
+
+  it('turns, resizes, duplicates and deletes garden items with the planner’s tools', async () => {
+    const store = await loaded();
+    const id = itemOf(store.addItem('c-tree', { x: 9000, y: 6000 }));
+    store.rotateItemBy('garden', id, 15);
+    expect(docOf(store).garden.items[0].rotationDeg).toBe(15);
+    store.resizeItem('garden', id, { h: 9000 });
+    expect(docOf(store).garden.items[0].dimensionsMm.h).toBe(9000);
+    store.nudgeItem('garden', id, 100, 0);
+    expect(docOf(store).garden.items[0].position.x).toBe(9100);
+    store.duplicateItem('garden', id);
+    expect(docOf(store).garden.items).toHaveLength(2);
+    store.removeItem('garden', id);
+    expect(docOf(store).garden.items).toHaveLength(1);
+  });
+
+  it('adds, changes, drags and removes a fence, each one undo step', async () => {
+    const store = await loaded();
+    const id = store.addGardenShape('fences', fence);
+    expect(id).toBe('fe1');
+    expect(store.selection()).toEqual({ kind: 'garden', gardenKind: 'fences', id: 'fe1' });
+    const added = docOf(store).garden.fences[0];
+    store.updateGardenShape('fences', {
+      ...added,
+      gates: [{ id: 'ga1', type: 'single', atMm: 6000, widthMm: 1000 }],
+    });
+    expect(docOf(store).garden.fences[0].gates).toHaveLength(1);
+    store.dragGardenShape('fences', 'fe1', 1000, 0, 'move');
+    store.dragGardenShape('fences', 'fe1', 2000, 0, 'end');
+    expect(docOf(store).garden.fences[0].points[0].x).toBe(12000);
+    store.undo();
+    expect(docOf(store).garden.fences[0].points[0].x).toBe(10000);
+    expect(store.addGardenShape('fences', { ...fence, heightMm: 9000 })).toBeNull();
+    expect(store.notice()).toBeTruthy();
+    store.removeGardenShape('fences', 'fe1');
+    expect(docOf(store).garden.fences).toHaveLength(0);
+    expect(store.selection()).toBeNull();
+  });
+
+  it('reshapes the plot: a corner dragged to 100 mm and squared up, a typed size, at least 3 corners', async () => {
+    const store = await loaded();
+    store.dragPlotCorner(2, { x: 16040, y: 9230 }, 'move');
+    store.dragPlotCorner(2, { x: 16040, y: 9230 }, 'end');
+    // y squares up with its neighbour at 9000; x goes to 100 mm.
+    expect(docOf(store).layout.plot?.outline[2]).toEqual({ x: 16000, y: 9000 });
+    store.setPlotSize(30000, 20000);
+    const xs = docOf(store).layout.plot?.outline.map((p) => p.x) ?? [];
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(30000);
+    // Smaller than the house is allowed: the rooms past it are outlined instead.
+    expect(store.setPlotSize(4000, 4000)).toBe(true);
+    store.setPlotOutline(docOf(store).layout.plot?.outline.slice(0, 3) ?? []);
+    store.removePlotCorner(0);
+    expect(store.notice()).toBe('A plot has at least 3 corners.');
+  });
+
+  it('slopes the ground with height points and the tools, and keeps the heights while it is flat', async () => {
+    const store = await loaded();
+    store.setGroundMode('sloped');
+    const id = store.addHeightPoint({ x: 12000, y: 7000 }, 1500);
+    expect(store.selection()).toEqual({ kind: 'height', id });
+    store.setHeightPointHeight(id ?? '', 2000);
+    expect(docOf(store).layout.plot?.ground.points.find((p) => p.id === id)?.heightMm).toBe(2000);
+    store.tiltPlot(90, 0.1);
+    expect(docOf(store).layout.plot?.ground.points.length).toBeGreaterThan(4);
+    store.setGroundMode('flat');
+    expect(docOf(store).layout.plot?.ground.points.length).toBeGreaterThan(4);
+    expect(store.selection()).toBeNull();
+    store.removeHeightPoint(id ?? '');
+    expect(docOf(store).layout.plot?.ground.points.some((p) => p.id === id)).toBe(false);
+  });
+
+  it('scatters the same rocks over a rocky area every time, all on the plot outside the house', async () => {
+    const store = await loaded();
+    const area = [
+      { x: 6000, y: -5000 },
+      { x: 13000, y: -5000 },
+      { x: 13000, y: 0 },
+      { x: 6000, y: 0 },
+    ];
+    const count = store.addRockyArea(area);
+    expect(count).toBeGreaterThan(5);
+    const first = docOf(store).garden.items.map((i) => i.position);
+    store.undo();
+    store.addRockyArea(area);
+    expect(docOf(store).garden.items.map((i) => i.position)).toEqual(first);
+    expect(
+      store.addRockyArea([
+        { x: 500, y: 500 },
+        { x: 3500, y: 500 },
+        { x: 3500, y: 2500 },
+      ]),
+    ).toBe(0);
+  });
+
+  it('outlines garden things past the plot and rooms reaching past it, without refusing them', async () => {
+    const store = await loaded();
+    const id = itemOf(store.addItem('c-tree', { x: 12000, y: 6000 }));
+    store.setPlotSize(16000, 15000);
+    expect(store.warned().has(`garden/${id}`)).toBe(true);
+    store.setPlotOutline(
+      [
+        { x: 0, y: -6000 },
+        { x: 14000, y: -6000 },
+        { x: 14000, y: 9000 },
+        { x: 0, y: 9000 },
+      ].map((p) => ({ ...p, x: p.x + 2000 })),
+    );
+    expect(store.roomsOffPlot().has('a')).toBe(true);
+    store.setPlotSize(40000, 40000);
+    expect(store.roomsOffPlot().size).toBe(0);
+  });
+
+  it('saves a garden change with the version’s row version, and a plot change with the layout’s', async () => {
+    const store = await loaded();
+    store.addGardenShape('fences', fence);
+    await store.flush();
+    expect(saves[0].garden?.fences).toHaveLength(1);
+    expect(saves[0].finishesVersion).toBe('f1');
+    expect(saves[0].layout).toBeNull();
+    store.setGroundCover('sand');
+    await store.flush();
+    expect(saves[1].layout?.plot?.ground.cover).toBe('sand');
+    expect(saves[1].layoutVersion).toBe('l2');
+    expect(saves[1].garden).toBeNull();
   });
 });
 
