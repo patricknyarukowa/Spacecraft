@@ -35,3 +35,4 @@ export * from './lib/house/roofs';
 export * from './lib/house/stairs';
 export * from './lib/house/types';
 export * from './lib/house/validate';
+export * from './lib/house/walk';
