@@ -1071,12 +1071,16 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
     - **Found while checking:** tracing lost the last second of edits on reload; the plan was off-screen on phones when tracing started; focus was lost after choosing a way to start; hidden headings showed; the tracer never measured its real size (labels, handles and the snap radius were half size on phones); the scale length showed "0".
     - **Not checked:** the Android camera and gallery flow on a real phone (unit tests, build and release check only).
   - *Exit:* a furnished room can be made with the wizard and a two-room plan traced into two rooms with the right sizes and positions, on the web and Android; every Definition of Done item holds.
-- [ ] **Phase 14: A whole house: floors, joined rooms, stairs and roofs** (§20, ADR-140 to ADR-145). Includes adding and changing rooms while staying in the 3D view (asked for on 2026-12-17). The owner chose one house editor for building and furnishing, and whole-house versions (2026-12-18).
-  - [ ] Engine: house transforms and auto-layout; joining and shared walls; items between rooms; floors; stairs; roofs; the house document and undo.
-  - [ ] Server: `HouseLayout`, `HouseVersion`, room turns and designs per version, with the data migration for existing houses; the house endpoints and the one save.
-  - [ ] 3D: the house builder (shared walls, stairs, holes, railings, roofs), floor visibility, cut-away walls, instancing, walkthrough across rooms and floors.
-  - [ ] Web: the house editor, rooms in 2D and 3D, stairs and roofs, house versions, compare and export.
-  - [ ] Android: the same.
+- [x] **Phase 14: A whole house: floors, joined rooms, stairs and roofs** (§20, ADR-140 to ADR-145). Includes adding and changing rooms while staying in the 3D view (asked for on 2026-12-17). The owner chose one house editor for building and furnishing, and whole-house versions (2026-12-18).
+  - [x] Engine: house transforms and auto-layout; joining and shared walls; items between rooms; floors; stairs; roofs; the house document and undo.
+  - [x] Server: `HouseLayout`, `HouseVersion`, room turns and designs per version; existing houses move over on first open, not in a migration (§20.11); the house endpoints and the one save.
+  - [x] 3D: the house builder (shared walls, stairs, holes, railings, roofs), floor visibility, cut-away walls, walkthrough across rooms and floors. Instancing was not built: the house budget held without it (§20.11).
+  - [x] Web: the house editor, rooms in 2D and 3D, stairs and roofs, house versions, compare and export.
+  - [x] Android: the same.
+  - [x] Gate (2026-12-18; approved the same day): every front-end project's lint, tests and build; spec types, catalogue, bundle and Android release checks; server 967/967 tests (Domain 97.8%, Application 98.6% coverage); E2E green in two consecutive runs with no retries (desktop, phone and both 3D groups); gitleaks over 237 commits clean. As built in §20.11.
+    - **Found while checking:** a furniture drag across rooms on a phone never ended (autosave waited for good); the roof over the edited floor stayed hidden; the walkthrough started in mid-air over a stair's opening; walls between rooms took the outside colour; furniture on a stair wasn't flagged; a ceiling raised on the room page blocked every later house save; the coverage script failed in Windows PowerShell 5.1.
+    - **AppSec review (2026-12-18):** no security findings; its variant search found that accepting rooms from photos into a new design still made a design of its own for a house room, now refused like the design endpoints (server 968/968).
+    - **Not checked:** the Android house editor on a real phone (unit tests, build and release check only).
   - *Exit:* a traced two-room house opens joined; rooms can be added and changed in 2D and 3D; furniture moves between rooms; a second floor with stairs and a roof saves and reloads; Proposal A covers the whole house and compares with the current state; the house budget holds; every Definition of Done item holds.
 - [ ] **Phase 15: Outdoors: plot, paths, lawns, fences, trees, pools and garden.**
 - [ ] **Phase 16: Automatic floor-plan recognition from an image** (spike first).
