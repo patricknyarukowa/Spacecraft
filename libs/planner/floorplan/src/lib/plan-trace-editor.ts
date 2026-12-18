@@ -193,7 +193,7 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
           </p>
           <sc-length-field
             label="Length of the line"
-            [valueMm]="store.scale()?.lengthMm ?? 0"
+            [valueMm]="store.scale()?.lengthMm ?? null"
             [units]="units()"
             [minMm]="minScaleMm"
             [maxMm]="maxScaleMm"

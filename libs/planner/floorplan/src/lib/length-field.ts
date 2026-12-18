@@ -37,7 +37,8 @@ import { FormField, Input } from '@spacecraft/shared/ui';
 })
 export class LengthField {
   readonly label = input.required<string>();
-  readonly valueMm = input.required<number>();
+  /** Null shows an empty field until the user types a length, for values that have no sensible default. */
+  readonly valueMm = input.required<number | null>();
   readonly units = input<LengthUnits>('metric');
   readonly minMm = input(0);
   readonly maxMm = input(100_000);
@@ -53,7 +54,8 @@ export class LengthField {
   constructor() {
     // Show the current value whenever it (or the units) change from outside.
     effect(() => {
-      const text = editableLength(this.valueMm(), this.units());
+      const value = this.valueMm();
+      const text = value === null ? '' : editableLength(value, this.units());
       untracked(() => {
         this.text.set(text);
         this.error.set(null);
@@ -66,6 +68,11 @@ export class LengthField {
   }
 
   protected commit(): void {
+    // Leaving an empty field that never had a value isn't a mistake, so it gets no error.
+    if (this.valueMm() === null && this.text().trim() === '') {
+      this.error.set(null);
+      return;
+    }
     const mm = parseLength(this.text(), this.units());
     if (mm === null) {
       this.error.set('Enter a length, like ' + (this.units() === 'metric' ? '3.6 or 360 cm.' : `12' 4".`));

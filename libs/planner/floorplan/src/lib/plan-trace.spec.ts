@@ -351,6 +351,34 @@ describe('PlanTraceEditor', () => {
     fixture.destroy();
   });
 
+  it('leaves the length of the scale line empty until one is typed, with no error for passing through it', async () => {
+    const mock = api(plan());
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), { provide: ProjectsApi, useValue: mock }],
+    });
+    const fixture = TestBed.createComponent(PlanTraceEditor);
+    fixture.componentRef.setInput('planId', 'fp1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await fixture.debugElement.injector.get(PlanTraceStore).load('fp1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const field = host.querySelector('sc-length-field input') as HTMLInputElement;
+    expect(field.value).toBe('');
+    field.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(host.textContent).not.toContain('Enter a length');
+
+    field.value = '4 m';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.debugElement.injector.get(PlanTraceStore).scale()?.lengthMm).toBe(4000);
+    fixture.destroy();
+  });
+
   it('walks from the scale to tracing and shows the rooms, their sizes and the create button', async () => {
     vi.useFakeTimers();
     try {
