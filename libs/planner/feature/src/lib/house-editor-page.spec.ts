@@ -200,6 +200,22 @@ describe('HouseEditor', () => {
     expect(tabs()).toEqual(['Ground floor']);
   });
 
+  it('opens the side bar when the pointer is let go, so the plan does not move under a drag', async () => {
+    button(/Plan/).click();
+    await render();
+    const floor = el().querySelector('polygon[data-room="a"]');
+    if (!floor) throw new Error('no room');
+    floor.dispatchEvent(
+      Object.assign(new MouseEvent('pointerdown', { bubbles: true, button: 0 }), { pointerId: 1 }),
+    );
+    await render();
+    expect(store.selection()).toEqual({ kind: 'room', roomId: 'a' });
+    expect(el().querySelector('aside.inspector')).toBeNull();
+    document.dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true }), { pointerId: 1 }));
+    await render();
+    expect(el().querySelector('aside.inspector')?.getAttribute('aria-label')).toBe('Selected room');
+  });
+
   it('selects a room on the plan and renames it from the side bar', async () => {
     button(/Plan/).click();
     await render();
@@ -341,12 +357,15 @@ describe('HouseEditor outdoors (PLAN section 21)', () => {
     const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => identity };
     svg.getScreenCTM = () => identity;
   };
-  const click = (target: Element, x: number, y: number) =>
-    target.dispatchEvent(
-      Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: -y, button: 0 }), {
-        pointerId: 1,
-      }),
-    );
+  /** A press and a lift, as a click is (the side bar opens on the lift). */
+  const click = (target: Element, x: number, y: number) => {
+    for (const type of ['pointerdown', 'pointerup'])
+      target.dispatchEvent(
+        Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: -y, button: 0 }), {
+          pointerId: 1,
+        }),
+      );
+  };
   const openOutdoor = async () => {
     el().querySelector<HTMLButtonElement>('#sc-rail-outdoor')?.click();
     await render();

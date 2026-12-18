@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  linkedSignal,
   effect,
   inject,
   input,
@@ -1077,6 +1079,7 @@ export class HouseEditor implements FlushesChanges {
   private readonly saver = inject(IMAGE_SAVER);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly panels = PANELS;
   protected readonly finishTabs = FINISH_TABS;
@@ -1181,7 +1184,18 @@ export class HouseEditor implements FlushesChanges {
     return null;
   });
 
-  protected readonly inspectorOpen = computed(() => {
+  /**
+   * The side bar, held as it is while a finger or button is down in the view: opening it narrows the view, which
+   * re-frames the plan under the pointer, and a drag that began by selecting an item then carried it metres away.
+   */
+  protected readonly inspectorOpen = linkedSignal<{ wanted: boolean; pressing: boolean }, boolean>({
+    source: () => ({ wanted: this.inspectorWanted(), pressing: this.pressing() }),
+    computation: (now, before) => (now.pressing && before ? before.value : now.wanted),
+  });
+  /** A pointer is down in the plan or 3D view. */
+  protected readonly pressing = signal(false);
+
+  private readonly inspectorWanted = computed(() => {
     const s = this.store.selection();
     if (!s) return false;
     if (s.kind === 'plot' || s.kind === 'height' || s.kind === 'garden') return !!this.outdoorSelection();
@@ -1296,6 +1310,18 @@ export class HouseEditor implements FlushesChanges {
   protected readonly resolveMedia = (path: string): string | null => this.api.mediaUrl(path);
 
   constructor() {
+    // In the capture phase: the views stop their own pointer events from bubbling.
+    const press = (event: Event) =>
+      this.pressing.set(
+        event.type === 'pointerdown' &&
+          event.target instanceof Element &&
+          !!event.target.closest('.canvas .stage'),
+      );
+    const events = ['pointerdown', 'pointerup', 'pointercancel'];
+    for (const type of events) this.document.addEventListener(type, press, true);
+    inject(DestroyRef).onDestroy(() => {
+      for (const type of events) this.document.removeEventListener(type, press, true);
+    });
     afterRenderEffect(() => {
       this.viewTick();
       this.inspectorOpen();
@@ -1407,8 +1433,8 @@ export class HouseEditor implements FlushesChanges {
 
   protected onPagePointer(event: PointerEvent): void {
     const target = event.target;
-    if (!(target instanceof Element) || !this.ring()) return;
-    if (target.closest('sc-action-ring, .canvas .stage')) return;
+    if (!(target instanceof Element)) return;
+    if (!this.ring() || target.closest('sc-action-ring, .canvas .stage')) return;
     this.ringClosed.set(this.selectionKey());
   }
 
