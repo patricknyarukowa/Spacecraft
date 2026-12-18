@@ -52,6 +52,10 @@ async function clickPlan(page: Page, x: number, y: number, size: { w: number; h:
 }
 
 test.describe('Phase 13 ways to start', () => {
+  // Each test signs up, renders 3D on software WebGL twice or more and runs axe several times; a trace showed every
+  // step finishing, but together they pass the 30 s default when the desktop and phone projects run side by side.
+  test.describe.configure({ timeout: 90_000 });
+
   test('the room wizard makes a furnished single-room project that opens in the planner', async ({
     page,
   }) => {
@@ -71,7 +75,7 @@ test.describe('Phase 13 ways to start', () => {
     await page.getByRole('button', { name: 'Create project' }).click();
 
     await expect(page).toHaveURL(/\/app\/designs\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-    await expect(page.getByText('Wizard bedroom').first()).toBeVisible();
+    await expect(page.getByText('Wizard bedroom').first()).toBeVisible({ timeout: 20_000 });
     // The first design was saved furnished: its pieces are drawn on the 2D plan, and survive a reload.
     await page.reload();
     await page.getByRole('radio', { name: 'Plan' }).click();
@@ -140,7 +144,7 @@ test.describe('Phase 13 ways to start', () => {
     await clickPlan(page, 500, 250, size);
     await expect(page.getByRole('combobox', { name: 'Type of opening 1' })).toHaveValue('door');
 
-    const names = page.getByRole('textbox', { name: 'Name' });
+    const names = page.getByRole('combobox', { name: 'Name' });
     await expect(names).toHaveCount(2);
     await names.nth(0).fill('Lounge');
     await names.nth(0).press('Tab');
@@ -157,8 +161,8 @@ test.describe('Phase 13 ways to start', () => {
 
     // A reload keeps the draft.
     await page.reload();
-    await expect(page.getByRole('textbox', { name: 'Name' }).nth(0)).toHaveValue('Lounge');
-    await expect(page.getByRole('textbox', { name: 'Name' }).nth(1)).toHaveValue('Kitchen');
+    await expect(page.getByRole('combobox', { name: 'Name' }).nth(0)).toHaveValue('Lounge');
+    await expect(page.getByRole('combobox', { name: 'Name' }).nth(1)).toHaveValue('Kitchen');
 
     await page.getByRole('button', { name: 'Create 2 rooms' }).click();
     await expect(page.getByText('2 rooms were created from the plan.')).toBeVisible({ timeout: 15_000 });
