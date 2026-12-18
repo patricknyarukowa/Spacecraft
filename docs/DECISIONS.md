@@ -1003,7 +1003,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **As built (2026-12-18):** the batch request carries each room's ceiling height in its geometry rather than in a separate field. Unknown draft fields are dropped when saved, and missing lists are refused. The plan's owner filter is a second layer behind its soft-delete filter, which goes through the owner-filtered `Projects`.
 
 ### ADR-140: One house editor for building and furnishing
-**Status:** Proposed (2026-12-18)
+**Status:** Accepted (2026-12-18)
 - **Context:** A house project is a list of rooms, each furnished in its own planner. The owner wants a whole house built and furnished in one place, as Planner 5D does (behaviour only, CLAUDE.md rule 8), and chose one editor over a separate house view (2026-12-18).
 - **Decision:**
   - **One editor** for house projects, built from the planner's existing parts (tool rail, 2D plan, orbit and walkthrough, ring, side bar), working over every room and floor of the house. Room projects keep the single-room planner.
@@ -1017,7 +1017,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - The house editor and the room planner share components, so changes to one are tested in both.
 
 ### ADR-141: Design versions for the whole house
-**Status:** Proposed (2026-12-18)
+**Status:** Accepted (2026-12-18)
 - **Context:** Designs (Current state, Proposal A…) belong to a room today. The owner chose versions that cover the whole house (2026-12-18).
 - **Decision:**
   - **`HouseVersion`** (owned): name, `IsCurrentState`, outside finishes (`FinishesJson`, versioned), duplicated-from, thumbnail, times and row version. Up to 20 per house.
@@ -1032,7 +1032,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - The data migration is tested on copies of each case before it runs.
 
 ### ADR-142: Floors, placing rooms and shared walls
-**Status:** Proposed (2026-12-18)
+**Status:** Accepted (2026-12-18)
 - **Context:** Rooms are modelled in room-local millimetres with walls built outwards from the inside outline. Traced rooms keep a position (ADR-139), and other rooms have none.
 - **Decision:**
   - **Floors:** levels −2 to 9 with a name and a floor-to-floor height (default the highest ceiling plus a 250 mm slab, at least 2.6 m). A ceiling can't exceed its floor's height minus the slab.
@@ -1046,7 +1046,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - Free angles between rooms wait for later.
 
 ### ADR-143: Stairs
-**Status:** Proposed (2026-12-18)
+**Status:** Accepted (2026-12-18)
 - **Context:** Floors need a way up, in 3D and in the walkthrough.
 - **Decision:**
   - **Types:** straight, L (quarter landing), U (half landing) and spiral, placed in a room and turned in 90° steps (15° for spiral). Width 600 to 2000 mm, direction, landing side, handrails, material.
@@ -1056,7 +1056,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Consequences:** Stairs are structure, so they are the same in every version (ADR-141). Building-code checks beyond these comfort rules are not attempted.
 
 ### ADR-144: Roofs as placed pieces, with Cover the house
-**Status:** Proposed (2026-12-18)
+**Status:** Accepted (2026-12-18)
 - **Context:** A general roof over any outline needs a straight-skeleton algorithm, which is hard to make robust. Planner 5D places roof pieces the user sizes.
 - **Decision:**
   - **Pieces:** flat, shed, gable, hip and pyramid. Each is a rectangle on top of a floor, turned in 90° steps, with pitch 0 to 60°, overhang 0 to 1000 mm, ridge direction, material and colour. At most 30 per house.
@@ -1066,7 +1066,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Consequences:** Where two pieces meet, their slopes cross rather than forming a valley, which looks right from most views. A full roof generator can replace Cover the house later without changing how roofs are stored.
 
 ### ADR-145: One save for the house
-**Status:** Proposed (2026-12-18)
+**Status:** Accepted (2026-12-18)
 - **Context:** One editor change can touch the layout, several rooms and several designs (moving a sofa between rooms, adding a room, painting a floor). Saving them one by one could leave a house half saved, and another tab could overwrite parts.
 - **Decision:**
   - **`PUT /projects/{id}/house`** takes the layout, rooms created (with client keys), changed (geometry, position, floor, name) or deleted, and the open version's changed scenes and outside finishes. Each part carries the version it was read at.
