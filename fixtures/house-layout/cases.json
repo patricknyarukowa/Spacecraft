@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared house layout v1 and outside finishes v1 cases (PLAN section 20, ADR-140 to ADR-145). Read by Spacecraft.Domain.Tests and the planner engine's tests (ADR-080). Invalid cases pin the first error; valid cases pin the stored document.",
+  "$comment": "Shared house layout (v1 and v2 with the plot), outside finishes v1 and garden v1 cases (PLAN sections 20 and 21, ADR-140 to ADR-151). Read by Spacecraft.Domain.Tests and the planner engine's tests (ADR-080). Invalid cases pin the first error; valid cases pin the stored document (layouts are stored as version 2).",
   "layout": {
     "valid": [
       {
@@ -48,7 +48,7 @@
           ]
         },
         "normalised": {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "floors": [
             {
               "level": 0,
@@ -106,7 +106,7 @@
           "roofs": []
         },
         "normalised": {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "floors": [
             {
               "level": 0,
@@ -138,7 +138,7 @@
           "roofs": []
         },
         "normalised": {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "floors": [
             {
               "level": -1,
@@ -249,7 +249,7 @@
           ]
         },
         "normalised": {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "floors": [
             {
               "level": 0,
@@ -386,7 +386,7 @@
           ]
         },
         "normalised": {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "floors": [
             {
               "level": 0,
@@ -428,13 +428,491 @@
             }
           ]
         }
+      },
+      {
+        "name": "a sloped plot with height points and a rocky area",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "normalised": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "a flat plot whose outline is made round the house on open",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [],
+            "ground": {
+              "mode": "flat",
+              "points": [],
+              "cover": "grass",
+              "areas": []
+            }
+          }
+        },
+        "normalised": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [],
+            "ground": {
+              "mode": "flat",
+              "points": [],
+              "cover": "grass",
+              "areas": []
+            }
+          }
+        }
+      },
+      {
+        "name": "an L-shaped flat plot with heights kept while flat",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 40000,
+                "y": 0
+              },
+              {
+                "x": 40000,
+                "y": 20000
+              },
+              {
+                "x": 20000,
+                "y": 20000
+              },
+              {
+                "x": 20000,
+                "y": 35000
+              },
+              {
+                "x": 0,
+                "y": 35000
+              }
+            ],
+            "ground": {
+              "mode": "flat",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "normalised": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 40000,
+                "y": 0
+              },
+              {
+                "x": 40000,
+                "y": 20000
+              },
+              {
+                "x": 20000,
+                "y": 20000
+              },
+              {
+                "x": 20000,
+                "y": 35000
+              },
+              {
+                "x": 0,
+                "y": 35000
+              }
+            ],
+            "ground": {
+              "mode": "flat",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "a version 1 layout with no plot, stored as version 2",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "normalised": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ]
+        }
       }
     ],
     "invalid": [
       {
         "name": "a newer schema version",
         "document": {
-          "schemaVersion": 2,
+          "schemaVersion": 3,
           "floors": [
             {
               "level": 0,
@@ -2636,6 +3114,1184 @@
           ]
         },
         "error": "Floors must follow on from each other with no gaps."
+      },
+      {
+        "name": "a plot with two corners",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The plot has 3 to 64 corners."
+      },
+      {
+        "name": "a plot corner too far away",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 300001,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The plot is too far from the house."
+      },
+      {
+        "name": "a plot side under a metre",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 500,
+                "y": 0
+              },
+              {
+                "x": 500,
+                "y": 5000
+              },
+              {
+                "x": 0,
+                "y": 5000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "Each side of the plot is at least 1000 mm."
+      },
+      {
+        "name": "a plot whose sides cross",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10000,
+                "y": 10000
+              },
+              {
+                "x": 10000,
+                "y": 0
+              },
+              {
+                "x": 0,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The plot's sides can't cross."
+      },
+      {
+        "name": "a plot wider than 500 m",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -255000,
+                "y": 0
+              },
+              {
+                "x": 255000,
+                "y": 0
+              },
+              {
+                "x": 255000,
+                "y": 10000
+              },
+              {
+                "x": -255000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The plot fits in 500 by 500 m."
+      },
+      {
+        "name": "an unknown ground mode",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "steep",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The ground is flat or sloped."
+      },
+      {
+        "name": "an unknown ground cover",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "mud",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The ground is grass, soil, sand or rock."
+      },
+      {
+        "name": "a height point with a bad id",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h 1",
+                  "x": 0,
+                  "y": 0,
+                  "heightMm": 0
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "Each height point needs a short id of letters, digits, - or _."
+      },
+      {
+        "name": "a height point sharing a roof's id",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "r1",
+                  "x": 0,
+                  "y": 0,
+                  "heightMm": 0
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The id r1 is used twice."
+      },
+      {
+        "name": "a height point too far away",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": 0,
+                  "y": -300001,
+                  "heightMm": 0
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "A height point is too far from the house."
+      },
+      {
+        "name": "a height point too high",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": 0,
+                  "y": 0,
+                  "heightMm": 50001
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 5000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 5000
+                    },
+                    {
+                      "x": 9000,
+                      "y": 8000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "Heights are from -50000 to 50000 mm."
+      },
+      {
+        "name": "a ground area of an unknown cover",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "lava",
+                  "outline": [
+                    {
+                      "x": 0,
+                      "y": 0
+                    },
+                    {
+                      "x": 1000,
+                      "y": 0
+                    },
+                    {
+                      "x": 0,
+                      "y": 1000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "The ground is grass, soil, sand or rock."
+      },
+      {
+        "name": "a ground area with two corners",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 0,
+                      "y": 0
+                    },
+                    {
+                      "x": 1000,
+                      "y": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "A ground area has 3 to 64 corners."
+      },
+      {
+        "name": "a ground area with a tiny side",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            }
+          ],
+          "stairs": [],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "flat",
+              "x": 0,
+              "y": 0,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 0,
+              "overhangMm": 300
+            }
+          ],
+          "plot": {
+            "outline": [
+              {
+                "x": -15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": -10000
+              },
+              {
+                "x": 15000,
+                "y": 10000
+              },
+              {
+                "x": -15000,
+                "y": 10000
+              }
+            ],
+            "ground": {
+              "mode": "sloped",
+              "points": [
+                {
+                  "id": "h1",
+                  "x": -15000,
+                  "y": -10000,
+                  "heightMm": 0
+                },
+                {
+                  "id": "h2",
+                  "x": 15000,
+                  "y": 10000,
+                  "heightMm": -2500
+                }
+              ],
+              "cover": "grass",
+              "areas": [
+                {
+                  "id": "a1",
+                  "cover": "rock",
+                  "outline": [
+                    {
+                      "x": 0,
+                      "y": 0
+                    },
+                    {
+                      "x": 50,
+                      "y": 0
+                    },
+                    {
+                      "x": 0,
+                      "y": 1000
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "error": "Each side of a ground area is at least 100 mm."
       }
     ]
   },
@@ -2790,6 +4446,2205 @@
           }
         },
         "error": "The roof colour is a hex colour such as #8A5A44."
+      }
+    ]
+  },
+  "garden": {
+    "catalogue": [
+      {
+        "id": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+        "widthMm": 1000,
+        "depthMm": 1000,
+        "heightMm": 3000,
+        "minScale": 0.5,
+        "maxScale": 2,
+        "variants": ["green", "autumn"]
+      }
+    ],
+    "valid": [
+      {
+        "name": "a garden with one of everything",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 6000
+                },
+                {
+                  "x": 0,
+                  "y": 6000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": false
+            },
+            {
+              "id": "sf2",
+              "material": "decking",
+              "outline": [
+                {
+                  "x": -4000,
+                  "y": 0
+                },
+                {
+                  "x": -1000,
+                  "y": 0
+                },
+                {
+                  "x": -1000,
+                  "y": 3000
+                },
+                {
+                  "x": -4000,
+                  "y": 3000
+                }
+              ],
+              "raisedMm": 600,
+              "edging": false
+            },
+            {
+              "id": "sf3",
+              "material": "soil",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 7000
+                },
+                {
+                  "x": 3000,
+                  "y": 7000
+                },
+                {
+                  "x": 3000,
+                  "y": 8000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": true
+            }
+          ],
+          "paths": [
+            {
+              "id": "pa1",
+              "material": "stepping-stones",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -6000
+                }
+              ],
+              "widthMm": 900
+            }
+          ],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "#f5f5f0",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "single",
+                  "atMm": 15000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "ga2",
+                  "type": "sliding",
+                  "atMm": 25000,
+                  "widthMm": 4000
+                }
+              ]
+            },
+            {
+              "id": "fe2",
+              "style": "hedge",
+              "points": [
+                {
+                  "x": 15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": 10000
+                }
+              ],
+              "heightMm": 1800,
+              "colour": "#3A5F2B",
+              "gates": []
+            }
+          ],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "po2",
+              "kind": "pond",
+              "shape": "outline",
+              "x": 10000,
+              "y": 5000,
+              "widthMm": 0,
+              "lengthMm": 0,
+              "rotationDeg": 0,
+              "outline": [
+                {
+                  "x": 9000,
+                  "y": 4000
+                },
+                {
+                  "x": 11500,
+                  "y": 4500
+                },
+                {
+                  "x": 10500,
+                  "y": 6500
+                }
+              ],
+              "depthMm": 600,
+              "deepEndMm": null,
+              "surroundMm": 0,
+              "surround": "concrete",
+              "rimMm": -150
+            }
+          ],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            },
+            {
+              "id": "g2",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": null,
+              "position": {
+                "x": -2000,
+                "y": 1500,
+                "elevationMm": 0
+              },
+              "rotationDeg": 0,
+              "dimensionsMm": {
+                "w": 2000,
+                "d": 2000,
+                "h": 6000
+              },
+              "locked": false,
+              "label": "  Old oak  "
+            }
+          ]
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 6000
+                },
+                {
+                  "x": 0,
+                  "y": 6000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": false
+            },
+            {
+              "id": "sf2",
+              "material": "decking",
+              "outline": [
+                {
+                  "x": -4000,
+                  "y": 0
+                },
+                {
+                  "x": -1000,
+                  "y": 0
+                },
+                {
+                  "x": -1000,
+                  "y": 3000
+                },
+                {
+                  "x": -4000,
+                  "y": 3000
+                }
+              ],
+              "raisedMm": 600,
+              "edging": false
+            },
+            {
+              "id": "sf3",
+              "material": "soil",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 7000
+                },
+                {
+                  "x": 3000,
+                  "y": 7000
+                },
+                {
+                  "x": 3000,
+                  "y": 8000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": true
+            }
+          ],
+          "paths": [
+            {
+              "id": "pa1",
+              "material": "stepping-stones",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -6000
+                }
+              ],
+              "widthMm": 900
+            }
+          ],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "#F5F5F0",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "single",
+                  "atMm": 15000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "ga2",
+                  "type": "sliding",
+                  "atMm": 25000,
+                  "widthMm": 4000
+                }
+              ]
+            },
+            {
+              "id": "fe2",
+              "style": "hedge",
+              "points": [
+                {
+                  "x": 15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": 10000
+                }
+              ],
+              "heightMm": 1800,
+              "colour": "#3A5F2B",
+              "gates": []
+            }
+          ],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "po2",
+              "kind": "pond",
+              "shape": "outline",
+              "x": 10000,
+              "y": 5000,
+              "widthMm": 0,
+              "lengthMm": 0,
+              "rotationDeg": 0,
+              "outline": [
+                {
+                  "x": 9000,
+                  "y": 4000
+                },
+                {
+                  "x": 11500,
+                  "y": 4500
+                },
+                {
+                  "x": 10500,
+                  "y": 6500
+                }
+              ],
+              "depthMm": 600,
+              "deepEndMm": null,
+              "surroundMm": 0,
+              "surround": "concrete",
+              "rimMm": -150
+            }
+          ],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            },
+            {
+              "id": "g2",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": null,
+              "position": {
+                "x": -2000,
+                "y": 1500,
+                "elevationMm": 0
+              },
+              "rotationDeg": 0,
+              "dimensionsMm": {
+                "w": 2000,
+                "d": 2000,
+                "h": 6000
+              },
+              "locked": false,
+              "label": "Old oak"
+            }
+          ]
+        }
+      },
+      {
+        "name": "an empty garden",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "a newer garden version",
+        "document": {
+          "schemaVersion": 2,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "The garden is from a newer version of Spacecraft."
+      },
+      {
+        "name": "too many pools",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "p0",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p2",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p3",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p4",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p5",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p6",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p7",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p8",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p9",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            },
+            {
+              "id": "p10",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "A garden has at most 10 pools and ponds."
+      },
+      {
+        "name": "a surface with a bad id",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf 1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 6000
+                },
+                {
+                  "x": 0,
+                  "y": 6000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": false
+            }
+          ],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "Each surface needs a short id of letters, digits, - or _."
+      },
+      {
+        "name": "two elements sharing an id",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 6000
+                },
+                {
+                  "x": 0,
+                  "y": 6000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": false
+            }
+          ],
+          "paths": [
+            {
+              "id": "sf1",
+              "material": "stepping-stones",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -6000
+                }
+              ],
+              "widthMm": 900
+            }
+          ],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "The id sf1 is used twice."
+      },
+      {
+        "name": "an unknown surface material",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "astroturf",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 6000
+                },
+                {
+                  "x": 0,
+                  "y": 6000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": false
+            }
+          ],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "Choose one of the surface materials."
+      },
+      {
+        "name": "a raised lawn",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 6000
+                },
+                {
+                  "x": 0,
+                  "y": 6000
+                }
+              ],
+              "raisedMm": 300,
+              "edging": false
+            }
+          ],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "Only decking can be raised, up to 1500 mm."
+      },
+      {
+        "name": "decking raised too high",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf2",
+              "material": "decking",
+              "outline": [
+                {
+                  "x": -4000,
+                  "y": 0
+                },
+                {
+                  "x": -1000,
+                  "y": 0
+                },
+                {
+                  "x": -1000,
+                  "y": 3000
+                },
+                {
+                  "x": -4000,
+                  "y": 3000
+                }
+              ],
+              "raisedMm": 1501,
+              "edging": false
+            }
+          ],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "Only decking can be raised, up to 1500 mm."
+      },
+      {
+        "name": "an edging on a lawn",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 0
+                },
+                {
+                  "x": 8000,
+                  "y": 6000
+                },
+                {
+                  "x": 0,
+                  "y": 6000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": true
+            }
+          ],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "Only a soil bed has an edging."
+      },
+      {
+        "name": "a surface with two corners",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 1000,
+                  "y": 0
+                }
+              ],
+              "raisedMm": 0,
+              "edging": false
+            }
+          ],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "A surface has 3 to 64 corners."
+      },
+      {
+        "name": "a surface whose sides cross",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [
+            {
+              "id": "sf1",
+              "material": "lawn",
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 10000,
+                  "y": 10000
+                },
+                {
+                  "x": 10000,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 10000
+                }
+              ],
+              "raisedMm": 0,
+              "edging": false
+            }
+          ],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "A surface's sides can't cross."
+      },
+      {
+        "name": "an unknown path material",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [
+            {
+              "id": "pa1",
+              "material": "lava",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -6000
+                }
+              ],
+              "widthMm": 900
+            }
+          ],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "Choose one of the path materials."
+      },
+      {
+        "name": "a path of one point",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [
+            {
+              "id": "pa1",
+              "material": "stepping-stones",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0
+                }
+              ],
+              "widthMm": 900
+            }
+          ],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "A path has 2 to 64 points."
+      },
+      {
+        "name": "a path too far away",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [
+            {
+              "id": "pa1",
+              "material": "stepping-stones",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 300001,
+                  "y": 0
+                }
+              ],
+              "widthMm": 900
+            }
+          ],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "A path is too far from the house."
+      },
+      {
+        "name": "a path with a repeated point",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [
+            {
+              "id": "pa1",
+              "material": "stepping-stones",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 5000,
+                  "y": 0
+                }
+              ],
+              "widthMm": 900
+            }
+          ],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "A path's points must be apart."
+      },
+      {
+        "name": "a path too narrow",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [
+            {
+              "id": "pa1",
+              "material": "stepping-stones",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -2000
+                },
+                {
+                  "x": 5000,
+                  "y": -6000
+                }
+              ],
+              "widthMm": 299
+            }
+          ],
+          "fences": [],
+          "pools": [],
+          "items": []
+        },
+        "error": "Paths are 300 to 6000 mm wide."
+      },
+      {
+        "name": "an unknown fence style",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "razor-wire",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "#f5f5f0",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "single",
+                  "atMm": 15000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "ga2",
+                  "type": "sliding",
+                  "atMm": 25000,
+                  "widthMm": 4000
+                }
+              ]
+            }
+          ],
+          "pools": [],
+          "items": []
+        },
+        "error": "Choose one of the fence, wall and hedge styles."
+      },
+      {
+        "name": "a fence too high",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 3001,
+              "colour": "#f5f5f0",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "single",
+                  "atMm": 15000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "ga2",
+                  "type": "sliding",
+                  "atMm": 25000,
+                  "widthMm": 4000
+                }
+              ]
+            }
+          ],
+          "pools": [],
+          "items": []
+        },
+        "error": "Fences, walls and hedges are 300 to 3000 mm high."
+      },
+      {
+        "name": "a fence colour that is not hex",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "white",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "single",
+                  "atMm": 15000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "ga2",
+                  "type": "sliding",
+                  "atMm": 25000,
+                  "widthMm": 4000
+                }
+              ]
+            }
+          ],
+          "pools": [],
+          "items": []
+        },
+        "error": "A fence colour is a hex colour such as #8B6B4A."
+      },
+      {
+        "name": "too many gates",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "#f5f5f0",
+              "gates": [
+                {
+                  "id": "x0",
+                  "type": "single",
+                  "atMm": 2000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x1",
+                  "type": "single",
+                  "atMm": 4500,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x2",
+                  "type": "single",
+                  "atMm": 7000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x3",
+                  "type": "single",
+                  "atMm": 9500,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x4",
+                  "type": "single",
+                  "atMm": 12000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x5",
+                  "type": "single",
+                  "atMm": 14500,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x6",
+                  "type": "single",
+                  "atMm": 17000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x7",
+                  "type": "single",
+                  "atMm": 19500,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x8",
+                  "type": "single",
+                  "atMm": 22000,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x9",
+                  "type": "single",
+                  "atMm": 24500,
+                  "widthMm": 1000
+                },
+                {
+                  "id": "x10",
+                  "type": "single",
+                  "atMm": 27000,
+                  "widthMm": 1000
+                }
+              ]
+            }
+          ],
+          "pools": [],
+          "items": []
+        },
+        "error": "A fence has at most 10 gates."
+      },
+      {
+        "name": "an unknown gate type",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "#f5f5f0",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "turnstile",
+                  "atMm": 15000,
+                  "widthMm": 1000
+                }
+              ]
+            }
+          ],
+          "pools": [],
+          "items": []
+        },
+        "error": "Gates are single, double or sliding."
+      },
+      {
+        "name": "a gate too narrow",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "#f5f5f0",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "single",
+                  "atMm": 15000,
+                  "widthMm": 599
+                }
+              ]
+            }
+          ],
+          "pools": [],
+          "items": []
+        },
+        "error": "Gates are 600 to 6000 mm wide."
+      },
+      {
+        "name": "a gate past the end of its fence",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [
+            {
+              "id": "fe1",
+              "style": "picket",
+              "points": [
+                {
+                  "x": -15000,
+                  "y": -10000
+                },
+                {
+                  "x": 15000,
+                  "y": -10000
+                }
+              ],
+              "heightMm": 1200,
+              "colour": "#f5f5f0",
+              "gates": [
+                {
+                  "id": "ga1",
+                  "type": "single",
+                  "atMm": 29600,
+                  "widthMm": 1000
+                }
+              ]
+            }
+          ],
+          "pools": [],
+          "items": []
+        },
+        "error": "A gate must lie on its fence."
+      },
+      {
+        "name": "an unknown pool kind",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "lake",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "A pool is a pool or a pond."
+      },
+      {
+        "name": "an unknown pool shape",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "star",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "Pools are rectangles, rounded rectangles, ovals or drawn outlines."
+      },
+      {
+        "name": "a pool too far away",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": 300001,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "A pool is too far from the house."
+      },
+      {
+        "name": "a pool too small",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 999,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "A pool is 1000 to 50000 mm on each side."
+      },
+      {
+        "name": "a rectangular pool with an outline",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 1000,
+                  "y": 0
+                },
+                {
+                  "x": 1000,
+                  "y": 1000
+                },
+                {
+                  "x": 0,
+                  "y": 1000
+                }
+              ],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "Only a drawn pool has an outline."
+      },
+      {
+        "name": "a drawn pool whose sides cross",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po2",
+              "kind": "pond",
+              "shape": "outline",
+              "x": 10000,
+              "y": 5000,
+              "widthMm": 0,
+              "lengthMm": 0,
+              "rotationDeg": 0,
+              "outline": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 10000,
+                  "y": 10000
+                },
+                {
+                  "x": 10000,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 10000
+                }
+              ],
+              "depthMm": 600,
+              "deepEndMm": null,
+              "surroundMm": 0,
+              "surround": "concrete",
+              "rimMm": -150
+            }
+          ],
+          "items": []
+        },
+        "error": "A drawn pool's sides can't cross."
+      },
+      {
+        "name": "a pool turned 360 degrees",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 360,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "A pool turns 0 to 359 degrees."
+      },
+      {
+        "name": "a pool too deep",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 3001,
+              "deepEndMm": null,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "Pools are 500 to 3000 mm deep."
+      },
+      {
+        "name": "a deep end shallower than the pool",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 1200,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "A deep end is deeper than the pool, up to 3000 mm."
+      },
+      {
+        "name": "a pond with a surround",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po2",
+              "kind": "pond",
+              "shape": "outline",
+              "x": 10000,
+              "y": 5000,
+              "widthMm": 0,
+              "lengthMm": 0,
+              "rotationDeg": 0,
+              "outline": [
+                {
+                  "x": 9000,
+                  "y": 4000
+                },
+                {
+                  "x": 11500,
+                  "y": 4500
+                },
+                {
+                  "x": 10500,
+                  "y": 6500
+                }
+              ],
+              "depthMm": 600,
+              "deepEndMm": null,
+              "surroundMm": 500,
+              "surround": "concrete",
+              "rimMm": -150
+            }
+          ],
+          "items": []
+        },
+        "error": "A pond has no surround."
+      },
+      {
+        "name": "a pool surround too wide",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 3001,
+              "surround": "paving-sandstone",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "A pool's surround is 0 to 3000 mm wide."
+      },
+      {
+        "name": "an unknown surround",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "gold",
+              "rimMm": 0
+            }
+          ],
+          "items": []
+        },
+        "error": "Choose one of the pool surround materials."
+      },
+      {
+        "name": "a pool rim too high",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [
+            {
+              "id": "po1",
+              "kind": "pool",
+              "shape": "rounded",
+              "x": -8000,
+              "y": 5000,
+              "widthMm": 4000,
+              "lengthMm": 8000,
+              "rotationDeg": 90,
+              "outline": [],
+              "depthMm": 1200,
+              "deepEndMm": 2000,
+              "surroundMm": 1000,
+              "surround": "paving-sandstone",
+              "rimMm": 50001
+            }
+          ],
+          "items": []
+        },
+        "error": "A pool's rim is from -50000 to 50000 mm."
+      },
+      {
+        "name": "a garden item with a bad id",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "G1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item ids must be 1-16 lowercase letters or digits."
+      },
+      {
+        "name": "two garden items with one id",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            },
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item ids must be unique."
+      },
+      {
+        "name": "a garden item not in the catalogue",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "00000000-0000-0000-0000-000000000001",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item g1 uses a catalogue item that does not exist."
+      },
+      {
+        "name": "a garden item variant not offered",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "blue",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item g1 uses a variant its catalogue item does not offer."
+      },
+      {
+        "name": "a garden item too far away",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 300001,
+                "y": 0,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item g1 is more than 300 m from the house."
+      },
+      {
+        "name": "a garden item too high",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 0,
+                "y": 0,
+                "elevationMm": 6001
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item g1 must be between 0 and 6000 mm above the ground."
+      },
+      {
+        "name": "a garden item turned 360 degrees",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 360,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item g1 rotation must be between 0 and 359 degrees."
+      },
+      {
+        "name": "a garden item too big",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 2002,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false
+            }
+          ]
+        },
+        "error": "Garden item g1 must stay between 0.5x and 2x its catalogue size."
+      },
+      {
+        "name": "a garden item label with markup",
+        "document": {
+          "schemaVersion": 1,
+          "surfaces": [],
+          "paths": [],
+          "fences": [],
+          "pools": [],
+          "items": [
+            {
+              "id": "g1",
+              "catalogueItemId": "0b5a3c1e-7d2f-4a6b-9c8d-1e2f3a4b5c6d",
+              "variant": "green",
+              "position": {
+                "x": 2000,
+                "y": 3000,
+                "elevationMm": 0
+              },
+              "rotationDeg": 30,
+              "dimensionsMm": {
+                "w": 1000,
+                "d": 1000,
+                "h": 3000
+              },
+              "locked": false,
+              "label": "<b>oak</b>"
+            }
+          ]
+        },
+        "error": "Garden item g1 label must be 1 to 60 characters of plain text."
       }
     ]
   }

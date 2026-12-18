@@ -1,4 +1,4 @@
-import type { RoomGeometry } from '@spacecraft/shared/models';
+import type { RoomGeometry, SceneItem } from '@spacecraft/shared/models';
 
 /**
  * A whole house (PLAN section 20, ADR-140 to ADR-145). House coordinates are millimetres with x east and y north, the
@@ -67,13 +67,230 @@ export interface HouseRoof {
   readonly overhangMm: number;
 }
 
+/** A corner of the plot or of an area drawn on it, in house millimetres. */
+export interface PlotPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export const GROUND_MODES = ['flat', 'sloped'] as const;
+export type GroundMode = (typeof GROUND_MODES)[number];
+export const GROUND_COVERS = ['grass', 'soil', 'sand', 'rock'] as const;
+export type GroundCover = (typeof GROUND_COVERS)[number];
+
+/** A place on a sloped plot with its height above (or below) the ground floor's base (ADR-148). */
+export interface HeightPoint {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly heightMm: number;
+}
+
+/** An area of the plot whose natural ground is other than the plot's own (a rocky outcrop, a sandy patch). */
+export interface CoverArea {
+  readonly id: string;
+  readonly cover: GroundCover;
+  readonly outline: readonly PlotPoint[];
+}
+
+/** The ground: flat, or shaped by height points; heights stay stored (and hidden) while it is flat (ADR-148). */
+export interface HouseGround {
+  readonly mode: GroundMode;
+  readonly points: readonly HeightPoint[];
+  readonly cover: GroundCover;
+  readonly areas: readonly CoverArea[];
+}
+
+/** The site (ADR-147): its boundary and its ground. An empty outline is made round the house when it opens. */
+export interface HousePlot {
+  readonly outline: readonly PlotPoint[];
+  readonly ground: HouseGround;
+}
+
 /** The structure every version of the house shares (ADR-141), stored as `HouseLayout.LayoutJson`. */
 export interface HouseLayout {
-  readonly schemaVersion: 1;
+  /** 2 since Phase 15 (ADR-150); a version 1 layout has no plot and is written as 2 on its next save. */
+  readonly schemaVersion: 1 | 2;
   readonly floors: readonly HouseFloor[];
   readonly stairs: readonly HouseStair[];
   readonly roofs: readonly HouseRoof[];
+  /** Null until the house has a plot (version 1 layouts, and houses not opened since Phase 15). */
+  readonly plot?: HousePlot | null;
 }
+
+// ---- The garden: everything built or planted on the plot, kept with each version (ADR-149) ----
+
+export const SURFACE_MATERIALS = [
+  'lawn',
+  'paving-sandstone',
+  'paving-slate',
+  'paving-brick',
+  'gravel',
+  'decking',
+  'concrete',
+  'tiles',
+  'soil',
+  'sand',
+] as const;
+export type SurfaceMaterial = (typeof SURFACE_MATERIALS)[number];
+
+export const PATH_MATERIALS = [
+  'paving-sandstone',
+  'paving-slate',
+  'paving-brick',
+  'gravel',
+  'stepping-stones',
+  'decking',
+  'concrete',
+] as const;
+export type PathMaterial = (typeof PATH_MATERIALS)[number];
+
+export const FENCE_STYLES = [
+  'picket',
+  'panel',
+  'post-and-rail',
+  'wire',
+  'brick-wall',
+  'stone-wall',
+  'hedge',
+] as const;
+export type FenceStyle = (typeof FENCE_STYLES)[number];
+
+export const GATE_TYPES = ['single', 'double', 'sliding'] as const;
+export type GateType = (typeof GATE_TYPES)[number];
+
+export const POOL_KINDS = ['pool', 'pond'] as const;
+export type PoolKind = (typeof POOL_KINDS)[number];
+export const POOL_SHAPES = ['rectangle', 'rounded', 'oval', 'outline'] as const;
+export type PoolShape = (typeof POOL_SHAPES)[number];
+export const POOL_SURROUNDS = ['paving-sandstone', 'paving-slate', 'concrete', 'tiles', 'decking'] as const;
+export type PoolSurround = (typeof POOL_SURROUNDS)[number];
+
+/** A lawn, a patio, a bed: an outline in one material. Only decking may be raised (on posts, level). */
+export interface GardenSurface {
+  readonly id: string;
+  readonly material: SurfaceMaterial;
+  readonly outline: readonly PlotPoint[];
+  /** Decking only: the deck's height above the ground floor's base; 0 lies on the ground. */
+  readonly raisedMm: number;
+  /** Soil only: an edging round the bed. */
+  readonly edging: boolean;
+}
+
+/** A path or driveway along a centre line. */
+export interface GardenPath {
+  readonly id: string;
+  readonly material: PathMaterial;
+  readonly points: readonly PlotPoint[];
+  readonly widthMm: number;
+}
+
+/** A gate on a fence line, centred `atMm` along it from its first point. */
+export interface GardenGate {
+  readonly id: string;
+  readonly type: GateType;
+  readonly atMm: number;
+  readonly widthMm: number;
+}
+
+/** A fence, a wall or a hedge along a line. */
+export interface GardenFence {
+  readonly id: string;
+  readonly style: FenceStyle;
+  readonly points: readonly PlotPoint[];
+  readonly heightMm: number;
+  readonly colour: string;
+  readonly gates: readonly GardenGate[];
+}
+
+/**
+ * A pool or pond. Rectangles, rounded rectangles and ovals are centred on (x, y), `widthMm` across and `lengthMm`
+ * along, turned anticlockwise by `rotationDeg`; a drawn one uses `outline`. The water is level at `rimMm` above the
+ * ground floor's base.
+ */
+export interface GardenPool {
+  readonly id: string;
+  readonly kind: PoolKind;
+  readonly shape: PoolShape;
+  readonly x: number;
+  readonly y: number;
+  readonly widthMm: number;
+  readonly lengthMm: number;
+  readonly rotationDeg: number;
+  readonly outline: readonly PlotPoint[];
+  readonly depthMm: number;
+  /** A deeper end at the far end of its length, or null. */
+  readonly deepEndMm: number | null;
+  readonly surroundMm: number;
+  readonly surround: PoolSurround;
+  readonly rimMm: number;
+}
+
+/** A version's garden, stored as `HouseVersion.GardenJson`. Items use the scene item shape in house millimetres. */
+export interface HouseGarden {
+  readonly schemaVersion: 1;
+  readonly surfaces: readonly GardenSurface[];
+  readonly paths: readonly GardenPath[];
+  readonly fences: readonly GardenFence[];
+  readonly pools: readonly GardenPool[];
+  readonly items: readonly SceneItem[];
+}
+
+export const EMPTY_GARDEN: HouseGarden = {
+  schemaVersion: 1,
+  surfaces: [],
+  paths: [],
+  fences: [],
+  pools: [],
+  items: [],
+};
+
+/** Mirrors the server's `OutdoorRules` (PLAN section 21). */
+export const OUTDOOR_LIMITS = {
+  layoutSchemaVersion: 2,
+  gardenSchemaVersion: 1,
+  maxCoordinateMm: 300_000,
+  maxPlotSideMm: 500_000,
+  minPlotSideMm: 1000,
+  minPlotCorners: 3,
+  maxPlotCorners: 64,
+  /** A new plot reaches this far past the house on every side. */
+  firstPlotMarginMm: 5000,
+  /** ... or is this size, centred on the house's origin, with no rooms. */
+  emptyPlotSideMm: 10_000,
+  maxHeightPoints: 400,
+  minHeightMm: -50_000,
+  maxHeightMm: 50_000,
+  maxCoverAreas: 50,
+  maxSurfaces: 200,
+  maxRaisedMm: 1500,
+  maxPaths: 100,
+  minPathPoints: 2,
+  maxLinePoints: 64,
+  minPathWidthMm: 300,
+  maxPathWidthMm: 6000,
+  maxFences: 100,
+  minFenceHeightMm: 300,
+  maxFenceHeightMm: 3000,
+  maxGates: 10,
+  minGateWidthMm: 600,
+  maxGateWidthMm: 6000,
+  maxPools: 10,
+  minPoolSideMm: 1000,
+  maxPoolSideMm: 50_000,
+  minPoolDepthMm: 500,
+  maxPoolDepthMm: 3000,
+  maxSurroundMm: 3000,
+  maxGardenItems: 400,
+  maxGardenItemElevationMm: 6000,
+  /** The ground under the house and this far round it is levelled at the ground floor's base. */
+  padMarginMm: 1000,
+  /** The ground grid has at most this many cells a side, each at least `minGroundCellMm`. */
+  maxGroundCells: 128,
+  minGroundCellMm: 500,
+  maxLayoutJsonBytes: 256 * 1024,
+  maxGardenJsonBytes: 512 * 1024,
+} as const;
 
 /** What a house version adds outside the rooms (ADR-141), stored as `HouseVersion.FinishesJson`. */
 export interface HouseFinishes {
