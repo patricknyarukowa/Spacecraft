@@ -1919,3 +1919,22 @@ Earlier asks folded in here: adding and changing rooms without leaving 3D (2026-
   - the house budget test;
   - axe and 360 px checks on the new screens.
 - **Look at the result:** screenshots of a two-floor house in 3D with stairs and each roof type, the cut-away and low walls, the 2D floors, and the phone layout.
+
+### 20.11 As built (2026-12-18)
+
+Where the build differs from the design above, or settles something it left open:
+
+- **Floors:** levels −5 to 100 (the room limits already allowed them), at most 12 floors, each 2.05 to 6.5 m from floor to floor. A new floor's first room is placed over the floor below (or above), not at the origin.
+- **Existing houses** move over to versions the first time the house opens, not in a migration. This runs under the project's rooms lock, so it happens once even with two tabs open, and it follows the rules in §20.4. A house changed back to a Room project (one room at most) gets its designs back as the room's own, and its versions and layout go.
+- **Room-level design endpoints** refuse create, duplicate, rename and delete for a house room (409). A house room's page shows a link to the house's versions in place of its designs list, and its Furnish and decorate opens the house editor framed on that room.
+- **What the server checks in a save:** documents (geometry through the reconstruction provider, scenes against the catalogue, the layout and finishes validators); that every id belongs to the house (404); each part's version (412 naming the stale parts, and each UPDATE checks its version too, so a save landing in between fails the whole save); every room on one of the house's floors; and every ceiling under its floor's height. Room overlaps and whether a stair fits are checked by the editor, not the server: they affect only the owner's own drawing, and the editor refuses them before saving.
+- **Ceilings changed elsewhere:** a house room can still be modelled on its own page (Model the room, Rooms from photos), which saves its ceiling without the house's floor rule. When the house opens, a floor too low for its rooms' ceilings is raised to fit, with a notice, and the first autosave keeps it, so the house's saves aren't refused.
+- **A conflict** (412) stops autosave and names what changed. The user chooses **Reload** or **Keep mine**, which saves these edits over the others.
+- **Rooms with no position** are laid out when the house opens and saved by the first autosave, with the versions they were read at.
+- **Walls:** the walls between rooms and the outside walls are built as slabs from floor to floor, so no gap shows between floors. Shared walls use the plain wall colour; only outside walls take the outside colour.
+- **Stairs** are solid flights (spiral: thin treads round a column). A new stair is turned to fit its room before it is refused, and with no room selected it goes in the first room on the floor where it fits. Furniture standing on a stair or over its opening upstairs is outlined in red with the overlap warnings; it isn't refused, as overlaps aren't.
+- **The walkthrough** goes through doorways and openings only, climbs stairs, and stops at the railings round a stair's opening. It starts on plain floor in the selected (or largest) room, looking along the longest clear run.
+- **Roofs:** one roof material and colour per version, from tiles, metal, slate and plain, each a colour with its own roughness and metalness. CC0 roof textures are not added yet. With Roofs on, the roofs up to the edited floor show; higher ones come with Floors above.
+- **Phones:** the toolbar folds the version, units and export controls under **Versions and more**, and the floors bar becomes a floor menu with **Floor options**, so the plan is on the first screen at 360 px.
+- **Not built in this phase** (from §20.1 to §20.6): duplicating a room, changing a room's type, splitting a wall, typing a wall's length or thickness, drawing walls that close into a new room, and the traced floor plan behind the house plan. Rooms are resized and moved by dragging or by typing their size, walls by dragging. Repeated models are not drawn as instances: the budget test passes without it (§20.8), so it waits for a measurement on a phone.
+- **Load budget** (E2E, desktop, a generated house of two floors, 8 rooms and 150 items): the house is on screen in about 1.7 s and every model has arrived in about 6.1 s. The phone target (5 s on a mid-range Android phone) needs a real device to measure.

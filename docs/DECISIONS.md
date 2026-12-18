@@ -1030,6 +1030,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - Every scene stays a room's scene, so the validators, thumbnails and differences list are reused, now grouped by room.
   - A proposal that knocks a wall through can't be modelled yet. The owner should know this before approving.
   - The data migration is tested on copies of each case before it runs.
+- **As built (2026-12-18):** existing houses move over the first time the house opens, under the project's rooms lock, not in a migration; the cases are covered by integration tests, including two tabs opening at once. Room-level rename is refused for house rooms as well. A house changed back to a Room project (one room at most) gets its versions' designs back as the room's own designs, and its versions and layout go.
 
 ### ADR-142: Floors, placing rooms and shared walls
 **Status:** Accepted (2026-12-18)
@@ -1044,6 +1045,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - Nothing to keep in step when a room moves, because shared walls are recomputed.
   - Traced rooms snapped together lose half a wall's thickness along the joint, as a real plan drawn on wall centres would.
   - Free angles between rooms wait for later.
+- **As built (2026-12-18):** levels −5 to 100 (the existing room limits), at most 12 floors, 2.05 to 6.5 m from floor to floor. Overlaps are refused by the editor; the server checks rooms are on the house's floors and ceilings fit, not overlaps (PLAN §20.11). Shared walls are built once, in the plain wall colour, as slabs from floor to floor.
 
 ### ADR-143: Stairs
 **Status:** Accepted (2026-12-18)
@@ -1054,6 +1056,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **The hole** in the floor above and its railing are worked out from the stair.
   - **Stored** in the house layout, at most 20 per house. Furniture can't overlap a stair, and the walkthrough climbs it.
 - **Consequences:** Stairs are structure, so they are the same in every version (ADR-141). Building-code checks beyond these comfort rules are not attempted.
+- **As built (2026-12-18):** a new stair is turned to fit before it is refused, and with no room selected goes in the first room on the floor where it fits. Furniture on a stair or over its opening is flagged with the overlap warnings rather than refused, as overlaps are. Whether a stair fits is checked by the editor, not the server.
 
 ### ADR-144: Roofs as placed pieces, with Cover the house
 **Status:** Accepted (2026-12-18)
@@ -1064,6 +1067,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Gable ends** are filled in the outside colour. Floors above hide the roof beneath them.
   - **Materials:** colours and two or three CC0 textures, recorded in ASSETS.md.
 - **Consequences:** Where two pieces meet, their slopes cross rather than forming a valley, which looks right from most views. A full roof generator can replace Cover the house later without changing how roofs are stored.
+- **As built (2026-12-18):** one roof material and colour per version (tiles, metal, slate or plain, each a colour with its own roughness and metalness); CC0 roof textures are not added yet, so there is no ASSETS.md entry. With Roofs on, the roofs up to the edited floor show.
 
 ### ADR-145: One save for the house
 **Status:** Accepted (2026-12-18)
@@ -1074,3 +1078,4 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Limits:** 8 MB per request, 50 rooms, and the existing part limits (geometry 64 KB, scene 256 KB, layout 128 KB).
   - **Access:** owner-checked; every id must belong to the project or the save is refused with 404. Every part has IDOR tests, and a parallel test shows two saves can't both win.
 - **Consequences:** The editor's save is one code path to test, and conflicts read like today's (reload or keep mine). The per-room endpoints remain for room projects and the room page.
+- **As built (2026-12-18):** as designed, plus outside finishes at most 4 KB. The scene `PUT /designs/{id}` still accepts a house room's design (owner-checked and version-checked), which the room page doesn't use.
