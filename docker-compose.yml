@@ -9,6 +9,9 @@ services:
       ACCEPT_EULA: 'Y'
       MSSQL_PID: 'Developer'
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Run ./scripts/dev-up.ps1 to generate .env}
+      # Without a limit SQL Server takes up to 80% of Docker's memory and keeps it, growing with every E2E run.
+      # 2 GB is plenty for development and the E2E suite on a 16 GB laptop.
+      MSSQL_MEMORY_LIMIT_MB: '2048'
     ports:
       - '127.0.0.1:14333:1433' # loopback only; non-default host port avoids clashing with a local SQL Server
     volumes:
