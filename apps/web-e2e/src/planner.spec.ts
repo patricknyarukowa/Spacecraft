@@ -15,17 +15,10 @@ async function plannerPage(page: Page): Promise<void> {
     .getByRole('button', { name: /Start from scratch/ })
     .click();
   const create = page.getByRole('dialog', { name: 'New project' });
-  await create.getByLabel('Name').fill('Planner flat');
-  await create.getByLabel('A house').check();
+  // A single room: a house room opens the house editor (Phase 14). The room takes the project's name.
+  await create.getByLabel('Name').fill('Bedroom');
+  await create.getByLabel('A single room').check();
   await create.getByRole('button', { name: 'Create project' }).click();
-  await page.locator('.page__header').getByRole('button', { name: 'Add room' }).click();
-  await page
-    .getByRole('dialog', { name: 'Add room' })
-    .getByRole('button', { name: /Start from scratch/ })
-    .click();
-  const add = page.getByRole('dialog', { name: 'Add room' });
-  await add.getByLabel('Name').fill('Bedroom');
-  await add.getByRole('button', { name: 'Add room' }).click();
   await page.getByRole('link', { name: 'Bedroom' }).click();
   await page.getByRole('link', { name: 'Furnish and decorate' }).click();
   // Drawing the first 3D frames in software can freeze the page for several seconds just after the planner shows,

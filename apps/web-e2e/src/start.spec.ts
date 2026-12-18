@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { newAccount, signIn } from './support/accounts';
-import { expectNoAxeViolations } from './support/axe';
 import { expect, test } from './support/fixtures';
 import { png } from './support/test-files';
+import { clickPlan, scan } from './support/trace';
 
 /** Phase 13 (PLAN §19): the room wizard and tracing a floor plan, against the real API. */
 
@@ -18,37 +18,6 @@ async function startWith(page: Page, choice: RegExp): Promise<void> {
   await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
   await scan(page);
   await page.getByRole('dialog', { name: 'New project' }).getByRole('button', { name: choice }).click();
-}
-
-/** Axe on the page as it stands, and on the phone project a 360 px wide screen with nothing sideways. */
-async function scan(page: Page): Promise<void> {
-  await expectNoAxeViolations(page);
-  if (test.info().project.name.startsWith('mobile')) {
-    const before = page.viewportSize();
-    await page.setViewportSize({ width: 360, height: 780 });
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-    if (before) await page.setViewportSize(before);
-  }
-}
-
-/**
- * Clicks a point of the plan given in image pixels (the plan is shown whole and unturned). On the phone project it
- * taps instead, which goes through the magnifier: the corner is placed where the finger lifts.
- */
-async function clickPlan(page: Page, x: number, y: number, size: { w: number; h: number }): Promise<void> {
-  const box = await page.locator('sc-plan-tracer svg').boundingBox();
-  if (!box) throw new Error('No plan on screen');
-  const s = Math.min(box.width / size.w, box.height / size.h);
-  const left = box.x + (box.width - size.w * s) / 2;
-  const top = box.y + (box.height - size.h * s) / 2;
-  if (test.info().project.name.startsWith('mobile')) {
-    await page.touchscreen.tap(left + x * s, top + y * s);
-  } else {
-    await page.mouse.click(left + x * s, top + y * s);
-  }
 }
 
 test.describe('Phase 13 ways to start', () => {

@@ -18,17 +18,11 @@ async function roomPage(page: Page): Promise<void> {
     .getByRole('button', { name: /Start from scratch/ })
     .click();
   const create = page.getByRole('dialog', { name: 'New project' });
-  await create.getByLabel('Name').fill('Designs flat');
-  await create.getByLabel('A house').check();
+  // A single room: a house room's designs are the house's versions (Phase 14), tested in house.spec.ts. The room takes
+  // the project's name.
+  await create.getByLabel('Name').fill('Lounge');
+  await create.getByLabel('A single room').check();
   await create.getByRole('button', { name: 'Create project' }).click();
-  await page.locator('.page__header').getByRole('button', { name: 'Add room' }).click();
-  await page
-    .getByRole('dialog', { name: 'Add room' })
-    .getByRole('button', { name: /Start from scratch/ })
-    .click();
-  const add = page.getByRole('dialog', { name: 'Add room' });
-  await add.getByLabel('Name').fill('Lounge');
-  await add.getByRole('button', { name: 'Add room' }).click();
   await page.getByRole('link', { name: 'Lounge' }).click();
   await expect(page.getByRole('heading', { name: 'Designs' })).toBeVisible();
 }
@@ -87,7 +81,11 @@ test.describe('Phase 7 designs', () => {
     await expectPng(await plan, /^lounge-current-state-plan\.png$/);
 
     // The room page shows the render, and a copy opens in the planner.
-    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Lounge' }).click();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Lounge' })
+      .last()
+      .click(); // The room, after its project
     await expect(designs(page).locator('img')).toHaveAttribute('src', /\/media\//);
     await page.locator('.designs__actions').getByRole('button', { name: 'New design' }).click();
     const dialog = page.getByRole('dialog', { name: 'New design' });
@@ -104,7 +102,11 @@ test.describe('Phase 7 designs', () => {
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
 
     // Compare: walls differ, the furniture does not.
-    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Lounge' }).click();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Lounge' })
+      .last()
+      .click(); // The room, after its project
     await expect(designs(page).getByRole('heading', { level: 3 })).toHaveText([
       'Current state',
       'Proposal A',
@@ -146,7 +148,11 @@ test.describe('Phase 7 designs', () => {
       .selectOption({ label: 'The empty room (no furniture, default finishes)' });
     await dialog.getByRole('button', { name: 'Create design' }).click();
     await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: PLANNER_OPENS });
-    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Lounge' }).click();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Lounge' })
+      .last()
+      .click(); // The room, after its project
 
     await expect(page.getByRole('button', { name: 'Delete Current state' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Rename Proposal A' }).click();
@@ -182,7 +188,11 @@ test.describe('Phase 7 designs', () => {
       .getByRole('button', { name: 'Create design' })
       .click();
     await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: PLANNER_OPENS });
-    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Lounge' }).click();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Lounge' })
+      .last()
+      .click(); // The room, after its project
     await expect(designs(page).getByRole('heading', { level: 3 })).toHaveCount(2);
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
