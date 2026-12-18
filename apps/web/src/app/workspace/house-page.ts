@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, input, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { type FlushesChanges, HouseEditor, HouseEditorStore } from '@spacecraft/planner/feature';
+import {
+  type ComparePair,
+  type FlushesChanges,
+  HouseEditor,
+  HouseEditorStore,
+} from '@spacecraft/planner/feature';
 import { Button } from '@spacecraft/shared/ui';
 
 /**
@@ -56,9 +61,7 @@ export class HousePage implements FlushesChanges {
     return this.editor()?.flush() ?? Promise.resolve(true);
   }
 
-  protected openCompare(versionId: string): void {
-    void this.router.navigate(['/app/projects', this.id(), 'house', 'compare'], {
-      queryParams: { a: versionId },
-    });
+  protected openCompare(pair: ComparePair): void {
+    void this.router.navigate(['/app/projects', this.id(), 'house', 'compare'], { queryParams: { ...pair } });
   }
 }

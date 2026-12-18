@@ -77,6 +77,7 @@ import { RoomWizard, type WizardResult } from './room-wizard';
 import { SearchPanel } from './search-panel';
 import { type RingActionId, ringLayout } from './selection-ring';
 import type { FlushesChanges } from './unsaved-design.guard';
+import type { ComparePair } from './design-compare';
 import type { PlannerPanel, PlannerViewMode } from './design-planner';
 import { BUILD_ENTRIES } from './build-panel';
 
@@ -325,9 +326,7 @@ const NUDGE_FAR_MM = 100;
           <button scButton="ghost" size="sm" type="button" (click)="deleteVersion()">Delete version</button>
         }
         @if (store.versions().length > 1) {
-          <button scButton="ghost" size="sm" type="button" (click)="compare.emit(store.versionId() ?? '')">
-            Compare
-          </button>
+          <button scButton="ghost" size="sm" type="button" (click)="openCompare()">Compare</button>
         }
 
         <div class="toolbar__save">
@@ -887,8 +886,8 @@ export class HouseEditor implements FlushesChanges {
   readonly versionId = input<string | null>(null);
   /** A room to start on (a room's "Furnish and decorate"): its floor, selected. */
   readonly roomId = input<string | null>(null);
-  /** Compare was pressed: the host opens the compare page for this version. */
-  readonly compare = output<string>();
+  /** Compare was pressed: the host opens the compare page for this pair of versions. */
+  readonly compare = output<ComparePair>();
 
   protected readonly store = inject(HouseEditorStore);
   protected readonly myItems = inject(MyItemsStore);
@@ -1554,6 +1553,17 @@ export class HouseEditor implements FlushesChanges {
       const id = this.store.versionId();
       if (id && (await this.store.renameVersion(id, name))) this.announce(`Renamed ${name}.`);
     }
+  }
+
+  /** The current state against the open version, or against the first proposal when the current state is open. */
+  protected async openCompare(): Promise<void> {
+    const versions = this.store.versions();
+    const current = versions.find((v) => v.isCurrentState) ?? versions[0];
+    const open = this.store.versionId();
+    const other = open && open !== current?.id ? open : versions.find((v) => v.id !== current?.id)?.id;
+    if (!current || !other) return;
+    await this.store.flush();
+    this.compare.emit({ a: current.id, b: other });
   }
 
   protected async deleteVersion(): Promise<void> {

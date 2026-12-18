@@ -19,3 +19,5 @@ export * from './lib/house-plan-view';
 export * from './lib/house-build-panel';
 export * from './lib/house-inspector';
 export * from './lib/house-ring';
+export * from './lib/house-compare';
+export * from './lib/house-differences';

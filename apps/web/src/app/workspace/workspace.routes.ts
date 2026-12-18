@@ -21,6 +21,11 @@ export const workspaceRoutes: Route[] = [
         title: 'Project · Spacecraft',
       },
       {
+        path: 'projects/:id/house/compare',
+        loadComponent: () => import('./house-compare-page').then((m) => m.HouseComparePage),
+        title: 'Compare versions · Spacecraft',
+      },
+      {
         path: 'projects/:id/house',
         loadComponent: () => import('./house-page').then((m) => m.HousePage),
         canDeactivate: [unsavedDesignGuard],

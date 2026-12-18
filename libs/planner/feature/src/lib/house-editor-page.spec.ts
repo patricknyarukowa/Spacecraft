@@ -270,6 +270,14 @@ describe('HouseEditor', () => {
     expect(button('Delete version')).toBeTruthy();
   });
 
+  it('compares the current state with the open version, or with the first proposal', async () => {
+    const pairs: unknown[] = [];
+    fixture.componentInstance.compare.subscribe((pair) => pairs.push(pair));
+    button('Compare').click();
+    await settle();
+    expect(pairs).toEqual([{ a: 'v1', b: 'v2' }]);
+  });
+
   it('starts on a room when given one', async () => {
     fixture.componentRef.setInput('roomId', 'b');
     await render();

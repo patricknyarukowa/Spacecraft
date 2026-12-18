@@ -18,6 +18,7 @@ import type { HouseEditorSelection, HouseShow } from './house-editor.store';
 
 type HouseView = import('@spacecraft/planner/three').HouseView;
 type FurnitureLookup = import('@spacecraft/planner/three').FurnitureLookup;
+export type HouseCameraPose = import('@spacecraft/planner/three').CameraPose;
 
 /** A house drag step from the 3D view. */
 export type HouseGesture3d =
@@ -172,6 +173,10 @@ export class HouseView3d {
   readonly textureUrls = input<ReadonlyMap<string, ReadonlyMap<string, string>>>(new Map());
   readonly mode = input<CameraMode>('orbit');
   readonly resolveUrl = input<(path: string) => string | null>((path) => path);
+  /** False for a read-only view (compare): taps select nothing and catalogue cards can't be dropped. */
+  readonly interactive = input(true);
+  /** Overrides the view's spoken label (compare names the version). */
+  readonly description = input<string | null>(null);
 
   readonly selected = output<HouseEditorSelection | null>();
   readonly gesture = output<HouseGesture3d>();
@@ -179,6 +184,10 @@ export class HouseView3d {
   /** The walkthrough climbed or came down to another floor. */
   readonly levelChanged = output<number>();
   readonly viewChanged = output<void>();
+  /** The user moved the orbit camera: a compare view puts the other one in the same place. */
+  readonly cameraMoved = output<HouseCameraPose>();
+  /** There is no WebGL here. */
+  readonly unsupported = output<void>();
 
   protected readonly state = signal<'loading' | 'ready' | 'unsupported'>('loading');
   readonly modelsReady = signal(false);
@@ -189,9 +198,10 @@ export class HouseView3d {
   protected readonly coarse = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 
   protected readonly label = () =>
-    this.mode() === 'walk'
+    this.description() ??
+    (this.mode() === 'walk'
       ? '3D walkthrough of the house. Drag to look around; walk with the arrow keys, WASD or the on-screen pad, through doors and up stairs.'
-      : '3D view of the house. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it into any room.';
+      : '3D view of the house. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it into any room.');
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -209,7 +219,7 @@ export class HouseView3d {
           new HouseView(this.stage().nativeElement, {
             lowPower: this.coarse,
             events: {
-              select: (selection) => this.selected.emit(selection),
+              select: (selection) => this.interactive() && this.selected.emit(selection),
               drag: (roomId, itemId, centre, phase) =>
                 this.gesture.emit({ kind: 'item', roomId, itemId, centre, phase }),
               rotate: (roomId, itemId, degrees, phase, free) =>
@@ -220,12 +230,14 @@ export class HouseView3d {
               level: (level) => this.levelChanged.emit(level),
               modelsPending: (count) => this.onModelsPending(count),
               rendered: () => this.viewChanged.emit(),
+              camera: (pose) => this.cameraMoved.emit(pose),
             },
           }),
         );
         this.state.set('ready');
       } catch {
         this.state.set('unsupported');
+        this.unsupported.emit();
       }
     });
 
@@ -309,12 +321,17 @@ export class HouseView3d {
     return this.view()?.renderThumbnail() ?? null;
   }
 
+  /** Puts the orbit camera where another view's is; not echoed through `cameraMoved`. */
+  setCameraPose(pose: HouseCameraPose): void {
+    this.view()?.setCameraPose(pose);
+  }
+
   resetCamera(): void {
     this.view()?.frameHouse();
   }
 
   protected onDragOver(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes(CATALOGUE_DRAG_TYPE)) {
+    if (this.interactive() && event.dataTransfer?.types.includes(CATALOGUE_DRAG_TYPE)) {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
     }
@@ -322,7 +339,7 @@ export class HouseView3d {
 
   protected onDrop(event: DragEvent): void {
     const id = event.dataTransfer?.getData(CATALOGUE_DRAG_TYPE);
-    if (!id) return;
+    if (!id || !this.interactive()) return;
     event.preventDefault();
     this.dropped.emit({ catalogueItemId: id, at: this.planPointAt(event.clientX, event.clientY) });
   }

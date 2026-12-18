@@ -84,6 +84,7 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
  */
 @Component({
   selector: 'sc-house-plan-view',
+  host: { '[class.static]': '!interactive()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -217,6 +218,9 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
       stroke-width: 3;
       vector-effect: non-scaling-stroke;
     }
+    :host(.static) svg {
+      pointer-events: none;
+    }
     .empty {
       font-family: var(--sc-font-sans, sans-serif);
       fill: var(--sc-color-text-muted);
@@ -254,8 +258,8 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
       @for (r of rooms(); track r.room.id) {
         <polygon
           class="floor"
-          role="button"
-          tabindex="0"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
           [class.floor--selected]="r.selected"
           [attr.points]="r.points"
           [attr.aria-label]="r.room.name + ', ' + r.area + (r.selected ? ', selected' : '')"
@@ -270,8 +274,8 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
       @for (s of stairs(); track s.id) {
         <g
           class="stair"
-          role="button"
-          tabindex="0"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
           [class.stair--selected]="s.selected"
           [attr.aria-label]="'Stair up to ' + s.to + (s.selected ? ', selected' : '')"
           (pointerdown)="onStairDown($event, s.id)"
@@ -324,8 +328,8 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
       @for (v of items(); track v.key) {
         <g
           class="item"
-          role="button"
-          tabindex="0"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
           [class.item--selected]="v.selected"
           [class.item--warned]="v.warned"
           [attr.transform]="v.transform"
@@ -385,6 +389,10 @@ export class HousePlanView {
   readonly selection = input<HouseEditorSelection | null>(null);
   readonly warned = input<ReadonlySet<string>>(new Set());
   readonly units = input<LengthUnits>('metric');
+  /** False for a read-only plan (compare): nothing can be selected, moved or dropped. */
+  readonly interactive = input(true);
+  /** Overrides the plan's spoken label (compare names the version). */
+  readonly description = input<string | null>(null);
 
   readonly selected = output<HouseEditorSelection | null>();
   readonly gesture = output<HousePlanGesture>();
@@ -431,6 +439,8 @@ export class HousePlanView {
   protected readonly label = computed(() => {
     const floor = this.house().layout.floors.find((f) => f.level === this.level());
     const n = this.onLevel().length;
+    const own = this.description();
+    if (own) return own;
     return `Plan of ${floor?.name ?? 'this floor'}: ${n} ${n === 1 ? 'room' : 'rooms'}. Select a room, wall, item or stair; drag to move it.`;
   });
 
