@@ -1079,3 +1079,69 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Access:** owner-checked; every id must belong to the project or the save is refused with 404. Every part has IDOR tests, and a parallel test shows two saves can't both win.
 - **Consequences:** The editor's save is one code path to test, and conflicts read like today's (reload or keep mine). The per-room endpoints remain for room projects and the room page.
 - **As built (2026-12-18):** as designed, plus outside finishes at most 4 KB. The scene `PUT /designs/{id}` still accepts a house room's design (owner-checked and version-checked), which the room page doesn't use.
+
+### ADR-146: Outdoors: the plot and its ground shared, the garden per version
+**Status:** Proposed (2026-12-18)
+- **Context:** Phase 15 adds the land round a house (PLAN §21). The owner chose (2026-12-18) to treat the site as structure and what is built or planted on it as design, so garden proposals can be compared.
+- **Decision:**
+  - **Shared (in the house layout):** the plot's outline, the ground setting (flat or sloped), the height points and the natural ground cover.
+  - **Per version:** the garden: surfaces, paths, fences with gates, walls, hedges, pools, and outdoor items.
+  - **Where it's edited:** the house editor's new **Outdoor** rail panel, on the ground floor, with the same undo history and save. Houses only: a Room project has no outside.
+- **Consequences:** Regrading the land is not a design option: a proposal can't change the heights. A proposal that needs that changes the current state's ground, which every version then shares, as with the house's walls.
+
+### ADR-147: The plot as an outline round the house
+**Status:** Proposed (2026-12-18)
+- **Context:** A plot is usually a simple shape the user knows the size of, or can trace from a site plan.
+- **Decision:**
+  - **First outline:** a rectangle 5 m beyond the house on every side, made when the house first opens in Phase 15.
+  - **Editing:** typed width and depth; corners dragged, added and deleted, snapping to right angles and 100 mm.
+  - **Limits:** 3 to 64 corners, sides of at least 1 m, no crossing edges, within 500 × 500 m.
+  - **Tracing:** optional, over the Phase 13 plan image at the place its rooms came from (ADR-139).
+  - **Past the plot:** anything past the boundary is warned in red, not refused.
+- **Consequences:** No new upload: tracing reuses the stored plan. A plot with curved sides is drawn with more corners.
+
+### ADR-148: Flat ground by default, slopes on request
+**Status:** Proposed (2026-12-18)
+- **Context:** Most plots are flat, but the owner wants hilly, mountainous and rocky sites too, chosen when the project is made (2026-12-18). A full terrain editor is a large tool of its own.
+- **Decision:**
+  - **The choice:** a new house asks Flat or Sloped (default Flat), and it can be changed later. Switching to flat hides the heights rather than deleting them.
+  - **Shape:** a sloped ground comes from at most 400 height points (−50 to +50 m), smoothed by the engine onto a grid of at most 128 × 128 cells, identically on the web and Android.
+  - **Tools:** tilt, hill, hollow, flatten and smooth only add or move points, so every result can be adjusted point by point.
+  - **Under the house:** the ground is levelled at the ground floor's base, with a retaining edge where the ground rises and a plinth where it falls.
+  - **Level things:** pools and decks are level and cut into or stand above the ground.
+  - **Natural cover:** grass, soil, sand or rock, with drawn areas.
+- **Consequences:** Terraces and retaining walls between levels are made from walls and level decks, not a terrace tool. Contours and importing survey data are future items.
+
+### ADR-149: The garden document
+**Status:** Proposed (2026-12-18)
+- **Context:** Garden elements are partly shapes (lawns, paths, fences, pools) and partly models (trees, furniture). Models already have a proven item shape and catalogue checks.
+- **Decision:**
+  - **Shapes, with limits:**
+    - surfaces (outline and material; at most 200);
+    - paths (centre line and width; at most 100);
+    - fence, wall and hedge lines with gates (at most 100);
+    - pools and ponds (at most 10).
+  - **Items:** the scene item shape in house coordinates (at most 400), checked against the catalogue like furniture.
+  - **Inside and out:** any catalogue item may stand outside, and an outdoor item in a room. Dropping an item on the plot outside every room moves it into the garden, keeping its place in the house.
+- **Consequences:** One place holds a version's garden, so compare, copy and thumbnails treat it as one part. Indoor and outdoor items share their tools.
+
+### ADR-150: Storing and saving outdoors
+**Status:** Proposed (2026-12-18)
+- **Context:** The plot and ground belong with the shared layout, and the garden with each version (ADR-146). Both must go through the one all-or-nothing save (ADR-145).
+- **Decision:**
+  - **The layout:** schema version 2 adds `plot` (outline, ground setting, height points, natural cover). The limit grows to 256 KB, and schema 1 is read as having no plot.
+  - **The garden:** `HouseVersion.GardenJson` (schema 1, at most 512 KB, nullable, so the migration is additive).
+  - **The save:** `PUT /projects/{id}/house` takes `garden`, checked against the open version's own version like the outside finishes, inside the same transaction and 412.
+  - **New houses:** `POST /projects` takes `ground` (`flat` or `sloped`) for House projects only.
+  - **Validation:** server and engine validate the same rules from shared fixtures (ADR-080).
+- **Consequences:** No new endpoint, file or upload; the new parts are reached only through owner-filtered rows. Old clients that send schema 1 layouts lose nothing, because a missing plot is filled in on open.
+
+### ADR-151: Outdoor catalogue and ground textures
+**Status:** Proposed (2026-12-18)
+- **Context:** CLAUDE.md rule 8 allows only open-licence assets. Kenney's Nature Kit (CC0, 330 models) covers trees, rocks and plants, and ambientCG (CC0) covers ground textures, as it already does for the floors (ADR-088).
+- **Decision:**
+  - **Category:** a new catalogue category, **Outdoor**, with about 60 to 80 items in groups: trees, shrubs and flowers, rocks, garden furniture, play, structures, pool and water, lighting, and vehicles.
+  - **Models:** from Kenney CC0 kits; generated low-poly shapes for what they lack; labelled boxes as the last resort (ADR-118).
+  - **Textures:** ambientCG CC0 for grass, paving, gravel, soil, sand, rock, pool tiles and concrete, built like the floor textures.
+  - **Recording:** every zip is SHA-256 checked by the build script, and every asset recorded in ASSETS.md.
+- **Consequences:** Outdoor items join the same catalogue, admin tools and size checks as furniture. Admins can add more through the existing catalogue upload.

@@ -1082,7 +1082,14 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
     - **AppSec review (2026-12-18):** no security findings; its variant search found that accepting rooms from photos into a new design still made a design of its own for a house room, now refused like the design endpoints (server 968/968).
     - **Not checked:** the Android house editor on a real phone (unit tests, build and release check only).
   - *Exit:* a traced two-room house opens joined; rooms can be added and changed in 2D and 3D; furniture moves between rooms; a second floor with stairs and a roof saves and reloads; Proposal A covers the whole house and compares with the current state; the house budget holds; every Definition of Done item holds.
-- [ ] **Phase 15: Outdoors: plot, paths, lawns, fences, trees, pools and garden.**
+- [ ] **Phase 15: Outdoors: plot, paths, lawns, fences, trees, pools and garden** (§21, ADR-146 to ADR-151). The owner chose (2026-12-18): the plot and its ground shared by every version and the garden per version; flat ground by default with slopes (hills, mountains, rocky ground) chosen when the house is made or later; houses only; the plot typed or dragged, or traced over the uploaded plan.
+  - [ ] Engine: the plot, the ground (height points, tools, levelling round the house), the garden document and its rules, layout schema 2, what lies where, compare's Outside list, shared fixtures.
+  - [ ] Server: layout schema 2, `HouseVersion.GardenJson`, the garden in the one save, the ground option on new houses, the Outdoor category and its items.
+  - [ ] Assets: outdoor models and ground textures (CC0), recorded in ASSETS.md.
+  - [ ] 3D: the ground, surfaces, paths, fences and hedges, pools and decks, instancing, the house on a slope, the walkthrough outdoors.
+  - [ ] Web: the Outdoor panel, plot and ground editing, tracing the plot, the garden in 2D and 3D, the ground choice, compare.
+  - [ ] Android: the same.
+  - *Exit:* a sloped house's plot traced and shaped; a lawn, a path, a fence with a gate, a pool and trees placed and saved; a chair moved from a room to the garden; Proposal A with a pool compares with the current state; the budget holds; the AppSec review is reported; every Definition of Done item holds.
 - [ ] **Phase 16: Automatic floor-plan recognition from an image** (spike first).
 - [ ] **Phase 17: Rooms from video.** (owner's choice, 2026-12-16; moved after Phases 12 to 16 the same day) Not designed yet. Planned with a spike, as Phase 9 was.
 
@@ -1942,3 +1949,176 @@ Where the build differs from the design above, or settles something it left open
 - **Phones:** the toolbar folds the version, units and export controls under **Versions and more**, and the floors bar becomes a floor menu with **Floor options**, so the plan is on the first screen at 360 px.
 - **Not built in this phase** (from §20.1 to §20.6): duplicating a room, changing a room's type, splitting a wall, typing a wall's length or thickness, drawing walls that close into a new room, and the traced floor plan behind the house plan. Rooms are resized and moved by dragging or by typing their size, walls by dragging. Repeated models are not drawn as instances: the budget test passes without it (§20.8), so it waits for a measurement on a phone.
 - **Load budget** (E2E, desktop, a generated house of two floors, 8 rooms and 150 items): the house is on screen in about 1.7 s and every model has arrived in about 6.1 s. The phone target (5 s on a mid-range Android phone) needs a real device to measure.
+
+## 21. Phase 15 design: outdoors — the plot, the ground and the garden (2026-12-18)
+
+A house today stands on a ground grid with nothing round it. Phase 15 gives it a **plot**: the site's boundary, its ground (flat, or sloped where the land is hilly, mountainous or rocky), and a **garden** with lawns, paving, paths, fences, walls and hedges, pools and ponds, trees and plants, garden furniture and play equipment. It is all edited in the house editor in 2D and 3D, as Planner 5D's Outdoor panel does (behaviour only, CLAUDE.md rule 8). The owner chose (2026-12-18):
+- **plot shared, garden per version:** the plot's outline and its ground are the real site, the same in every version. Everything built or planted on it belongs to each version, so Proposal A can add a pool or move a fence and be compared with the current state;
+- **flat ground by default, slopes on request:** a new house asks whether its ground is flat or sloped (hills, mountains or rocky ground). Flat is the default; slopes can also be turned on or off later;
+- **houses only:** a Room project has no outside. Changing it to a house (already possible) gives it one;
+- **plot boundary:** typed or dragged, and optionally traced over the floor-plan or site-plan image uploaded in Phase 13.
+
+### 21.1 What the user does (ADR-146)
+
+- **Where:** the house editor (Phase 14). The tool rail gains **Outdoor** between Furnish and Finishes, with folding groups as Build has (ADR-134): Plot, Ground (only with slopes on), Surfaces, Paths, Fences, walls and hedges, Pools and water, Trees and plants, Garden furniture, Play and structures. Search also finds outdoor items.
+- **Which floor:** the garden lies at ground level and is edited on the ground floor (level 0). The 2D plan draws the plot round the ground floor's rooms; other floors show the plot faded. The 3D view always shows the plot and garden, except when looking at a basement on its own, as today.
+- **Selecting:** a plot corner or edge, a ground height point, a surface, a path, a fence, a gate, a pool or an item selects that. The action ring and side bar offer what fits: corners and points to drag or type, a material, a height, a width, delete, duplicate, and for items today's tools.
+- **Undo and save:** the same one history and the same one save as the rest of the house (ADR-145).
+- **Phones:** the Outdoor panel and settings are bottom sheets, as the other panels are (ADR-094).
+
+### 21.2 The plot (ADR-147)
+
+- **First outline:** when a house opens in Phase 15 for the first time, it gets a rectangular plot 5 m beyond the house's outline on every side (10 × 10 m when it has no rooms). Saved with the first change.
+- **Changing it:** type the width and depth of a rectangular plot, drag a corner or an edge, add a corner on an edge, or delete a corner. Edges snap to right angles and to 100 mm, and show their lengths; the side bar shows the area. A plot has 3 to 64 corners, sides of at least 1 m, no crossing edges, and fits in 500 × 500 m.
+- **Tracing:** if the house has a floor plan uploaded in Phase 13 with its scale set, **Trace plot on the plan** shows the image behind the ground floor at the place its rooms came from (ADR-139), and the user clicks the plot's corners. The image is the one already stored; nothing new is uploaded.
+- **Outside the plot:** a room, an item or anything in the garden that reaches past the plot is outlined in red with the overlap warnings, not refused (a plan can start rough).
+- **Shared:** the plot is part of the house's structure, the same in every version (ADR-141).
+
+### 21.3 The ground: flat, or sloped on request (ADR-148)
+
+- **Choosing:** a new house, whether started from scratch, with the wizard or by tracing, asks **Ground: Flat (most plots) / Sloped (hills, mountains or rocky ground)**, with Flat chosen. Outdoor → Plot can switch it later. Switching back to flat keeps the heights hidden, so switching on again brings them back.
+- **Flat:** the ground is level with the ground floor (height 0). This is how every house is today.
+- **Sloped:** the ground's shape comes from **height points**, each a place on the plot with a height from −50 m to +50 m relative to the ground floor, at most 400. The plot's corners start at 0. Between the points the engine works out a smooth surface on a grid of at most 128 × 128 cells (1 m cells, or finer on a small plot), the same on the web and Android. Tools:
+  - **Height point:** click to add one, then type its height or drag it;
+  - **Tilt the plot:** a direction and a gradient (for example "falls 1 in 10 towards the north-east");
+  - **Hill** and **Hollow:** a centre, a radius and a height;
+  - **Flatten an area** and **Smooth.**
+  Each tool adds or moves height points, so the result can be adjusted point by point, and each is one undo step.
+- **Natural ground cover:** the whole plot is grass, soil, sand or rock, with areas drawn in another of these (a rocky outcrop, a sandy patch). Like the heights, it belongs to the site, shared by every version. Loose rocks and boulders are garden items (§21.4), scattered with **Rocky area**: draw an outline and it fills it with rocks of varied sizes and turns, chosen with a fixed seed so they don't change on reload.
+- **The house on a slope:** the ground under the house and 1 m round it is levelled at the ground floor's base. Where the slope rises above that level, a retaining edge holds it back; where it falls away, the house's outside walls carry on down to the ground as a plinth. Basements stay as they are.
+- **Things on a slope:**
+  - surfaces and paths lie on the ground;
+  - fences and walls step with it, panel by panel;
+  - trees, plants and furniture stand upright on the ground under their centre;
+  - pools, ponds and decks are level. A pool's water is at its rim height (by default the ground at its centre) and the ground inside it is cut away. A deck is level at its set height, with posts down to the ground.
+
+### 21.4 The garden (ADR-149)
+
+Everything built or planted on the plot, kept with each version:
+- **Surfaces:** an outline (drawn, or a rectangle typed and dragged) in lawn, paving (three kinds), gravel, decking, concrete, tiles, soil (a flower bed, with an optional edging) or sand. Decking can be raised up to 1.5 m with posts. At most 200.
+- **Paths and driveways:** a centre line of 2 to 64 points, 0.3 to 6 m wide, in paving, gravel, stepping stones, decking or concrete. At most 100.
+- **Fences, walls and hedges:** a line of 2 to 64 points in a style (picket, panel, post and rail, wire, brick wall, stone wall, hedge), 0.3 to 3 m high, with a colour where it has one. **Gates** (single, double or a sliding driveway gate) sit on a fence line as doors sit on walls. At most 100 lines.
+- **Pools and ponds:** a rectangle, a rounded rectangle, an oval or a drawn outline, 0.5 to 3 m deep with an optional deep end, a surround of a set width and material, and the rim height (§21.3). A pond is a pool with a natural edge and no surround. Above-ground pools and hot tubs are catalogue items. At most 10.
+- **Items:** catalogue items of the new Outdoor category (§21.8), placed, moved, turned, resized, duplicated, locked and deleted like furniture: trees, shrubs, flowers, rocks, garden furniture, parasols, barbecues, play equipment, sheds, pergolas, gazebos, carports, greenhouses, garden lights and cars. Any catalogue item can stand outside, and an outdoor item can stand in a room. At most 400.
+- **Between inside and out:** in the plan or in 3D, an item dropped outside every room but on the plot goes into the garden; one dropped in a room moves into that room, keeping its place in the house (the Phase 14 rule, ADR-142).
+- **Warnings:** items that overlap, anything in a pool that isn't a pool item, and anything past the plot are outlined in red, as overlaps are indoors.
+- **Lighting:** day and evening apply to the garden.
+
+### 21.5 Versions and compare (ADR-146)
+
+- **What's shared:** the plot's outline, the ground setting, the height points and the natural ground cover.
+- **What's per version:** the garden (§21.4).
+- **New versions:** a blank version has an empty garden, and a copy copies the garden. When Phase 15 is first deployed, every existing version gets an empty garden.
+- **Compare:** the garden is in both views (ground floor), and the list of differences starts with **Outside**: what was added, removed, moved or changed (for example "Pool added", "3 trees removed", "Fence moved"). Exports and version thumbnails show the garden.
+
+### 21.6 Data model and API (ADR-150)
+
+- **Layout (shared):** the layout document moves to schema version 2 with a `plot`: its outline, the ground setting, the height points and the natural ground cover. Schema 1 layouts are read as having no plot, and are written as 2 on the next save. The layout's limit grows from 128 KB to 256 KB.
+- **Garden (per version):** `HouseVersion.GardenJson` (schema version 1, at most 512 KB): surfaces, paths, fences with their gates, pools, and items in the scene item shape (catalogue id, variant, position, turn, size, lock, label). The column is nullable, so the migration is additive.
+- **One save:** `PUT /projects/{id}/house` gains `garden` (null when unchanged). Like the outside finishes, it is checked against the open version's own version, and a mismatch is part of the same 412 with its stale list.
+- **The ground choice:** `POST /projects` gains an optional `ground` (`flat`, the default, or `sloped`), accepted only for a House project. A house created as sloped gets its layout with the plot at once. The floor-plan and wizard paths that create houses pass it on.
+- **Validation (server and engine alike):** the outline (corner count, sizes, no crossing edges, within 500 m), heights and their count, cover areas, every garden element's counts, sizes, materials and styles, and items against the catalogue's sizes and active models. The engine and server read the same fixture files, as the layout's do (ADR-080).
+- **Coordinates:** house millimetres (x east, y north), up to ±300 m. Item positions in the garden are house coordinates, not room-local ones.
+- **No new uploads or files.** Tracing uses the plan image already stored, through its existing owner-checked, signed link.
+
+### 21.7 3D and the walkthrough
+
+- **Ground:** the plot is drawn as one ground mesh (a single polygon when flat, the height grid when sloped) in its natural cover. The Phase 12 ground grid and sky carry on past the plot's edge.
+- **Garden:**
+  - surfaces lie just above the ground;
+  - paths are strips following their line;
+  - fences, walls and hedges are built from repeated pieces;
+  - pools have level water, tiled sides and their surround;
+  - decks have posts down to the ground.
+- **Instancing:** used where it pays: trees, rocks and plants of the same model, and fence posts and panels. Phase 14 didn't need instancing; the garden does.
+- **Walkthrough:**
+  - out of the house through outside doors and onto the plot;
+  - on the ground's height, stepping up or down at most 200 mm at a time, and no slope steeper than 45°;
+  - blocked by fences, walls, hedges, pools and the plot's edge. Gates are open.
+  - The Phase 14 start spot is unchanged.
+
+### 21.8 Outdoor catalogue and ground textures (ADR-151)
+
+- **Category:** a new catalogue category, **Outdoor**, with groups: trees, shrubs and flowers, rocks, garden furniture, play, structures, pool and water, lighting, and vehicles. Outdoor items appear in the Outdoor panel and in Search, not in Furnish's rooms.
+- **Models:**
+  - [Kenney's Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, 330 models of trees, rocks and plants), and other Kenney CC0 kits where they have a fitting model;
+  - each zip checked by SHA-256 when the catalogue is built, and each model recorded in ASSETS.md;
+  - anything missing (a pergola, a shed, a swing, a trampoline, a parasol, a barbecue) made as one of our own generated low-poly shapes, and a labelled box as the last resort (ADR-118).
+  - About 60 to 80 items at real-world sizes. Trees can be scaled from half to twice their size.
+- **Textures:** [ambientCG](https://ambientcg.com) CC0 sets for grass, three pavings, gravel, soil, sand, rock, pool tiles and concrete. They are built like the floor textures (1K, WebP, SHA-256 checked, ADR-088) and recorded in ASSETS.md. Decking reuses the wood floors.
+
+### 21.9 Performance
+
+- **Budget:** a two-floor house of 8 rooms and 150 items, on a sloped 30 × 40 m plot with 150 outdoor items (60 trees), 60 m of fence, a pool and paths, shows within the house budget (PLAN §20.8) and keeps 60 fps on desktop and at least 30 fps on a mid-range Android phone.
+- **How:**
+  - instancing (§21.7);
+  - the height grid capped at 128 × 128 cells;
+  - one material per texture;
+  - outdoor models loaded on demand, as the furniture is;
+  - everything disposed of when it goes, as today.
+- **Measured:** with in-app performance marks and an E2E budget test on a generated plot.
+
+### 21.10 Security and privacy
+
+- **Nothing new to upload or serve.** Tracing reuses the stored plan image through its existing owner-checked, signed link.
+- **Owner checks:** the new documents are only reached through the owner-filtered house rows. The garden and the plot are part of the one save, so every id in it must belong to the project (ADR-145).
+- **Validation:** every new document is validated on the server for counts, sizes and allowed values before it is stored, with limits on the document sizes (§21.6).
+- **Tests:** IDOR tests cover the garden part of a save and the ground option on project creation. The ownership matrix discovers any new route.
+- **AppSec review:** run after the gate, as the owner asked (2026-12-18), before the phase summary.
+
+### 21.11 Order of work
+
+1. Docs: this section, ADR-146 to ADR-151, CLAUDE.md.
+2. Engine (`planner/engine`, no Angular or Three.js):
+   - the plot (outline rules, first outline, tracing to house coordinates);
+   - the ground (the height grid from points, the tools, levelling round the house, the height under any point);
+   - the garden document and its rules (elements, gates on fences, pools cutting the ground, decks), and what lies where (room, garden, outside the plot);
+   - layout schema 2 and the garden in the house document and its undo;
+   - compare's Outside differences;
+   - shared fixtures.
+3. Server:
+   - layout schema 2 and `HouseVersion.GardenJson` with the migration;
+   - validation mirroring the engine, reading the same fixtures;
+   - the garden in the one save;
+   - the ground option on `POST /projects`;
+   - the Outdoor catalogue category and the seeded items.
+4. Assets: the outdoor models and ground textures, the catalogue build script, ASSETS.md.
+5. 3D (`planner/three`): the ground mesh and cover, surfaces, paths, fences, gates and hedges, pools and decks, instancing, the plinth and retaining edge, and the walkthrough outdoors.
+6. Web: the Outdoor panel, plot editing and tracing, the ground tools, the garden in 2D and 3D, the ground choice on new houses, compare's Outside list.
+7. Android: the same.
+8. Docs, then the full gate and the AppSec review.
+
+### 21.12 Testing
+
+- **Unit (engine):**
+  - plot outline rules, including refusals;
+  - the first outline round a house;
+  - tracing to house coordinates;
+  - the height grid against known shapes (tilt, hill, hollow), levelling round the house, and the height under any point;
+  - each tool as one undo step;
+  - garden limits and refusals;
+  - gates on fences;
+  - pools cutting the ground;
+  - which part an item belongs to (room, garden, outside the plot);
+  - moving items between rooms and the garden;
+  - compare's Outside list;
+  - the walkthrough on slopes, through gates, blocked by fences and pools.
+- **Server:**
+  - domain rules and the shared fixtures;
+  - layout schema 1 read as 2;
+  - the garden in the one save (all or nothing, its 412, limits);
+  - blank and copied versions' gardens;
+  - the ground option (House only);
+  - IDOR for the garden part of a save;
+  - the Outdoor category in the catalogue.
+- **Components:** the Outdoor panel and its groups, plot and ground settings, the ground choice on a new house, fence and gate settings, compare's Outside list.
+- **E2E (desktop and phone):**
+  - a new sloped house: set a tilt and a hill;
+  - trace the plot over the plan;
+  - lay a lawn, a path and a fence with a gate;
+  - add a pool and a tree;
+  - drag a chair from a room into the garden, then reload;
+  - Proposal A with a pool, compared with the current state and exported;
+  - the budget test;
+  - axe and 360 px checks.
+- **Look at the result:** screenshots of a flat and a sloped plot in 3D (the house on its levelled ground, the plinth and retaining edge), each surface and fence style, a pool and a deck on a slope, the walkthrough in the garden, and the phone layout.
