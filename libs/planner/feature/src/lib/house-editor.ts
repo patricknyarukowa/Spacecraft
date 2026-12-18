@@ -1453,17 +1453,31 @@ export class HouseEditor implements FlushesChanges {
     queueMicrotask(() => document.getElementById(`sc-floor-${next.level}`)?.focus());
   }
 
+  /** In the middle of the selected room, or else of the first room on the floor where it fits. */
   protected addStair(type: StairType): void {
-    const room = this.store.selectedRoom() ?? this.store.roomsOnLevel()[0];
-    if (!room) {
+    const selected = this.store.selectedRoom();
+    const onLevel = this.store.roomsOnLevel();
+    const rooms =
+      selected && selected.floorLevel === this.store.level()
+        ? [selected, ...onLevel.filter((r) => r !== selected)]
+        : onLevel;
+    if (rooms.length === 0) {
       this.store.say('A stair stands inside a room. Add a room to this floor first.');
       return;
     }
-    const polygon = placedPolygon(room);
-    const xs = polygon.map((p) => p.x);
-    const ys = polygon.map((p) => p.y);
-    const at = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
-    if (this.store.addStair(type, at)) this.announce('Stair added. Drag it on the plan to move it.');
+    for (const room of rooms) {
+      const polygon = placedPolygon(room);
+      const xs = polygon.map((p) => p.x);
+      const ys = polygon.map((p) => p.y);
+      const at = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+      if (this.store.addStair(type, at)) {
+        this.store.dismissNotice();
+        this.announce(`Stair added in ${room.name}. Drag it on the plan to move it.`);
+        return;
+      }
+      // With no floor above, no room will do: the store has said why.
+      if (!this.hasFloorAbove()) return;
+    }
   }
 
   protected coverHouse(type: RoofType): void {

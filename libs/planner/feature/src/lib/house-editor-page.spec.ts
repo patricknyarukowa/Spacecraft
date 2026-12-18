@@ -241,6 +241,24 @@ describe('HouseEditor', () => {
     expect(store.notice()).toBe('The stair has to fit inside one room.');
   });
 
+  it('puts a stair in the first room where it fits when none is selected', async () => {
+    store.addFloor('above');
+    // The only room upstairs is over the kitchen (b, x 4100 to 8100): a stair in the lounge has nowhere to arrive.
+    store.addRoom('Landing', buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }), {
+      x: 6100,
+      y: 1500,
+    });
+    store.setLevel(0);
+    store.select(null);
+    await render();
+    button('Spiral').click();
+    await render();
+    const stairs = store.doc()?.layout.stairs ?? [];
+    expect(stairs).toHaveLength(1);
+    expect(stairs[0].x).toBe(6100);
+    expect(store.notice()).toBeNull();
+  });
+
   it('puts the first room of a new floor over the floor below', async () => {
     button(/Floor above/).click();
     await render();
