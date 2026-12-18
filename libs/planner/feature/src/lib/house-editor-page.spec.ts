@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { buildGeometry, DEFAULT_HOUSE_FINISHES, emptyScene } from '@spacecraft/planner/engine';
+import { buildGeometry, DEFAULT_HOUSE_FINISHES, emptyScene, placedPolygon } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type {
   CatalogueItemResponse,
@@ -239,6 +239,23 @@ describe('HouseEditor', () => {
     await render();
     expect(store.doc()?.layout.stairs[0].type).toBe('spiral');
     expect(store.notice()).toBe('The stair has to fit inside one room.');
+  });
+
+  it('puts the first room of a new floor over the floor below', async () => {
+    button(/Floor above/).click();
+    await render();
+    button(/Add room/).click();
+    await render();
+    const upstairs = store.roomsOnLevel()[0];
+    // Lounge and Kitchen span x 0 to 8100 (with their walls) and y -3000 to 0, or so: the new room is over their middle.
+    const below = store
+      .rooms()
+      .filter((r) => r.floorLevel === 0)
+      .flatMap(placedPolygon);
+    const middle = (Math.min(...below.map((p) => p.x)) + Math.max(...below.map((p) => p.x))) / 2;
+    const own = placedPolygon(upstairs);
+    expect((Math.min(...own.map((p) => p.x)) + Math.max(...own.map((p) => p.x))) / 2).toBeCloseTo(middle, -1);
+    expect(upstairs.floorLevel).toBe(1);
   });
 
   it('covers the floor with a roof and changes its pitch from the side bar', async () => {

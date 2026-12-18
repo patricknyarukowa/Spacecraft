@@ -14,6 +14,9 @@ import {
 import type { HouseDocument, Point } from '@spacecraft/planner/engine';
 import type { CatalogueItemResponse } from '@spacecraft/shared/models';
 import { CATALOGUE_DRAG_TYPE, type CameraMode, markOnce, MODELS_MARK } from './design-view-3d';
+
+/** Performance mark: the house's rooms are first on screen (PLAN section 20.8); models follow with MODELS_MARK. */
+export const HOUSE_MARK = 'sc:house-shown';
 import type { HouseEditorSelection, HouseShow } from './house-editor.store';
 
 type HouseView = import('@spacecraft/planner/three').HouseView;
@@ -257,7 +260,9 @@ export class HouseView3d {
       )
         return;
       shell = { rooms: house.rooms, layout: house.layout, finishes: house.finishes, urls };
-      void view.setHouse({ rooms: house.rooms, layout: house.layout, finishes: house.finishes }, urls);
+      void view
+        .setHouse({ rooms: house.rooms, layout: house.layout, finishes: house.finishes }, urls)
+        .then(() => markOnce(HOUSE_MARK));
     });
 
     // Furniture and finishes: cheap, incremental, on every edit.

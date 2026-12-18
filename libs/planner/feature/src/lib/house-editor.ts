@@ -1301,7 +1301,10 @@ export class HouseEditor implements FlushesChanges {
     }
   }
 
-  /** East of the floor's rooms, level with the selected room (or the first), where it can't overlap anything. */
+  /**
+   * East of the floor's rooms, level with the selected room (or the first), where it can't overlap anything. The
+   * first room of a new floor goes over the middle of the floor below (or above), so the house stacks.
+   */
   private newRoomSpot(geometry: {
     corners: readonly Point[];
     walls: readonly { thicknessMm: number }[];
@@ -1309,7 +1312,16 @@ export class HouseEditor implements FlushesChanges {
     const rooms = this.store.roomsOnLevel();
     const size = roomSize(geometry as never);
     const thickness = Math.max(0, ...geometry.walls.map((w) => w.thicknessMm));
-    if (rooms.length === 0) return { x: 0, y: 0 };
+    if (rooms.length === 0) {
+      const level = this.store.level();
+      const near = this.store.rooms().filter((r) => r.floorLevel === level - 1);
+      const neighbours = near.length ? near : this.store.rooms().filter((r) => r.floorLevel === level + 1);
+      if (neighbours.length === 0) return { x: 0, y: 0 };
+      const points = neighbours.flatMap(placedPolygon);
+      const xs = points.map((p) => p.x);
+      const ys = points.map((p) => p.y);
+      return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+    }
     const all = rooms.flatMap(placedPolygon);
     const maxX = Math.max(...all.map((p) => p.x));
     const anchor = this.store.selectedRoom() ?? rooms[0];
