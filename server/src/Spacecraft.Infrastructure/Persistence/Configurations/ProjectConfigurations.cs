@@ -207,6 +207,9 @@ internal sealed class HouseVersionConfiguration : IEntityTypeConfiguration<House
         builder.Property(v => v.Id).ValueGeneratedNever();
         builder.Property(v => v.Name).HasMaxLength(DesignRules.NameMaxLength).IsRequired();
         builder.Property(v => v.FinishesJson).HasMaxLength(HouseRules.MaxFinishesJsonBytes).IsRequired();
+
+        // Null until a garden is saved (ADR-149); bounded in code (OutdoorRules.MaxGardenJsonBytes).
+        builder.Property(v => v.GardenJson).HasMaxLength(OutdoorRules.MaxGardenJsonBytes);
         builder.Property(v => v.RowVersion).IsRowVersion();
         builder.HasOne<Project>().WithMany().HasForeignKey(v => v.ProjectId).OnDelete(DeleteBehavior.Cascade);
 

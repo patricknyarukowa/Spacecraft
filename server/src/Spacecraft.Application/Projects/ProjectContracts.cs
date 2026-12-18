@@ -14,7 +14,11 @@ namespace Spacecraft.Application.Projects;
 /// instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with
 /// one too. The project, room and design are saved together or not at all.
 /// </summary>
-public sealed record CreateProjectRequest(string Name, ProjectType Type, string? Description, Guid? TemplateId, NewRoomContent? Room = null);
+/// <summary>
+/// A new project. <see cref="Ground"/> is for a house only (ADR-148): <c>flat</c> (the default) or <c>sloped</c>, which
+/// gives the house its layout with a sloped plot at once.
+/// </summary>
+public sealed record CreateProjectRequest(string Name, ProjectType Type, string? Description, Guid? TemplateId, NewRoomContent? Room = null, string? Ground = null);
 
 /// <summary>
 /// A room's shape and its first design (ADR-137). <c>name</c> defaults to the project's name. The geometry goes through
@@ -145,6 +149,10 @@ public sealed class CreateProjectRequestValidator : AbstractValidator<CreateProj
             .WithMessage("Choose a template or give the room's shape, not both.");
         RuleFor(r => r.Room!.Geometry).NotNull().WithMessage("Give the room's shape.").When(r => r.Room is not null);
         RuleFor(r => r.Room!.Name!).ValidName(RoomRules.NameMaxLength).When(r => r.Room?.Name is not null);
+        RuleFor(r => r.Ground).Must(g => g is null || OutdoorRules.GroundModes.Contains(g))
+            .WithMessage("The ground is flat or sloped.");
+        RuleFor(r => r.Ground).Null().When(r => r.Type != ProjectType.House)
+            .WithMessage("Only a house has a plot and ground.");
     }
 }
 

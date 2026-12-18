@@ -52,8 +52,8 @@ public sealed record HouseResponse(
 public sealed record HouseRoomScene(Guid RoomId, Guid DesignId, SceneDocument Scene, string Version);
 
 /// <summary>
-/// A house version with every room's scene. <see cref="Catalogue"/> lists every catalogue item the scenes place,
-/// retired ones included, as for a design.
+/// A house version with every room's scene and its garden. <see cref="Catalogue"/> lists every catalogue item the
+/// scenes and the garden place, retired ones included, as for a design.
 /// </summary>
 public sealed record HouseVersionResponse(
     Guid Id,
@@ -61,6 +61,7 @@ public sealed record HouseVersionResponse(
     string Name,
     bool IsCurrentState,
     HouseFinishesDocument Finishes,
+    HouseGardenDocument Garden,
     IReadOnlyList<HouseRoomScene> Rooms,
     IReadOnlyList<CatalogueItemResponse> Catalogue,
     DateTimeOffset CreatedAt,
@@ -108,6 +109,8 @@ public sealed record DeletedHouseRoom(Guid Id, string Version);
 /// version it was read at; any mismatch is a 412 naming the stale parts. <see cref="Layout"/> is null when unchanged;
 /// <see cref="LayoutVersion"/> is null when the house has never had one saved. <see cref="Finishes"/> are the open
 /// version's outside finishes, null when unchanged, and need <see cref="FinishesVersion"/> (the version's own).
+/// <see cref="Garden"/> is the open version's garden (ADR-149), null when unchanged; it is the version's too, so it
+/// also needs <see cref="FinishesVersion"/>.
 /// </summary>
 public sealed record SaveHouseRequest(
     Guid VersionId,
@@ -118,7 +121,8 @@ public sealed record SaveHouseRequest(
     IReadOnlyList<NewHouseRoom> Created,
     IReadOnlyList<HouseRoomChange> Rooms,
     IReadOnlyList<HouseSceneChange> Scenes,
-    IReadOnlyList<DeletedHouseRoom> Deleted);
+    IReadOnlyList<DeletedHouseRoom> Deleted,
+    HouseGardenDocument? Garden = null);
 
 /// <summary>A room the save created or changed, or whose scene it saved: its new version and its design in the open version.</summary>
 public sealed record SavedHouseRoom(Guid Id, string Version, Guid DesignId, string DesignVersion);
@@ -149,8 +153,8 @@ public sealed class SaveHouseRequestValidator : AbstractValidator<SaveHouseReque
     {
         RuleFor(r => r.VersionId).NotEmpty();
         RuleFor(r => r.LayoutVersion).MaximumLength(VersionMaxLength);
-        RuleFor(r => r.FinishesVersion).NotEmpty().MaximumLength(VersionMaxLength).When(r => r.Finishes is not null)
-            .WithMessage("Send the version of the outside finishes you loaded.");
+        RuleFor(r => r.FinishesVersion).NotEmpty().MaximumLength(VersionMaxLength).When(r => r.Finishes is not null || r.Garden is not null)
+            .WithMessage("Send the version of the outside finishes and garden you loaded.");
         RuleFor(r => r.Created).NotNull();
         RuleFor(r => r.Rooms).NotNull();
         RuleFor(r => r.Scenes).NotNull();

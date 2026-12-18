@@ -6510,7 +6510,8 @@ export interface components {
       refreshToken?: null | string;
     };
     /** @enum {unknown} */
-    CatalogueCategory: 'bedroom' | 'living' | 'kitchen' | 'bathroom' | 'office' | 'decor' | 'construction';
+    CatalogueCategory:
+      'bedroom' | 'living' | 'kitchen' | 'bathroom' | 'office' | 'decor' | 'construction' | 'outdoor';
     CatalogueItemRequest: {
       name: string;
       category: components['schemas']['CatalogueCategory'];
@@ -6618,6 +6619,11 @@ export interface components {
       userId: string;
       token: string;
     };
+    CoverArea: {
+      id: string;
+      cover: string;
+      outline: components['schemas']['PlotPoint'][];
+    };
     /** @description A blank proposal: the room as it is, default finishes, no furniture. */
     CreateDesignRequest: {
       name: string;
@@ -6640,6 +6646,7 @@ export interface components {
       /** Format: uuid */
       templateId: null | string;
       room?: null | components['schemas']['NewRoomContent'];
+      ground?: null | string;
     };
     /**
      * @description `geometry` gives the room's shape instead of a template (the room wizard), and `scene` its first design;
@@ -6829,6 +6836,63 @@ export interface components {
       /** Format: int32 */
       lengthMm: number;
     };
+    GardenFence: {
+      id: string;
+      style: string;
+      points: components['schemas']['PlotPoint'][];
+      /** Format: int32 */
+      heightMm: number;
+      colour: string;
+      gates: components['schemas']['GardenGate'][];
+    };
+    GardenGate: {
+      id: string;
+      type: string;
+      /** Format: int32 */
+      atMm: number;
+      /** Format: int32 */
+      widthMm: number;
+    };
+    GardenPath: {
+      id: string;
+      material: string;
+      points: components['schemas']['PlotPoint'][];
+      /** Format: int32 */
+      widthMm: number;
+    };
+    GardenPool: {
+      id: string;
+      kind: string;
+      shape: string;
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
+      /** Format: int32 */
+      widthMm: number;
+      /** Format: int32 */
+      lengthMm: number;
+      /** Format: int32 */
+      rotationDeg: number;
+      outline: components['schemas']['PlotPoint'][];
+      /** Format: int32 */
+      depthMm: number;
+      /** Format: int32 */
+      deepEndMm: null | number;
+      /** Format: int32 */
+      surroundMm: number;
+      surround: string;
+      /** Format: int32 */
+      rimMm: number;
+    };
+    GardenSurface: {
+      id: string;
+      material: string;
+      outline: components['schemas']['PlotPoint'][];
+      /** Format: int32 */
+      raisedMm: number;
+      edging: boolean;
+    };
     GeometryCorner: {
       id: string;
       /** Format: int32 */
@@ -6882,6 +6946,15 @@ export interface components {
     HealthResponse: {
       status: string;
     };
+    HeightPoint: {
+      id: string;
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
+      /** Format: int32 */
+      heightMm: number;
+    };
     /** @description What a house version adds outside the rooms (ADR-141). */
     HouseFinishesDocument: {
       /** Format: int32 */
@@ -6897,13 +6970,39 @@ export interface components {
       /** Format: int32 */
       heightMm: number;
     };
-    /** @description The structure every version of a house shares (ADR-141): floors, stairs and roofs. Rooms are rows of their own. */
+    /** @description A version's garden (ADR-149), in house millimetres. */
+    HouseGardenDocument: {
+      /** Format: int32 */
+      schemaVersion: number;
+      surfaces: components['schemas']['GardenSurface'][];
+      paths: components['schemas']['GardenPath'][];
+      fences: components['schemas']['GardenFence'][];
+      pools: components['schemas']['GardenPool'][];
+      items: components['schemas']['SceneItem'][];
+    };
+    /** @description Flat or sloped ground (ADR-148): heights at points, a natural cover and drawn areas of another cover. */
+    HouseGroundDocument: {
+      mode: string;
+      points: components['schemas']['HeightPoint'][];
+      cover: string;
+      areas: components['schemas']['CoverArea'][];
+    };
+    /**
+     * @description The structure every version of a house shares (ADR-141): floors, stairs and roofs, and from version 2 the plot
+     *     and its ground (ADR-147, ADR-150). Rooms are rows of their own.
+     */
     HouseLayoutDocument: {
       /** Format: int32 */
       schemaVersion: number;
       floors: components['schemas']['HouseFloorDocument'][];
       stairs: components['schemas']['HouseStairDocument'][];
       roofs: components['schemas']['HouseRoofDocument'][];
+      plot?: null | components['schemas']['HousePlotDocument'];
+    };
+    /** @description The plot every version shares (ADR-147): its outline (empty until first drawn) and its ground. */
+    HousePlotDocument: {
+      outline: components['schemas']['PlotPoint'][];
+      ground: components['schemas']['HouseGroundDocument'];
     };
     /**
      * @description Everything the house editor opens with, apart from the furniture: the layout (with its version, null until the
@@ -7014,8 +7113,8 @@ export interface components {
       colour: string;
     };
     /**
-     * @description A house version with every room's scene. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the scenes place,
-     *     retired ones included, as for a design.
+     * @description A house version with every room's scene and its garden. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the
+     *     scenes and the garden place, retired ones included, as for a design.
      */
     HouseVersionResponse: {
       /** Format: uuid */
@@ -7025,6 +7124,7 @@ export interface components {
       name: string;
       isCurrentState: boolean;
       finishes: components['schemas']['HouseFinishesDocument'];
+      garden: components['schemas']['HouseGardenDocument'];
       rooms: components['schemas']['HouseRoomScene'][];
       catalogue: components['schemas']['CatalogueItemResponse'][];
       /** Format: date-time */
@@ -7259,6 +7359,12 @@ export interface components {
       thumbnailUrl: string;
       /** Format: date-time */
       urlsExpireAt: string;
+    };
+    PlotPoint: {
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
     };
     /** @description bool PrivacyContactsResponse.Configured is false while the owner's details are still placeholders (Development only). */
     PrivacyContactsResponse: {
@@ -7585,6 +7691,8 @@ export interface components {
      *     version it was read at; any mismatch is a 412 naming the stale parts. HouseLayoutDocument? SaveHouseRequest.Layout is null when unchanged;
      *     string? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open
      *     version's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own).
+     *     HouseGardenDocument? SaveHouseRequest.Garden is the open version's garden (ADR-149), null when unchanged; it is the version's too, so it
+     *     also needs string? SaveHouseRequest.FinishesVersion.
      */
     SaveHouseRequest: {
       /** Format: uuid */
@@ -7597,6 +7705,7 @@ export interface components {
       rooms: components['schemas']['HouseRoomChange'][];
       scenes: components['schemas']['HouseSceneChange'][];
       deleted: components['schemas']['DeletedHouseRoom'][];
+      garden?: null | components['schemas']['HouseGardenDocument'];
     };
     /** @description The new versions of what was saved, and the ids of new rooms by their keys. */
     SaveHouseResponse: {
@@ -7873,6 +7982,7 @@ export type CheckResult = components['schemas']['CheckResult'];
 export type CheckVerdict = components['schemas']['CheckVerdict'];
 export type ClientType = components['schemas']['ClientType'];
 export type ConfirmEmailRequest = components['schemas']['ConfirmEmailRequest'];
+export type CoverArea = components['schemas']['CoverArea'];
 export type CreateDesignRequest = components['schemas']['CreateDesignRequest'];
 export type CreateHouseVersionRequest = components['schemas']['CreateHouseVersionRequest'];
 export type CreateProjectRequest = components['schemas']['CreateProjectRequest'];
@@ -7895,6 +8005,11 @@ export type FloorFinish = components['schemas']['FloorFinish'];
 export type FloorPlanDraft = components['schemas']['FloorPlanDraft'];
 export type FloorPlanResponse = components['schemas']['FloorPlanResponse'];
 export type FloorPlanScaleDto = components['schemas']['FloorPlanScaleDto'];
+export type GardenFence = components['schemas']['GardenFence'];
+export type GardenGate = components['schemas']['GardenGate'];
+export type GardenPath = components['schemas']['GardenPath'];
+export type GardenPool = components['schemas']['GardenPool'];
+export type GardenSurface = components['schemas']['GardenSurface'];
 export type GeometryCorner = components['schemas']['GeometryCorner'];
 export type GeometryInteriorWall = components['schemas']['GeometryInteriorWall'];
 export type GeometryOpening = components['schemas']['GeometryOpening'];
@@ -7902,9 +8017,13 @@ export type GeometryPoint = components['schemas']['GeometryPoint'];
 export type GeometrySource = components['schemas']['GeometrySource'];
 export type GeometryWall = components['schemas']['GeometryWall'];
 export type HealthResponse = components['schemas']['HealthResponse'];
+export type HeightPoint = components['schemas']['HeightPoint'];
 export type HouseFinishesDocument = components['schemas']['HouseFinishesDocument'];
 export type HouseFloorDocument = components['schemas']['HouseFloorDocument'];
+export type HouseGardenDocument = components['schemas']['HouseGardenDocument'];
+export type HouseGroundDocument = components['schemas']['HouseGroundDocument'];
 export type HouseLayoutDocument = components['schemas']['HouseLayoutDocument'];
+export type HousePlotDocument = components['schemas']['HousePlotDocument'];
 export type HouseResponse = components['schemas']['HouseResponse'];
 export type HouseRoofDocument = components['schemas']['HouseRoofDocument'];
 export type HouseRoomChange = components['schemas']['HouseRoomChange'];
@@ -7936,6 +8055,7 @@ export type PhotoConsentRequest = components['schemas']['PhotoConsentRequest'];
 export type PhotoJobInput = components['schemas']['PhotoJobInput'];
 export type PhotoQuality = components['schemas']['PhotoQuality'];
 export type PhotoResponse = components['schemas']['PhotoResponse'];
+export type PlotPoint = components['schemas']['PlotPoint'];
 export type PrivacyContactsResponse = components['schemas']['PrivacyContactsResponse'];
 export type PrivacyNoticeRequest = components['schemas']['PrivacyNoticeRequest'];
 export type ProblemDetails = components['schemas']['ProblemDetails'];

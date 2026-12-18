@@ -143,6 +143,11 @@ public sealed partial class ProjectService(
                 db.Designs.Add(design);
             }
 
+            if (request.Ground == "sloped")
+            {
+                db.HouseLayouts.Add(HouseLayout.Create(project, SlopedLayout(room), now));
+            }
+
             await db.SaveChangesAsync(ct);
             return null;
         }, cancellationToken);
@@ -153,6 +158,17 @@ public sealed partial class ProjectService(
 
         LogProjectCreated(logger, userId, project.Id, project.Type);
         return await GetAsync(project.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// A house created as sloped (ADR-148): the ground floor, sized for its room if it has one, and a sloped plot with
+    /// no outline yet, which the editor draws round the house when it first opens.
+    /// </summary>
+    private static HouseLayoutResult SlopedLayout(Room? room)
+    {
+        var heights = room is null ? [] : new[] { room.Geometry().CeilingHeightMm };
+        var floors = new[] { new HouseFloorDocument(0, HouseRules.DefaultFloorName(0), HouseRules.DefaultFloorHeight(heights)) };
+        return HouseJson.Validate(new HouseLayoutDocument(OutdoorRules.LayoutSchemaVersion, floors, [], [], OutdoorRules.EmptyPlot("sloped")));
     }
 
     public async Task<Result<ProjectResponse>> UpdateAsync(Guid id, UpdateProjectRequest request, string? ifMatch, CancellationToken cancellationToken)

@@ -28,7 +28,8 @@ public static class HouseRules
     public const int MaxRoofOverhangMm = 1000;
     public const int MaxIdLength = 16;
 
-    public const int MaxLayoutJsonBytes = 128 * 1024;
+    /// <summary>Layout version 2 adds the plot and its ground (ADR-150).</summary>
+    public const int MaxLayoutJsonBytes = 256 * 1024;
     public const int MaxFinishesJsonBytes = 4 * 1024;
 
     /// <summary>Versions of one house, as for a room's designs.</summary>
@@ -66,12 +67,16 @@ public static class HouseRules
     public static HouseFinishesDocument DefaultFinishes() => new(SchemaVersion, new OutsideWallsFinish("#E9E4DA"), new RoofFinish("roof-tiles", "#8A5A44"));
 }
 
-/// <summary>The structure every version of a house shares (ADR-141): floors, stairs and roofs. Rooms are rows of their own.</summary>
+/// <summary>
+/// The structure every version of a house shares (ADR-141): floors, stairs and roofs, and from version 2 the plot
+/// and its ground (ADR-147, ADR-150). Rooms are rows of their own.
+/// </summary>
 public sealed record HouseLayoutDocument(
     int SchemaVersion,
     IReadOnlyList<HouseFloorDocument> Floors,
     IReadOnlyList<HouseStairDocument> Stairs,
-    IReadOnlyList<HouseRoofDocument> Roofs);
+    IReadOnlyList<HouseRoofDocument> Roofs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HousePlotDocument? Plot = null);
 
 /// <summary>A floor: its level (0 is the ground floor), name and floor-to-floor height.</summary>
 public sealed record HouseFloorDocument(int Level, string Name, int HeightMm);
@@ -152,7 +157,7 @@ public static partial class HouseJson
     {
         ArgumentNullException.ThrowIfNull(layout);
         var errors = new List<string>();
-        if (layout.SchemaVersion != HouseRules.SchemaVersion)
+        if (layout.SchemaVersion is not (HouseRules.SchemaVersion or OutdoorRules.LayoutSchemaVersion))
         {
             return ["The house layout is from a newer version of Spacecraft."];
         }
@@ -297,6 +302,11 @@ public static partial class HouseJson
             }
         }
 
+        if (layout.Plot is not null)
+        {
+            OutdoorJson.ValidatePlot(layout.Plot, CheckId, errors);
+        }
+
         return [.. errors.Distinct(StringComparer.Ordinal)];
     }
 
@@ -327,7 +337,9 @@ public static partial class HouseJson
         return errors;
     }
 
-    /// <summary>Validates a bound layout; floors are stored lowest first with trimmed names, colours in upper case.</summary>
+    /// <summary>
+    /// Validates a bound layout. It is stored as version 2, floors lowest first with trimmed names, colours in upper case.
+    /// </summary>
     public static HouseLayoutResult Validate(HouseLayoutDocument? layout)
     {
         if (layout is null)
@@ -343,6 +355,7 @@ public static partial class HouseJson
 
         var normalised = layout with
         {
+            SchemaVersion = OutdoorRules.LayoutSchemaVersion,
             Floors = [.. layout.Floors.OrderBy(f => f.Level).Select(f => f with { Name = f.Name.Trim() })],
             Stairs = [.. layout.Stairs.Select(s => s with { Colour = s.Colour.ToUpperInvariant() })],
             Roofs = [.. layout.Roofs],
@@ -464,7 +477,8 @@ public sealed class HouseLayout : IOwned
 
 /// <summary>
 /// A version of a whole house (ADR-141): "Current state", "Proposal A" and so on. Each room has one design per
-/// version (<see cref="Design.HouseVersionId"/>); the version itself holds the outside finishes.
+/// version (<see cref="Design.HouseVersionId"/>); the version itself holds the outside finishes and, from Phase 15,
+/// the garden (ADR-149; null until one is saved).
 /// </summary>
 public sealed class HouseVersion : IOwned
 {
@@ -481,6 +495,8 @@ public sealed class HouseVersion : IOwned
     public bool IsCurrentState { get; private set; }
 
     public string FinishesJson { get; private set; } = string.Empty;
+
+    public string? GardenJson { get; private set; }
 
     public Guid? DuplicatedFromId { get; private set; }
 
@@ -503,6 +519,7 @@ public sealed class HouseVersion : IOwned
         Name = TextRules.RequireName(name, DesignRules.NameMaxLength, nameof(name)),
         IsCurrentState = false,
         FinishesJson = FinishesJson,
+        GardenJson = GardenJson,
         DuplicatedFromId = Id,
         CreatedAt = now,
         UpdatedAt = now,
@@ -525,6 +542,21 @@ public sealed class HouseVersion : IOwned
         FinishesJson = finishes.CanonicalJson!;
         UpdatedAt = now;
     }
+
+    public void ReplaceGarden(HouseGardenResult garden, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(garden);
+        if (!garden.IsValid)
+        {
+            throw new ArgumentException("Only a validated garden can be stored.", nameof(garden));
+        }
+
+        GardenJson = garden.CanonicalJson!;
+        UpdatedAt = now;
+    }
+
+    /// <summary>The version's garden; an empty one until a garden is saved.</summary>
+    public HouseGardenDocument Garden() => GardenJson is null ? OutdoorRules.EmptyGarden() : OutdoorJson.ReadGarden(GardenJson);
 
     /// <summary>Marks the version changed (a room's scene in it was saved), so its row version moves on.</summary>
     public void Touch(DateTimeOffset now) => UpdatedAt = now;

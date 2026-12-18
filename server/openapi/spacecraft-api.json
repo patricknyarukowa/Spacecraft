@@ -6636,7 +6636,7 @@
         "description": "A signed-in session. string? AuthSession.RefreshToken is only present for mobile clients."
       },
       "CatalogueCategory": {
-        "enum": ["bedroom", "living", "kitchen", "bathroom", "office", "decor", "construction"]
+        "enum": ["bedroom", "living", "kitchen", "bathroom", "office", "decor", "construction", "outdoor"]
       },
       "CatalogueItemRequest": {
         "required": [
@@ -6924,6 +6924,24 @@
           }
         }
       },
+      "CoverArea": {
+        "required": ["id", "cover", "outline"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "outline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlotPoint"
+            }
+          }
+        }
+      },
       "CreateDesignRequest": {
         "required": ["name"],
         "type": "object",
@@ -6974,6 +6992,9 @@
                 "$ref": "#/components/schemas/NewRoomContent"
               }
             ]
+          },
+          "ground": {
+            "type": ["null", "string"]
           }
         },
         "description": "`templateId` applies to Room projects, which are created with their one room. `room` gives that first room\r\n        instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with\r\n        one too. The project, room and design are saved together or not at all."
@@ -7446,6 +7467,179 @@
         },
         "description": "A line on the image (pixels, before any turn) and the real length it shows."
       },
+      "GardenFence": {
+        "required": ["id", "style", "points", "heightMm", "colour", "gates"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "style": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlotPoint"
+            }
+          },
+          "heightMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "colour": {
+            "type": "string"
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GardenGate"
+            }
+          }
+        }
+      },
+      "GardenGate": {
+        "required": ["id", "type", "atMm", "widthMm"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "atMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "widthMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GardenPath": {
+        "required": ["id", "material", "points", "widthMm"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "material": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlotPoint"
+            }
+          },
+          "widthMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GardenPool": {
+        "required": [
+          "id",
+          "kind",
+          "shape",
+          "x",
+          "y",
+          "widthMm",
+          "lengthMm",
+          "rotationDeg",
+          "outline",
+          "depthMm",
+          "deepEndMm",
+          "surroundMm",
+          "surround",
+          "rimMm"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "shape": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "widthMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lengthMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlotPoint"
+            }
+          },
+          "depthMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deepEndMm": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "surroundMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "surround": {
+            "type": "string"
+          },
+          "rimMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GardenSurface": {
+        "required": ["id", "material", "outline", "raisedMm", "edging"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "material": {
+            "type": "string"
+          },
+          "outline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlotPoint"
+            }
+          },
+          "raisedMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "edging": {
+            "type": "boolean"
+          }
+        }
+      },
       "GeometryCorner": {
         "required": ["id", "x", "y"],
         "type": "object",
@@ -7584,6 +7778,27 @@
         },
         "description": "Health status. Deliberately minimal: no version, host or dependency details are disclosed."
       },
+      "HeightPoint": {
+        "required": ["id", "x", "y", "heightMm"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "heightMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "HouseFinishesDocument": {
         "required": ["schemaVersion", "outsideWalls", "roof"],
         "type": "object",
@@ -7619,6 +7834,72 @@
         },
         "description": "A floor: its level (0 is the ground floor), name and floor-to-floor height."
       },
+      "HouseGardenDocument": {
+        "required": ["schemaVersion", "surfaces", "paths", "fences", "pools", "items"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "surfaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GardenSurface"
+            }
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GardenPath"
+            }
+          },
+          "fences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GardenFence"
+            }
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GardenPool"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneItem"
+            }
+          }
+        },
+        "description": "A version's garden (ADR-149), in house millimetres."
+      },
+      "HouseGroundDocument": {
+        "required": ["mode", "points", "cover", "areas"],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeightPoint"
+            }
+          },
+          "cover": {
+            "type": "string"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoverArea"
+            }
+          }
+        },
+        "description": "Flat or sloped ground (ADR-148): heights at points, a natural cover and drawn areas of another cover."
+      },
       "HouseLayoutDocument": {
         "required": ["schemaVersion", "floors", "stairs", "roofs"],
         "type": "object",
@@ -7644,9 +7925,35 @@
             "items": {
               "$ref": "#/components/schemas/HouseRoofDocument"
             }
+          },
+          "plot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HousePlotDocument"
+              }
+            ]
           }
         },
-        "description": "The structure every version of a house shares (ADR-141): floors, stairs and roofs. Rooms are rows of their own."
+        "description": "The structure every version of a house shares (ADR-141): floors, stairs and roofs, and from version 2 the plot\r\nand its ground (ADR-147, ADR-150). Rooms are rows of their own."
+      },
+      "HousePlotDocument": {
+        "required": ["outline", "ground"],
+        "type": "object",
+        "properties": {
+          "outline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlotPoint"
+            }
+          },
+          "ground": {
+            "$ref": "#/components/schemas/HouseGroundDocument"
+          }
+        },
+        "description": "The plot every version shares (ADR-147): its outline (empty until first drawn) and its ground."
       },
       "HouseResponse": {
         "required": ["projectId", "projectName", "layout", "layoutVersion", "rooms", "versions"],
@@ -7937,6 +8244,7 @@
           "name",
           "isCurrentState",
           "finishes",
+          "garden",
           "rooms",
           "catalogue",
           "createdAt",
@@ -7962,6 +8270,9 @@
           "finishes": {
             "$ref": "#/components/schemas/HouseFinishesDocument"
           },
+          "garden": {
+            "$ref": "#/components/schemas/HouseGardenDocument"
+          },
           "rooms": {
             "type": "array",
             "items": {
@@ -7986,7 +8297,7 @@
             "type": "string"
           }
         },
-        "description": "A house version with every room's scene. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the scenes place,\r\nretired ones included, as for a design."
+        "description": "A house version with every room's scene and its garden. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the\r\nscenes and the garden place, retired ones included, as for a design."
       },
       "HouseVersionSummary": {
         "required": [
@@ -8576,6 +8887,20 @@
           }
         },
         "description": "URLs are signed and short-lived (`urlsExpireAt`); fetch the photo again for fresh ones."
+      },
+      "PlotPoint": {
+        "required": ["x", "y"],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "PrivacyContactsResponse": {
         "required": ["responsibleParty", "informationOfficer", "configured"],
@@ -9492,9 +9817,19 @@
             "items": {
               "$ref": "#/components/schemas/DeletedHouseRoom"
             }
+          },
+          "garden": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HouseGardenDocument"
+              }
+            ]
           }
         },
-        "description": "One save for everything the editor changed (PLAN section 20.7, ADR-145), all or nothing. Every part carries the\r\nversion it was read at; any mismatch is a 412 naming the stale parts. HouseLayoutDocument? SaveHouseRequest.Layout is null when unchanged;\r\nstring? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open\r\nversion's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own)."
+        "description": "One save for everything the editor changed (PLAN section 20.7, ADR-145), all or nothing. Every part carries the\r\nversion it was read at; any mismatch is a 412 naming the stale parts. HouseLayoutDocument? SaveHouseRequest.Layout is null when unchanged;\r\nstring? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open\r\nversion's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own).\r\nHouseGardenDocument? SaveHouseRequest.Garden is the open version's garden (ADR-149), null when unchanged; it is the version's too, so it\r\nalso needs string? SaveHouseRequest.FinishesVersion."
       },
       "SaveHouseResponse": {
         "required": ["layoutVersion", "finishesVersion", "rooms", "created"],

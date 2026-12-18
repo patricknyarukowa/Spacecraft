@@ -576,7 +576,7 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("LayoutJson")
                         .IsRequired()
-                        .HasMaxLength(131072)
+                        .HasMaxLength(262144)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("OwnerId")
@@ -621,6 +621,10 @@ namespace Spacecraft.Infrastructure.Persistence.Migrations
                     b.Property<string>("FinishesJson")
                         .IsRequired()
                         .HasMaxLength(4096)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("GardenJson")
+                        .HasMaxLength(524288)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsCurrentState")

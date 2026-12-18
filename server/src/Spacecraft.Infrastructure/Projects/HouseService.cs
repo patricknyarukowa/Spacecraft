@@ -87,7 +87,10 @@ public sealed partial class HouseService(
             .Select(x => x.Design)
             .ToListAsync(cancellationToken);
         var scenes = designs.Select(d => (Design: d, Scene: d.Scene())).ToList();
-        var placed = await catalogue.ByIdsAsync([.. scenes.SelectMany(s => s.Scene.Items).Select(i => i.CatalogueItemId).Distinct()], cancellationToken);
+        var garden = version.Garden();
+        var placed = await catalogue.ByIdsAsync(
+            [.. scenes.SelectMany(s => s.Scene.Items).Concat(garden.Items).Select(i => i.CatalogueItemId).Distinct()],
+            cancellationToken);
         var updated = designs.Select(d => d.UpdatedAt).Append(version.UpdatedAt).Max();
         return new HouseVersionResponse(
             version.Id,
@@ -95,6 +98,7 @@ public sealed partial class HouseService(
             version.Name,
             version.IsCurrentState,
             version.Finishes(),
+            garden,
             [.. scenes.Select(s => new HouseRoomScene(s.Design.RoomId, s.Design.Id, s.Scene, Convert.ToBase64String(s.Design.RowVersion)))],
             placed,
             version.CreatedAt,
@@ -204,7 +208,7 @@ public sealed partial class HouseService(
                 v.Id,
                 v.Name,
                 v.IsCurrentState,
-                own.Sum(d => SceneDocumentJson.Read(d.SceneJson)?.Items.Count ?? 0),
+                own.Sum(d => SceneDocumentJson.Read(d.SceneJson)?.Items.Count ?? 0) + v.Garden().Items.Count,
                 v.DuplicatedFromId is { } source && existing.Contains(source) ? source : null,
                 row.Thumbnail is null ? null : await storage.GetReadUrlAsync(row.Thumbnail, _readUrlLifetime, cancellationToken),
                 v.CreatedAt,
@@ -266,6 +270,16 @@ public sealed partial class HouseService(
             }
         }
 
+        HouseGardenResult? garden = null;
+        if (request.Garden is not null)
+        {
+            garden = await SceneCatalogue.ValidateGardenAsync(db, request.Garden, cancellationToken);
+            if (!garden.IsValid)
+            {
+                fieldErrors["garden"] = [.. garden.Errors];
+            }
+        }
+
         var created = new List<CheckedRoom>(request.Created.Count);
         for (var i = 0; i < request.Created.Count; i++)
         {
@@ -316,7 +330,7 @@ public sealed partial class HouseService(
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await AppLocks.AcquireAsync(db, AppLocks.Rooms(projectId), ct);
-            var result = await ApplyAsync(project, request, layout, finishes, created, changed, scenes, ct);
+            var result = await ApplyAsync(project, request, layout, finishes, garden, created, changed, scenes, ct);
             if (result.Error is null)
             {
                 await transaction.CommitAsync(ct);
@@ -351,6 +365,7 @@ public sealed partial class HouseService(
         SaveHouseRequest request,
         HouseLayoutResult? layout,
         HouseFinishesResult? finishes,
+        HouseGardenResult? garden,
         IReadOnlyList<CheckedRoom> created,
         List<RoomGeometryResult?> changed,
         List<SceneDocumentResult> scenes,
@@ -389,7 +404,8 @@ public sealed partial class HouseService(
             }
         }
 
-        if (finishes is not null && !Matches(version, version.RowVersion, request.FinishesVersion))
+        // The outside finishes and the garden are both the version's, so both are checked against its row version.
+        if ((finishes is not null || garden is not null) && !Matches(version, version.RowVersion, request.FinishesVersion))
         {
             stale.Add($"finishes:{version.Id}");
         }
@@ -447,6 +463,11 @@ public sealed partial class HouseService(
         if (finishes is not null)
         {
             version.ReplaceFinishes(finishes, now);
+        }
+
+        if (garden is not null)
+        {
+            version.ReplaceGarden(garden, now);
         }
 
         var removedWalls = new Dictionary<Guid, IReadOnlyList<string>>();

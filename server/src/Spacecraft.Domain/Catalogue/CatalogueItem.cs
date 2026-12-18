@@ -14,6 +14,9 @@ public enum CatalogueCategory
 
     /// <summary>Columns, fireplaces, partitions and simple forms, offered by the Build panel (ADR-131).</summary>
     Construction = 7,
+
+    /// <summary>Trees, plants, rocks, garden furniture and play equipment, offered by the Outdoor panel (ADR-151).</summary>
+    Outdoor = 8,
 }
 
 /// <summary>A colour/material variant offered for an item (for example "Oak" #B08A5B).</summary>
