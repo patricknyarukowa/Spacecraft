@@ -189,6 +189,13 @@ const NUDGE_FAR_MM = 100;
   styleUrl: './design-planner.scss',
   styles: `
     /* An Outdoor tool drawing in the plan (PLAN section 21), with Undo point, Cancel and Done. */
+    /*
+     * The ring round the selection is placed by transform, which Chrome leaves out of the page's scroll width until
+     * the next full layout: after a phone turns, the page could scroll sideways by the ring's old place.
+     */
+    .canvas {
+      overflow-x: clip;
+    }
     .drawing-bar {
       display: flex;
       flex-wrap: wrap;
@@ -828,6 +835,7 @@ const NUDGE_FAR_MM = 100;
               (drawPoint)="onDrawPoint($event)"
               (drawDone)="finishTool()"
               (addCorner)="store.addPlotCorner($event)"
+              (viewChanged)="viewTick.set(viewTick() + 1)"
             />
           } @else {
             <sc-house-view-3d

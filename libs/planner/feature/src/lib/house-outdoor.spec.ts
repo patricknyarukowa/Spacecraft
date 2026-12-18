@@ -195,6 +195,24 @@ describe('HousePlanView outdoors', () => {
     await render();
   });
 
+  it('says when its framing changes, so the ring round the selection follows', async () => {
+    let changes = 0;
+    fixture.componentInstance.viewChanged.subscribe(() => changes++);
+    // A plot twice the size frames the plan afresh.
+    const doc = house('flat');
+    const plot = doc.layout.plot;
+    if (!plot) throw new Error('no plot');
+    fixture.componentRef.setInput('house', {
+      ...doc,
+      layout: {
+        ...doc.layout,
+        plot: { ...plot, outline: plot.outline.map((p) => ({ x: p.x * 2, y: p.y * 2 })) },
+      },
+    });
+    await render();
+    expect(changes).toBeGreaterThan(0);
+  });
+
   it('draws the plot and the garden on the ground floor, named for screen readers', () => {
     expect(el().querySelectorAll('[data-garden]')).toHaveLength(4);
     const labels = [...el().querySelectorAll('[data-garden]')].map((g) => g.getAttribute('aria-label'));

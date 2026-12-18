@@ -1,7 +1,9 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -951,9 +953,25 @@ export class HousePlanView {
   readonly drawDone = output<void>();
   /** The + on a side of the selected plot. */
   readonly addCorner = output<number>();
+  /** A new framing is on screen, or the view was resized: the editor re-lays the selection's ring. */
+  readonly viewChanged = output<void>();
 
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // The ring round the selection is placed from this view's framing: say when it changes or the view is resized,
+    // or the ring keeps the old place (past the screen's edge after a phone turns or a window narrows).
+    afterRenderEffect(() => {
+      this.viewBox();
+      this.viewChanged.emit();
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const resize = new ResizeObserver(() => this.viewChanged.emit());
+      resize.observe(this.host.nativeElement);
+      inject(DestroyRef).onDestroy(() => resize.disconnect());
+    }
+  }
   private readonly changes = inject(ChangeDetectorRef);
   /** Drawing for an export: no selection or warning marks. */
   private readonly picture = signal(false);
