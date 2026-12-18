@@ -215,6 +215,8 @@ describe('Projects dashboard', () => {
 
     type(dialog.querySelector('input[formcontrolname="name"]') as HTMLInputElement, '  Studio  ');
     type(dialog.querySelector('select[formcontrolname="templateId"]') as HTMLSelectElement, 't1', 'change');
+    // A single room has no ground to choose (PLAN section 21.3).
+    expect(dialog.querySelector('input[formcontrolname="ground"]')).toBeNull();
     buttonByText(dialog, 'Create project').click();
     await settle(fixture);
 
@@ -223,6 +225,7 @@ describe('Projects dashboard', () => {
       type: 'room',
       description: null,
       templateId: 't1',
+      ground: null,
     });
     expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p9']);
   });
@@ -243,7 +246,30 @@ describe('Projects dashboard', () => {
     expect((root.querySelector('dialog') as HTMLDialogElement).open).toBe(false);
   });
 
-  it('starts a house from a floor plan: asks only for a name, then goes to the upload', async () => {
+  it('starts a house from scratch on flat ground unless sloped is chosen', async () => {
+    const createProject = vi.fn().mockResolvedValue(project({ id: 'p8' }));
+    setup({ listProjects: vi.fn().mockResolvedValue(paged([])), createProject });
+    const fixture = TestBed.createComponent(Projects);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    buttonByText(root.querySelector('.page__header') as HTMLElement, 'New project').click();
+    await settle(fixture);
+    (root.querySelector('[data-choice="scratch"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    const dialog = root.querySelector('dialog') as HTMLDialogElement;
+    type(dialog.querySelector('input[formcontrolname="name"]') as HTMLInputElement, 'Farmhouse');
+    (dialog.querySelector('input[formcontrolname="type"][value="house"]') as HTMLInputElement).click();
+    await settle(fixture);
+    const flat = dialog.querySelector('input[formcontrolname="ground"][value="flat"]') as HTMLInputElement;
+    expect(flat.checked).toBe(true);
+    buttonByText(dialog, 'Create project').click();
+    await settle(fixture);
+    expect(createProject).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'house', ground: 'flat' }),
+    );
+  });
+
+  it('starts a house from a floor plan: asks for a name and the ground, then goes to the upload', async () => {
     const createProject = vi.fn().mockResolvedValue(project({ id: 'p7' }));
     const { navigate } = setup({ listProjects: vi.fn().mockResolvedValue(paged([])), createProject });
     const fixture = TestBed.createComponent(Projects);
@@ -254,9 +280,12 @@ describe('Projects dashboard', () => {
     (root.querySelector('[data-choice="trace"]') as HTMLButtonElement).click();
     await settle(fixture);
     const dialog = root.querySelector('dialog') as HTMLDialogElement;
-    expect(dialog.querySelector('input[type="radio"]')).toBeNull();
+    // No room-or-house choice and no template: only the ground.
+    expect(dialog.querySelector('input[formcontrolname="type"]')).toBeNull();
     expect(dialog.querySelector('select')).toBeNull();
     type(dialog.querySelector('input[formcontrolname="name"]') as HTMLInputElement, 'Our house');
+    (dialog.querySelector('[data-testid="ground-sloped"]') as HTMLInputElement).click();
+    await settle(fixture);
     buttonByText(dialog, 'Next: upload the plan').click();
     await settle(fixture);
 
@@ -265,6 +294,7 @@ describe('Projects dashboard', () => {
       type: 'house',
       description: null,
       templateId: null,
+      ground: 'sloped',
     });
     expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p7', 'plans', 'new']);
   });

@@ -240,6 +240,19 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
               </label>
             </fieldset>
           }
+          @if (startWith() === 'trace' || createForm.controls.type.value === 'house') {
+            <fieldset class="radio-group">
+              <legend>Ground</legend>
+              <label>
+                <input type="radio" formControlName="ground" value="flat" />
+                <span>Flat<small>Most plots. You can slope it later.</small></span>
+              </label>
+              <label>
+                <input type="radio" formControlName="ground" value="sloped" data-testid="ground-sloped" />
+                <span>Sloped<small>Hills, mountains or rocky ground.</small></span>
+              </label>
+            </fieldset>
+          }
           @if (startWith() === 'scratch' && createForm.controls.type.value === 'room') {
             <sc-form-field label="Start from" hint="You can change the shape and size later.">
               <select scInput formControlName="templateId">
@@ -322,6 +335,8 @@ export class Projects implements OnInit {
       validators: [Validators.required, Validators.maxLength(100)],
     }),
     type: new FormControl<ProjectType>('room', { nonNullable: true }),
+    /** A house's ground (PLAN section 21.3): flat unless chosen. */
+    ground: new FormControl<'flat' | 'sloped'>('flat', { nonNullable: true }),
     templateId: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
   });
@@ -417,7 +432,7 @@ export class Projects implements OnInit {
     if (this.createForm.invalid) {
       return;
     }
-    const { name, templateId, description } = this.createForm.getRawValue();
+    const { name, templateId, description, ground } = this.createForm.getRawValue();
     const tracing = this.startWith() === 'trace';
     const type: ProjectType = tracing ? 'house' : this.createForm.controls.type.value;
     this.creating.set(true);
@@ -427,6 +442,7 @@ export class Projects implements OnInit {
         type,
         description: description.trim() || null,
         templateId: type === 'room' && templateId ? templateId : null,
+        ground: type === 'house' ? ground : null,
       });
       this.createDialog().nativeElement.close();
       await this.router.navigate(

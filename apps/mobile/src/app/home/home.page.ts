@@ -239,6 +239,18 @@ const TONE: Record<ApiHealth, StatusTone> = {
                   <ion-segment-button value="house"><ion-label>House</ion-label></ion-segment-button>
                 </ion-segment>
               }
+              @if (startWith() === 'trace' || form.controls.type.value === 'house') {
+                <p class="muted" id="ground-label">
+                  Ground: flat suits most plots; sloped is for hills, mountains or rocky ground. You can
+                  change it later.
+                </p>
+                <ion-segment formControlName="ground" aria-labelledby="ground-label">
+                  <ion-segment-button value="flat"><ion-label>Flat</ion-label></ion-segment-button>
+                  <ion-segment-button value="sloped" data-testid="ground-sloped">
+                    <ion-label>Sloped</ion-label>
+                  </ion-segment-button>
+                </ion-segment>
+              }
               @if (startWith() === 'scratch' && form.controls.type.value === 'room') {
                 <ion-select
                   label="Start from"
@@ -301,6 +313,8 @@ export class HomePage implements OnInit, OnDestroy {
       validators: [Validators.required, Validators.maxLength(100)],
     }),
     type: new FormControl<ProjectType>('room', { nonNullable: true }),
+    /** A house's ground (PLAN section 21.3): flat unless chosen. */
+    ground: new FormControl<'flat' | 'sloped'>('flat', { nonNullable: true }),
     templateId: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
   });
@@ -408,7 +422,7 @@ export class HomePage implements OnInit, OnDestroy {
     this.submitted.set(true);
     this.createError.set(null);
     if (this.form.invalid) return;
-    const { name, templateId, description } = this.form.getRawValue();
+    const { name, templateId, description, ground } = this.form.getRawValue();
     const tracing = this.startWith() === 'trace';
     const type: ProjectType = tracing ? 'house' : this.form.controls.type.value;
     this.busy.set(true);
@@ -418,6 +432,7 @@ export class HomePage implements OnInit, OnDestroy {
         type,
         description: description.trim() || null,
         templateId: type === 'room' && templateId ? templateId : null,
+        ground: type === 'house' ? ground : null,
       });
       this.closeCreate();
       await this.router.navigate(

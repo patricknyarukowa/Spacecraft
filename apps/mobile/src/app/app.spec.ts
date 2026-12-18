@@ -99,7 +99,7 @@ describe('HomePage (mobile)', () => {
     fixture.destroy();
   });
 
-  it('starts a house from a floor plan with only a name, then opens the plan upload', async () => {
+  it('starts a house from a floor plan with a name and its ground, then opens the plan upload', async () => {
     const { fixture, page, navigate } = started();
     sheetChoice = 'trace';
     const opening = page.openCreate();
@@ -110,6 +110,9 @@ describe('HomePage (mobile)', () => {
     expect(page.startWith()).toBe('trace');
     page.form.controls.name.setValue('Our house');
     page.form.controls.type.setValue('room'); // Ignored: a traced plan always makes a house.
+    // Flat unless chosen (PLAN section 21.3); this one is on a hill.
+    expect(page.form.controls.ground.value).toBe('flat');
+    page.form.controls.ground.setValue('sloped');
     const creating = page.create();
     const request = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/api/v1/projects'));
     expect(request.request.body).toEqual({
@@ -117,6 +120,7 @@ describe('HomePage (mobile)', () => {
       type: 'house',
       description: null,
       templateId: null,
+      ground: 'sloped',
     });
     request.flush({ id: 'p7', name: 'Our house', type: 'house' });
     await creating;
