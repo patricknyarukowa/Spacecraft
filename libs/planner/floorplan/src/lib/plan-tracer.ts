@@ -603,9 +603,12 @@ export class PlanTracer {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    // Observe the host, which always exists: the SVG only appears once the plan has loaded, usually after the
+    // first render, and a missed observer left the default box, so fixed-size text, handles and the snap radius
+    // shrank on small screens.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     afterNextRender(() => {
-      const host = this.svg()?.nativeElement.parentElement ?? null;
-      if (!host || typeof ResizeObserver === 'undefined') return;
+      if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(([entry]) => {
         const { width, height } = entry.contentRect;
         if (width > 0 && height > 0) this.box.set({ w: width, h: height });

@@ -314,6 +314,41 @@ describe('PlanTracer', () => {
     expect(store.outline()).toEqual([]);
   });
 
+  it('keeps labels their screen size when the plan loads after the tracer, as it does on the page', async () => {
+    let report: ((entries: { contentRect: { width: number; height: number } }[]) => void) | undefined;
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: typeof report) {
+          report = callback;
+        }
+        observe(element: Element) {
+          observed.push(element);
+        }
+        disconnect() {
+          /* nothing to release */
+        }
+      },
+    );
+    try {
+      setup(scaled({ draft: traced }));
+      store = TestBed.inject(PlanTraceStore);
+      fixture = TestBed.createComponent(PlanTracer);
+      await fixture.whenStable(); // Rendered with no plan yet, so there is no SVG.
+      await store.load('fp1');
+      // A phone-sized box: half a screen pixel per plan pixel.
+      report?.([{ contentRect: { width: 500, height: 400 } }]);
+      await fixture.whenStable();
+      expect(observed).toEqual([fixture.nativeElement]);
+      // The scale line's label is 14 screen pixels: 28 plan pixels here (the default 800 × 600 box gives 18.7).
+      const label = (fixture.nativeElement as HTMLElement).querySelector('text.label');
+      expect(Number(label?.getAttribute('font-size'))).toBeCloseTo(28, 5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('draws the plan turned with the rooms on it', async () => {
     await mount(scaled({ draft: traced, rotation: 90 }));
     fixture.detectChanges();
