@@ -20,7 +20,9 @@ import {
   LucideDownload,
   LucideFootprints,
   LucideHammer,
+  LucideEllipsis,
   LucideHeart,
+  LucideLayers,
   LucideMap,
   LucideMoon,
   LucidePaintRoller,
@@ -140,7 +142,9 @@ const NUDGE_FAR_MM = 100;
     LucideDownload,
     LucideFootprints,
     LucideHammer,
+    LucideEllipsis,
     LucideHeart,
+    LucideLayers,
     LucideMap,
     LucideMoon,
     LucidePaintRoller,
@@ -174,6 +178,14 @@ const NUDGE_FAR_MM = 100;
     }
     .floors__height {
       width: 9rem;
+    }
+    .toolbar__more,
+    .floors__more {
+      display: contents;
+    }
+    .toolbar__more[hidden],
+    .floors__more[hidden] {
+      display: none;
     }
     .floors__options {
       display: flex;
@@ -284,50 +296,64 @@ const NUDGE_FAR_MM = 100;
           }
         </button>
 
-        <button
-          scButton="ghost"
-          size="sm"
-          type="button"
-          title="Save the current view as an image"
-          [disabled]="exporting()"
-          (click)="exportView()"
-        >
-          <svg lucideDownload aria-hidden="true"></svg> Export image
-        </button>
-
-        <label class="select-label">
-          <span class="sc-visually-hidden">Units</span>
-          <select class="toolbar__select" [value]="units()" (change)="units.set($any(text($event)))">
-            <option value="metric">Metric (m)</option>
-            <option value="imperial">Imperial (ft, in)</option>
-          </select>
-        </label>
-
-        <label class="select-label">
-          <span class="sc-visually-hidden">Version</span>
-          <select
-            class="toolbar__select"
-            data-testid="house-version"
-            [value]="store.versionId()"
-            (change)="openVersion(text($event))"
+        @if (narrow()) {
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            aria-controls="sc-house-more"
+            [attr.aria-expanded]="moreOpen()"
+            (click)="moreOpen.set(!moreOpen())"
           >
-            @for (v of store.versions(); track v.id) {
-              <option [value]="v.id" [selected]="v.id === store.versionId()">{{ v.name }}</option>
-            }
-          </select>
-        </label>
-        <button scButton="ghost" size="sm" type="button" (click)="openVersionDialog('new')">
-          <svg lucidePlus aria-hidden="true"></svg> New version
-        </button>
-        @if (!store.isCurrentState()) {
-          <button scButton="ghost" size="sm" type="button" (click)="openVersionDialog('rename')">
-            Rename
+            <svg lucideEllipsis aria-hidden="true"></svg> Versions and more
           </button>
-          <button scButton="ghost" size="sm" type="button" (click)="deleteVersion()">Delete version</button>
         }
-        @if (store.versions().length > 1) {
-          <button scButton="ghost" size="sm" type="button" (click)="openCompare()">Compare</button>
-        }
+        <div id="sc-house-more" class="toolbar__more" [hidden]="narrow() && !moreOpen()">
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            title="Save the current view as an image"
+            [disabled]="exporting()"
+            (click)="exportView()"
+          >
+            <svg lucideDownload aria-hidden="true"></svg> Export image
+          </button>
+
+          <label class="select-label">
+            <span class="sc-visually-hidden">Units</span>
+            <select class="toolbar__select" [value]="units()" (change)="units.set($any(text($event)))">
+              <option value="metric">Metric (m)</option>
+              <option value="imperial">Imperial (ft, in)</option>
+            </select>
+          </label>
+
+          <label class="select-label">
+            <span class="sc-visually-hidden">Version</span>
+            <select
+              class="toolbar__select"
+              data-testid="house-version"
+              [value]="store.versionId()"
+              (change)="openVersion(text($event))"
+            >
+              @for (v of store.versions(); track v.id) {
+                <option [value]="v.id" [selected]="v.id === store.versionId()">{{ v.name }}</option>
+              }
+            </select>
+          </label>
+          <button scButton="ghost" size="sm" type="button" (click)="openVersionDialog('new')">
+            <svg lucidePlus aria-hidden="true"></svg> New version
+          </button>
+          @if (!store.isCurrentState()) {
+            <button scButton="ghost" size="sm" type="button" (click)="openVersionDialog('rename')">
+              Rename
+            </button>
+            <button scButton="ghost" size="sm" type="button" (click)="deleteVersion()">Delete version</button>
+          }
+          @if (store.versions().length > 1) {
+            <button scButton="ghost" size="sm" type="button" (click)="openCompare()">Compare</button>
+          }
+        </div>
 
         <div class="toolbar__save">
           <span class="save-state sc-muted" aria-live="polite" data-testid="save-state">{{
@@ -379,70 +405,84 @@ const NUDGE_FAR_MM = 100;
             }
           </div>
         }
-        <button
-          scButton="ghost"
-          size="sm"
-          type="button"
-          [disabled]="store.floors().length >= maxFloors"
-          (click)="addFloor('above')"
-        >
-          <svg lucidePlus aria-hidden="true"></svg> Floor above
-        </button>
-        <button
-          scButton="ghost"
-          size="sm"
-          type="button"
-          [disabled]="store.floors().length >= maxFloors"
-          (click)="addFloor('below')"
-        >
-          <svg lucidePlus aria-hidden="true"></svg> Floor below
-        </button>
-        @if (floor(); as f) {
-          <div class="floors__height">
-            <sc-length-field
-              label="Floor height"
-              [valueMm]="f.heightMm"
-              [units]="units()"
-              [minMm]="limits.minFloorHeightMm"
-              [maxMm]="limits.maxFloorHeightMm"
-              (committed)="store.updateFloor(f.level, { heightMm: $event })"
-            />
-          </div>
-          @if (f.level !== 0 && store.roomsOnLevel().length === 0) {
-            <button scButton="ghost" size="sm" type="button" (click)="store.removeFloor(f.level)">
-              Remove this floor
-            </button>
-          }
+        @if (narrow()) {
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            aria-controls="sc-floor-options"
+            [attr.aria-expanded]="floorOptionsOpen()"
+            (click)="floorOptionsOpen.set(!floorOptionsOpen())"
+          >
+            <svg lucideLayers aria-hidden="true"></svg> Floor options
+          </button>
         }
-        <div class="floors__options">
-          <label class="check">
-            <input
-              type="checkbox"
-              [checked]="store.show().showAbove"
-              (change)="store.setShow({ showAbove: checked($event) })"
-            />
-            Floors above
-          </label>
-          <label class="check">
-            <input
-              type="checkbox"
-              [checked]="store.show().showRoofs"
-              (change)="store.setShow({ showRoofs: checked($event) })"
-            />
-            Roofs
-          </label>
-          <label class="select-label">
-            <span>Walls</span>
-            <select
-              class="toolbar__select"
-              [value]="store.show().walls"
-              (change)="store.setShow({ walls: $any(text($event)) })"
-            >
-              <option value="full">Full</option>
-              <option value="cut">Cut away</option>
-              <option value="low">Low</option>
-            </select>
-          </label>
+        <div id="sc-floor-options" class="floors__more" [hidden]="narrow() && !floorOptionsOpen()">
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            [disabled]="store.floors().length >= maxFloors"
+            (click)="addFloor('above')"
+          >
+            <svg lucidePlus aria-hidden="true"></svg> Floor above
+          </button>
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            [disabled]="store.floors().length >= maxFloors"
+            (click)="addFloor('below')"
+          >
+            <svg lucidePlus aria-hidden="true"></svg> Floor below
+          </button>
+          @if (floor(); as f) {
+            <div class="floors__height">
+              <sc-length-field
+                label="Floor height"
+                [valueMm]="f.heightMm"
+                [units]="units()"
+                [minMm]="limits.minFloorHeightMm"
+                [maxMm]="limits.maxFloorHeightMm"
+                (committed)="store.updateFloor(f.level, { heightMm: $event })"
+              />
+            </div>
+            @if (f.level !== 0 && store.roomsOnLevel().length === 0) {
+              <button scButton="ghost" size="sm" type="button" (click)="store.removeFloor(f.level)">
+                Remove this floor
+              </button>
+            }
+          }
+          <div class="floors__options">
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="store.show().showAbove"
+                (change)="store.setShow({ showAbove: checked($event) })"
+              />
+              Floors above
+            </label>
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="store.show().showRoofs"
+                (change)="store.setShow({ showRoofs: checked($event) })"
+              />
+              Roofs
+            </label>
+            <label class="select-label">
+              <span>Walls</span>
+              <select
+                class="toolbar__select"
+                [value]="store.show().walls"
+                (change)="store.setShow({ walls: $any(text($event)) })"
+              >
+                <option value="full">Full</option>
+                <option value="cut">Cut away</option>
+                <option value="low">Low</option>
+              </select>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -914,6 +954,9 @@ export class HouseEditor implements FlushesChanges {
   protected readonly exporting = signal(false);
   protected readonly wizardOpen = signal(false);
   protected readonly versionMode = signal<'new' | 'rename' | null>(null);
+  /** On a phone the version, units and export controls, and the floor's options, fold away (PLAN section 20.1). */
+  protected readonly moreOpen = signal(false);
+  protected readonly floorOptionsOpen = signal(false);
   protected readonly versionName = signal('');
   protected readonly versionCopy = signal(true);
   protected readonly confirmText = signal('');
