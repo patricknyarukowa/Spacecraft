@@ -8,13 +8,14 @@ import {
   type GardenPool,
   type GardenSurface,
   type HouseDocument,
+  pixelToPlan,
 } from '@spacecraft/planner/engine';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { gardenDifferences } from './garden-differences';
 import type { HouseEditorSelection } from './house-editor.store';
 import { houseDifferences } from './house-differences';
 import { HouseOutdoorInspector, type GardenShapeChange } from './house-outdoor-inspector';
-import { HousePlanView, type HousePlanGesture, snapDrawPoint } from './house-plan-view';
+import { backdropTransform, HousePlanView, type HousePlanGesture, snapDrawPoint } from './house-plan-view';
 
 const FENCE: GardenFence = {
   id: 'fe1',
@@ -136,6 +137,26 @@ describe('snapDrawPoint', () => {
     expect(snapDrawPoint({ x: -420, y: 6000 }, { x: 0, y: 0 })).toEqual({ x: 0, y: 6000 });
     // A real diagonal stays.
     expect(snapDrawPoint({ x: 3000, y: 3000 }, { x: 0, y: 0 })).toEqual({ x: 3000, y: 3000 });
+  });
+});
+
+describe('backdropTransform', () => {
+  it('draws each image pixel where the engine puts it on the plan, for every quarter turn', () => {
+    for (const rotation of [0, 90, 180, 270] as const) {
+      const frame = { widthPx: 2000, heightPx: 1500, rotation, mmPerPixel: 12.5 };
+      const [a, b, c, d, e, f] = backdropTransform({ href: 'x', ...frame })
+        .replace(/^matrix\(|\)$/g, '')
+        .split(' ')
+        .map(Number);
+      for (const p of [
+        { x: 0, y: 0 },
+        { x: 2000, y: 0 },
+        { x: 350, y: 1200 },
+      ]) {
+        const q = pixelToPlan(p, frame);
+        expect([a * p.x + c * p.y + e, b * p.x + d * p.y + f]).toEqual([q.x, q.y]);
+      }
+    }
   });
 });
 

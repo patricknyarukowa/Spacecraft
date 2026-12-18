@@ -37,6 +37,7 @@ export type OutdoorTool =
   | { readonly kind: 'pool'; readonly poolKind: PoolKind; readonly shape: PoolShape }
   | { readonly kind: 'cover-area'; readonly cover: GroundCover }
   | { readonly kind: 'rocky-area' }
+  | { readonly kind: 'trace-plot' }
   | { readonly kind: 'height-point'; readonly heightMm: number }
   | { readonly kind: 'hill'; readonly radiusMm: number; readonly heightMm: number }
   | { readonly kind: 'flatten'; readonly radiusMm: number; readonly heightMm: number };
@@ -254,6 +255,17 @@ type GroupId = 'plot' | 'ground' | 'surfaces' | 'paths' | 'fences' | 'pools' | s
               <button scButton="secondary" size="sm" type="button" (click)="editPlot.emit()">
                 Edit corners and sides
               </button>
+              @if (canTrace()) {
+                <button
+                  scButton="secondary"
+                  size="sm"
+                  type="button"
+                  data-testid="trace-plot"
+                  (click)="tool.emit({ kind: 'trace-plot' })"
+                >
+                  Trace on the floor plan
+                </button>
+              }
             </div>
             <fieldset class="segmented">
               <legend>Ground</legend>
@@ -716,6 +728,8 @@ export class HouseOutdoorPanel {
   readonly units = input<LengthUnits>('metric');
   readonly resolveUrl = input<(path: string) => string | null>((path) => path);
   readonly favourites = input<ReadonlySet<string>>(new Set());
+  /** The house has a ground-floor plan with its scale set, to trace the plot on (PLAN section 21.2). */
+  readonly canTrace = input(false);
 
   readonly tool = output<OutdoorTool>();
   readonly plotSize = output<{ widthMm: number; depthMm: number }>();

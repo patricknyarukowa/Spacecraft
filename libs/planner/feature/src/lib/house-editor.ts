@@ -68,7 +68,7 @@ import {
   PlanInspector,
 } from '@spacecraft/planner/floorplan';
 import { ProjectsApi } from '@spacecraft/projects/state';
-import type { SceneDimensions, WallFinish } from '@spacecraft/shared/models';
+import type { FloorPlanResponse, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog, FormField, Input } from '@spacecraft/shared/ui';
 import { ActionRing } from './action-ring';
 import { FinishesPanel } from './finishes-panel';
@@ -76,7 +76,7 @@ import { FurnishPanel } from './furnish-panel';
 import { HouseBuildPanel, type NewRoomChoice } from './house-build-panel';
 import { type HouseEditorSelection, HouseEditorStore } from './house-editor.store';
 import { HouseInspector } from './house-inspector';
-import { HousePlanView, type HousePlanGesture, type PlanDrawing } from './house-plan-view';
+import { HousePlanView, type HousePlanGesture, type PlanBackdrop, type PlanDrawing } from './house-plan-view';
 import { houseRingActions, houseRingName, houseRingPoints, houseRingShape } from './house-ring';
 import { HouseView3d } from './house-view-3d';
 import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
@@ -660,6 +660,7 @@ const NUDGE_FAR_MM = 100;
                     [units]="units()"
                     [resolveUrl]="resolveMedia"
                     [favourites]="myItems.favouriteIds()"
+                    [canTrace]="!!plotTracePlan()"
                     (tool)="startTool($event)"
                     (plotSize)="setPlotSize($event.widthMm, $event.depthMm)"
                     (editPlot)="editPlot()"
@@ -820,6 +821,7 @@ const NUDGE_FAR_MM = 100;
               [units]="units()"
               [drawing]="drawing()"
               [draft]="draft()"
+              [backdrop]="tool()?.kind === 'trace-plot' ? backdrop() : null"
               (selected)="select($event)"
               (gesture)="onGesture($event)"
               (dropped)="onDrop($event)"
@@ -1688,6 +1690,8 @@ export class HouseEditor implements FlushesChanges {
         return { mode: 'outline', prompt: 'Click the corners of the area, then Done' };
       case 'rocky-area':
         return { mode: 'outline', prompt: 'Click round the rocky area, then Done' };
+      case 'trace-plot':
+        return { mode: 'outline', prompt: "Click the plot's corners on the floor plan, then Done" };
       case 'height-point':
         return { mode: 'point', prompt: 'Click to add height points; press Done when finished' };
       case 'hill':
@@ -1698,6 +1702,41 @@ export class HouseEditor implements FlushesChanges {
   });
 
   protected readonly minDraft = computed(() => (this.drawing()?.mode === 'outline' ? 3 : 2));
+
+  /**
+   * The ground floor's plan image to trace the plot on: the stored image of a Phase 13 plan with its scale set, the
+   * newest if there are several (PLAN section 21.2). Loaded when Outdoor first opens; nothing is uploaded.
+   */
+  protected readonly plotTracePlan = signal<FloorPlanResponse | null>(null);
+  private plansLoaded = false;
+  protected readonly backdrop = computed((): PlanBackdrop | null => {
+    const plan = this.plotTracePlan();
+    const href = plan ? this.resolveMedia(plan.url) : null;
+    return plan && href && plan.mmPerPixel
+      ? {
+          href,
+          widthPx: plan.width,
+          heightPx: plan.height,
+          rotation: plan.rotation,
+          mmPerPixel: plan.mmPerPixel,
+        }
+      : null;
+  });
+
+  private async loadTracePlan(): Promise<void> {
+    if (this.plansLoaded) return;
+    this.plansLoaded = true;
+    try {
+      const plans = await this.api.listFloorPlans(this.projectId());
+      const usable = plans
+        .filter((p) => p.floorLevel === 0 && p.mmPerPixel)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      this.plotTracePlan.set(usable[0] ?? null);
+    } catch {
+      // Tracing is optional: without the list the plot is typed or dragged.
+      this.plansLoaded = false;
+    }
+  }
 
   /** Starts an Outdoor tool: the ground floor's plan, nothing selected, the panel out of the way on a phone. */
   protected startTool(tool: OutdoorTool): void {
@@ -1783,6 +1822,10 @@ export class HouseEditor implements FlushesChanges {
         break;
       case 'cover-area':
         done = !!this.store.addCoverArea(tool.cover, points);
+        break;
+      case 'trace-plot':
+        done = this.store.setPlotOutline(points);
+        if (done) this.announce('Plot traced. Press Ctrl+Z to undo.');
         break;
       case 'rocky-area': {
         const n = this.store.addRockyArea(points);
@@ -2109,6 +2152,7 @@ export class HouseEditor implements FlushesChanges {
       return;
     }
     this.panel.set(panel);
+    if (panel === 'outdoor') void this.loadTracePlan();
     if (this.narrow()) this.store.select(null);
   }
 

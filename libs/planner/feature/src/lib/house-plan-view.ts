@@ -76,6 +76,35 @@ export interface PlanDrawing {
   readonly prompt: string;
 }
 
+/** A floor plan image shown under the ground floor while the plot is traced (PLAN section 21.2). */
+export interface PlanBackdrop {
+  readonly href: string;
+  readonly widthPx: number;
+  readonly heightPx: number;
+  readonly rotation: number;
+  readonly mmPerPixel: number;
+}
+
+/**
+ * The SVG transform drawing the image's pixels at their plan millimetres (the plan's top-left at 0,0, y down, which is
+ * the plan view's own frame): turned clockwise by the rotation, then scaled, as the engine's pixelToPlan.
+ */
+export function backdropTransform(b: PlanBackdrop): string {
+  const s = b.mmPerPixel;
+  const w = b.widthPx * s;
+  const h = b.heightPx * s;
+  switch (b.rotation) {
+    case 90:
+      return `matrix(0 ${s} ${-s} 0 ${h} 0)`;
+    case 180:
+      return `matrix(${-s} 0 0 ${-s} ${w} ${h})`;
+    case 270:
+      return `matrix(0 ${-s} ${s} 0 0 ${w})`;
+    default:
+      return `matrix(${s} 0 0 ${s} 0 0)`;
+  }
+}
+
 /** A drawing click snapped to 100 mm, and squared up with `previous` when within 8 degrees of north or east. */
 export function snapDrawPoint(p: Point, previous: Point | null): Point {
   const snapped = { x: Math.round(p.x / 100) * 100, y: Math.round(p.y / 100) * 100 };
@@ -289,6 +318,10 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
     }
     .plot--faded {
       opacity: 0.35;
+    }
+    .backdrop {
+      opacity: 0.55;
+      pointer-events: none;
     }
     .cover--grass {
       fill: #dde9d0;
@@ -533,6 +566,18 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
             <polygon [class]="'plot cover--' + a.cover" [attr.points]="a.points" />
           }
         </g>
+      }
+
+      @if (backdropShown(); as b) {
+        <image
+          class="backdrop"
+          data-testid="plan-backdrop"
+          preserveAspectRatio="none"
+          [attr.href]="b.href"
+          [attr.width]="b.width"
+          [attr.height]="b.height"
+          [attr.transform]="b.transform"
+        />
       }
 
       @for (g of surfaces(); track g.id) {
@@ -894,6 +939,8 @@ export class HousePlanView {
   /** A drawing tool in use, and the points placed so far (PLAN section 21). */
   readonly drawing = input<PlanDrawing | null>(null);
   readonly draft = input<readonly Point[]>([]);
+  /** A floor plan image to trace over. */
+  readonly backdrop = input<PlanBackdrop | null>(null);
 
   readonly selected = output<HouseEditorSelection | null>();
   readonly gesture = output<HousePlanGesture>();
@@ -927,6 +974,7 @@ export class HousePlanView {
         .rooms.filter((r) => r.floorLevel === this.level() - 1)
         .flatMap(placedPolygon),
       ...(this.level() === 0 ? (this.house().layout.plot?.outline ?? []) : []),
+      ...this.backdropCorners(),
     ];
     if (points.length === 0) return { minX: -4000, maxX: 4000, minY: -3000, maxY: 3000 };
     const xs = points.map((p) => p.x);
@@ -1102,6 +1150,24 @@ export class HousePlanView {
   // ---- Outdoors (PLAN section 21): drawn on every floor, edited on the ground floor ----
 
   protected readonly handleR = computed(() => this.fontSize() * 0.45);
+
+  protected readonly backdropShown = computed(() => {
+    const b = this.backdrop();
+    return b ? { href: b.href, width: b.widthPx, height: b.heightPx, transform: backdropTransform(b) } : null;
+  });
+
+  /** The image's corners in house millimetres (y up), for the plan's bounds. */
+  private backdropCorners(): Point[] {
+    const b = this.backdrop();
+    if (!b) return [];
+    const turned = b.rotation % 180 === 0;
+    const w = (turned ? b.widthPx : b.heightPx) * b.mmPerPixel;
+    const h = (turned ? b.heightPx : b.widthPx) * b.mmPerPixel;
+    return [
+      { x: 0, y: 0 },
+      { x: w, y: -h },
+    ];
+  }
 
   private isGardenSelected(kind: GardenKind, id: string): boolean {
     const s = this.shownSelection();

@@ -146,6 +146,7 @@ function apiMock() {
     addFavourite: vi.fn(async () => undefined),
     removeFavourite: vi.fn(async () => undefined),
     touchRecent: vi.fn(async () => undefined),
+    listFloorPlans: vi.fn(async (): Promise<unknown[]> => []),
   };
 }
 
@@ -471,8 +472,75 @@ describe('HouseEditor outdoors (PLAN section 21)', () => {
     expect(store.plot()?.outline).toHaveLength(4);
   });
 
+  it('traces the plot on the ground floor plan the house was traced from', async () => {
+    api.listFloorPlans.mockResolvedValue([
+      {
+        id: 'fp1',
+        floorLevel: 0,
+        mmPerPixel: 10,
+        width: 2000,
+        height: 1500,
+        rotation: 0,
+        url: '/media/plans/fp1.png',
+        updatedAt: '2026-12-18T10:00:00Z',
+      },
+      // Newer, but for the floor above, or without a scale: no use for the plot.
+      {
+        id: 'fp2',
+        floorLevel: 1,
+        mmPerPixel: 10,
+        width: 10,
+        height: 10,
+        rotation: 0,
+        url: '/media/plans/fp2.png',
+        updatedAt: '2026-12-18T12:00:00Z',
+      },
+      {
+        id: 'fp3',
+        floorLevel: 0,
+        mmPerPixel: null,
+        width: 10,
+        height: 10,
+        rotation: 0,
+        url: '/media/plans/fp3.png',
+        updatedAt: '2026-12-18T12:00:00Z',
+      },
+    ]);
+    await openOutdoor();
+    await settle();
+    await render();
+    el().querySelector<HTMLButtonElement>('[data-testid="trace-plot"]')?.click();
+    await render();
+    const image = el().querySelector('[data-testid="plan-backdrop"]');
+    expect(image?.getAttribute('href')).toBe('/media/plans/fp1.png');
+    expect(image?.getAttribute('transform')).toBe('matrix(10 0 0 10 0 0)');
+    flatScreen();
+    const layer = el().querySelector('[data-testid="draw-layer"]');
+    if (!layer) throw new Error('no drawing layer');
+    for (const [x, y] of [
+      [-6000, 6000],
+      [14000, 6000],
+      [14000, -12000],
+      [-6000, -12000],
+    ]) {
+      click(layer, x, y);
+      await render();
+    }
+    el().querySelector<HTMLButtonElement>('[data-testid="drawing-done"]')?.click();
+    await render();
+    expect(store.plot()?.outline).toEqual([
+      { x: -6000, y: 6000 },
+      { x: 14000, y: 6000 },
+      { x: 14000, y: -12000 },
+      { x: -6000, y: -12000 },
+    ]);
+    expect(el().querySelector('[data-testid="plan-backdrop"]')).toBeNull();
+  });
+
   it('places a pool with a click, and Escape cancels a tool', async () => {
     await openOutdoor();
+    // Without a floor plan there is nothing to trace the plot on.
+    expect(el().querySelector('[data-testid="trace-plot"]')).toBeNull();
     button(/Pools and water/).click();
     await render();
     el().querySelector<HTMLButtonElement>('[data-testid="add-pool"]')?.click();
