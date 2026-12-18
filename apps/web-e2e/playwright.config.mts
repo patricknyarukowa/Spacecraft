@@ -27,7 +27,7 @@ process.env['E2E_ADMIN_PASSWORD'] ??= 'e2e temporary admin passphrase';
 process.env['E2E_ADMIN_NEW_PASSWORD'] ??= `e2e admin ${randomUUID()} passphrase`;
 
 /** Specs that draw with WebGL (the planner, compare view, the room's 3D preview, rooms from photos and the house). */
-const WEBGL_SPECS = /(planner|designs|modelling|photos|start|house)\.spec\.ts$/;
+const WEBGL_SPECS = /(planner|designs|modelling|photos|start|house|outdoor)\.spec\.ts$/;
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),

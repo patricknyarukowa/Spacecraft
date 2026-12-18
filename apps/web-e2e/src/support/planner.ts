@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-type Panel = 'Search' | 'Build' | 'Furnish' | 'Finishes' | 'My items';
+type Panel = 'Search' | 'Build' | 'Furnish' | 'Outdoor' | 'Finishes' | 'My items';
 
 /** Opens a rail panel (ADR-127), leaving it open if it already is (pressing an open panel's button closes it). */
 export async function openPanel(page: Page, name: Panel): Promise<void> {

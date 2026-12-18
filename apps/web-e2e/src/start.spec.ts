@@ -61,7 +61,10 @@ test.describe('Phase 13 ways to start', () => {
     // The dialog is named by its heading, which now says what is being made.
     const dialog = page.getByRole('dialog', { name: 'New house from a floor plan' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    // A traced plan is always a house: no Room or House choice, only its ground (PLAN section 21.3), flat by default.
+    await expect(dialog.getByRole('radio')).toHaveCount(2);
+    await expect(dialog.getByRole('group', { name: 'Ground' }).getByRole('radio')).toHaveCount(2);
+    await expect(dialog.getByRole('radio', { name: /^Flat/ })).toBeChecked();
     await dialog.getByLabel('Name').fill('Traced house');
     await dialog.getByRole('button', { name: 'Next: upload the plan' }).click();
     await expect(page).toHaveURL(/\/plans\/new$/);

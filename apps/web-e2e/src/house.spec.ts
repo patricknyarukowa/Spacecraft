@@ -1,85 +1,24 @@
-import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { newAccount, PASSWORD, signIn } from './support/accounts';
 import { expect, test } from './support/fixtures';
+import {
+  deselect,
+  drag,
+  closePanel,
+  floor,
+  generatedHouse,
+  openHouse,
+  plan,
+  PNG_SIGNATURE,
+  press,
+  saveState,
+  signedInUser,
+  unfold,
+  view,
+} from './support/house';
 import { openPanel } from './support/planner';
 import { scan, traceTwoRoomHouse } from './support/trace';
 
 /** Phase 14 (PLAN section 20): the house editor, against the real API. */
-
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const saveState = (page: Page) => page.getByTestId('save-state');
-const plan = (page: Page) => page.locator('sc-house-plan-view');
-const phone = () => test.info().project.name.startsWith('mobile');
-
-async function signedInUser(page: Page): Promise<string> {
-  const email = await newAccount(page);
-  await signIn(page, email);
-  await expect(page).toHaveURL(/\/app\/projects$/);
-  await page.getByRole('banner').waitFor();
-  return email;
-}
-
-/** From the project page: Open house, then wait for the 3D view. */
-async function openHouse(page: Page): Promise<void> {
-  await page.getByTestId('open-house').click();
-  await expect(page).toHaveURL(/\/app\/projects\/[0-9a-f-]{36}\/house$/, { timeout: 20_000 });
-  await expect(page.locator('sc-house-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
-    timeout: 20_000,
-  });
-}
-
-async function view(page: Page, name: '3D' | 'Walk' | 'Plan'): Promise<void> {
-  await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name, exact: true }).click();
-}
-
-/** The floor tabs on a wide screen, the floor menu on a phone. */
-async function floor(page: Page, name: string): Promise<void> {
-  const menu = page.getByTestId('floor-menu');
-  if (await menu.isVisible()) await menu.selectOption({ label: name });
-  else await page.getByRole('tablist', { name: 'Floor' }).getByRole('tab', { name, exact: true }).click();
-}
-
-/** Presses the middle of an SVG shape, with a tap on the phone projects. */
-async function press(page: Page, target: Locator): Promise<void> {
-  await target.scrollIntoViewIfNeeded();
-  const box = await target.boundingBox();
-  if (!box) throw new Error('Nothing to press');
-  if (phone()) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
-
-/** Drags from the middle of one shape to the middle of another with the mouse (pointer events, in steps). */
-async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
-  await to.scrollIntoViewIfNeeded();
-  await from.scrollIntoViewIfNeeded();
-  const a = await from.boundingBox();
-  const b = await to.boundingBox();
-  if (!a || !b) throw new Error('Nothing to drag');
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
-  await page.mouse.up();
-}
-
-/** On a phone the toolbar's version, units and export controls, and the floor's options, are folded away. */
-async function unfold(page: Page, name: 'Versions and more' | 'Floor options'): Promise<void> {
-  const toggle = page.getByRole('button', { name, exact: true });
-  if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) !== 'true')
-    await toggle.click();
-}
-
-/** Closes the side bar (a bottom sheet on the phone) so the panels and plan are reachable again. */
-async function deselect(page: Page): Promise<void> {
-  const close = page.getByRole('button', { name: 'Close the side bar' });
-  if (await close.isVisible()) await close.click();
-}
-
-/** Closes the open rail panel, if any, to give the plan the room. */
-async function closePanel(page: Page): Promise<void> {
-  const close = page.getByRole('button', { name: 'Close the panel' });
-  if (await close.isVisible()) await close.click();
-}
 
 test.describe('Phase 14 house editor', () => {
   // Tracing, then a software-rendered house: one at a time per project (ADR-102), with room to spare.
@@ -278,136 +217,3 @@ test.describe('Phase 14 house editor', () => {
     expect(loaded).toBeLessThan(15_000);
   });
 });
-
-/**
- * Makes the budget house through the API, as the app would (signed in with fetch from the page, so same-origin rules
- * apply): two floors of four 4 m x 3 m rooms, 150 small catalogue items between them. Returns the project id.
- */
-async function generatedHouse(page: Page, email: string): Promise<string> {
-  // RoomGeometry v1 and SceneDocument v2 as the planner writes them (the E2E project imports no libraries).
-  const corners = [
-    [0, 0],
-    [4000, 0],
-    [4000, 3000],
-    [0, 3000],
-  ].map(([x, y], i) => ({ id: `c${i + 1}`, x, y }));
-  const room = {
-    schemaVersion: 1,
-    source: { provider: 'manual', providerVersion: 1 },
-    ceilingHeightMm: 2500,
-    corners,
-    walls: corners.map((c, i) => ({
-      id: `w${i + 1}`,
-      from: c.id,
-      to: corners[(i + 1) % 4].id,
-      thicknessMm: 100,
-    })),
-    openings: [],
-  };
-  const scene = {
-    schemaVersion: 2,
-    finishes: {
-      wallDefault: { kind: 'photo', colour: '#F2EEE8', sheen: 'matte' },
-      walls: {},
-      floor: { materialId: 'oak', rotationDeg: 0 },
-      ceiling: { colour: '#FFFFFF' },
-    },
-    items: [],
-    lighting: { mode: 'day' },
-  };
-  return page.evaluate(
-    async ({ email, password, room, scene }) => {
-      const json = async (path: string, init: RequestInit = {}, token?: string) => {
-        const response = await fetch(path, {
-          ...init,
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-        });
-        if (!response.ok)
-          throw new Error(`${init.method ?? 'GET'} ${path}: ${response.status} ${await response.text()}`);
-        return response.json();
-      };
-      const login = await json('/api/v1/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password, client: 'web' }),
-      });
-      const token: string = login.session.accessToken;
-      const project = await json(
-        '/api/v1/projects',
-        {
-          method: 'POST',
-          body: JSON.stringify({ name: 'Budget house', type: 'house', description: null, templateId: null }),
-        },
-        token,
-      );
-      const house = await json(`/api/v1/projects/${project.id}/house`, {}, token);
-      const catalogue = (await json('/api/v1/catalogue/items?page=1&pageSize=100', {}, token)).items.filter(
-        (c: { category: string; widthMm: number; depthMm: number }) =>
-          c.category !== 'construction' && c.widthMm <= 600 && c.depthMm <= 600,
-      );
-      let n = 0;
-      const created = [];
-      for (let level = 0; level < 2; level++) {
-        for (let i = 0; i < 4; i++) {
-          const count = n < 140 ? 19 : 150 - n;
-          const items = [];
-          for (let k = 0; k < count && n < 150; k++, n++) {
-            const c = catalogue[n % catalogue.length];
-            items.push({
-              id: `i${k + 1}`,
-              catalogueItemId: c.id,
-              variant: null,
-              position: {
-                x: 500 + (k % 5) * 700,
-                y: 500 + Math.floor(k / 5) * 650,
-                elevationMm: c.elevationMm ?? 0,
-              },
-              rotationDeg: 0,
-              dimensionsMm: { w: c.widthMm, d: c.depthMm, h: c.heightMm },
-              locked: false,
-            });
-          }
-          created.push({
-            key: `r${level}${i}`,
-            name: `Room ${level}-${i + 1}`,
-            floorLevel: level,
-            planXMm: i * 4100,
-            planYMm: 0,
-            planRotationDeg: 0,
-            geometry: room,
-            scene: { ...scene, items },
-          });
-        }
-      }
-      const current = house.versions.find((v: { isCurrentState: boolean }) => v.isCurrentState);
-      await json(
-        `/api/v1/projects/${project.id}/house`,
-        {
-          method: 'PUT',
-          body: JSON.stringify({
-            versionId: current.id,
-            layout: {
-              ...house.layout,
-              floors: [
-                { level: 0, name: 'Ground floor', heightMm: 2800 },
-                { level: 1, name: 'First floor', heightMm: 2800 },
-              ],
-            },
-            layoutVersion: house.layoutVersion,
-            finishes: null,
-            finishesVersion: null,
-            created,
-            rooms: [],
-            scenes: [],
-            deleted: [],
-          }),
-        },
-        token,
-      );
-      return project.id as string;
-    },
-    { email, password: PASSWORD, room, scene },
-  );
-}

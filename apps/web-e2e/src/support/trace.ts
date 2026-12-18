@@ -9,10 +9,42 @@ export async function scan(page: Page): Promise<void> {
   if (test.info().project.name.startsWith('mobile')) {
     const before = page.viewportSize();
     await page.setViewportSize({ width: 360, height: 780 });
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    const measure = () =>
+      page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        // The deepest elements reaching past the right edge, to say what sticks out when something does.
+        const wide = [...document.querySelectorAll('body *')]
+          // An svg's own shapes are clipped to it and never widen the page: only the svg itself counts.
+          .filter((e) => !e.parentElement?.closest('svg'))
+          .filter((e) => e.getBoundingClientRect().right > width + 0.5)
+          .filter((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > width + 0.5))
+          .slice(0, 5)
+          .map(
+            (e) =>
+              `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} "${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40)}"`,
+          );
+        // Text can run out of a box that fits.
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        for (let n = walker.nextNode(); n && wide.length < 8; n = walker.nextNode()) {
+          // Shapes in an svg are clipped to it, and screen-reader-only text to its 1 px box.
+          if (!n.textContent?.trim() || n.parentElement?.closest('svg, .sc-visually-hidden')) continue;
+          range.selectNodeContents(n);
+          if (range.getBoundingClientRect().right > width + 0.5)
+            wide.push(
+              `text in ${n.parentElement?.tagName.toLowerCase()}.${[...(n.parentElement?.classList ?? [])].join('.')} "${n.textContent.trim().slice(0, 40)}"`,
+            );
+        }
+        return { overflow: document.documentElement.scrollWidth - width, wide };
+      });
+    // Views re-lay themselves when resized (after a frame or two), so give the page a moment to settle.
+    let last = await measure();
+    await expect
+      .poll(async () => (last = await measure()).overflow, {
+        message: `Past the right edge: ${JSON.stringify(last)}`,
+        timeout: 3000,
+      })
+      .toBeLessThanOrEqual(0);
     if (before) await page.setViewportSize(before);
   }
 }
@@ -41,9 +73,14 @@ export async function clickPlan(
 
 /**
  * From the dashboard, traces a blank 10 m x 8 m plan (1 px = 1 cm) into a house of two rooms sharing a wall: Lounge
- * (4 m x 3 m, west) and Kitchen (3 m x 3 m, east), and creates them. Ends on the project page.
+ * (4 m x 3 m, west) and Kitchen (3 m x 3 m, east), and creates them. Ends on the project page. The plan's corner
+ * is the house's 0,0: the lounge runs from 1 m to 5 m east and 1 m to 4 m south of it, the kitchen from 5 m to 8 m.
  */
-export async function traceTwoRoomHouse(page: Page, name: string): Promise<void> {
+export async function traceTwoRoomHouse(
+  page: Page,
+  name: string,
+  ground: 'flat' | 'sloped' = 'flat',
+): Promise<void> {
   await page.locator('.page__header').getByRole('button', { name: 'New project' }).click();
   await page
     .getByRole('dialog', { name: 'New project' })
@@ -51,6 +88,7 @@ export async function traceTwoRoomHouse(page: Page, name: string): Promise<void>
     .click();
   const dialog = page.getByRole('dialog', { name: 'New house from a floor plan' });
   await dialog.getByLabel('Name').fill(name);
+  if (ground === 'sloped') await dialog.getByTestId('ground-sloped').check();
   await dialog.getByRole('button', { name: 'Next: upload the plan' }).click();
   await expect(page).toHaveURL(/\/plans\/new$/);
   await page
