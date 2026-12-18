@@ -89,7 +89,14 @@ const REFRESH_COOLDOWN_MS = 30_000;
               >Create 3D room from photos</a
             >
             <a scButton="secondary" [routerLink]="['/app/rooms', room.id, 'plan']">Model the room</a>
-            @if (room.currentDesignId) {
+            @if (store.projectType() === 'house') {
+              <a
+                scButton
+                [routerLink]="['/app/projects', room.projectId, 'house']"
+                [queryParams]="{ room: room.id }"
+                >Furnish and decorate</a
+              >
+            } @else if (room.currentDesignId) {
               <a scButton [routerLink]="['/app/designs', room.currentDesignId]">Furnish and decorate</a>
             }
           </div>

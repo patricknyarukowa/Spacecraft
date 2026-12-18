@@ -13,7 +13,14 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { LucideArrowDown, LucideArrowUp, LucidePencil, LucidePlus, LucideTrash2 } from '@lucide/angular';
+import {
+  LucideArrowDown,
+  LucideArrowUp,
+  LucideHouse,
+  LucidePencil,
+  LucidePlus,
+  LucideTrash2,
+} from '@lucide/angular';
 import { ProjectDetailStore, ProjectsApi, floorLabel } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
 import type { ProjectType, RoomResponse } from '@spacecraft/shared/models';
@@ -39,6 +46,7 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
     PlanPreview,
     LucideArrowDown,
     LucideArrowUp,
+    LucideHouse,
     LucidePencil,
     LucidePlus,
     LucideTrash2,
@@ -80,6 +88,11 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
             }
           </div>
           <div class="actions">
+            @if (project.type === 'house' && store.rooms().length > 0) {
+              <a scButton [routerLink]="['/app/projects', project.id, 'house']" data-testid="open-house">
+                <svg lucideHouse aria-hidden="true"></svg> Open house
+              </a>
+            }
             @if (store.canAddRoom()) {
               <button scButton type="button" (click)="openRoom(null)">
                 <svg lucidePlus aria-hidden="true"></svg> Add room

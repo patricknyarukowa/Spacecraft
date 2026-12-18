@@ -118,14 +118,14 @@ export interface HouseShow {
 }
 
 /** The version every part of the open house was read at, sent back with the save (ADR-145). */
-interface Versions {
+export interface Versions {
   readonly layout: string | null;
   readonly finishes: string;
   readonly rooms: Readonly<Record<string, string>>;
   readonly designs: Readonly<Record<string, { readonly designId: string; readonly version: string }>>;
 }
 
-interface HouseEditorState {
+export interface HouseEditorState {
   readonly projectId: string | null;
   readonly projectName: string | null;
   readonly versions: readonly HouseVersionSummary[];

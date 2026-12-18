@@ -48,7 +48,7 @@ export interface HouseViewEvents {
   select(selection: HouseSelection | null): void;
   /** An unlocked item is being dragged; `centre` is where its footprint centre would be in the house (mm). */
   drag(roomId: string, itemId: string, centre: Point, phase: GesturePhase): void;
-  /** Its rotate handle is being dragged; `rotationDeg` is in the room's own frame, unsnapped. */
+  /** Its rotate handle is being dragged; `rotationDeg` is in the house's frame (the room's turn added), unsnapped. */
   rotate(roomId: string, itemId: string, rotationDeg: number, phase: GesturePhase, free: boolean): void;
   /** The selected room is being dragged `dx`, `dy` mm across the house from where it was. */
   room?(roomId: string, dx: number, dy: number, phase: GesturePhase): void;

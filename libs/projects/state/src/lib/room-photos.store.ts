@@ -1,7 +1,7 @@
 import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withHooks, withMethods, withState } from '@ngrx/signals';
 import { ApiError } from '@spacecraft/shared/data-access';
-import type { PhotoResponse, RoomResponse } from '@spacecraft/shared/models';
+import type { PhotoResponse, ProjectType, RoomResponse } from '@spacecraft/shared/models';
 import type { Subscription } from 'rxjs';
 import { PHOTO_RULES, photoProblem } from './photo-rules';
 import { ProjectsApi } from './projects-api';
@@ -24,6 +24,8 @@ interface RoomPhotosState {
   readonly room: RoomResponse | null;
   /** For the breadcrumb; loaded after the room and optional. */
   readonly projectName: string | null;
+  /** A house room is furnished in the house editor (PLAN section 20.1); loaded with the project's name. */
+  readonly projectType: ProjectType | null;
   readonly photos: readonly PhotoResponse[];
   readonly uploads: readonly UploadItem[];
   readonly loading: boolean;
@@ -42,6 +44,7 @@ export const RoomPhotosStore = signalStore(
   withState<RoomPhotosState>({
     room: null,
     projectName: null,
+    projectType: null,
     photos: [],
     uploads: [],
     loading: false,
@@ -117,14 +120,16 @@ export const RoomPhotosStore = signalStore(
       async load(roomId: string): Promise<void> {
         if (store.room()?.id !== roomId) {
           stopAll();
-          patchState(store, { room: null, projectName: null, photos: [], uploads: [] });
+          patchState(store, { room: null, projectName: null, projectType: null, photos: [], uploads: [] });
         }
         patchState(store, { loading: true, error: null, notFound: false });
         try {
           const [room, photos] = await Promise.all([api.getRoom(roomId), api.listPhotos(roomId)]);
           patchState(store, { room, photos, loading: false });
           void api.getProject(room.projectId).then(
-            (project) => store.room()?.id === room.id && patchState(store, { projectName: project.name }),
+            (project) =>
+              store.room()?.id === room.id &&
+              patchState(store, { projectName: project.name, projectType: project.type }),
             () => undefined, // The breadcrumb falls back to "Project".
           );
         } catch (error) {

@@ -21,6 +21,12 @@ export const workspaceRoutes: Route[] = [
         title: 'Project · Spacecraft',
       },
       {
+        path: 'projects/:id/house',
+        loadComponent: () => import('./house-page').then((m) => m.HousePage),
+        canDeactivate: [unsavedDesignGuard],
+        title: 'House editor · Spacecraft',
+      },
+      {
         path: 'new/wizard',
         loadComponent: () => import('./room-wizard-page').then((m) => m.RoomWizardPage),
         title: 'Room wizard · Spacecraft',
