@@ -59,6 +59,14 @@ export interface HouseViewEvents {
   modelsPending?(count: number): void;
   /** A frame was drawn: anything placed over the view should follow. */
   rendered?(): void;
+  /** The user moved the orbit camera (not {@link HouseView.setCameraPose}): a compare view keeps another in step. */
+  camera?(pose: CameraPose): void;
+}
+
+/** Where the orbit camera is and what it looks at, in scene metres. */
+export interface CameraPose {
+  readonly position: readonly [number, number, number];
+  readonly target: readonly [number, number, number];
 }
 
 export interface HouseViewOptions {
@@ -115,6 +123,8 @@ export class HouseView {
   private frame = 0;
   private lastFrame = 0;
   private disposed = false;
+  /** Set while {@link setCameraPose} moves the camera, so the change isn't reported back. */
+  private posing = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -138,6 +148,7 @@ export class HouseView {
     this.controls.addEventListener('change', () => {
       this.updateWalls();
       this.requestRender();
+      if (!this.posing && this.mode === 'orbit') this.options.events.camera?.(this.cameraPose());
     });
     this.walk = new WalkControls(
       this.camera,
@@ -223,6 +234,27 @@ export class HouseView {
 
   get cameraMode(): CameraMode {
     return this.mode;
+  }
+
+  cameraPose(): CameraPose {
+    const p = this.camera.position;
+    const t = this.controls.target;
+    return { position: [p.x, p.y, p.z], target: [t.x, t.y, t.z] };
+  }
+
+  /** Puts the orbit camera where another view's is (compare); not reported through the `camera` event. */
+  setCameraPose(pose: CameraPose): void {
+    if (this.mode !== 'orbit') return;
+    this.posing = true;
+    try {
+      this.camera.position.set(...pose.position);
+      this.controls.target.set(...pose.target);
+      this.controls.update();
+    } finally {
+      this.posing = false;
+    }
+    this.updateWalls();
+    this.requestRender();
   }
 
   setJoystick(x: number, y: number): void {
