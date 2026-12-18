@@ -204,8 +204,9 @@ public sealed class DesignProposalTests(SqlServerFixture db)
     private async Task<(SignedIn User, RoomResponse Room)> RoomAsync()
     {
         var user = await ProjectTestHelpers.SignInUserAsync(Factory);
-        var project = await user.CreateProjectAsync(ProjectType.House);
-        return (user, await user.CreateRoomAsync(project.Id));
+        // A Room project: a room in a house has its versions managed by the house (ADR-141, HouseTests).
+        var project = await user.CreateProjectAsync(ProjectType.Room);
+        return (user, (await user.GetAsync<List<RoomResponse>>($"/api/v1/projects/{project.Id}/rooms")).Single());
     }
 
     private static string MediaPath(string? signedUrl)
