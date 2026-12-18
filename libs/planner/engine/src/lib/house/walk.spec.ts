@@ -3,8 +3,28 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '../geometry/math';
 import { buildGeometry } from '../geometry/shapes';
 import { DEFAULT_STAIR, stairPlan } from './stairs';
-import type { HouseLayout, HouseRoom, HouseStair } from './types';
-import { type Ground, groundsAt, stepTo, walkMap, type WalkMap } from './walk';
+import { heightAt } from './ground';
+import { rectangle } from './plot';
+import {
+  EMPTY_GARDEN,
+  type GardenFence,
+  type GardenPool,
+  type GardenSurface,
+  type HeightPoint,
+  type HouseGarden,
+  type HouseLayout,
+  type HouseRoom,
+  type HouseStair,
+} from './types';
+import {
+  type Ground,
+  groundsAt,
+  MAX_OUTDOOR_STEP_MM,
+  openStretches,
+  stepTo,
+  walkMap,
+  type WalkMap,
+} from './walk';
 
 function room(
   id: string,
@@ -114,5 +134,157 @@ describe('walking through a house', () => {
       expect(walk(map, { x: 2500, y: 2500 }, { x: 1000, y: 2500 })).toBeNull();
       expect(walk(map, { x: 2500, y: 4200 }, { x: 1000, y: 4200 }, FLOOR)).toBeNull();
     });
+  });
+});
+
+describe('walking outside (PLAN section 21.7)', () => {
+  // Room a is 4 x 3 m at the origin with a door in its east wall; the plot runs 5 m past it.
+  const rooms = [room('a', 4000, 3000, 0, 0, 0, [door('w2', 1000)])];
+  const plotted = (points: HeightPoint[] = []): HouseLayout => ({
+    ...layout(),
+    schemaVersion: 2,
+    plot: {
+      outline: rectangle(-5000, -5000, 15000, 10000),
+      ground: { mode: points.length ? 'sloped' : 'flat', points, cover: 'grass', areas: [] },
+    },
+  });
+  const inside = { x: 2000, y: 1450 };
+  const garden = (g: Partial<HouseGarden>): HouseGarden => ({ ...EMPTY_GARDEN, ...g });
+  const fence = (gates: GardenFence['gates'] = []): GardenFence => ({
+    id: 'fe1',
+    style: 'picket',
+    points: [
+      { x: 7000, y: -5000 },
+      { x: 7000, y: 10000 },
+    ],
+    heightMm: 1200,
+    colour: '#FFFFFF',
+    gates,
+  });
+
+  it('goes out through the door onto the plot, and not through a wall or past the plot', () => {
+    const map = walkMap({ rooms, layout: plotted() });
+    expect(walk(map, inside, { x: 9000, y: 1450 })).toEqual({ level: 0, heightMm: 0, outdoors: true });
+    expect(walk(map, { x: 9000, y: 1450 }, { x: 9000, y: -4000 })).toMatchObject({ outdoors: true });
+    expect(walk(map, inside, { x: -3000, y: 1450 }), 'the west wall has no door').toBeNull();
+    expect(walk(map, { x: 9000, y: 1450 }, { x: 16000, y: 1450 }), 'past the plot').toBeNull();
+    // Round the house from outside, but never through it.
+    expect(walk(map, { x: 9000, y: -4000 }, { x: -4000, y: -4000 })).toMatchObject({ outdoors: true });
+    expect(walk(map, { x: -4000, y: 1450 }, { x: 2000, y: 1450 })).toBeNull();
+  });
+
+  it('stays indoors when the house has no plot', () => {
+    expect(walk(walkMap({ rooms, layout: layout() }), inside, { x: 9000, y: 1450 })).toBeNull();
+  });
+
+  it('is stopped by a fence, a wall or a hedge, and passes through its gate', () => {
+    const shut = walkMap({ rooms, layout: plotted() }, garden({ fences: [fence()] }));
+    expect(walk(shut, inside, { x: 9000, y: 1450 })).toBeNull();
+    // The gate is centred 6450 mm along the fence (at y 1450) and 1 m wide.
+    const gated = walkMap(
+      { rooms, layout: plotted() },
+      garden({ fences: [fence([{ id: 'ga1', type: 'single', atMm: 6450, widthMm: 1000 }])] }),
+    );
+    expect(walk(gated, inside, { x: 9000, y: 1450 })).toMatchObject({ outdoors: true });
+    expect(walk(gated, { x: 6000, y: 3000 }, { x: 9000, y: 3000 }), 'beside the gate').toBeNull();
+  });
+
+  it('keeps out of pools and ponds', () => {
+    const pool: GardenPool = {
+      id: 'po1',
+      kind: 'pool',
+      shape: 'rectangle',
+      x: 11000,
+      y: 1450,
+      widthMm: 3000,
+      lengthMm: 2000,
+      rotationDeg: 0,
+      outline: [],
+      depthMm: 1500,
+      deepEndMm: null,
+      surroundMm: 0,
+      surround: 'concrete',
+      rimMm: 0,
+    };
+    const map = walkMap({ rooms, layout: plotted() }, garden({ pools: [pool] }));
+    expect(walk(map, inside, { x: 8500, y: 1450 })).toMatchObject({ outdoors: true });
+    expect(walk(map, inside, { x: 13000, y: 1450 })).toBeNull();
+  });
+
+  it("walks up a gentle slope at the ground's height, but not up a steep one", () => {
+    const gentle: HeightPoint[] = [
+      { id: 'h0', x: -5000, y: -5000, heightMm: 0 },
+      { id: 'h3', x: -5000, y: 10000, heightMm: 0 },
+      { id: 'h1', x: 15000, y: -5000, heightMm: 800 },
+      { id: 'h2', x: 15000, y: 10000, heightMm: 800 },
+    ];
+    const map = walkMap({ rooms, layout: plotted(gentle) });
+    const end = { x: 14000, y: 1450 };
+    const reached = walk(map, inside, end);
+    expect(reached).toMatchObject({ outdoors: true });
+    expect(reached?.heightMm).toBeGreaterThan(100);
+    const out = map.outdoors;
+    if (!out) throw new Error('the plot has an outdoor walk');
+    expect(reached?.heightMm).toBeCloseTo(heightAt(out.grid, end, out.pad), 6);
+
+    const cliff: HeightPoint[] = [{ id: 'h1', x: 9000, y: 1450, heightMm: 20000 }];
+    expect(walk(walkMap({ rooms, layout: plotted(cliff) }), inside, { x: 9000, y: 1450 })).toBeNull();
+  });
+
+  it('is stopped by ground steeper than 45 degrees, even in steps small enough to climb', () => {
+    // Level by the house, then a plane rising eastwards from x 5500, sampled every 500 mm (1.5 in 1 is 75 mm a
+    // 50 mm stride, which the step rule alone would let through).
+    const rise = (gradient: number): HeightPoint[] =>
+      Array.from({ length: 21 }, (_, i) => 3000 + i * 500).flatMap((x) =>
+        [-2000, -1000, 0, 1000, 2000, 3000, 4000, 5000].map((y) => ({
+          id: `h${x}_${y}`,
+          x,
+          y,
+          heightMm: Math.round(gradient * Math.max(0, x - 5500)),
+        })),
+      );
+    expect(walk(walkMap({ rooms, layout: plotted(rise(1.5)) }), inside, { x: 8000, y: 1450 })).toBeNull();
+    expect(walk(walkMap({ rooms, layout: plotted(rise(0.6)) }), inside, { x: 8000, y: 1450 })).toMatchObject({
+      outdoors: true,
+    });
+  });
+
+  it('steps onto a low deck but not onto a high one', () => {
+    const deck = (raisedMm: number): GardenSurface => ({
+      id: 'sf1',
+      material: 'decking',
+      outline: rectangle(8000, 0, 11000, 3000),
+      raisedMm,
+      edging: false,
+    });
+    const low = walkMap({ rooms, layout: plotted() }, garden({ surfaces: [deck(MAX_OUTDOOR_STEP_MM - 50)] }));
+    expect(walk(low, inside, { x: 9500, y: 1450 })).toEqual({ level: 0, heightMm: 150, outdoors: true });
+    const high = walkMap({ rooms, layout: plotted() }, garden({ surfaces: [deck(600)] }));
+    expect(walk(high, inside, { x: 9500, y: 1450 })).toBeNull();
+  });
+});
+
+describe('openStretches', () => {
+  it('leaves out the gates and splits at the corners', () => {
+    const line = [
+      { x: 0, y: 0 },
+      { x: 4000, y: 0 },
+      { x: 4000, y: 3000 },
+    ];
+    expect(openStretches(line, [[1000, 2000]])).toEqual([
+      [
+        { x: 0, y: 0 },
+        { x: 1000, y: 0 },
+      ],
+      [
+        { x: 2000, y: 0 },
+        { x: 4000, y: 0 },
+      ],
+      [
+        { x: 4000, y: 0 },
+        { x: 4000, y: 3000 },
+      ],
+    ]);
+    expect(openStretches(line, [[-500, 7500]])).toEqual([]);
   });
 });
