@@ -17,6 +17,7 @@ import {
   type HouseDocument,
   type HouseEdit,
   type HouseFinishes,
+  fitFloorsToCeilings,
   type HouseFloor,
   type HouseLayout,
   type HouseRoof,
@@ -199,8 +200,11 @@ export function houseDocumentOf(house: HouseResponse, version: HouseVersionRespo
   for (const part of version.rooms) scenes[part.roomId] = part.scene;
   // A room the version has no design for yet (it can't happen through the API, but stay usable) starts empty.
   for (const room of rooms) scenes[room.id] ??= emptyScene();
+  const layout = house.layout as HouseLayout;
+  // A ceiling raised on the room's own page can no longer fit its floor: the floor is raised to match, and the first
+  // save keeps it, rather than every save being refused.
   return {
-    layout: house.layout as HouseLayout,
+    layout: { ...layout, floors: fitFloorsToCeilings(layout.floors, rooms).floors },
     rooms: autoLayout(rooms, placed),
     scenes,
     finishes: version.finishes as HouseFinishes,
@@ -213,6 +217,7 @@ function storedDocumentOf(house: HouseResponse, version: HouseVersionResponse): 
   const stored = new Map(house.rooms.map((r) => [r.id, r]));
   return {
     ...laidOut,
+    layout: house.layout as HouseLayout,
     rooms: laidOut.rooms.map((room) => {
       const r = stored.get(room.id);
       return r && !r.placed
@@ -575,6 +580,7 @@ export const HouseEditorStore = signalStore(
           const textures: Record<string, readonly WallTextureResponse[]> = {};
           house.rooms.forEach((r, i) => (textures[r.id] = textureLists[i]));
           const doc = houseDocumentOf(house, version);
+          const raised = fitFloorsToCeilings((house.layout as HouseLayout).floors, doc.rooms).raised;
           const levels = doc.layout.floors.map((f) => f.level);
           const level = levels.includes(store.level())
             ? store.level()
@@ -597,7 +603,9 @@ export const HouseEditorStore = signalStore(
             textures,
             level,
             stale: null,
-            notice: null,
+            notice: raised.length
+              ? `${raised.map((f) => f.name).join(' and ')} ${raised.length === 1 ? 'was' : 'were'} raised to fit a taller ceiling.`
+              : null,
           });
           schedule();
           api.getProject(projectId).then(

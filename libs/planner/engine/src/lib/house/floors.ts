@@ -76,6 +76,29 @@ export function floorElevations(floors: readonly HouseFloor[]): Map<number, numb
   return elevations;
 }
 
+/**
+ * The floors raised where a room's ceiling no longer fits under the floor above (a ceiling changed on the room's own
+ * page), as far as the tallest floor allows; `raised` names the floors that changed.
+ */
+export function fitFloorsToCeilings(
+  floors: readonly HouseFloor[],
+  rooms: readonly HouseRoom[],
+): { readonly floors: HouseFloor[]; readonly raised: HouseFloor[] } {
+  const raised: HouseFloor[] = [];
+  const fitted = floors.map((f) => {
+    const tallest = Math.max(
+      0,
+      ...rooms.filter((r) => r.floorLevel === f.level).map((r) => r.geometry.ceilingHeightMm),
+    );
+    const needed = Math.min(HOUSE_LIMITS.maxFloorHeightMm, tallest + HOUSE_LIMITS.slabMm);
+    if (needed <= f.heightMm) return f;
+    const floor = { ...f, heightMm: needed };
+    raised.push(floor);
+    return floor;
+  });
+  return { floors: fitted, raised };
+}
+
 /** Rooms whose ceiling is too tall for their floor, with the reason, for the editor and the save check. */
 export function ceilingProblems(floors: readonly HouseFloor[], rooms: readonly HouseRoom[]): string[] {
   const byLevel = new Map(floors.map((f) => [f.level, f]));

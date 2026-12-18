@@ -21,6 +21,7 @@ import {
   turnRoom,
   updateFloor,
 } from './document';
+import { fitFloorsToCeilings } from './floors';
 import { placedPolygon } from './place';
 import { coverFloor, roofFaces, roofOutline, roofRise, splitIntoRectangles } from './roofs';
 import {
@@ -229,6 +230,23 @@ describe('stair step rules', () => {
       itemsOnStairs(above, scene(item('over', 1500, 3500), item('clear', 4000, 600)), two, [stair()]),
     ).toEqual(['over']);
     expect(itemsOnStairs(below, scene(onIt), two, [])).toEqual([]);
+  });
+});
+
+describe('fitting floors to ceilings', () => {
+  it('raises only the floors whose rooms no longer fit, as far as the tallest floor allows', () => {
+    const tall = (level: number, ceilingMm: number): HouseRoom => ({
+      ...room(`r${level}`, 3000, 3000, 0, 0, level),
+      geometry: buildGeometry({ kind: 'rectangle', widthMm: 3000, depthMm: 3000 }, ceilingMm, []),
+    });
+    const { floors: fitted, raised } = fitFloorsToCeilings(floors(2800, 2800, 2800), [
+      tall(0, 2500),
+      tall(1, 3000),
+      tall(2, 6400),
+    ]);
+    expect(fitted.map((f) => f.heightMm)).toEqual([2800, 3250, 6500]);
+    expect(raised.map((f) => f.level)).toEqual([1, 2]);
+    expect(fitFloorsToCeilings(floors(2800), [tall(0, 2550)]).raised).toEqual([]);
   });
 });
 

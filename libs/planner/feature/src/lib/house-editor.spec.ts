@@ -207,6 +207,29 @@ describe('HouseEditorStore', () => {
     expect(store.problems()).toEqual([]);
   });
 
+  it('raises a floor a ceiling changed on the room page no longer fits, says so and saves it', async () => {
+    // 3 m ceiling under a 2.8 m floor: the server would refuse every save of this house.
+    house.rooms[0] = {
+      ...house.rooms[0],
+      geometry: buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }, 3000, []),
+    };
+    vi.useFakeTimers();
+    const store = TestBed.inject(HouseEditorStore);
+    const loading = store.load('p1');
+    await vi.advanceTimersByTimeAsync(0);
+    await loading;
+
+    expect(store.floors()[0].heightMm).toBe(3250);
+    expect(store.notice()).toBe('Ground floor was raised to fit a taller ceiling.');
+    expect(store.problems()).toEqual([]);
+    expect(store.canUndo()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(saves).toHaveLength(1);
+    expect(saves[0].layout?.floors).toEqual([{ level: 0, name: 'Ground floor', heightMm: 3250 }]);
+    expect(store.dirty()).toBe(false);
+  });
+
   it('lays out rooms made before the house editor and saves their places with the versions they were read at', async () => {
     house.rooms[1] = { ...house.rooms[1], planXMm: 0, placed: false };
     vi.useFakeTimers();
