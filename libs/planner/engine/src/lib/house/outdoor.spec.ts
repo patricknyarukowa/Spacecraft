@@ -501,7 +501,10 @@ describe('the house document outdoors', () => {
     expect(inGarden(house(), { x: -50, y: 1500 })).toBe(false);
     const plotless = { ...house(), layout: { ...house().layout, plot: null } };
     expect(inGarden(plotless, { x: 8000, y: 1500 })).toBe(false);
-    expect(moveItemInHouse(plotless, 'a', 'i1', { x: 8000, y: 1000 }, 0).ok).toBe(false);
+    expect(moveItemInHouse(plotless, 'a', 'i1', { x: 8000, y: 1000 }, 0)).toEqual({
+      ok: false,
+      reason: 'Furniture stays inside the rooms.',
+    });
     expect(inGarden(house(), { x: 8000, y: 1500 })).toBe(true);
     expect(inGarden(house(), { x: 30000, y: 1500 })).toBe(false);
   });

@@ -85,6 +85,7 @@ function versionOf(id: string, name: string): HouseVersionResponse {
     name,
     isCurrentState: id === 'v1',
     finishes: DEFAULT_HOUSE_FINISHES,
+    garden: { schemaVersion: 1, surfaces: [], paths: [], fences: [], pools: [], items: [] },
     rooms: [
       { roomId: 'a', designId: `d-a-${id}`, scene: emptyScene(), version: 'dv1' },
       { roomId: 'b', designId: `d-b-${id}`, scene: emptyScene(), version: 'dv1' },

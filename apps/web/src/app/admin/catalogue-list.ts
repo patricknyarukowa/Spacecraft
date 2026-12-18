@@ -14,6 +14,7 @@ export const CATEGORY_LABEL: Record<CatalogueCategory, string> = {
   office: 'Office',
   decor: 'Decor',
   construction: 'Construction',
+  outdoor: 'Outdoor',
 };
 
 /** 2000 × 900 × 800 mm as "200 × 90 × 80 cm". */

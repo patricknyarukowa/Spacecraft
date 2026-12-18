@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   buildGeometry,
   DEFAULT_HOUSE_FINISHES,
+  EMPTY_GARDEN,
   emptyScene,
   placedPolygon,
   wallFrames,
@@ -148,6 +149,7 @@ beforeEach(() => {
     name: 'Current state',
     isCurrentState: true,
     finishes: DEFAULT_HOUSE_FINISHES,
+    garden: { schemaVersion: 1, surfaces: [], paths: [], fences: [], pools: [], items: [] },
     rooms: [
       { roomId: 'a', designId: 'd-a', scene: scene(), version: 'dv-a-1' },
       { roomId: 'b', designId: 'd-b', scene: scene(), version: 'dv-b-1' },
@@ -294,6 +296,27 @@ describe('HouseEditorStore', () => {
     expect(docOf(store).scenes['b'].items).toHaveLength(0);
     // The selected copy in room b went with the undo.
     expect(store.selection()).toBeNull();
+  });
+
+  it('draws a sloped plot round the house when it first opens, and the first save keeps it (ADR-147)', async () => {
+    house = {
+      ...house,
+      layout: {
+        ...house.layout,
+        schemaVersion: 2,
+        plot: { outline: [], ground: { mode: 'sloped', points: [], cover: 'grass', areas: [] } },
+      },
+    };
+    const store = await loaded();
+    const plot = docOf(store).layout.plot;
+    expect(plot?.outline).toHaveLength(4);
+    expect(plot?.ground.mode).toBe('sloped');
+    expect(store.dirty()).toBe(true);
+    await store.flush();
+    expect(saves[0].layout?.plot?.outline).toHaveLength(4);
+    expect(saves[0].layoutVersion).toBe('l1');
+    expect(saves[0].garden).toBeNull();
+    expect(saves[0].finishesVersion).toBeNull();
   });
 
   it('keeps furniture inside the rooms', async () => {
@@ -472,6 +495,7 @@ describe('renameRooms', () => {
       ],
       scenes: { a: emptyScene(), 'new-1': emptyScene() },
       finishes: DEFAULT_HOUSE_FINISHES,
+      garden: EMPTY_GARDEN,
     };
     const renamed = renameRooms(doc, { 'new-1': 'r2' });
     expect(renamed.rooms.map((r) => r.id)).toEqual(['a', 'r2']);

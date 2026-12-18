@@ -77,8 +77,11 @@ import {
   turnRoom,
   undo,
   updateFloor,
+  validateGarden,
   validateGeometry,
   validateHouseFinishes,
+  withPlot,
+  type HouseGarden,
   validateHouseLayout,
   validateScene,
   warnedItemIds,
@@ -201,13 +204,17 @@ export function houseDocumentOf(house: HouseResponse, version: HouseVersionRespo
   // A room the version has no design for yet (it can't happen through the API, but stay usable) starts empty.
   for (const room of rooms) scenes[room.id] ??= emptyScene();
   const layout = house.layout as HouseLayout;
+  const laidOut = autoLayout(rooms, placed);
   // A ceiling raised on the room's own page can no longer fit its floor: the floor is raised to match, and the first
   // save keeps it, rather than every save being refused.
+  const fitted: HouseLayout = { ...layout, floors: fitFloorsToCeilings(layout.floors, rooms).floors };
   return {
-    layout: { ...layout, floors: fitFloorsToCeilings(layout.floors, rooms).floors },
-    rooms: autoLayout(rooms, placed),
+    // A plot with no outline yet (a house created as sloped) gets one round the house, kept by the first save (ADR-147).
+    layout: fitted.plot && fitted.plot.outline.length === 0 ? withPlot(fitted, laidOut) : fitted,
+    rooms: laidOut,
     scenes,
     finishes: version.finishes as HouseFinishes,
+    garden: version.garden as HouseGarden,
   };
 }
 
@@ -330,6 +337,7 @@ export const HouseEditorStore = signalStore(
           const name = d.rooms.find((r) => r.id === id)?.name ?? 'A room';
           if (scene) problems.push(...validateScene(scene, boundsOf()).map((p) => `${name}: ${p}`));
         }
+        if (c.garden) problems.push(...validateGarden(d.garden, boundsOf()).map((p) => `Garden: ${p}`));
         return problems;
       }),
       canUndo: computed(() => (store.history()?.past.length ?? 0) > 0),
@@ -430,7 +438,9 @@ export const HouseEditorStore = signalStore(
         layout: c.layout ? sent.layout : null,
         layoutVersion: read.layout,
         finishes: c.finishes ? sent.finishes : null,
-        finishesVersion: c.finishes ? read.finishes : null,
+        // The garden is the version's too, so it is sent with the version's row version (ADR-149).
+        garden: c.garden ? sent.garden : null,
+        finishesVersion: c.finishes || c.garden ? read.finishes : null,
         created: c.created.map((key) => {
           const r = room(key);
           return {

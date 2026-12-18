@@ -246,7 +246,10 @@ export function moveItemInHouse(
     return refuse('Upstairs, furniture stays inside the rooms.');
   }
   if (!inGarden(doc, at)) {
-    return refuse('Furniture stays inside the rooms or on the plot.');
+    const hasPlot = (doc.layout.plot?.outline.length ?? 0) >= 3;
+    return refuse(
+      hasPlot ? 'Furniture stays inside the rooms or on the plot.' : 'Furniture stays inside the rooms.',
+    );
   }
   const added = addGardenItem(doc.garden, {
     ...item,

@@ -3,6 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import {
   buildGeometry,
   DEFAULT_HOUSE_FINISHES,
+  EMPTY_GARDEN,
   emptyScene,
   type HouseDocument,
 } from '@spacecraft/planner/engine';
@@ -141,6 +142,7 @@ describe('houseDifferences', () => {
       })),
       scenes: Object.fromEntries(v.rooms.map((p) => [p.roomId, p.scene])),
       finishes: v.finishes as HouseDocument['finishes'],
+      garden: EMPTY_GARDEN,
     });
     const groups = houseDifferences(
       doc(version('v1', 'Current state', false)),
