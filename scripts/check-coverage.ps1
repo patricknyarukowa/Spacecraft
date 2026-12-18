@@ -13,12 +13,18 @@
 [CmdletBinding()]
 param(
     # dotnet test writes TestResults under the directory it runs from: the repo root (README) or server/ (CI).
-    [string[]] $Path = @((Join-Path (Split-Path -Parent $PSScriptRoot) 'TestResults'), (Join-Path (Split-Path -Parent $PSScriptRoot) 'server')),
+    # Defaults to the repository's TestResults and server folders (set below: Windows PowerShell 5.1 leaves
+    # $PSScriptRoot empty in parameter defaults).
+    [string[]] $Path = @(),
     [string[]] $Packages = @('Spacecraft.Domain', 'Spacecraft.Application'),
     [double] $Threshold = 0.80
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $Path) {
+    $root = Split-Path -Parent $PSScriptRoot
+    $Path = @((Join-Path $root 'TestResults'), (Join-Path $root 'server'))
+}
 $reports = $Path | Where-Object { Test-Path $_ } |
     ForEach-Object { Get-ChildItem -Path $_ -Recurse -Filter '*.cobertura.xml' } |
     Where-Object { $_.FullName -match 'TestResults' }
