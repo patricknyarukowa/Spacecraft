@@ -37,6 +37,7 @@ import {
 } from './stairs';
 import {
   DEFAULT_HOUSE_FINISHES,
+  EMPTY_GARDEN,
   type HouseFloor,
   type HouseRoof,
   type HouseRoom,
@@ -354,6 +355,7 @@ describe('the house document', () => {
     rooms: [room('a', 4000, 3000), room('b', 3000, 3000, 4100, 0)],
     scenes: { a: scene(sofa), b: scene() },
     finishes: DEFAULT_HOUSE_FINISHES,
+    garden: EMPTY_GARDEN,
   });
 
   it('adds a room with a new key, and refuses one that overlaps', () => {
@@ -434,6 +436,7 @@ describe('the house document', () => {
     expect(changes).toEqual({
       layout: true,
       finishes: false,
+      garden: false,
       created: ['new-1'],
       deleted: ['a'],
       rooms: ['b'],

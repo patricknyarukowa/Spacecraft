@@ -1,11 +1,34 @@
-import type { RoomGeometry, SceneDocument, WallFinish } from '@spacecraft/shared/models';
-import { boundsOf, overlappingRooms, placedPolygon, rotatePoint } from './place';
+import type { RoomGeometry, SceneDocument, SceneItem, WallFinish } from '@spacecraft/shared/models';
+import { pointInPolygon } from '../geometry/math';
+import { nextItemId, normaliseDegrees } from '../scene/edit';
+import {
+  boundsOf,
+  offsetPolygon,
+  overlappingRooms,
+  placedPolygon,
+  roomAt,
+  rotatePoint,
+  toRoom,
+} from './place';
+import {
+  addGardenItem,
+  type GardenKind,
+  moveGardenItem,
+  putGardenElement,
+  removeGardenElement,
+} from './garden';
+import { emptyPlot, onPlot } from './plot';
 import { addFloor, canRemoveFloor, ceilingProblems, ensureFloors } from './floors';
 import { placeItemInHouse } from './items';
 import { coverFloor } from './roofs';
 import { stairProblem } from './stairs';
 import { setWallFinish } from '../scene/edit';
 import {
+  type HouseGarden,
+  type HouseGround,
+  type HousePlot,
+  OUTDOOR_LIMITS,
+  type PlotPoint,
   HOUSE_LIMITS,
   type HouseFinishes,
   type HouseFloor,
@@ -16,7 +39,7 @@ import {
   type QuarterTurn,
   type RoofType,
 } from './types';
-import { validateHouseFinishes, validateHouseLayout } from './validate';
+import { validateGarden, validateHouseFinishes, validateHouseLayout } from './validate';
 
 /**
  * The house editor's document (PLAN section 20.1, ADR-140): the structure every version shares, the open version's
@@ -30,7 +53,12 @@ export interface HouseDocument {
   /** The open version's scene of each room, by room id. */
   readonly scenes: Readonly<Record<string, SceneDocument>>;
   readonly finishes: HouseFinishes;
+  /** The open version's garden (ADR-149). */
+  readonly garden: HouseGarden;
 }
+
+/** The garden's place in item moves: an item there has this as its room id. */
+export const GARDEN = 'garden';
 
 export type HouseEdit =
   { readonly ok: true; readonly doc: HouseDocument } | { readonly ok: false; readonly reason: string };
@@ -200,11 +228,175 @@ export function moveItemInHouse(
   at: { x: number; y: number },
   rotationDeg: number,
 ): HouseEdit & { roomId?: string; itemId?: string } {
-  const move = placeItemInHouse(doc.rooms, doc.scenes, fromRoomId, itemId, at, rotationDeg);
-  if (!move) {
-    return refuse('Furniture stays inside the rooms.');
+  if (fromRoomId === GARDEN) {
+    return moveFromGarden(doc, itemId, at, rotationDeg);
   }
-  return { ok: true, doc: { ...doc, scenes: move.scenes }, roomId: move.roomId, itemId: move.itemId };
+  const move = placeItemInHouse(doc.rooms, doc.scenes, fromRoomId, itemId, at, rotationDeg);
+  if (move) {
+    return { ok: true, doc: { ...doc, scenes: move.scenes }, roomId: move.roomId, itemId: move.itemId };
+  }
+  // Outside every room: onto the plot, from a ground-floor room (PLAN section 21.4).
+  const from = doc.rooms.find((r) => r.id === fromRoomId);
+  const scene = doc.scenes[fromRoomId];
+  const item = scene?.items.find((i) => i.id === itemId);
+  if (!from || !scene || !item) {
+    return refuse('That item is not in the house.');
+  }
+  if (from.floorLevel !== 0) {
+    return refuse('Upstairs, furniture stays inside the rooms.');
+  }
+  if (!inGarden(doc, at)) {
+    return refuse('Furniture stays inside the rooms or on the plot.');
+  }
+  const added = addGardenItem(doc.garden, {
+    ...item,
+    position: { ...item.position, x: at.x, y: at.y },
+    rotationDeg: normaliseDegrees(rotationDeg),
+  });
+  if (!added) {
+    return refuse(`A garden has at most ${OUTDOOR_LIMITS.maxGardenItems} items.`);
+  }
+  return {
+    ok: true,
+    doc: {
+      ...doc,
+      scenes: {
+        ...doc.scenes,
+        [fromRoomId]: { ...scene, items: scene.items.filter((i) => i.id !== itemId) },
+      },
+      garden: added.garden,
+    },
+    roomId: GARDEN,
+    itemId: added.id,
+  };
+}
+
+function moveFromGarden(
+  doc: HouseDocument,
+  itemId: string,
+  at: { x: number; y: number },
+  rotationDeg: number,
+): HouseEdit & { roomId?: string; itemId?: string } {
+  const item = doc.garden.items.find((i) => i.id === itemId);
+  if (!item) {
+    return refuse('That item is not in the garden.');
+  }
+  const room = roomAt(doc.rooms, 0, at);
+  if (room && doc.scenes[room.id]) {
+    const scene = doc.scenes[room.id];
+    const local = toRoom(room, at);
+    const id = nextItemId(scene);
+    const moved: SceneItem = {
+      ...item,
+      id,
+      position: { ...item.position, x: Math.round(local.x), y: Math.round(local.y) },
+      rotationDeg: normaliseDegrees(rotationDeg - room.rotationDeg),
+    };
+    return {
+      ok: true,
+      doc: {
+        ...doc,
+        scenes: { ...doc.scenes, [room.id]: { ...scene, items: [...scene.items, moved] } },
+        garden: { ...doc.garden, items: doc.garden.items.filter((i) => i.id !== itemId) },
+      },
+      roomId: room.id,
+      itemId: id,
+    };
+  }
+  if (!inGarden(doc, at)) {
+    return refuse('Things in the garden stay on the plot, outside the house.');
+  }
+  return {
+    ok: true,
+    doc: { ...doc, garden: moveGardenItem(doc.garden, itemId, at, rotationDeg) },
+    roomId: GARDEN,
+    itemId,
+  };
+}
+
+// ---- The plot, the ground and the garden (PLAN section 21) ----
+
+const plotOf = (doc: HouseDocument): HousePlot => doc.layout.plot ?? emptyPlot();
+
+function withLayoutPlot(doc: HouseDocument, plot: HousePlot): HouseEdit {
+  const layout: HouseLayout = { ...doc.layout, schemaVersion: OUTDOOR_LIMITS.layoutSchemaVersion, plot };
+  const errors = validateHouseLayout(layout);
+  return errors.length > 0 ? refuse(errors[0]) : ok({ ...doc, layout });
+}
+
+export function setPlotOutline(doc: HouseDocument, outline: readonly PlotPoint[]): HouseEdit {
+  return withLayoutPlot(doc, {
+    ...plotOf(doc),
+    outline: outline.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })),
+  });
+}
+
+/** Changes the ground: its mode, cover, height points or areas (each tool's result is one undo step). */
+export function setGround(doc: HouseDocument, change: Partial<HouseGround>): HouseEdit {
+  const plot = plotOf(doc);
+  return withLayoutPlot(doc, { ...plot, ground: { ...plot.ground, ...change } });
+}
+
+/** Garden shapes are checked on their own; items are checked against the catalogue where they are placed. */
+function withGarden(doc: HouseDocument, garden: HouseGarden): HouseEdit {
+  const errors = validateGarden({ ...garden, items: [] }, () => undefined);
+  return errors.length > 0 ? refuse(errors[0]) : ok({ ...doc, garden });
+}
+
+export function putGardenShape<K extends GardenKind>(
+  doc: HouseDocument,
+  kind: K,
+  element: HouseGarden[K][number],
+): HouseEdit {
+  return withGarden(doc, putGardenElement(doc.garden, kind, element));
+}
+
+export function removeGardenShape(doc: HouseDocument, kind: GardenKind, id: string): HouseEdit {
+  return ok({ ...doc, garden: removeGardenElement(doc.garden, kind, id) });
+}
+
+/** The garden's items replaced (the planner's item tools work on them as a scene). */
+export function setGardenItems(doc: HouseDocument, items: readonly SceneItem[]): HouseEdit {
+  return items === doc.garden.items ? ok(doc) : ok({ ...doc, garden: { ...doc.garden, items } });
+}
+
+/** Items added to the garden at once (a catalogue drop, or a Rocky area's rocks). */
+export function addGardenItems(
+  doc: HouseDocument,
+  items: readonly Omit<SceneItem, 'id'>[],
+): HouseEdit & { ids?: string[] } {
+  let garden = doc.garden;
+  const ids: string[] = [];
+  for (const item of items) {
+    const added = addGardenItem(garden, item);
+    if (!added) {
+      return refuse(`A garden has at most ${OUTDOOR_LIMITS.maxGardenItems} items.`);
+    }
+    garden = added.garden;
+    ids.push(added.id);
+  }
+  return { ok: true, doc: { ...doc, garden }, ids };
+}
+
+/**
+ * True when the point is on the plot and outside every ground-floor room's walls: where a dropped or carried item
+ * joins the garden. A house whose plot has no outline yet has no garden.
+ */
+export function inGarden(doc: HouseDocument, at: { x: number; y: number }): boolean {
+  const plot = doc.layout.plot;
+  return (
+    !!plot &&
+    plot.outline.length >= 3 &&
+    onPlot(plot, at) &&
+    !doc.rooms.some(
+      (r) =>
+        r.floorLevel === 0 &&
+        pointInPolygon(
+          at,
+          offsetPolygon(placedPolygon(r), Math.max(0, ...r.geometry.walls.map((w) => w.thicknessMm))),
+        ),
+    )
+  );
 }
 
 export function setRoomScene(doc: HouseDocument, roomId: string, scene: SceneDocument): HouseEdit {
@@ -326,6 +518,7 @@ export function coverHouse(doc: HouseDocument, level: number, type: RoofType): H
 export interface HouseChanges {
   readonly layout: boolean;
   readonly finishes: boolean;
+  readonly garden: boolean;
   /** Rooms made since, to create (client keys). */
   readonly created: string[];
   /** Saved rooms no longer in the house, to delete. */
@@ -345,6 +538,7 @@ export function houseChanges(saved: HouseDocument, current: HouseDocument): Hous
   return {
     layout: !same(saved.layout, current.layout),
     finishes: !same(saved.finishes, current.finishes),
+    garden: !same(saved.garden, current.garden),
     created,
     deleted: saved.rooms.filter((r) => !now.has(r.id)).map((r) => r.id),
     rooms: current.rooms.filter((r) => before.has(r.id) && !same(before.get(r.id), r)).map((r) => r.id),
@@ -355,4 +549,7 @@ export function houseChanges(saved: HouseDocument, current: HouseDocument): Hous
 }
 
 export const hasHouseChanges = (c: HouseChanges): boolean =>
-  c.layout || c.finishes || c.created.length + c.deleted.length + c.rooms.length + c.scenes.length > 0;
+  c.layout ||
+  c.finishes ||
+  c.garden ||
+  c.created.length + c.deleted.length + c.rooms.length + c.scenes.length > 0;
