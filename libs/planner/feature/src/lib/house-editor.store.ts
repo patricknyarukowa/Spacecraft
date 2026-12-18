@@ -82,6 +82,7 @@ import {
   warnedItemIds,
   type RoofType,
   fromPlanPosition,
+  stairProblem,
 } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
@@ -773,7 +774,7 @@ export const HouseEditorStore = signalStore(
           patchState(store, { notice: 'Add a floor above first: a stair climbs to the floor above.' });
           return null;
         }
-        const stair: HouseStair = {
+        const first: HouseStair = {
           ...DEFAULT_STAIR,
           id: nextLayoutId(doc.layout, 's'),
           level: store.level(),
@@ -781,6 +782,11 @@ export const HouseEditorStore = signalStore(
           x: Math.round(at.x),
           y: Math.round(at.y),
         };
+        // A flight that doesn't fit one way often fits turned (a 3.75 m straight stair across a 4 x 3 m room).
+        const stair =
+          [0, 90, 180, 270]
+            .map((rotationDeg) => ({ ...first, rotationDeg }))
+            .find((s) => !stairProblem(s, doc.layout.floors, doc.rooms, doc.layout.stairs)) ?? first;
         if (!commit(putStair(doc, stair))) return null;
         patchState(store, { selection: { kind: 'stair', stairId: stair.id } });
         return stair.id;

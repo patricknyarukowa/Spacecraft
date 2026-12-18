@@ -366,7 +366,17 @@ describe('HouseEditorStore', () => {
     store.addFloor('above');
     expect(store.floors().map((f) => f.level)).toEqual([0, 1]);
     expect(store.level()).toBe(1);
+    // A straight flight (about 3.75 m for 2.8 m floors) doesn't fit north to south in the 3 m deep lounge: it is turned.
+    const lounge = placedPolygon(roomOf(store, 'a'));
+    const centre = {
+      x: (Math.min(...lounge.map((p) => p.x)) + Math.max(...lounge.map((p) => p.x))) / 2,
+      y: (Math.min(...lounge.map((p) => p.y)) + Math.max(...lounge.map((p) => p.y))) / 2,
+    };
+    store.addRoom('Landing', buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }), centre);
     store.setLevel(0);
+    expect(store.addStair('straight', centre)).not.toBeNull();
+    expect([90, 270]).toContain(docOf(store).layout.stairs[0].rotationDeg);
+
     store.coverHouse('gable');
     expect(docOf(store).layout.roofs.length).toBeGreaterThan(0);
     expect(store.show().showRoofs).toBe(true);
