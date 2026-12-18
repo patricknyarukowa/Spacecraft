@@ -1,4 +1,4 @@
-import { Box3, type BufferGeometry, Mesh, type Object3D, Vector3 } from 'three';
+import { Box3, type BufferGeometry, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import type { GeometryOpening } from '@spacecraft/shared/models';
 import {
   buildGeometry,
@@ -290,7 +290,7 @@ describe('buildHouse', () => {
     expect(slopes).toHaveLength(2);
     expect(gables).toHaveLength(2);
     expect(worldBox(group).max.y).toBeCloseTo((2800 + roofRise(roof)) / 1000, 3);
-    expect((gables[0].material as { color: { getHexString(): string } }).color.getHexString()).toBe(
+    expect((gables[0].material as MeshStandardMaterial).color.getHexString()).toBe(
       DEFAULT_HOUSE_FINISHES.outsideWalls.colour.slice(1).toLowerCase(),
     );
   });

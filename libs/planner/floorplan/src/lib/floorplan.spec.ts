@@ -28,6 +28,7 @@ function room(geometry: RoomGeometry = rectangle(), version = 'v1'): RoomRespons
     name: 'Kitchen',
     floorLevel: 0,
     sortOrder: 0,
+    planRotationDeg: 0,
     ceilingHeightMm: geometry.ceilingHeightMm,
     geometry,
     templateId: null,

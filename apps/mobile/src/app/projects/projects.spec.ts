@@ -51,6 +51,7 @@ const room = (id: string, sortOrder = 0): RoomResponse => ({
   name: `Room ${id}`,
   floorLevel: 0,
   sortOrder,
+  planRotationDeg: 0,
   ceilingHeightMm: 2500,
   geometry: {
     schemaVersion: 1,

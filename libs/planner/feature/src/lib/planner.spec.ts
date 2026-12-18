@@ -153,6 +153,7 @@ function room(): RoomResponse {
     name: 'Lounge',
     floorLevel: 0,
     sortOrder: 0,
+    planRotationDeg: 0,
     ceilingHeightMm: g.ceilingHeightMm,
     geometry: g,
     templateId: null,

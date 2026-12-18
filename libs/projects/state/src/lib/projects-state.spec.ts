@@ -54,6 +54,7 @@ function room(id: string, floorLevel = 0, sortOrder = 0): RoomResponse {
     name: `Room ${id}`,
     floorLevel,
     sortOrder,
+    planRotationDeg: 0,
     ceilingHeightMm: 2500,
     geometry: {
       schemaVersion: 1,

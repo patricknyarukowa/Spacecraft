@@ -19,6 +19,7 @@ const room: RoomResponse = {
   name: 'Bedroom',
   floorLevel: 0,
   sortOrder: 0,
+  planRotationDeg: 0,
   ceilingHeightMm: 2500,
   geometry,
   templateId: null,

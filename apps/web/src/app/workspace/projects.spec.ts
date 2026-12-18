@@ -37,6 +37,7 @@ function room(id: string, overrides: Partial<RoomResponse> = {}): RoomResponse {
     name: `Room ${id}`,
     floorLevel: 0,
     sortOrder: 0,
+    planRotationDeg: 0,
     ceilingHeightMm: 2500,
     geometry: {
       schemaVersion: 1,
