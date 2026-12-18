@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { AlertController, provideIonicAngular } from '@ionic/angular';
 import { ReconstructionApi, rememberTutorialSeen } from '@spacecraft/projects/reconstruction';
 import { PHOTO_NOTICE_VERSION, ProjectsApi } from '@spacecraft/projects/state';
-import { AccountService, AuthService } from '@spacecraft/shared/data-access';
+import { AccountService, ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { PhotoResponse, ReconstructionResponse, RoomResponse } from '@spacecraft/shared/models';
 import { of } from 'rxjs';
 import { PhotoCapture } from './photo-capture';
@@ -94,6 +94,7 @@ function create(
     photos?: PhotoResponse[];
     jobs?: ReconstructionResponse[];
     confirm?: 'destructive' | 'cancel';
+    projectType?: 'house' | 'room';
   } = {},
 ) {
   const deletePhoto = vi.fn().mockResolvedValue(undefined);
@@ -119,6 +120,11 @@ function create(
     list: vi.fn().mockResolvedValue((options.jobs ?? []).map((j) => ({ id: j.id, status: j.status }))),
     get: vi.fn().mockImplementation((id: string) => Promise.resolve(options.jobs?.find((j) => j.id === id))),
     start: vi.fn().mockImplementation(() => Promise.resolve(job({ id: 'j2' }))),
+    accept: vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(409, 'design_not_empty', 'Conflict', 'The current state already has furniture.', {}),
+      ),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -130,7 +136,9 @@ function create(
           mediaUrl: (p: string | null) => p,
           getRoom: vi.fn().mockResolvedValue(room),
           listPhotos: vi.fn().mockResolvedValue(options.photos ?? []),
-          getProject: vi.fn().mockResolvedValue({ id: 'p1', name: 'House' }),
+          getProject: vi
+            .fn()
+            .mockResolvedValue({ id: 'p1', name: 'House', type: options.projectType ?? 'house' }),
           uploadPhoto,
           deletePhoto,
         },
@@ -357,5 +365,28 @@ describe('mobile rooms from photos', () => {
     await settle(fixture);
     expect(el.querySelector('#found-item-f2')?.classList.contains('found--picked')).toBe(true);
     expect(scroll).toHaveBeenCalledOnce();
+  });
+  it("offers a house room only Replace furniture when the current state isn't empty (ADR-141)", async () => {
+    const proposed = job({
+      status: 'proposed',
+      proposal: { schemaVersion: 1, items: [], openings: [], notInCatalogue: [], doorFound: false },
+    } as Partial<ReconstructionResponse>);
+    for (const projectType of ['house', 'room'] as const) {
+      const { fixture, c, reconstructions } = create({
+        photos: [photo('p1')],
+        jobs: [proposed],
+        projectType,
+      });
+      await settle(fixture);
+      await c.accept('current');
+      await settle(fixture);
+      expect(reconstructions.accept).toHaveBeenCalledOnce();
+      const el = fixture.nativeElement as HTMLElement;
+      const labels = [...el.querySelectorAll('ion-button')].map((b) => b.textContent?.trim());
+      expect(labels).toContain('Replace furniture');
+      expect(labels.includes('New design')).toBe(projectType === 'room');
+      if (projectType === 'house') expect(el.textContent).toContain('made in the house editor');
+      TestBed.resetTestingModule();
+    }
   });
 });

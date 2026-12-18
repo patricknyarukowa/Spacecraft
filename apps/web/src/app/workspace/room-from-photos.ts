@@ -682,18 +682,25 @@ type Shape = 'walls' | 'current';
               }
               @if (jobs.errorCode() === 'design_not_empty') {
                 <sc-alert tone="info">
-                  The current state already has furniture. Put the furniture from your photos in a new design
-                  called “From photos”, or replace the current state's furniture?
+                  @if (photos.projectType() === 'house') {
+                    The current state already has furniture. Replace it with the furniture from your photos?
+                    Versions of a house cover every room, so they are made in the house editor.
+                  } @else {
+                    The current state already has furniture. Put the furniture from your photos in a new
+                    design called “From photos”, or replace the current state's furniture?
+                  }
                   <span class="choice-buttons">
-                    <button
-                      scButton
-                      size="sm"
-                      type="button"
-                      [disabled]="jobs.busy()"
-                      (click)="accept('new-design')"
-                    >
-                      New design
-                    </button>
+                    @if (photos.projectType() !== 'house') {
+                      <button
+                        scButton
+                        size="sm"
+                        type="button"
+                        [disabled]="jobs.busy()"
+                        (click)="accept('new-design')"
+                      >
+                        New design
+                      </button>
+                    }
                     <button
                       scButton="secondary"
                       size="sm"

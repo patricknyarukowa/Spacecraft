@@ -579,12 +579,19 @@ export function nextWall(walls: readonly string[], facing: string, done: Readonl
               }
               @if (jobs.errorCode() === 'design_not_empty') {
                 <sc-alert tone="info">
-                  The current state already has furniture. Put the furniture from your photos in a new design,
-                  or replace it?
+                  @if (photos.projectType() === 'house') {
+                    The current state already has furniture. Replace it with the furniture from your photos?
+                    Versions of a house cover every room, so they are made in the house editor.
+                  } @else {
+                    The current state already has furniture. Put the furniture from your photos in a new
+                    design, or replace it?
+                  }
                 </sc-alert>
-                <ion-button expand="block" [disabled]="jobs.busy()" (click)="accept('new-design')"
-                  >New design</ion-button
-                >
+                @if (photos.projectType() !== 'house') {
+                  <ion-button expand="block" [disabled]="jobs.busy()" (click)="accept('new-design')"
+                    >New design</ion-button
+                  >
+                }
                 <ion-button
                   expand="block"
                   fill="outline"

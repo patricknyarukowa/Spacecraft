@@ -108,6 +108,7 @@ function setup(
   api: ApiStub,
   consentVersion: number | null = PHOTO_NOTICE_VERSION,
   account: Partial<AccountService> = {},
+  reconstructions?: Record<string, ReturnType<typeof vi.fn>>,
 ) {
   TestBed.configureTestingModule({
     providers: [
@@ -127,7 +128,7 @@ function setup(
       // The room page's photo-job note; no job by default.
       {
         provide: ReconstructionApi,
-        useValue: {
+        useValue: reconstructions ?? {
           list: vi.fn().mockResolvedValue([]),
           capabilities: vi.fn().mockResolvedValue({ enabled: true }),
         },
@@ -617,15 +618,20 @@ describe('Room page', () => {
 });
 
 describe('Room from photos page', () => {
-  function create(api: ApiStub) {
+  function create(api: ApiStub, reconstructions?: Record<string, ReturnType<typeof vi.fn>>) {
     // The tutorial opens by itself only the first time.
     rememberTutorialSeen(true);
-    setup({
-      getRoom: vi.fn().mockResolvedValue(room('r1')),
-      listPhotos: vi.fn().mockResolvedValue([{ ...photo('a'), wallTag: 'w2' }, photo('b')]),
-      getProject: vi.fn().mockResolvedValue(project()),
-      ...api,
-    });
+    setup(
+      {
+        getRoom: vi.fn().mockResolvedValue(room('r1')),
+        listPhotos: vi.fn().mockResolvedValue([{ ...photo('a'), wallTag: 'w2' }, photo('b')]),
+        getProject: vi.fn().mockResolvedValue(project()),
+        ...api,
+      },
+      PHOTO_NOTICE_VERSION,
+      {},
+      reconstructions,
+    );
     const fixture = TestBed.createComponent(RoomFromPhotos);
     fixture.componentRef.setInput('id', 'r1');
     return fixture;
@@ -656,6 +662,66 @@ describe('Room from photos page', () => {
     type(second, 'w3', 'change');
     await settle(fixture);
     expect(check(root).disabled).toBe(false);
+  });
+
+  it("offers a house room only Replace furniture when the current state isn't empty (ADR-141)", async () => {
+    const reviewed = (type: 'house' | 'room') => {
+      const geometry = room('r1').geometry;
+      const job = {
+        id: 'j1',
+        roomId: 'r1',
+        status: 'proposed',
+        step: 'done',
+        progressDone: 1,
+        progressTotal: 1,
+        input: {
+          schemaVersion: 1,
+          shapeKind: 'current',
+          geometry,
+          photos: [{ photoId: 'a', wallId: 'w2' }],
+          roomVersion: 'r',
+        },
+        check: { schemaVersion: 1, verdict: 'ok', photos: [], advice: [] },
+        proposal: { schemaVersion: 1, items: [], openings: [], notInCatalogue: [], doorFound: false },
+        catalogue: [],
+        errorCode: null,
+        canBuild: true,
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+        expiresAt: '2026-12-17T10:00:00Z',
+      };
+      const accept = vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError(409, 'design_not_empty', 'Conflict', 'The current state already has furniture.', {}),
+        );
+      const fixture = create(
+        { getProject: vi.fn().mockResolvedValue(project({ type })) },
+        {
+          list: vi.fn().mockResolvedValue([{ id: 'j1', status: 'proposed' }]),
+          get: vi.fn().mockResolvedValue(job),
+          capabilities: vi.fn().mockResolvedValue({ enabled: true, maxPhotos: 30 }),
+          accept,
+        },
+      );
+      return { fixture, accept };
+    };
+
+    for (const type of ['house', 'room'] as const) {
+      const { fixture, accept } = reviewed(type);
+      await settle(fixture);
+      const root = fixture.nativeElement as HTMLElement;
+      buttonByText(root, 'Save and open in 3D').click();
+      await settle(fixture);
+      expect(accept).toHaveBeenCalledOnce();
+      expect(buttonByText(root, 'Replace furniture')).toBeTruthy();
+      const offersNew = [...root.querySelectorAll('button')].some(
+        (b) => b.textContent?.trim() === 'New design',
+      );
+      expect(offersNew).toBe(type === 'room');
+      if (type === 'house') expect(root.textContent).toContain('made in the house editor');
+      TestBed.resetTestingModule();
+    }
   });
 
   it('deletes a photo from the list only after confirmation', async () => {
