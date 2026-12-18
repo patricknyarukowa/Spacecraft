@@ -103,6 +103,10 @@ import {
   inGarden,
   moveGardenElement,
   movePlotCorner,
+  movePlotSide,
+  groundGrid,
+  heightAt,
+  housePad,
   nextGardenId,
   onPlot,
   placedPolygon,
@@ -407,8 +411,16 @@ export const HouseEditorStore = signalStore(
       if (!d || !plot || plot.outline.length < 3) return new Set<string>();
       return new Set(d.rooms.filter((r) => placedPolygon(r).some((p) => !onPlot(plot, p))).map((r) => r.id));
     });
+    /** The sloped ground's grid and the house's level pad, as the 3D view builds them (PLAN section 21.3). */
+    const ground = computed(() => {
+      const d = doc();
+      const plot = d?.layout.plot;
+      if (!d || !plot || plot.ground.mode !== 'sloped' || plot.outline.length < 3) return null;
+      return { grid: groundGrid(plot), pad: housePad(d.rooms) };
+    });
     return {
       doc,
+      ground,
       rooms: computed(() => doc()?.rooms ?? []),
       floors: computed(() => [...(doc()?.layout.floors ?? [])].sort((a, b) => a.level - b.level)),
       roomsOnLevel: computed(() => (doc()?.rooms ?? []).filter((r) => r.floorLevel === store.level())),
@@ -1193,6 +1205,12 @@ export const HouseEditorStore = signalStore(
       // ---- The plot, the ground and the garden (PLAN section 21) ----
 
       /** Selects the plot, or a garden shape or height point. Garden things are edited on the ground floor. */
+      /** The ground's height at `p` (0 on flat ground and on the house's pad). */
+      groundHeight(p: Point): number {
+        const g = store.ground();
+        return g ? Math.round(heightAt(g.grid, p, g.pad)) : 0;
+      },
+
       selectOutdoors(selection: HouseEditorSelection): void {
         if (store.level() !== 0 && store.floors().some((f) => f.level === 0)) patchState(store, { level: 0 });
         patchState(store, { selection });
@@ -1220,6 +1238,27 @@ export const HouseEditorStore = signalStore(
         if (outline[index]) {
           commit(
             setPlotOutline(drag.base, movePlotCorner(outline, index, to)),
+            `${key}:${gestureCount}`,
+            true,
+          );
+        }
+        if (phase === 'end') {
+          gestureCount++;
+          endGesture();
+        }
+      },
+
+      /** A drag step of plot side `index` (from corner `index` to the next), `byMm` outwards, snapped to 100 mm. */
+      dragPlotSide(index: number, byMm: number, phase: 'move' | 'end'): void {
+        const history = store.history();
+        if (!history) return;
+        const key = `plot-side:${index}`;
+        if (drag?.key !== key) drag = { key, base: history.present };
+        const outline = drag.base.layout.plot?.outline ?? [];
+        patchState(store, { gesture: phase === 'move' });
+        if (outline[index]) {
+          commit(
+            setPlotOutline(drag.base, movePlotSide(outline, index, Math.round(byMm / 100) * 100)),
             `${key}:${gestureCount}`,
             true,
           );

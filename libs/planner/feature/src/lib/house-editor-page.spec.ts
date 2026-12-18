@@ -50,6 +50,16 @@ const LAMP = {
   version: 'c1',
 } as unknown as CatalogueItemResponse;
 
+const TREE = {
+  ...LAMP,
+  id: '0193a4f0-0000-7000-8000-c00000000191',
+  name: 'Oak tree',
+  category: 'outdoor',
+  widthMm: 3000,
+  depthMm: 3000,
+  heightMm: 6000,
+} as unknown as CatalogueItemResponse;
+
 const summary = (id: string, name: string, current: boolean): HouseVersionSummary =>
   ({
     id,
@@ -115,7 +125,7 @@ function apiMock() {
     getHouse: vi.fn(async () => house),
     getHouseVersion: vi.fn(async (id: string) => versionOf(id, id === 'v1' ? 'Current state' : 'Proposal A')),
     getProject: vi.fn(async () => ({ name: 'Home', recentColours: [] as string[] })),
-    listWholeCatalogue: vi.fn(async () => [LAMP]),
+    listWholeCatalogue: vi.fn(async () => [LAMP, TREE]),
     listWallTextures: vi.fn(async () => []),
     saveRecentColours: vi.fn(async (_id: string, colours: readonly string[]) => [...colours]),
     saveHouse: vi.fn(
@@ -318,6 +328,171 @@ describe('HouseEditor', () => {
     fixture.componentRef.setInput('roomId', 'b');
     await render();
     expect(store.selection()).toEqual({ kind: 'room', roomId: 'b' });
+  });
+});
+
+describe('HouseEditor outdoors (PLAN section 21)', () => {
+  /** jsdom has no layout: the plan's screen position is its house position, y flipped. */
+  const flatScreen = () => {
+    const svg = el().querySelector('sc-house-plan-view svg') as SVGSVGElement & {
+      getScreenCTM: () => unknown;
+    };
+    const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => identity };
+    svg.getScreenCTM = () => identity;
+  };
+  const click = (target: Element, x: number, y: number) =>
+    target.dispatchEvent(
+      Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: -y, button: 0 }), {
+        pointerId: 1,
+      }),
+    );
+  const openOutdoor = async () => {
+    el().querySelector<HTMLButtonElement>('#sc-rail-outdoor')?.click();
+    await render();
+  };
+
+  it('sits between Furnish and Finishes in the rail', () => {
+    const rail = [...el().querySelectorAll('.rail__button span')].map((s) => s.textContent?.trim());
+    expect(rail).toEqual(['Search', 'Build', 'Furnish', 'Outdoor', 'Finishes', 'My items']);
+  });
+
+  it('draws a fence in the plan, adds a gate from the side bar, and deletes it with the key', async () => {
+    await openOutdoor();
+    button(/Fences, walls and hedges/).click();
+    await render();
+    el().querySelector<HTMLButtonElement>('[data-testid="draw-fence"]')?.click();
+    await render();
+    // The plan of the ground floor, with the drawing bar.
+    expect(el().querySelector('sc-house-plan-view')).not.toBeNull();
+    expect(el().querySelector('[data-testid="drawing-bar"]')?.textContent).toContain('fence line');
+    flatScreen();
+    const layer = el().querySelector('[data-testid="draw-layer"]');
+    if (!layer) throw new Error('no drawing layer');
+    click(layer, -3040, -2980);
+    await render();
+    click(layer, 9000, -3200);
+    await render();
+    expect(el().querySelector('[data-testid="drawing-bar"]')?.textContent).toContain('2 points');
+    el().querySelector<HTMLButtonElement>('[data-testid="drawing-done"]')?.click();
+    await render();
+
+    const fence = store.garden()?.fences[0];
+    // Snapped to 100 mm and squared up with the first point.
+    expect(fence?.points).toEqual([
+      { x: -3000, y: -3000 },
+      { x: 9000, y: -3000 },
+    ]);
+    expect(store.selection()).toEqual({ kind: 'garden', gardenKind: 'fences', id: fence?.id });
+    expect(el().querySelector('aside.inspector')?.getAttribute('aria-label')).toBe('Selected garden feature');
+    expect(el().querySelector('[data-testid="drawing-bar"]')).toBeNull();
+
+    el().querySelector<HTMLButtonElement>('[data-testid="add-gate"]')?.click();
+    await render();
+    expect(store.garden()?.fences[0].gates).toEqual([
+      { id: 'ga1', type: 'single', atMm: 6000, widthMm: 1000 },
+    ]);
+
+    // Duplicate: a copy 0.5 m to the south-east, with its own id, selected.
+    button(/Duplicate/).click();
+    await render();
+    expect(store.garden()?.fences.map((f) => [f.id, f.points[0]])).toEqual([
+      ['fe1', { x: -3000, y: -3000 }],
+      ['fe2', { x: -2500, y: -3500 }],
+    ]);
+    expect(store.selection()).toEqual({ kind: 'garden', gardenKind: 'fences', id: 'fe2' });
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    await render();
+    expect(store.garden()?.fences.map((f) => f.id)).toEqual(['fe1']);
+  });
+
+  it('slopes the ground, then adds height points with clicks until Done', async () => {
+    await openOutdoor();
+    expect([...el().querySelectorAll('button.group')].some((b) => b.textContent?.trim() === 'Ground')).toBe(
+      false,
+    );
+    const sloped = el().querySelector<HTMLInputElement>('[data-testid="ground-sloped"]');
+    sloped?.dispatchEvent(new Event('change'));
+    await render();
+    expect(store.plot()?.ground.mode).toBe('sloped');
+    button(/^\s*Ground\s*$/).click();
+    await render();
+    el().querySelector<HTMLButtonElement>('[data-testid="add-height-point"]')?.click();
+    await render();
+    flatScreen();
+    const layer = el().querySelector('[data-testid="draw-layer"]');
+    if (!layer) throw new Error('no drawing layer');
+    click(layer, 10000, 6000);
+    await render();
+    click(layer, -4000, 6000);
+    await render();
+    const points = store.plot()?.ground.points ?? [];
+    expect(points.filter((p) => p.heightMm === 1000).map((p) => ({ x: p.x, y: p.y }))).toEqual([
+      { x: 10000, y: 6000 },
+      { x: -4000, y: 6000 },
+    ]);
+    // Still drawing until Done.
+    expect(el().querySelector('[data-testid="drawing-bar"]')).not.toBeNull();
+    button('Done').click();
+    await render();
+    expect(el().querySelector('[data-testid="drawing-bar"]')).toBeNull();
+    expect(el().querySelectorAll('[data-height]').length).toBe(points.length);
+  });
+
+  it('puts an outdoor item from its group into the garden, and edits the plot from the side bar', async () => {
+    await openOutdoor();
+    button(/^\s*Trees\s*$/).click();
+    await render();
+    button(/Add Oak tree/).click();
+    await render();
+    expect(store.garden()?.items.map((i) => i.catalogueItemId)).toEqual([TREE.id]);
+    expect(store.selection()).toMatchObject({ kind: 'item', roomId: 'garden' });
+    // The side bar's angle turns a garden item (it has no room to turn with).
+    const degrees = el().querySelector<HTMLInputElement>('aside.inspector input.degrees');
+    if (!degrees) throw new Error('no angle field');
+    degrees.value = '30';
+    degrees.dispatchEvent(new Event('change'));
+    await render();
+    expect(store.garden()?.items[0].rotationDeg).toBe(30);
+
+    button('Edit corners and sides').click();
+    await render();
+    expect(store.selection()).toEqual({ kind: 'plot' });
+    expect(el().querySelector('aside.inspector')?.getAttribute('aria-label')).toBe('The plot');
+    expect(el().querySelectorAll('[data-plot-corner]')).toHaveLength(4);
+    el().querySelector<HTMLButtonElement>('[aria-label="Remove corner 1"]')?.click();
+    await render();
+    expect(store.plot()?.outline).toHaveLength(3);
+    // The + on a side puts a corner back.
+    el()
+      .querySelector('[data-plot-add="0"]')
+      ?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await render();
+    expect(store.plot()?.outline).toHaveLength(4);
+  });
+
+  it('places a pool with a click, and Escape cancels a tool', async () => {
+    await openOutdoor();
+    button(/Pools and water/).click();
+    await render();
+    el().querySelector<HTMLButtonElement>('[data-testid="add-pool"]')?.click();
+    await render();
+    flatScreen();
+    const layer = el().querySelector('[data-testid="draw-layer"]');
+    if (!layer) throw new Error('no drawing layer');
+    click(layer, 3000, -9000);
+    await render();
+    expect(store.garden()?.pools).toMatchObject([
+      { kind: 'pool', shape: 'rectangle', x: 3000, y: -9000, rimMm: 0 },
+    ]);
+
+    button(/Draw a pool/).click();
+    await render();
+    expect(el().querySelector('[data-testid="drawing-bar"]')).not.toBeNull();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await render();
+    expect(el().querySelector('[data-testid="drawing-bar"]')).toBeNull();
+    expect(store.garden()?.pools).toHaveLength(1);
   });
 });
 

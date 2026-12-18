@@ -11,11 +11,17 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  formatLength,
+  GARDEN,
+  type GardenKind,
   type HouseDocument,
   type HouseRoom,
   type LengthUnits,
+  lineLength,
   placedPolygon,
   type Point,
+  pointAlong,
+  poolOutline,
   stairPlan,
   toHouse,
   wallPieces,
@@ -26,6 +32,7 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
 import type { HouseEditorSelection } from './house-editor.store';
 import type { HouseGesture3d } from './house-view-3d';
 import { rasteriseSvg } from './image-export';
+import { FENCE_NAMES, MATERIAL_COLOURS, PATH_NAMES, SURFACE_NAMES } from './outdoor-names';
 
 /** A drag step from the plan: the 3D view's gestures, plus moving a stair. */
 export type HousePlanGesture =
@@ -36,14 +43,70 @@ export type HousePlanGesture =
       readonly x: number;
       readonly y: number;
       readonly phase: 'move' | 'end';
+    }
+  | {
+      readonly kind: 'plot-corner';
+      readonly index: number;
+      readonly at: Point;
+      readonly phase: 'move' | 'end';
+    }
+  | {
+      readonly kind: 'plot-side';
+      readonly index: number;
+      readonly byMm: number;
+      readonly phase: 'move' | 'end';
+    }
+  | { readonly kind: 'height'; readonly id: string; readonly at: Point; readonly phase: 'move' | 'end' }
+  | {
+      readonly kind: 'garden';
+      readonly gardenKind: GardenKind;
+      readonly id: string;
+      readonly dx: number;
+      readonly dy: number;
+      readonly phase: 'move' | 'end';
     };
+
+/**
+ * A drawing tool running in the plan (PLAN section 21): each click adds a point (snapped to 100 mm and, on a line or
+ * outline, squared up with the point before); a point tool takes one click. The editor holds the points (`draft`).
+ */
+export interface PlanDrawing {
+  readonly mode: 'line' | 'outline' | 'point';
+  /** What the user is drawing, spoken with the plan's label. */
+  readonly prompt: string;
+}
+
+/** A drawing click snapped to 100 mm, and squared up with `previous` when within 8 degrees of north or east. */
+export function snapDrawPoint(p: Point, previous: Point | null): Point {
+  const snapped = { x: Math.round(p.x / 100) * 100, y: Math.round(p.y / 100) * 100 };
+  if (!previous) return snapped;
+  const dx = snapped.x - previous.x;
+  const dy = snapped.y - previous.y;
+  const angle = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI) % 90;
+  if (angle < 8 || angle > 82) {
+    return Math.abs(dx) >= Math.abs(dy) ? { x: snapped.x, y: previous.y } : { x: previous.x, y: snapped.y };
+  }
+  return snapped;
+}
+
+/** How each fence style is drawn: line width in pixels, dashes, and a fixed colour where it has no paint. */
+const FENCE_LOOK: Record<string, { width: number; dashes: string | null; colour: string | null }> = {
+  picket: { width: 4, dashes: '2 1.5', colour: null },
+  panel: { width: 5, dashes: null, colour: null },
+  'post-and-rail': { width: 3, dashes: '8 3', colour: null },
+  wire: { width: 2, dashes: '4 3', colour: '#6f7377' },
+  'brick-wall': { width: 6, dashes: null, colour: '#a0583d' },
+  'stone-wall': { width: 7, dashes: null, colour: '#8d8a84' },
+  hedge: { width: 10, dashes: null, colour: '#5f8a4e' },
+};
 
 const MARGIN_MM = 1200;
 const TAP_SLOP_PX = 5;
 
 interface Drag {
   readonly pointerId: number;
-  readonly kind: 'item' | 'room' | 'wall' | 'stair';
+  readonly kind: 'item' | 'room' | 'wall' | 'stair' | 'plot-corner' | 'plot-side' | 'height' | 'garden';
+  readonly gardenKind?: GardenKind;
   readonly startClient: Point;
   readonly start: Point;
   /** Item: pointer-to-centre offset. Stair: its centre at the start. */
@@ -221,6 +284,217 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
     :host(.static) svg {
       pointer-events: none;
     }
+    .plot {
+      stroke: none;
+    }
+    .plot--faded {
+      opacity: 0.35;
+    }
+    .cover--grass {
+      fill: #dde9d0;
+    }
+    .cover--soil {
+      fill: #e3d5c2;
+    }
+    .cover--sand {
+      fill: #f0e6cc;
+    }
+    .cover--rock {
+      fill: #d6d3cd;
+    }
+    .plot-edge {
+      fill: none;
+      stroke: #5a6b5b;
+      stroke-width: 2;
+      stroke-dasharray: 10 5;
+      vector-effect: non-scaling-stroke;
+      pointer-events: none;
+    }
+    .plot-edge--selected {
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 3;
+    }
+    .plot-side {
+      stroke: transparent;
+      stroke-width: 16;
+      vector-effect: non-scaling-stroke;
+      cursor: pointer;
+    }
+    .plot-side--selected {
+      cursor: move;
+    }
+    .handle {
+      fill: var(--sc-color-surface);
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+      cursor: move;
+    }
+    .handle--add {
+      fill: var(--sc-color-accent-strong);
+      stroke: var(--sc-color-surface);
+      cursor: copy;
+    }
+    .side-length {
+      font-family: var(--sc-font-sans, sans-serif);
+      fill: #3f4d40;
+      pointer-events: none;
+    }
+    .garden {
+      cursor: pointer;
+    }
+    .garden--selected {
+      cursor: move;
+    }
+    .garden:focus-visible {
+      outline: none;
+    }
+    .shape {
+      stroke: color-mix(in srgb, var(--sc-color-text) 45%, transparent);
+      stroke-width: 1;
+      vector-effect: non-scaling-stroke;
+    }
+    .garden--selected .shape,
+    .garden:focus-visible .shape {
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 3;
+    }
+    .garden--warned .shape {
+      stroke: var(--sc-color-danger);
+      stroke-width: 2;
+      stroke-dasharray: 6 3;
+    }
+    .m-lawn {
+      fill: #b9d3a1;
+    }
+    .m-paving-sandstone {
+      fill: #e3d3b0;
+    }
+    .m-paving-slate,
+    .m-stepping-stones {
+      fill: #9da3a6;
+    }
+    .m-paving-brick {
+      fill: #c98b6b;
+    }
+    .m-gravel {
+      fill: #d8d3c8;
+    }
+    .m-decking {
+      fill: #b8875a;
+    }
+    .m-concrete {
+      fill: #c9c7c2;
+    }
+    .m-tiles {
+      fill: #e8e4dc;
+    }
+    .m-soil {
+      fill: #8b6b4e;
+    }
+    .m-sand {
+      fill: #eadbb4;
+    }
+    .path {
+      fill: none;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .path--outline {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 3;
+      vector-effect: non-scaling-stroke;
+    }
+    .garden--selected .path--outline,
+    .garden:focus-visible .path--outline {
+      stroke: var(--sc-color-accent-strong);
+    }
+    .garden--warned .path--outline {
+      stroke: var(--sc-color-danger);
+      stroke-dasharray: 6 3;
+    }
+    .pool-surround {
+      fill: none;
+      stroke-linejoin: round;
+    }
+    .water {
+      fill: #9ccfe0;
+      stroke: #4f8fa6;
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+    }
+    .water--pond {
+      fill: #8fbfb0;
+    }
+    .fence {
+      fill: none;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+    .fence-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 16;
+      vector-effect: non-scaling-stroke;
+    }
+    .garden--selected .fence-hit,
+    .garden:focus-visible .fence-hit {
+      stroke: color-mix(in srgb, var(--sc-color-accent) 35%, transparent);
+    }
+    .garden--warned .fence-hit {
+      stroke: color-mix(in srgb, var(--sc-color-danger) 30%, transparent);
+    }
+    .gate {
+      stroke: var(--sc-color-surface);
+      stroke-width: 5;
+      vector-effect: non-scaling-stroke;
+      pointer-events: none;
+    }
+    .gate-mark {
+      stroke: var(--sc-color-text);
+      stroke-width: 1.5;
+      stroke-dasharray: 3 2;
+      vector-effect: non-scaling-stroke;
+      pointer-events: none;
+    }
+    .height {
+      cursor: pointer;
+    }
+    .height circle {
+      fill: var(--sc-color-surface);
+      stroke: #6b5a3f;
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+    }
+    .height--selected circle {
+      fill: var(--sc-color-accent-strong);
+      stroke: var(--sc-color-accent-strong);
+    }
+    .height text {
+      font-family: var(--sc-font-sans, sans-serif);
+      fill: #4d4030;
+      pointer-events: none;
+    }
+    .draw-layer {
+      fill: transparent;
+      cursor: crosshair;
+    }
+    .draft {
+      fill: color-mix(in srgb, var(--sc-color-accent) 18%, transparent);
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 2;
+      stroke-dasharray: 8 4;
+      vector-effect: non-scaling-stroke;
+      pointer-events: none;
+    }
+    .draft--line {
+      fill: none;
+    }
+    .draft-point {
+      fill: var(--sc-color-accent-strong);
+      pointer-events: none;
+    }
     .empty {
       font-family: var(--sc-font-sans, sans-serif);
       fill: var(--sc-color-text-muted);
@@ -250,6 +524,87 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
             [attr.y2]="line[3]"
           />
         }
+      </g>
+
+      @if (plot(); as pl) {
+        <g aria-hidden="true" [class.plot--faded]="pl.faded">
+          <polygon [class]="'plot cover--' + pl.cover" [attr.points]="pl.points" />
+          @for (a of pl.areas; track a.id) {
+            <polygon [class]="'plot cover--' + a.cover" [attr.points]="a.points" />
+          }
+        </g>
+      }
+
+      @for (g of surfaces(); track g.id) {
+        <g
+          class="garden"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [class.garden--selected]="g.selected"
+          [class.garden--warned]="g.warned"
+          [attr.aria-label]="g.label"
+          [attr.aria-pressed]="g.selected"
+          [attr.data-garden]="g.id"
+          (pointerdown)="onGardenDown($event, 'surfaces', g.id)"
+          (keydown.enter)="selectGarden('surfaces', g.id)"
+          (keydown.space)="$event.preventDefault(); selectGarden('surfaces', g.id)"
+        >
+          <polygon [class]="'shape m-' + g.material" [attr.points]="g.points" />
+        </g>
+      }
+
+      @for (g of pools(); track g.id) {
+        <g
+          class="garden"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [class.garden--selected]="g.selected"
+          [class.garden--warned]="g.warned"
+          [attr.aria-label]="g.label"
+          [attr.aria-pressed]="g.selected"
+          [attr.data-garden]="g.id"
+          (pointerdown)="onGardenDown($event, 'pools', g.id)"
+          (keydown.enter)="selectGarden('pools', g.id)"
+          (keydown.space)="$event.preventDefault(); selectGarden('pools', g.id)"
+        >
+          @if (g.surroundMm > 0) {
+            <polygon
+              class="pool-surround"
+              [attr.points]="g.points"
+              [attr.stroke-width]="g.surroundMm * 2"
+              [style.stroke]="g.surroundColour"
+            />
+          }
+          <polygon class="shape water" [class.water--pond]="g.pond" [attr.points]="g.points" />
+        </g>
+      }
+
+      @for (g of paths(); track g.id) {
+        <g
+          class="garden"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [class.garden--selected]="g.selected"
+          [class.garden--warned]="g.warned"
+          [attr.aria-label]="g.label"
+          [attr.aria-pressed]="g.selected"
+          [attr.data-garden]="g.id"
+          (pointerdown)="onGardenDown($event, 'paths', g.id)"
+          (keydown.enter)="selectGarden('paths', g.id)"
+          (keydown.space)="$event.preventDefault(); selectGarden('paths', g.id)"
+        >
+          <polyline
+            class="path"
+            [attr.points]="g.points"
+            [attr.stroke-width]="g.widthMm"
+            [attr.stroke-dasharray]="g.stepping ? g.widthMm * 0.8 + ' ' + g.widthMm * 0.4 : null"
+            [style.stroke]="g.colour"
+          />
+          <polyline class="path--outline" [attr.points]="g.points" />
+        </g>
+      }
+
+      <g aria-hidden="true">
         @for (p of below(); track $index) {
           <polygon class="below" [attr.points]="p" />
         }
@@ -374,6 +729,149 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
         </g>
       }
 
+      @for (g of fences(); track g.id) {
+        <g
+          class="garden"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [class.garden--selected]="g.selected"
+          [class.garden--warned]="g.warned"
+          [attr.aria-label]="g.label"
+          [attr.aria-pressed]="g.selected"
+          [attr.data-garden]="g.id"
+          (pointerdown)="onGardenDown($event, 'fences', g.id)"
+          (keydown.enter)="selectGarden('fences', g.id)"
+          (keydown.space)="$event.preventDefault(); selectGarden('fences', g.id)"
+        >
+          <polyline class="fence-hit" [attr.points]="g.points" />
+          <polyline
+            class="fence"
+            [attr.points]="g.points"
+            [attr.stroke-width]="g.width"
+            [attr.stroke-dasharray]="g.dashes"
+            [style.stroke]="g.colour"
+          />
+          @for (gate of g.gates; track gate.id) {
+            <line
+              class="gate"
+              [attr.x1]="gate.x1"
+              [attr.y1]="gate.y1"
+              [attr.x2]="gate.x2"
+              [attr.y2]="gate.y2"
+            />
+            <line
+              class="gate-mark"
+              [attr.x1]="gate.x1"
+              [attr.y1]="gate.y1"
+              [attr.x2]="gate.x2"
+              [attr.y2]="gate.y2"
+            />
+          }
+        </g>
+      }
+
+      @for (h of heights(); track h.id) {
+        <g
+          class="height"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [class.height--selected]="h.selected"
+          [attr.aria-label]="'Height point, ' + h.label + (h.selected ? ', selected' : '')"
+          [attr.aria-pressed]="h.selected"
+          [attr.data-height]="h.id"
+          (pointerdown)="onHeightDown($event, h.id)"
+          (keydown.enter)="select({ kind: 'height', id: h.id })"
+          (keydown.space)="$event.preventDefault(); select({ kind: 'height', id: h.id })"
+        >
+          <circle [attr.cx]="h.x" [attr.cy]="-h.y" [attr.r]="handleR()" />
+          <text
+            [attr.x]="h.x + handleR() * 1.4"
+            [attr.y]="-h.y"
+            dominant-baseline="middle"
+            [attr.font-size]="fontSize() * 0.8"
+          >
+            {{ h.label }}
+          </text>
+        </g>
+      }
+
+      @if (plot(); as pl) {
+        @if (!pl.faded) {
+          <polygon class="plot-edge" [class.plot-edge--selected]="pl.selected" [attr.points]="pl.points" />
+          @for (side of pl.sides; track side.index) {
+            <line
+              class="plot-side"
+              [class.plot-side--selected]="pl.selected"
+              [attr.x1]="side.x1"
+              [attr.y1]="side.y1"
+              [attr.x2]="side.x2"
+              [attr.y2]="side.y2"
+              [attr.data-plot-side]="side.index"
+              (pointerdown)="onPlotSideDown($event, side.index)"
+            />
+          }
+          @if (pl.selected) {
+            @for (side of pl.sides; track side.index) {
+              <text
+                class="side-length"
+                text-anchor="middle"
+                [attr.x]="side.label.x"
+                [attr.y]="side.label.y"
+                [attr.font-size]="fontSize() * 0.8"
+              >
+                {{ side.length }}
+              </text>
+              <circle
+                class="handle handle--add"
+                role="button"
+                tabindex="0"
+                [attr.cx]="side.mid.x"
+                [attr.cy]="side.mid.y"
+                [attr.r]="handleR() * 0.7"
+                [attr.aria-label]="'Add a corner on side ' + (side.index + 1)"
+                [attr.data-plot-add]="side.index"
+                (pointerdown)="$event.stopPropagation(); addCorner.emit(side.index)"
+                (keydown.enter)="addCorner.emit(side.index)"
+              />
+            }
+            @for (c of pl.corners; track $index) {
+              <circle
+                class="handle"
+                [attr.cx]="c.x"
+                [attr.cy]="-c.y"
+                [attr.r]="handleR()"
+                [attr.data-plot-corner]="$index"
+                (pointerdown)="onPlotCornerDown($event, $index)"
+              />
+            }
+          }
+        }
+      }
+
+      @if (drawing(); as d) {
+        @if (draftPoints(); as dp) {
+          @if (d.mode === 'outline') {
+            <polygon class="draft" [attr.points]="dp" />
+          } @else {
+            <polyline class="draft draft--line" [attr.points]="dp" />
+          }
+        }
+        @for (p of draft(); track $index) {
+          <circle class="draft-point" [attr.cx]="p.x" [attr.cy]="-p.y" [attr.r]="handleR() * 0.6" />
+        }
+        <rect
+          class="draw-layer"
+          data-testid="draw-layer"
+          [attr.x]="drawArea().x"
+          [attr.y]="drawArea().y"
+          [attr.width]="drawArea().width"
+          [attr.height]="drawArea().height"
+          (pointerdown)="onDrawDown($event)"
+          (pointermove)="onDrawMove($event)"
+          (dblclick)="drawDone.emit()"
+        />
+      }
+
       @if (rooms().length === 0) {
         <text class="empty" text-anchor="middle" [attr.x]="0" [attr.y]="0" [attr.font-size]="fontSize()">
           No rooms on this floor yet. Build → Create room adds one.
@@ -393,10 +891,19 @@ export class HousePlanView {
   readonly interactive = input(true);
   /** Overrides the plan's spoken label (compare names the version). */
   readonly description = input<string | null>(null);
+  /** A drawing tool in use, and the points placed so far (PLAN section 21). */
+  readonly drawing = input<PlanDrawing | null>(null);
+  readonly draft = input<readonly Point[]>([]);
 
   readonly selected = output<HouseEditorSelection | null>();
   readonly gesture = output<HousePlanGesture>();
   readonly dropped = output<{ catalogueItemId: string; at: Point | null }>();
+  /** A drawing click, snapped. */
+  readonly drawPoint = output<Point>();
+  /** A double click finishes a line or outline. */
+  readonly drawDone = output<void>();
+  /** The + on a side of the selected plot. */
+  readonly addCorner = output<number>();
 
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -419,6 +926,7 @@ export class HousePlanView {
       ...this.house()
         .rooms.filter((r) => r.floorLevel === this.level() - 1)
         .flatMap(placedPolygon),
+      ...(this.level() === 0 ? (this.house().layout.plot?.outline ?? []) : []),
     ];
     if (points.length === 0) return { minX: -4000, maxX: 4000, minY: -3000, maxY: 3000 };
     const xs = points.map((p) => p.x);
@@ -523,23 +1031,39 @@ export class HousePlanView {
     const s = this.shownSelection();
     const warned = this.shownWarned();
     const catalogue = this.catalogue();
-    return this.onLevel().flatMap((room) =>
-      (doc.scenes[room.id]?.items ?? []).map((item) => {
-        const at = toHouse(room, item.position);
-        const turn = item.rotationDeg + room.rotationDeg;
-        return {
-          key: `${room.id}/${item.id}`,
-          roomId: room.id,
-          roomName: room.name,
-          item,
-          name: item.label ?? catalogue.get(item.catalogueItemId)?.name ?? 'Item',
-          transform: `translate(${Math.round(at.x)},${Math.round(-at.y)}) rotate(${-turn})`,
-          textTurn: `rotate(${turn})`,
-          selected: s?.kind === 'item' && s.roomId === room.id && s.itemId === item.id,
-          warned: warned.has(`${room.id}/${item.id}`),
-        };
-      }),
-    );
+    const garden =
+      this.level() === 0
+        ? doc.garden.items.map((item) => ({
+            key: `${GARDEN}/${item.id}`,
+            roomId: GARDEN,
+            roomName: 'the garden',
+            item,
+            name: item.label ?? catalogue.get(item.catalogueItemId)?.name ?? 'Item',
+            transform: `translate(${Math.round(item.position.x)},${Math.round(-item.position.y)}) rotate(${-item.rotationDeg})`,
+            textTurn: `rotate(${item.rotationDeg})`,
+            selected: s?.kind === 'item' && s.roomId === GARDEN && s.itemId === item.id,
+            warned: warned.has(`${GARDEN}/${item.id}`),
+          }))
+        : [];
+    return this.onLevel()
+      .flatMap((room) =>
+        (doc.scenes[room.id]?.items ?? []).map((item) => {
+          const at = toHouse(room, item.position);
+          const turn = item.rotationDeg + room.rotationDeg;
+          return {
+            key: `${room.id}/${item.id}`,
+            roomId: room.id,
+            roomName: room.name,
+            item,
+            name: item.label ?? catalogue.get(item.catalogueItemId)?.name ?? 'Item',
+            transform: `translate(${Math.round(at.x)},${Math.round(-at.y)}) rotate(${-turn})`,
+            textTurn: `rotate(${turn})`,
+            selected: s?.kind === 'item' && s.roomId === room.id && s.itemId === item.id,
+            warned: warned.has(`${room.id}/${item.id}`),
+          };
+        }),
+      )
+      .concat(garden);
   });
 
   protected readonly stairs = computed(() => {
@@ -574,6 +1098,212 @@ export class HousePlanView {
         };
       });
   });
+
+  // ---- Outdoors (PLAN section 21): drawn on every floor, edited on the ground floor ----
+
+  protected readonly handleR = computed(() => this.fontSize() * 0.45);
+
+  private isGardenSelected(kind: GardenKind, id: string): boolean {
+    const s = this.shownSelection();
+    return s?.kind === 'garden' && s.gardenKind === kind && s.id === id;
+  }
+
+  protected readonly plot = computed(() => {
+    const plot = this.house().layout.plot;
+    if (!plot || plot.outline.length < 3) return null;
+    const outline = plot.outline;
+    const centre = centroid(outline);
+    const sides = outline.map((a, index) => {
+      const b = outline[(index + 1) % outline.length];
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      // The length is written just outside the side.
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      let nx = (b.y - a.y) / len;
+      let ny = -(b.x - a.x) / len;
+      if ((mid.x - centre.x) * nx + (mid.y - centre.y) * ny < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const out = this.fontSize() * 0.9;
+      return {
+        index,
+        x1: a.x,
+        y1: -a.y,
+        x2: b.x,
+        y2: -b.y,
+        mid: { x: mid.x, y: -mid.y },
+        label: { x: mid.x + nx * out, y: -(mid.y + ny * out) },
+        length: formatLength(len, this.units()),
+      };
+    });
+    return {
+      points: pts(outline),
+      cover: plot.ground.cover,
+      areas: plot.ground.areas.map((a) => ({ id: a.id, cover: a.cover, points: pts(a.outline) })),
+      sides,
+      corners: outline,
+      selected: this.shownSelection()?.kind === 'plot',
+      faded: this.level() !== 0,
+    };
+  });
+
+  protected readonly heights = computed(() => {
+    const plot = this.house().layout.plot;
+    if (this.level() !== 0 || plot?.ground.mode !== 'sloped' || this.picture()) return [];
+    const s = this.shownSelection();
+    return plot.ground.points.map((p) => ({
+      id: p.id,
+      x: p.x,
+      y: p.y,
+      label: `${p.heightMm > 0 ? '+' : p.heightMm < 0 ? '−' : ''}${formatLength(Math.abs(p.heightMm), this.units())}`,
+      selected: s?.kind === 'height' && s.id === p.id,
+    }));
+  });
+
+  private readonly garden = computed(() => (this.level() === 0 ? this.house().garden : null));
+
+  protected readonly surfaces = computed(() => {
+    const warned = this.shownWarned();
+    return (this.garden()?.surfaces ?? []).map((g) => ({
+      id: g.id,
+      material: g.material,
+      points: pts(g.outline),
+      selected: this.isGardenSelected('surfaces', g.id),
+      warned: warned.has(`${GARDEN}/${g.id}`),
+      label: `${SURFACE_NAMES[g.material]}${g.raisedMm > 0 ? ', raised' : ''}`,
+    }));
+  });
+
+  protected readonly paths = computed(() => {
+    const warned = this.shownWarned();
+    return (this.garden()?.paths ?? []).map((g) => ({
+      id: g.id,
+      points: pts(g.points),
+      widthMm: g.widthMm,
+      colour: MATERIAL_COLOURS[g.material] ?? '#c9c7c2',
+      stepping: g.material === 'stepping-stones',
+      selected: this.isGardenSelected('paths', g.id),
+      warned: warned.has(`${GARDEN}/${g.id}`),
+      label: `${PATH_NAMES[g.material]} path, ${formatLength(lineLength(g.points), this.units())} long`,
+    }));
+  });
+
+  protected readonly pools = computed(() => {
+    const warned = this.shownWarned();
+    return (this.garden()?.pools ?? []).map((g) => ({
+      id: g.id,
+      points: pts(poolOutline(g)),
+      pond: g.kind === 'pond',
+      surroundMm: g.kind === 'pond' ? 0 : g.surroundMm,
+      surroundColour: MATERIAL_COLOURS[g.surround] ?? '#c9c7c2',
+      selected: this.isGardenSelected('pools', g.id),
+      warned: warned.has(`${GARDEN}/${g.id}`),
+      label: g.kind === 'pond' ? 'Pond' : 'Pool',
+    }));
+  });
+
+  protected readonly fences = computed(() => {
+    const warned = this.shownWarned();
+    return (this.garden()?.fences ?? []).map((g) => {
+      const look = FENCE_LOOK[g.style] ?? FENCE_LOOK['panel'];
+      const total = lineLength(g.points);
+      return {
+        id: g.id,
+        points: pts(g.points),
+        width: look.width,
+        dashes: look.dashes,
+        colour: look.colour ?? g.colour,
+        gates: g.gates.map((gate) => {
+          const a = pointAlong(g.points, Math.max(0, gate.atMm - gate.widthMm / 2)).point;
+          const b = pointAlong(g.points, Math.min(total, gate.atMm + gate.widthMm / 2)).point;
+          return { id: gate.id, x1: a.x, y1: -a.y, x2: b.x, y2: -b.y };
+        }),
+        selected: this.isGardenSelected('fences', g.id),
+        warned: warned.has(`${GARDEN}/${g.id}`),
+        label: `${FENCE_NAMES[g.style]}, ${formatLength(total, this.units())} long${
+          g.gates.length ? `, ${g.gates.length} ${g.gates.length === 1 ? 'gate' : 'gates'}` : ''
+        }`,
+      };
+    });
+  });
+
+  /** The draft with a line on to the pointer. */
+  private readonly hover = signal<Point | null>(null);
+  protected readonly draftPoints = computed(() => {
+    const draft = this.draft();
+    const hover = this.hover();
+    const all = hover && this.drawing()?.mode !== 'point' ? [...draft, hover] : [...draft];
+    return all.length >= 2 ? pts(all) : null;
+  });
+
+  /** The drawing layer covers the whole view box. */
+  protected readonly drawArea = computed(() => {
+    const [x, y, width, height] = this.viewBox().split(' ').map(Number);
+    return { x: x - width, y: y - height, width: width * 3, height: height * 3 };
+  });
+
+  protected selectGarden(gardenKind: GardenKind, id: string): void {
+    this.selected.emit({ kind: 'garden', gardenKind, id });
+  }
+
+  protected onGardenDown(event: PointerEvent, gardenKind: GardenKind, id: string): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    if (this.isGardenSelected(gardenKind, id)) {
+      this.begin(event, 'garden', '', id, { gardenKind });
+    } else {
+      this.selectGarden(gardenKind, id);
+    }
+  }
+
+  protected onHeightDown(event: PointerEvent, id: string): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    this.selected.emit({ kind: 'height', id });
+    this.begin(event, 'height', '', id);
+  }
+
+  protected onPlotSideDown(event: PointerEvent, index: number): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    const outline = this.house().layout.plot?.outline ?? [];
+    if (this.selection()?.kind !== 'plot' || outline.length < 3) {
+      this.selected.emit({ kind: 'plot' });
+      return;
+    }
+    // Outwards from the plot's middle.
+    const a = outline[index];
+    const b = outline[(index + 1) % outline.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    let normal = { x: (b.y - a.y) / len, y: -(b.x - a.x) / len };
+    const centre = centroid(outline);
+    if (((a.x + b.x) / 2 - centre.x) * normal.x + ((a.y + b.y) / 2 - centre.y) * normal.y < 0) {
+      normal = { x: -normal.x, y: -normal.y };
+    }
+    this.begin(event, 'plot-side', '', String(index), { normal });
+  }
+
+  protected onPlotCornerDown(event: PointerEvent, index: number): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    this.begin(event, 'plot-corner', '', String(index));
+  }
+
+  protected onDrawDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    const p = this.planPoint(event);
+    if (!p) return;
+    const draft = this.draft();
+    this.drawPoint.emit(snapDrawPoint(p, draft.length ? draft[draft.length - 1] : null));
+  }
+
+  protected onDrawMove(event: PointerEvent): void {
+    const p = this.planPoint(event);
+    if (!p) return;
+    const draft = this.draft();
+    this.hover.set(snapDrawPoint(p, draft.length ? draft[draft.length - 1] : null));
+  }
 
   protected select(selection: HouseEditorSelection | null): void {
     this.selected.emit(selection);
@@ -646,7 +1376,7 @@ export class HousePlanView {
     kind: Drag['kind'],
     roomId: string,
     id: string,
-    extra: { offset?: Point; normal?: Point } = {},
+    extra: { offset?: Point; normal?: Point; gardenKind?: GardenKind } = {},
   ): void {
     const start = this.planPoint(event);
     if (!start) return;
@@ -662,6 +1392,7 @@ export class HousePlanView {
       normal: extra.normal ?? { x: 0, y: 0 },
       roomId,
       id,
+      gardenKind: extra.gardenKind,
       moved: false,
       last: start,
     };
@@ -731,6 +1462,32 @@ export class HousePlanView {
           y: round10(d.offset.y + p.y - d.start.y),
           phase,
         });
+        break;
+      case 'plot-corner':
+        this.gesture.emit({ kind: 'plot-corner', index: Number(d.id), at: p, phase });
+        break;
+      case 'plot-side':
+        this.gesture.emit({
+          kind: 'plot-side',
+          index: Number(d.id),
+          byMm: round10((p.x - d.start.x) * d.normal.x + (p.y - d.start.y) * d.normal.y),
+          phase,
+        });
+        break;
+      case 'height':
+        this.gesture.emit({ kind: 'height', id: d.id, at: p, phase });
+        break;
+      case 'garden':
+        if (d.gardenKind) {
+          this.gesture.emit({
+            kind: 'garden',
+            gardenKind: d.gardenKind,
+            id: d.id,
+            dx: round10(p.x - d.start.x),
+            dy: round10(p.y - d.start.y),
+            phase,
+          });
+        }
         break;
     }
   }

@@ -118,6 +118,7 @@ function version(id: string, name: string, change: boolean): HouseVersionRespons
     finishes: change
       ? { ...DEFAULT_HOUSE_FINISHES, outsideWalls: { colour: '#7A8F7B' } }
       : DEFAULT_HOUSE_FINISHES,
+    garden: EMPTY_GARDEN,
     rooms: [
       { roomId: 'a', designId: `da-${id}`, scene: change ? withSofa() : emptyScene(), version: 'x' },
       { roomId: 'b', designId: `db-${id}`, scene: emptyScene(), version: 'x' },

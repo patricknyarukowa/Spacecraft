@@ -32,6 +32,7 @@ import {
   LucideSearch,
   LucideSofa,
   LucideSun,
+  LucideTrees,
   LucideUndo2,
   LucideX,
 } from '@lucide/angular';
@@ -39,12 +40,19 @@ import {
   addOpeningAnywhere,
   applyRoomShape,
   buildGeometry,
+  findGardenElement,
   formatLength,
+  type GardenFence,
+  type GardenPool,
+  GARDEN,
   HOUSE_LIMITS,
   type LengthUnits,
+  moveGardenElement,
+  OUTDOOR_LIMITS,
   openingName,
   placedPolygon,
   type Point,
+  rectangle,
   removeOpening,
   ROOF_MATERIALS,
   type RoofType,
@@ -68,7 +76,7 @@ import { FurnishPanel } from './furnish-panel';
 import { HouseBuildPanel, type NewRoomChoice } from './house-build-panel';
 import { type HouseEditorSelection, HouseEditorStore } from './house-editor.store';
 import { HouseInspector } from './house-inspector';
-import { HousePlanView, type HousePlanGesture } from './house-plan-view';
+import { HousePlanView, type HousePlanGesture, type PlanDrawing } from './house-plan-view';
 import { houseRingActions, houseRingName, houseRingPoints, houseRingShape } from './house-ring';
 import { HouseView3d } from './house-view-3d';
 import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
@@ -82,13 +90,29 @@ import type { FlushesChanges } from './unsaved-design.guard';
 import type { ComparePair } from './design-compare';
 import type { PlannerPanel, PlannerViewMode } from './design-planner';
 import { BUILD_ENTRIES } from './build-panel';
+import { HouseOutdoorPanel, type OutdoorTool } from './house-outdoor-panel';
+import { type GardenShape, type GardenShapeChange, HouseOutdoorInspector } from './house-outdoor-inspector';
 
 type FinishTab = 'paint' | 'floor' | 'ceiling' | 'outside';
 
-const PANELS: readonly { readonly id: PlannerPanel; readonly label: string }[] = [
+/** The middle of a drawn outline's bounds. */
+function centroidOf(points: readonly Point[]): Point {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return {
+    x: Math.round((Math.min(...xs) + Math.max(...xs)) / 2),
+    y: Math.round((Math.min(...ys) + Math.max(...ys)) / 2),
+  };
+}
+
+/** The room planner's panels, and Outdoor (PLAN section 21.1). */
+type HousePanel = PlannerPanel | 'outdoor';
+
+const PANELS: readonly { readonly id: HousePanel; readonly label: string }[] = [
   { id: 'search', label: 'Search' },
   { id: 'build', label: 'Build' },
   { id: 'furnish', label: 'Furnish' },
+  { id: 'outdoor', label: 'Outdoor' },
   { id: 'finishes', label: 'Finishes' },
   { id: 'mine', label: 'My items' },
 ];
@@ -129,6 +153,8 @@ const NUDGE_FAR_MM = 100;
     FurnishPanel,
     HouseBuildPanel,
     HouseInspector,
+    HouseOutdoorInspector,
+    HouseOutdoorPanel,
     HousePlanView,
     HouseView3d,
     Input,
@@ -154,6 +180,7 @@ const NUDGE_FAR_MM = 100;
     LucideSearch,
     LucideSofa,
     LucideSun,
+    LucideTrees,
     LucideUndo2,
     LucideX,
   ],
@@ -161,6 +188,26 @@ const NUDGE_FAR_MM = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './design-planner.scss',
   styles: `
+    /* An Outdoor tool drawing in the plan (PLAN section 21), with Undo point, Cancel and Done. */
+    .drawing-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sc-space-2);
+      padding: var(--sc-space-2) var(--sc-space-2) var(--sc-space-2) var(--sc-space-3);
+      border-radius: var(--sc-radius-md);
+      border: 1px solid var(--sc-color-accent-strong);
+      background: color-mix(in srgb, var(--sc-color-accent) 10%, var(--sc-color-surface));
+      font-size: var(--sc-text-sm, 0.875rem);
+    }
+    .drawing-bar p {
+      margin: 0;
+    }
+    .drawing-bar__actions {
+      display: flex;
+      gap: var(--sc-space-1);
+    }
     .floors {
       display: flex;
       flex-wrap: wrap;
@@ -534,6 +581,9 @@ const NUDGE_FAR_MM = 100;
                 @case ('furnish') {
                   <svg lucideSofa aria-hidden="true"></svg>
                 }
+                @case ('outdoor') {
+                  <svg lucideTrees aria-hidden="true"></svg>
+                }
                 @case ('finishes') {
                   <svg lucidePaintRoller aria-hidden="true"></svg>
                 }
@@ -598,6 +648,25 @@ const NUDGE_FAR_MM = 100;
                     [units]="units()"
                     [resolveUrl]="resolveMedia"
                     [favourites]="myItems.favouriteIds()"
+                    (added)="addItem($event)"
+                    (favourite)="toggleFavourite($event)"
+                  />
+                }
+                @case ('outdoor') {
+                  <sc-house-outdoor-panel
+                    [plot]="store.plot()"
+                    [items]="store.catalogue()"
+                    [level]="store.level()"
+                    [units]="units()"
+                    [resolveUrl]="resolveMedia"
+                    [favourites]="myItems.favouriteIds()"
+                    (tool)="startTool($event)"
+                    (plotSize)="setPlotSize($event.widthMm, $event.depthMm)"
+                    (editPlot)="editPlot()"
+                    (groundMode)="setGroundMode($event)"
+                    (groundCover)="store.setGroundCover($event)"
+                    (tilt)="tilt($event.towardsDeg, $event.gradient)"
+                    (smooth)="store.smoothGround(); announce('Ground smoothed.')"
                     (added)="addItem($event)"
                     (favourite)="toggleFavourite($event)"
                   />
@@ -702,6 +771,44 @@ const NUDGE_FAR_MM = 100;
         }
 
         <div class="canvas">
+          @if (drawing(); as d) {
+            <div class="drawing-bar" role="status" data-testid="drawing-bar">
+              <p>
+                {{ d.prompt }}
+                @if (d.mode !== 'point') {
+                  ({{ draft().length }} {{ draft().length === 1 ? 'point' : 'points' }})
+                }
+              </p>
+              <div class="drawing-bar__actions">
+                @if (d.mode !== 'point') {
+                  <button
+                    scButton="ghost"
+                    size="sm"
+                    type="button"
+                    [disabled]="draft().length === 0"
+                    (click)="draft.set(draft().slice(0, -1))"
+                  >
+                    Undo point
+                  </button>
+                }
+                <button scButton="ghost" size="sm" type="button" (click)="cancelTool()">
+                  {{ d.mode === 'point' ? 'Done' : 'Cancel' }}
+                </button>
+                @if (d.mode !== 'point') {
+                  <button
+                    scButton
+                    size="sm"
+                    type="button"
+                    [disabled]="draft().length < minDraft()"
+                    (click)="finishTool()"
+                    data-testid="drawing-done"
+                  >
+                    Done
+                  </button>
+                }
+              </div>
+            </div>
+          }
           @if (view() === 'plan') {
             <sc-house-plan-view
               class="stage"
@@ -711,9 +818,14 @@ const NUDGE_FAR_MM = 100;
               [selection]="store.selection()"
               [warned]="store.warned()"
               [units]="units()"
+              [drawing]="drawing()"
+              [draft]="draft()"
               (selected)="select($event)"
               (gesture)="onGesture($event)"
               (dropped)="onDrop($event)"
+              (drawPoint)="onDrawPoint($event)"
+              (drawDone)="finishTool()"
+              (addCorner)="store.addPlotCorner($event)"
             />
           } @else {
             <sc-house-view-3d
@@ -761,8 +873,8 @@ const NUDGE_FAR_MM = 100;
           @if (store.warned().size > 0) {
             <p class="badge" role="status">
               {{ store.warned().size }}
-              {{ store.warned().size === 1 ? 'item needs' : 'items need' }} attention: outlined in red, they
-              overlap, stick out of their room or stand on a stair or its opening.
+              {{ store.warned().size === 1 ? 'thing needs' : 'things need' }} attention: outlined in red, they
+              overlap, stick out of their room or past the plot, or stand on a stair or its opening.
             </p>
           }
           @if (store.problems().length > 0) {
@@ -798,7 +910,9 @@ const NUDGE_FAR_MM = 100;
                   [units]="units()"
                   [warning]="
                     store.warned().has(s.roomId + '/' + s.itemId)
-                      ? 'It overlaps another item or sticks out of the room.'
+                      ? s.roomId === garden
+                        ? 'It overlaps something, stands in a pool or reaches past the plot.'
+                        : 'It overlaps another item or sticks out of the room.'
                       : null
                   "
                   [choices]="store.catalogue()"
@@ -823,6 +937,24 @@ const NUDGE_FAR_MM = 100;
                 (edited)="onRoomEdited(w.room.id, $event)"
                 (selected)="onPlanSelection(w.room.id, $event)"
                 (said)="$event && store.say($event)"
+              />
+            } @else if (outdoorSelection(); as o) {
+              <sc-house-outdoor-inspector
+                [plot]="o.plot"
+                [height]="o.height"
+                [shape]="o.shape"
+                [garden]="store.garden()"
+                [sloped]="store.plot()?.ground?.mode === 'sloped'"
+                [warning]="
+                  o.warned ? 'It overlaps something, lies in a pool or reaches past the plot.' : null
+                "
+                [units]="units()"
+                (removeCorner)="store.removePlotCorner($event)"
+                (removeArea)="store.removeCoverArea($event); announce('Area removed. Press Ctrl+Z to undo.')"
+                (heightChanged)="o.height && store.setHeightPointHeight(o.height.id, $event)"
+                (changed)="changeShape($event)"
+                (duplicated)="duplicateShape()"
+                (removed)="removeSelected()"
               />
             } @else {
               <sc-house-inspector
@@ -945,8 +1077,12 @@ export class HouseEditor implements FlushesChanges {
   protected readonly roofMaterialNames = ROOF_MATERIAL_NAMES;
 
   protected readonly view = signal<PlannerViewMode>('orbit');
-  protected readonly panel = signal<PlannerPanel | null>('build');
-  protected readonly railFocus = signal<PlannerPanel>('build');
+  protected readonly panel = signal<HousePanel | null>('build');
+  protected readonly railFocus = signal<HousePanel>('build');
+  protected readonly garden = GARDEN;
+  /** An Outdoor tool running in the plan, and the points placed so far (PLAN section 21). */
+  protected readonly tool = signal<OutdoorTool | null>(null);
+  protected readonly draft = signal<readonly Point[]>([]);
   protected readonly finishTab = signal<FinishTab>('paint');
   protected readonly units = signal<LengthUnits>('metric');
   protected readonly narrow = signal(false);
@@ -1012,9 +1148,33 @@ export class HouseEditor implements FlushesChanges {
     };
   });
 
+  /** The plot, a height point or a garden shape, for the outdoor side bar. */
+  protected readonly outdoorSelection = computed(() => {
+    const s = this.store.selection();
+    const plot = this.store.plot();
+    if (s?.kind === 'plot' && plot) return { plot, height: null, shape: null, warned: false };
+    if (s?.kind === 'height') {
+      const height = plot?.ground.points.find((p) => p.id === s.id);
+      return height ? { plot: null, height, shape: null, warned: false } : null;
+    }
+    if (s?.kind === 'garden') {
+      const garden = this.store.garden();
+      const found = garden ? findGardenElement(garden, s.id) : null;
+      if (!found || found.kind !== s.gardenKind) return null;
+      return {
+        plot: null,
+        height: null,
+        shape: { kind: found.kind, element: found.element } as GardenShape,
+        warned: this.store.warned().has(`${GARDEN}/${s.id}`),
+      };
+    }
+    return null;
+  });
+
   protected readonly inspectorOpen = computed(() => {
     const s = this.store.selection();
     if (!s) return false;
+    if (s.kind === 'plot' || s.kind === 'height' || s.kind === 'garden') return !!this.outdoorSelection();
     if (s.kind === 'item') return !!this.store.selectedItem();
     if (s.kind === 'stair') return !!this.store.selectedStair();
     if (s.kind === 'roof') return !!this.store.selectedRoof();
@@ -1034,7 +1194,13 @@ export class HouseEditor implements FlushesChanges {
             ? 'Selected door or window'
             : kind === 'stair'
               ? 'Selected stair'
-              : 'Selected roof';
+              : kind === 'plot'
+                ? 'The plot'
+                : kind === 'height'
+                  ? 'Selected height point'
+                  : kind === 'garden'
+                    ? 'Selected garden feature'
+                    : 'Selected roof';
   });
 
   /** The room Finishes paints: the selected one, or (paint only) every room on the floor. */
@@ -1281,6 +1447,12 @@ export class HouseEditor implements FlushesChanges {
         if (action === 'rotate') this.turnSelected();
         else if (action === 'delete') void this.removeSelected();
         return;
+      case 'garden':
+      case 'height':
+        if (action === 'delete') void this.removeSelected();
+        return;
+      case 'plot':
+        return;
     }
   }
 
@@ -1313,6 +1485,19 @@ export class HouseEditor implements FlushesChanges {
       case 'wall':
         this.store.dragWall(g.roomId, g.wallId, g.offsetMm, g.phase);
         if (g.phase === 'end') this.announce(this.store.notice() ?? 'Wall moved.');
+        break;
+      case 'plot-corner':
+        this.store.dragPlotCorner(g.index, g.at, g.phase);
+        break;
+      case 'plot-side':
+        this.store.dragPlotSide(g.index, g.byMm, g.phase);
+        break;
+      case 'height':
+        this.store.dragHeightPoint(g.id, g.at, g.phase);
+        break;
+      case 'garden':
+        this.store.dragGardenShape(g.gardenKind, g.id, g.dx, g.dy, g.phase);
+        if (g.phase === 'end') this.announce(this.store.notice() ?? 'Moved.');
         break;
       case 'stair': {
         const stair = this.store.doc()?.layout.stairs.find((s) => s.id === g.stairId);
@@ -1471,7 +1656,252 @@ export class HouseEditor implements FlushesChanges {
     } else if (s?.kind === 'roof') {
       this.store.removeRoof(s.roofId);
       this.announce('Roof deleted. Press Ctrl+Z to undo.');
+    } else if (s?.kind === 'garden') {
+      this.store.removeGardenShape(s.gardenKind, s.id);
+      this.announce('Deleted. Press Ctrl+Z to undo.');
+    } else if (s?.kind === 'height') {
+      this.store.removeHeightPoint(s.id);
+      this.announce('Height point removed. Press Ctrl+Z to undo.');
     }
+  }
+
+  // ---- Outdoors (PLAN section 21) ----
+
+  /** What the plan is drawing for the running tool. */
+  protected readonly drawing = computed((): PlanDrawing | null => {
+    const t = this.tool();
+    if (!t) return null;
+    switch (t.kind) {
+      case 'surface':
+        return t.shape === 'rectangle'
+          ? { mode: 'point', prompt: 'Click where the surface goes (4 × 3 m; change it in the side bar)' }
+          : { mode: 'outline', prompt: 'Click the corners of the surface, then Done' };
+      case 'path':
+        return { mode: 'line', prompt: 'Click along the middle of the path, then Done' };
+      case 'fence':
+        return { mode: 'line', prompt: 'Click along the fence line, then Done' };
+      case 'pool':
+        return t.shape === 'outline'
+          ? { mode: 'outline', prompt: 'Click the corners of the pool, then Done' }
+          : { mode: 'point', prompt: `Click where the ${t.poolKind} goes` };
+      case 'cover-area':
+        return { mode: 'outline', prompt: 'Click the corners of the area, then Done' };
+      case 'rocky-area':
+        return { mode: 'outline', prompt: 'Click round the rocky area, then Done' };
+      case 'height-point':
+        return { mode: 'point', prompt: 'Click to add height points; press Done when finished' };
+      case 'hill':
+        return { mode: 'point', prompt: `Click the middle of the ${t.heightMm < 0 ? 'hollow' : 'hill'}` };
+      case 'flatten':
+        return { mode: 'point', prompt: 'Click the middle of the area to flatten' };
+    }
+  });
+
+  protected readonly minDraft = computed(() => (this.drawing()?.mode === 'outline' ? 3 : 2));
+
+  /** Starts an Outdoor tool: the ground floor's plan, nothing selected, the panel out of the way on a phone. */
+  protected startTool(tool: OutdoorTool): void {
+    const plot = this.store.plot();
+    if (tool.kind === 'fence' && tool.roundPlot) {
+      if (!plot) return;
+      const ring =
+        plot.outline.length < OUTDOOR_LIMITS.maxLinePoints
+          ? [...plot.outline, plot.outline[0]]
+          : plot.outline;
+      if (
+        this.store.addGardenShape('fences', {
+          style: tool.style,
+          points: ring,
+          heightMm: tool.heightMm,
+          colour: '#FFFFFF',
+          gates: [],
+        })
+      ) {
+        this.announce('A fence round the plot. Select it to add a gate.');
+      }
+      return;
+    }
+    this.store.select(null);
+    if (this.store.level() !== 0) this.store.setLevel(0);
+    this.view.set('plan');
+    this.draft.set([]);
+    this.tool.set(tool);
+    if (this.narrow()) this.panel.set(null);
+    this.announce(this.drawing()?.prompt ?? '');
+  }
+
+  protected cancelTool(): void {
+    this.tool.set(null);
+    this.draft.set([]);
+  }
+
+  protected onDrawPoint(p: Point): void {
+    const tool = this.tool();
+    if (!tool) return;
+    if (this.drawing()?.mode === 'point') {
+      this.applyPoint(tool, p);
+      return;
+    }
+    if (this.draft().length < OUTDOOR_LIMITS.maxLinePoints) this.draft.set([...this.draft(), p]);
+  }
+
+  protected finishTool(): void {
+    const tool = this.tool();
+    const points = this.draft();
+    if (!tool || points.length < this.minDraft()) return;
+    let done: boolean;
+    switch (tool.kind) {
+      case 'surface':
+        done = !!this.store.addGardenShape('surfaces', {
+          material: tool.material,
+          outline: points,
+          raisedMm: 0,
+          edging: tool.material === 'soil',
+        });
+        break;
+      case 'path':
+        done = !!this.store.addGardenShape('paths', {
+          material: tool.material,
+          points,
+          widthMm: tool.widthMm,
+        });
+        break;
+      case 'fence':
+        done = !!this.store.addGardenShape('fences', {
+          style: tool.style,
+          points,
+          heightMm: tool.heightMm,
+          colour: '#FFFFFF',
+          gates: [],
+        });
+        break;
+      case 'pool':
+        done = !!this.store.addGardenShape(
+          'pools',
+          this.newPool(tool.poolKind, 'outline', centroidOf(points), points),
+        );
+        break;
+      case 'cover-area':
+        done = !!this.store.addCoverArea(tool.cover, points);
+        break;
+      case 'rocky-area': {
+        const n = this.store.addRockyArea(points);
+        done = n > 0;
+        if (done) this.announce(`${n} rocks scattered. Press Ctrl+Z to undo.`);
+        break;
+      }
+      default:
+        return;
+    }
+    // A refused shape keeps its points so the user can fix them; the store says why.
+    if (done) this.cancelTool();
+  }
+
+  private applyPoint(tool: OutdoorTool, p: Point): void {
+    switch (tool.kind) {
+      case 'surface':
+        if (
+          this.store.addGardenShape('surfaces', {
+            material: tool.material,
+            outline: rectangle(p.x - 2000, p.y - 1500, p.x + 2000, p.y + 1500),
+            raisedMm: 0,
+            edging: tool.material === 'soil',
+          })
+        )
+          this.cancelTool();
+        return;
+      case 'pool':
+        if (this.store.addGardenShape('pools', this.newPool(tool.poolKind, tool.shape, p, [])))
+          this.cancelTool();
+        return;
+      case 'height-point':
+        // Stays on: each click adds another point until Done.
+        this.store.addHeightPoint(p, tool.heightMm);
+        this.store.select(null);
+        return;
+      case 'hill':
+        this.store.addHill(p, tool.radiusMm, tool.heightMm);
+        this.cancelTool();
+        this.announce(tool.heightMm < 0 ? 'Hollow made.' : 'Hill made.');
+        return;
+      case 'flatten':
+        this.store.flattenArea(p, tool.radiusMm, tool.heightMm);
+        this.cancelTool();
+        this.announce('Area flattened.');
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** A new pool or pond at `at`: water at the ground there on a slope (PLAN section 21.3). */
+  private newPool(
+    kind: 'pool' | 'pond',
+    shape: 'rectangle' | 'rounded' | 'oval' | 'outline',
+    at: Point,
+    outline: readonly Point[],
+  ): Omit<GardenPool, 'id'> {
+    const pond = kind === 'pond';
+    return {
+      kind,
+      shape,
+      x: Math.round(at.x),
+      y: Math.round(at.y),
+      widthMm: pond ? 2000 : 4000,
+      lengthMm: pond ? 3000 : 8000,
+      rotationDeg: 0,
+      outline,
+      depthMm: pond ? 800 : 1500,
+      deepEndMm: null,
+      surroundMm: pond ? 0 : 1000,
+      surround: 'paving-sandstone',
+      rimMm: this.store.groundHeight(at),
+    };
+  }
+
+  protected setPlotSize(widthMm: number, depthMm: number): void {
+    if (this.store.setPlotSize(widthMm, depthMm)) this.announce('Plot resized.');
+  }
+
+  protected editPlot(): void {
+    this.store.selectOutdoors({ kind: 'plot' });
+    this.view.set('plan');
+    if (this.narrow()) this.panel.set(null);
+  }
+
+  protected setGroundMode(mode: 'flat' | 'sloped'): void {
+    this.store.setGroundMode(mode);
+    this.announce(mode === 'flat' ? 'Flat ground.' : 'Sloped ground: Outdoor → Ground has the tools.');
+  }
+
+  protected tilt(towardsDeg: number, gradient: number): void {
+    this.store.tiltPlot(towardsDeg, gradient);
+    this.announce('Plot tilted.');
+  }
+
+  protected changeShape(change: GardenShapeChange): void {
+    this.store.updateGardenShape(change.shape.kind, change.shape.element as never, change.mergeKey);
+  }
+
+  /** A copy 0.5 m to the south-east, selected. */
+  protected duplicateShape(): void {
+    const o = this.outdoorSelection();
+    if (!o?.shape) return;
+    const { kind, element } = o.shape;
+    // The store gives the copy its own id.
+    const moved: Record<string, unknown> = { ...moveGardenElement(kind, element as never, 500, -500) };
+    delete moved['id'];
+    // A fence's gates need ids of their own too: ids are unique across the garden.
+    if (kind === 'fences') {
+      const used = new Set((this.store.garden()?.fences ?? []).flatMap((f) => f.gates.map((g) => g.id)));
+      let n = 1;
+      moved['gates'] = (element as GardenFence).gates.map((g) => {
+        while (used.has(`ga${n}`)) n++;
+        used.add(`ga${n}`);
+        return { ...g, id: `ga${n}` };
+      });
+    }
+    if (this.store.addGardenShape(kind, moved as never)) this.announce('Duplicated.');
   }
 
   // ---- Floors, stairs and roofs ----
@@ -1546,9 +1976,11 @@ export class HouseEditor implements FlushesChanges {
     this.store.resizeItem(roomId, itemId, size);
   }
 
+  /** The side bar's turn is the item's in its room; the store turns in the house (a garden item's are the same). */
   protected setItemRotation(roomId: string, itemId: string, degrees: number): void {
     const room = this.store.rooms().find((r) => r.id === roomId);
-    if (room) this.store.rotateItemTo(roomId, itemId, degrees + room.rotationDeg, 'end', true);
+    if (roomId === GARDEN) this.store.rotateItemTo(roomId, itemId, degrees, 'end', true);
+    else if (room) this.store.rotateItemTo(roomId, itemId, degrees + room.rotationDeg, 'end', true);
   }
 
   protected removeItem(roomId: string, itemId: string): void {
@@ -1670,7 +2102,7 @@ export class HouseEditor implements FlushesChanges {
 
   // ---- Panels and keys ----
 
-  protected togglePanel(panel: PlannerPanel): void {
+  protected togglePanel(panel: HousePanel): void {
     this.railFocus.set(panel);
     if (this.panel() === panel) {
       this.closePanel();
@@ -1743,8 +2175,22 @@ export class HouseEditor implements FlushesChanges {
       }
       return;
     }
+    if (key === 'escape' && this.tool()) {
+      this.cancelTool();
+      return;
+    }
+    if (key === 'enter' && this.tool() && this.drawing()?.mode !== 'point') {
+      event.preventDefault();
+      this.finishTool();
+      return;
+    }
     if (key === 'escape' && s) {
       this.store.select(null);
+      return;
+    }
+    if ((key === 'delete' || key === 'backspace') && (s?.kind === 'garden' || s?.kind === 'height')) {
+      event.preventDefault();
+      void this.removeSelected();
       return;
     }
     if (s?.kind !== 'item' || this.view() === 'walk') return;
