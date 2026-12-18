@@ -39,7 +39,7 @@ import {
   Vector3,
 } from 'three';
 import { buildOpening, openingHole, openingMaterials, type OpeningMaterials } from './openings';
-import { buildRoom, MM } from './room-builder';
+import { buildRoom, DEFAULT_LOOK, MM } from './room-builder';
 
 /**
  * The whole house in 3D (PLAN section 20, ADR-142 to ADR-144): every room placed on its floor, each stretch of wall
@@ -112,6 +112,12 @@ export function buildHouse(model: HouseModel): BuiltHouse {
     roughness: 0.9,
     metalness: 0,
   });
+  // A wall between two rooms shows only its top and its door and window reveals: plain wall colour, not the outside's.
+  const inside = new MeshStandardMaterial({
+    color: new Color(DEFAULT_LOOK.wallColor),
+    roughness: 0.9,
+    metalness: 0,
+  });
   const openingLook = openingMaterials();
   const stairMaterials = new Map<string, MeshStandardMaterial>();
   const stairMaterial = (colour: string) => {
@@ -171,7 +177,7 @@ export function buildHouse(model: HouseModel): BuiltHouse {
       rooms.set(room.id, interior);
     }
 
-    floorGroup.add(buildWalls(onFloor, level, heightMm, outside, openingLook));
+    floorGroup.add(buildWalls(onFloor, level, heightMm, { outside, inside }, openingLook));
 
     for (const stair of model.layout.stairs.filter((s) => s.level === level)) {
       const material = stairMaterial(stair.colour);
@@ -218,12 +224,15 @@ function faceInsets(rooms: readonly HouseRoom[]): Map<string, Map<string, number
   return insets;
 }
 
-/** Every wall piece on a floor, outside walls in the house's outside colour, with the doors and windows they hold. */
+/**
+ * Every wall piece on a floor, outside walls in the house's outside colour and walls between rooms in plain wall colour,
+ * with the doors and windows they hold.
+ */
 function buildWalls(
   rooms: readonly HouseRoom[],
   level: number,
   heightMm: number,
-  material: MeshStandardMaterial,
+  materials: { readonly outside: MeshStandardMaterial; readonly inside: MeshStandardMaterial },
   openingLook: OpeningMaterials,
 ): Group {
   const walls = new Group();
@@ -255,7 +264,10 @@ function buildWalls(
     for (const o of openings) {
       shape.holes.push(openingHole(asOpening(o, piece.wallId, o.offsetMm), piece.heightMm));
     }
-    const slab = new Mesh(new ExtrudeGeometry(shape, { depth: band * MM, bevelEnabled: false }), material);
+    const slab = new Mesh(
+      new ExtrudeGeometry(shape, { depth: band * MM, bevelEnabled: false }),
+      piece.kind === 'outside' ? materials.outside : materials.inside,
+    );
     const along = new Vector3(piece.b.x - piece.a.x, 0, -(piece.b.y - piece.a.y)).normalize();
     const outward = new Vector3(piece.n.x, 0, -piece.n.y);
     const origin = scenePoint({

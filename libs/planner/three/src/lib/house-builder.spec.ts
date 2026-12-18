@@ -11,7 +11,7 @@ import {
   stairPlan,
 } from '@spacecraft/planner/engine';
 import { buildHouse, HOUSE_PART, type HouseModel, type WallPieceData } from './house-builder';
-import { PART } from './room-builder';
+import { DEFAULT_LOOK, PART } from './room-builder';
 
 /** A w × d rectangle (walls w1 south, w2 east, w3 north, w4 west; 100 mm thick, 2500 ceiling) at (x, y). */
 function room(
@@ -123,6 +123,11 @@ describe('buildHouse', () => {
     expect(slab.max.y).toBeCloseTo(2.8, 4);
     // a: south, north, west; b: south, east, north. The rooms' own slabs aren't built.
     expect(all).toHaveLength(7);
+    // Only outside walls take the outside colour: a shared wall's top is seen from above in the cut-away.
+    const colour = (m: Object3D) => ((m as Mesh).material as MeshStandardMaterial).color.getHexString();
+    const outside = DEFAULT_HOUSE_FINISHES.outsideWalls.colour.slice(1).toLowerCase();
+    expect(colour(shared[0])).toBe(DEFAULT_LOOK.wallColor.slice(1));
+    expect(all.filter((m) => m !== shared[0]).map(colour)).toEqual(Array(6).fill(outside));
     expect(house.group.getObjectByName(PART.wall('w1'))).toBeUndefined();
   });
 
