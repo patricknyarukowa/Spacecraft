@@ -1030,7 +1030,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - Every scene stays a room's scene, so the validators, thumbnails and differences list are reused, now grouped by room.
   - A proposal that knocks a wall through can't be modelled yet. The owner should know this before approving.
   - The data migration is tested on copies of each case before it runs.
-- **As built (2026-12-18):** existing houses move over the first time the house opens, under the project's rooms lock, not in a migration; the cases are covered by integration tests, including two tabs opening at once. Room-level rename is refused for house rooms as well. A house changed back to a Room project (one room at most) gets its versions' designs back as the room's own designs, and its versions and layout go.
+- **As built (2026-12-18):** existing houses move over the first time the house opens, under the project's rooms lock, not in a migration; the cases are covered by integration tests, including two tabs opening at once. Room-level rename is refused for house rooms as well, and so is accepting rooms from photos into a new design (the photo review offers a house room only Replace furniture). A house changed back to a Room project (one room at most) gets its versions' designs back as the room's own designs, and its versions and layout go.
 
 ### ADR-142: Floors, placing rooms and shared walls
 **Status:** Accepted (2026-12-18)
