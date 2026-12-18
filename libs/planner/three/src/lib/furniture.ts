@@ -4,6 +4,8 @@ import {
   Color,
   EdgesGeometry,
   Group,
+  InstancedMesh,
+  type Intersection,
   LineBasicMaterial,
   LineSegments,
   type Material,
@@ -53,6 +55,16 @@ interface Placed {
   outline: LineSegments | null;
   /** The item's label (ADR-119) drawn as text above it; it owns its texture and material. */
   label: { text: string; sprite: Sprite } | null;
+  /** Not selected, warned or labelled: it may be drawn as an instance. */
+  plain: boolean;
+}
+
+/** Copies of one model drawn as instances once there are this many (PLAN section 21.9). */
+const MIN_INSTANCED = 3;
+
+export interface FurnitureLayerOptions {
+  /** Draw plain copies of the same model as instanced meshes (the garden's trees, rocks and plants). */
+  readonly instancing?: boolean;
 }
 
 /**
@@ -82,11 +94,14 @@ export class FurnitureLayer {
   });
   private handle: Mesh | null = null;
   private pending = 0;
+  private batches: InstancedMesh[] = [];
+  private batchQueued = false;
 
   constructor(
     private readonly assets: AssetCache,
     private readonly onChange: () => void,
     private readonly onPending: (count: number) => void = () => undefined,
+    private readonly options: FurnitureLayerOptions = {},
   ) {
     this.group.name = 'furniture';
   }
@@ -113,7 +128,7 @@ export class FurnitureLayer {
         holder.name = FURNITURE_PART.item(item.id);
         holder.userData['itemId'] = item.id;
         this.group.add(holder);
-        placed = { holder, modelKey: null, body: null, outline: null, label: null };
+        placed = { holder, modelKey: null, body: null, outline: null, label: null, plain: false };
         this.placed.set(item.id, placed);
       }
       const { holder } = placed;
@@ -134,6 +149,7 @@ export class FurnitureLayer {
               // Ignore a load that finishes after the item changed again or was removed.
               if (target.modelKey !== key || this.placed.get(item.id) !== target) return;
               this.setBody(target, this.instance(template, item, model));
+              if (this.options.instancing) this.batchSoon();
               this.onChange();
             })
             .catch(() => {
@@ -146,6 +162,7 @@ export class FurnitureLayer {
       this.setLabel(placed, item.label ?? null, item.dimensionsMm.h * MM);
 
       const outlined = item.id === selectedId || warned.has(item.id);
+      placed.plain = !outlined && !item.label;
       if (outlined) {
         placed.outline ??= new LineSegments(this.edges, this.selectedLine);
         placed.outline.material = warned.has(item.id) ? this.warningLine : this.selectedLine;
@@ -163,9 +180,17 @@ export class FurnitureLayer {
     }
 
     this.syncHandle(items.find((i) => i.id === selectedId && !i.locked) ?? null);
+    if (this.options.instancing) this.batch();
     // Also when nothing is loading (an empty design): the view can tell its models are all shown.
     this.onPending(this.pending);
     this.onChange();
+  }
+
+  /** The item id under a ray hit, including a hit on an instanced copy. */
+  static itemIdOfHit(hit: Pick<Intersection, 'object' | 'instanceId'>): string | null {
+    const ids = hit.object.userData['itemIds'] as readonly string[] | undefined;
+    if (ids && hit.instanceId !== undefined) return ids[hit.instanceId] ?? null;
+    return FurnitureLayer.itemIdOf(hit.object);
   }
 
   /** The item id under a ray hit, walking up from the mesh that was hit. */
@@ -177,7 +202,13 @@ export class FurnitureLayer {
     return null;
   }
 
+  /** How many instanced meshes draw plain copies now (for tests and the performance budget). */
+  get instancedMeshes(): readonly InstancedMesh[] {
+    return this.batches;
+  }
+
   dispose(): void {
+    this.clearBatches();
     for (const placed of this.placed.values()) this.setLabel(placed, null, 0);
     this.group.clear();
     this.placed.clear();
@@ -190,6 +221,71 @@ export class FurnitureLayer {
     this.warningLine.dispose();
     this.handleMaterial.dispose();
     this.handle?.geometry.dispose();
+  }
+
+  /** Once a model arrives, after the other loads finishing in the same task. */
+  private batchSoon(): void {
+    if (this.batchQueued) return;
+    this.batchQueued = true;
+    queueMicrotask(() => {
+      this.batchQueued = false;
+      this.batch();
+      this.onChange();
+    });
+  }
+
+  /**
+   * Plain copies of a loaded model (any size, one variant), {@link MIN_INSTANCED} or more, become one instanced mesh
+   * per part of the model; their own bodies are hidden (so neither drawn nor picked). Rebuilt on every sync: only the
+   * matrices are new, the geometries and materials stay shared with the cached model.
+   */
+  private batch(): void {
+    this.clearBatches();
+    const groups = new Map<string, Placed[]>();
+    for (const placed of this.placed.values()) {
+      if (placed.body) placed.body.visible = true;
+      if (!placed.plain || placed.body?.name !== 'model' || !placed.modelKey) continue;
+      // The model and variant, without the size.
+      const key = placed.modelKey.slice(0, placed.modelKey.lastIndexOf('|'));
+      const list = groups.get(key) ?? [];
+      list.push(placed);
+      groups.set(key, list);
+    }
+    this.group.updateMatrixWorld(true);
+    const toLayer = this.group.matrixWorld.clone().invert();
+    for (const list of groups.values()) {
+      if (list.length < MIN_INSTANCED) continue;
+      const parts = list.map((p) => meshesOf(p.body));
+      const first = parts[0];
+      // Copies of one template share their geometries part for part; anything else is drawn as it is.
+      if (
+        !parts.every(
+          (m) => m.length === first.length && m.every((mesh, k) => mesh.geometry === first[k].geometry),
+        )
+      )
+        continue;
+      first.forEach((mesh, k) => {
+        const instanced = new InstancedMesh(mesh.geometry, mesh.material, list.length);
+        parts.forEach((m, i) => instanced.setMatrixAt(i, toLayer.clone().multiply(m[k].matrixWorld)));
+        instanced.instanceMatrix.needsUpdate = true;
+        instanced.computeBoundingSphere();
+        instanced.castShadow = true;
+        instanced.receiveShadow = true;
+        instanced.name = 'instanced';
+        instanced.userData['itemIds'] = list.map((p) => p.holder.userData['itemId'] as string);
+        this.group.add(instanced);
+        this.batches.push(instanced);
+      });
+      for (const p of list) if (p.body) p.body.visible = false;
+    }
+  }
+
+  private clearBatches(): void {
+    for (const b of this.batches) {
+      b.removeFromParent();
+      b.dispose();
+    }
+    this.batches = [];
   }
 
   private setBody(placed: Placed, body: Object3D): void {
@@ -329,4 +425,12 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
   } catch {
     return null;
   }
+}
+
+function meshesOf(body: Object3D | null): Mesh[] {
+  const meshes: Mesh[] = [];
+  body?.traverse((o) => {
+    if (o instanceof Mesh) meshes.push(o);
+  });
+  return meshes;
 }

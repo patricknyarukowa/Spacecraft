@@ -1,5 +1,5 @@
 import type { SceneDocument, SceneFinishes } from '@spacecraft/shared/models';
-import { type Point, walkMap, type WalkMap } from '@spacecraft/planner/engine';
+import { GARDEN, type HouseGarden, type Point, walkMap, type WalkMap } from '@spacecraft/planner/engine';
 import {
   Box3,
   Box3Helper,
@@ -21,6 +21,8 @@ import type { AssetCache, FloorTextures } from './assets';
 import { materials } from './assets';
 import { applyFinishes } from './finishes';
 import { FURNITURE_PART, FurnitureLayer, type FurnitureLookup } from './furniture';
+import type { GardenOwner } from './garden-builder';
+import { GardenStage } from './garden-stage';
 import {
   buildHouse,
   type BuiltHouse,
@@ -53,7 +55,10 @@ export const DEFAULT_HOUSE_VIEW: HouseViewState = {
 /** How high walls stand in the "low" view, above their floor. */
 export const LOW_WALL_MM = 1200;
 
-/** What a ray met first in the house. */
+/**
+ * What a ray met first in the house or its garden. Garden items are items in the engine's `GARDEN` room, as in
+ * `setScenes`' selected item and its `roomId/itemId` warning keys.
+ */
 export type HousePick =
   | { readonly kind: 'item'; readonly roomId: string; readonly itemId: string; readonly point: Vector3 }
   | { readonly kind: 'opening'; readonly roomId: string; readonly openingId: string; readonly point: Vector3 }
@@ -66,7 +71,9 @@ export type HousePick =
     }
   | { readonly kind: 'room'; readonly roomId: string; readonly point: Vector3 }
   | { readonly kind: 'stair'; readonly stairId: string; readonly point: Vector3 }
-  | { readonly kind: 'roof'; readonly roofId: string; readonly point: Vector3 };
+  | { readonly kind: 'roof'; readonly roofId: string; readonly point: Vector3 }
+  | { readonly kind: 'garden'; readonly owner: GardenOwner; readonly point: Vector3 }
+  | { readonly kind: 'ground'; readonly point: Vector3 };
 
 /** What the stage outlines. Items are outlined by their furniture layer instead. */
 export type HouseOutline =
@@ -95,6 +102,8 @@ export class HouseStage {
   readonly scene = new Scene();
   private readonly lighting: LightingRig;
   private readonly sky = new Sky();
+  private readonly outdoors: GardenStage;
+  private garden: HouseGarden | null = null;
   private built: BuiltHouse | null = null;
   private model: HouseModel | null = null;
   private map: WalkMap | null = null;
@@ -119,6 +128,10 @@ export class HouseStage {
     this.lighting = new LightingRig(this.scene, options.renderer, options.shadowMapSize);
     this.scene.add(this.sky.group);
     options.renderer.localClippingEnabled = true;
+    this.outdoors = new GardenStage(options.assets, options.requestRender, (count) =>
+      this.setPending(GARDEN, count),
+    );
+    this.scene.add(this.outdoors.group);
   }
 
   get house(): HouseModel | null {
@@ -166,10 +179,12 @@ export class HouseStage {
 
     this.clearHouse();
     this.model = model;
-    this.map = walkMap(model);
+    this.map = walkMap(model, this.garden);
     this.wallTextures = textures;
     this.built = buildHouse(model);
     this.scene.add(this.built.group);
+    this.outdoors.setHouse(model);
+    this.sky.setGroundLevel(this.outdoors.lowestMm * MM);
     for (const [roomId, layer] of this.layers) {
       const room = this.built.rooms.get(roomId);
       if (room) room.add(layer.group);
@@ -198,6 +213,24 @@ export class HouseStage {
     this.selected = selected;
     this.warned = warned;
     this.applyScenes();
+  }
+
+  /**
+   * The open version's garden (PLAN section 21): drawn on the plot, walked round and picked. Null shows the plot's
+   * ground alone. The walkthrough's map is worked out again, as fences and pools change where it can go.
+   */
+  setGarden(garden: HouseGarden | null): void {
+    if (garden === this.garden) return;
+    this.garden = garden;
+    if (this.model) this.map = walkMap(this.model, garden);
+    this.outdoors.setGarden(garden, this.lookup, ...this.gardenMarks(this.selected, this.warned));
+    this.fitLighting();
+    this.options.requestRender();
+  }
+
+  /** The ground's height under a house point (mm): the pad, a raised deck's top is not included. 0 with no plot. */
+  groundHeight(p: Point): number {
+    return this.outdoors.groundSurface?.height(p) ?? 0;
   }
 
   /** Day or evening, for the whole house. */
@@ -264,13 +297,30 @@ export class HouseStage {
     if (!built) return null;
     // Furniture synced since the last frame hasn't had its world matrix worked out yet.
     built.group.updateMatrixWorld();
+    let house: { pick: HousePick; distance: number } | null = null;
     for (const hit of raycaster.intersectObject(built.group, true)) {
       if (!visibleUpTo(hit.object, this.scene) || hit.object.name === FURNITURE_PART.rotateHandle) continue;
       if ((hit.object as { isSprite?: boolean }).isSprite) continue;
       const pick = this.classify(hit.object, hit.point);
-      if (pick) return pick;
+      if (pick) {
+        house = { pick, distance: hit.distance };
+        break;
+      }
     }
-    return null;
+    // The garden is picked only with the ground floor being edited; from other floors it is scenery.
+    const garden = this.gardenEditable ? this.outdoors.pick(raycaster) : null;
+    if (garden && (!house || garden.distance < house.distance)) {
+      const g = garden.pick;
+      const point = houseScenePoint(g.point, 0).setY(raycaster.ray.at(garden.distance, new Vector3()).y);
+      if (g.kind === 'garden-item') return { kind: 'item', roomId: GARDEN, itemId: g.itemId, point };
+      if (g.kind === 'garden') return { kind: 'garden', owner: g.owner, point };
+      return { kind: 'ground', point };
+    }
+    return house?.pick ?? null;
+  }
+
+  private get gardenEditable(): boolean {
+    return this.view.level === 0 && this.outdoors.group.visible;
   }
 
   private classify(object: Object3D, point: Vector3): HousePick | null {
@@ -325,14 +375,16 @@ export class HouseStage {
 
   /** The furniture of every room on the edited floor, for picking items and the rotate handle. */
   get furnitureGroups(): Object3D[] {
-    return [...this.layers.entries()]
+    const groups = [...this.layers.entries()]
       .filter(([roomId]) => this.roomLevel(roomId) === this.view.level)
       .map(([, layer]) => layer.group);
+    return this.gardenEditable ? [...groups, this.outdoors.itemLayer.group] : groups;
   }
 
   /** The room an item's furniture group belongs to. */
   roomOfItem(object: Object3D): string | null {
     for (let o: Object3D | null = object; o; o = o.parent) {
+      if (o === this.outdoors.itemLayer.group) return GARDEN;
       if (o.name.startsWith('house-room:')) return String((o.userData as { roomId?: string }).roomId);
     }
     return null;
@@ -384,6 +436,7 @@ export class HouseStage {
     for (const layer of this.layers.values()) layer.group.visible = true;
     const roofs = built.group.getObjectByName(HOUSE_PART.roofs);
     if (roofs) for (const roof of roofs.children) roof.visible = true;
+    this.outdoors.group.visible = true;
     this.setClipping(null);
     built.group.traverse((o) => {
       if (o.name.startsWith('house-wall:') || o.name.startsWith('house-opening:')) o.visible = true;
@@ -399,6 +452,7 @@ export class HouseStage {
     this.clearOutline();
     this.clearHouse();
     for (const roomId of [...this.layers.keys()]) this.dropLayer(roomId);
+    this.outdoors.dispose();
     this.lighting.dispose();
     this.sky.dispose();
   }
@@ -418,10 +472,9 @@ export class HouseStage {
       let layer = this.layers.get(room.id);
       if (!layer) {
         const roomId = room.id;
-        layer = new FurnitureLayer(this.options.assets, this.options.requestRender, (count) => {
-          this.pending.set(roomId, count);
-          this.options.modelsPending?.([...this.pending.values()].reduce((s, n) => s + n, 0));
-        });
+        layer = new FurnitureLayer(this.options.assets, this.options.requestRender, (count) =>
+          this.setPending(roomId, count),
+        );
         this.layers.set(room.id, layer);
         group.add(layer.group);
       }
@@ -447,6 +500,24 @@ export class HouseStage {
       );
       layer.sync(scene.items, this.lookup, selected?.roomId === roomId ? selected.itemId : null, mine);
     }
+    this.outdoors.syncItems(this.lookup, ...this.gardenMarks(selected, warned));
+  }
+
+  /** The selected garden item and the garden's warned items, from the house-wide selection and warning keys. */
+  private gardenMarks(
+    selected: { roomId: string; itemId: string } | null,
+    warned: ReadonlySet<string>,
+  ): [string | null, ReadonlySet<string>] {
+    const prefix = `${GARDEN}/`;
+    return [
+      selected?.roomId === GARDEN ? selected.itemId : null,
+      new Set([...warned].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length))),
+    ];
+  }
+
+  private setPending(key: string, count: number): void {
+    this.pending.set(key, count);
+    this.options.modelsPending?.([...this.pending.values()].reduce((s, n) => s + n, 0));
   }
 
   private paint(roomId: string, finishes: SceneFinishes): void {
@@ -501,8 +572,9 @@ export class HouseStage {
     built.group.traverse((o) => {
       if (o.name === PART.ceiling) o.visible = all;
     });
-    // Looking down into a basement, the ground would be in the way.
+    // Looking down into a basement, the ground (and the garden on it) would be in the way.
     this.sky.ground.visible = all || level >= 0;
+    this.outdoors.group.visible = all || level >= 0;
     if (!this.orbit) {
       built.group.traverse((o) => {
         if (o.name.startsWith('house-wall:') || o.name.startsWith('house-opening:')) o.visible = true;
@@ -607,7 +679,8 @@ export class HouseStage {
   }
 
   private fitLighting(): void {
-    const box = this.bounds();
+    // Shadows over the whole plot, so trees and fences cast them too.
+    const box = this.bounds().union(this.outdoors.bounds());
     const centre = box.getCenter(new Vector3());
     const size = box.getSize(new Vector3());
     this.lighting.fit({

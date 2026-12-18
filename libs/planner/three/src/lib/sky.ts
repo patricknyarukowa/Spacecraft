@@ -183,6 +183,7 @@ export class Sky {
   readonly stars: Points<BufferGeometry, PointsMaterial>;
   readonly moon: Mesh<PlaneGeometry, ShaderMaterial>;
   private mode: LightingMode = 'day';
+  private groundY = GROUND_Y;
 
   constructor() {
     this.group.name = 'sky';
@@ -276,7 +277,7 @@ export class Sky {
     const followGround = (_r: unknown, _s: unknown, camera: Camera): void => {
       const far = (camera as Camera & { far?: number }).far ?? 200;
       const position = camera.getWorldPosition(new Vector3());
-      this.ground.position.set(position.x, GROUND_Y, position.z);
+      this.ground.position.set(position.x, this.groundY, position.z);
       this.ground.scale.setScalar(far * REACH);
       this.ground.material.uniforms['fadeEnd'].value = far * REACH * 0.9;
       this.ground.updateMatrixWorld(true);
@@ -285,6 +286,15 @@ export class Sky {
 
     this.group.add(this.dome, this.stars, this.moon, this.ground);
     this.setMode('day');
+  }
+
+  /**
+   * Lowers the ground below a sloped plot's lowest point (scene units, never above its usual level), so the plot's
+   * ground shows wherever it dips below the floors.
+   */
+  setGroundLevel(y: number): void {
+    this.groundY = Math.min(GROUND_Y, y);
+    this.ground.position.y = this.groundY;
   }
 
   get current(): LightingMode {

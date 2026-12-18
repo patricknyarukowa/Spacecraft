@@ -5,7 +5,10 @@ import {
   stepTo,
   toHouse,
   wallFrame,
+  GARDEN,
   type Ground,
+  type GardenKind,
+  type HouseGarden,
   type HouseRoom,
 } from '@spacecraft/planner/engine';
 import {
@@ -34,19 +37,23 @@ import { canvasToBlob, createRenderer, exportPixelRatio, FRAME_DIRECTION } from 
 import { WalkControls } from './walkthrough';
 import { type CameraMode, type GesturePhase, THUMBNAIL_SIZE } from './planner-view';
 
-/** What was tapped, without where. */
+/** What was tapped, without where. Garden items are items in the engine's `GARDEN` room; the bare ground selects nothing. */
 export type HouseSelection =
   | { readonly kind: 'item'; readonly roomId: string; readonly itemId: string }
   | { readonly kind: 'opening'; readonly roomId: string; readonly openingId: string }
   | { readonly kind: 'wall'; readonly roomId: string; readonly wallId: string; readonly interior: boolean }
   | { readonly kind: 'room'; readonly roomId: string }
   | { readonly kind: 'stair'; readonly stairId: string }
-  | { readonly kind: 'roof'; readonly roofId: string };
+  | { readonly kind: 'roof'; readonly roofId: string }
+  | { readonly kind: 'garden'; readonly gardenKind: GardenKind; readonly id: string };
 
 export interface HouseViewEvents {
   /** Something was tapped (null: empty space). */
   select(selection: HouseSelection | null): void;
-  /** An unlocked item is being dragged; `centre` is where its footprint centre would be in the house (mm). */
+  /**
+   * An unlocked item is being dragged; `centre` is where its footprint centre would be in the house (mm). A garden
+   * item (the engine's `GARDEN` room) is dragged over the ground.
+   */
   drag(roomId: string, itemId: string, centre: Point, phase: GesturePhase): void;
   /** Its rotate handle is being dragged; `rotationDeg` is in the house's frame (the room's turn added), unsnapped. */
   rotate(roomId: string, itemId: string, rotationDeg: number, phase: GesturePhase, free: boolean): void;
@@ -113,6 +120,7 @@ export class HouseView {
   private mode: CameraMode = 'orbit';
   private view: HouseViewState = DEFAULT_HOUSE_VIEW;
   private scenes: ReadonlyMap<string, SceneDocument> = new Map();
+  private garden: HouseGarden | null = null;
   private selection: HouseSelection | null = null;
   private gesture: Gesture | null = null;
   private shown = false;
@@ -190,6 +198,12 @@ export class HouseView {
   ): void {
     this.scenes = scenes;
     this.stage.setScenes(scenes, lookup, selectedItem, warned);
+  }
+
+  /** Shows the open version's garden on the plot (null: none). Cheap to call on every edit. */
+  setGarden(garden: HouseGarden | null): void {
+    this.garden = garden;
+    this.stage.setGarden(garden);
   }
 
   setLighting(mode: LightingMode): void {
@@ -519,7 +533,7 @@ export class HouseView {
       const itemId = handle.object.userData['rotateItemId'] as string | undefined;
       const found = roomId && itemId ? this.itemInHouse(roomId, itemId) : null;
       if (found && roomId && itemId) {
-        const plane = this.floorPlane(found.item.position.elevationMm);
+        const plane = this.itemPlane(found);
         const p = this.planPointOnPlane(event, plane) ?? found.centre;
         const angle = (Math.atan2(p.y - found.centre.y, p.x - found.centre.x) * 180) / Math.PI;
         this.controls.enabled = false;
@@ -538,7 +552,7 @@ export class HouseView {
     if (pick?.kind === 'item') {
       const found = this.itemInHouse(pick.roomId, pick.itemId);
       if (found && !found.item.locked) {
-        const plane = this.floorPlane(found.item.position.elevationMm);
+        const plane = this.itemPlane(found);
         const p = this.planPointOnPlane(event, plane);
         this.controls.enabled = false;
         this.beginGesture(event, {
@@ -717,6 +731,10 @@ export class HouseView {
 
   /** An item and where its footprint centre is in the house, with its rotation in the house's frame. */
   private itemInHouse(roomId: string, itemId: string) {
+    if (roomId === GARDEN) {
+      const item = this.garden?.items.find((i) => i.id === itemId);
+      return item ? { room: null, item, centre: { x: item.position.x, y: item.position.y } } : null;
+    }
     const room = this.stage.house?.rooms.find((r) => r.id === roomId);
     const item = this.scenes.get(roomId)?.items.find((i) => i.id === itemId);
     if (!room || !item) return null;
@@ -725,6 +743,17 @@ export class HouseView {
       item: { ...item, rotationDeg: item.rotationDeg + room.rotationDeg },
       centre: toHouse(room, { x: item.position.x, y: item.position.y }),
     };
+  }
+
+  /** The plane an item is dragged on: at its elevation above its floor, or above the ground under it outdoors. */
+  private itemPlane(found: {
+    room: HouseRoom | null;
+    item: { position: { elevationMm: number } };
+    centre: Point;
+  }) {
+    if (found.room) return this.floorPlane(found.item.position.elevationMm);
+    const base = this.stage.groundHeight(found.centre) + found.item.position.elevationMm;
+    return new Plane(new Vector3(0, 1, 0), -base * MM);
   }
 
   /** A horizontal plane `elevationMm` above the edited floor. */
@@ -761,7 +790,7 @@ export class HouseView {
   }
 }
 
-function withoutPoint(pick: HousePick): HouseSelection {
+function withoutPoint(pick: HousePick): HouseSelection | null {
   switch (pick.kind) {
     case 'item':
       return { kind: 'item', roomId: pick.roomId, itemId: pick.itemId };
@@ -775,6 +804,10 @@ function withoutPoint(pick: HousePick): HouseSelection {
       return { kind: 'stair', stairId: pick.stairId };
     case 'roof':
       return { kind: 'roof', roofId: pick.roofId };
+    case 'garden':
+      return { kind: 'garden', gardenKind: pick.owner.kind, id: pick.owner.id };
+    case 'ground':
+      return null;
   }
 }
 

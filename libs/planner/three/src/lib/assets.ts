@@ -95,8 +95,19 @@ export class AssetCache {
   }
 
   /** The three maps of a floor material, shipped under `assetBase` floors/<id>/. */
-  async floor(materialId: string): Promise<FloorTextures> {
-    const base = `${this.assetBase}floors/${materialId}/`;
+  floor(materialId: string): Promise<FloorTextures> {
+    return this.textureSet('floors', materialId);
+  }
+
+  /** The three maps of a ground or garden material, shipped under `assetBase` ground/<id>/ (ADR-151). */
+  ground(materialId: string): Promise<FloorTextures> {
+    return this.textureSet('ground', materialId);
+  }
+
+  /** Colour, normal and roughness maps from `assetBase`<folder>/<id>/; ids are ours, never the user's. */
+  async textureSet(folder: 'floors' | 'ground', materialId: string): Promise<FloorTextures> {
+    if (!/^[a-z0-9-]+$/.test(materialId)) throw new Error('Unknown material');
+    const base = `${this.assetBase}${folder}/${materialId}/`;
     const [color, normal, roughness] = await Promise.all([
       this.texture(`${base}color.webp`, { repeat: true }),
       this.texture(`${base}normal.webp`, { srgb: false, repeat: true }),

@@ -5,6 +5,8 @@ export * from './lib/compare-view';
 export * from './lib/design-stage';
 export * from './lib/finishes';
 export * from './lib/furniture';
+export * from './lib/garden-builder';
+export * from './lib/garden-stage';
 export * from './lib/house-builder';
 export * from './lib/house-stage';
 export * from './lib/house-view';
