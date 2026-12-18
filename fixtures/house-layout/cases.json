@@ -1,0 +1,2796 @@
+{
+  "$comment": "Shared house layout v1 and outside finishes v1 cases (PLAN section 20, ADR-140 to ADR-145). Read by Spacecraft.Domain.Tests and the planner engine's tests (ADR-080). Invalid cases pin the first error; valid cases pin the stored document.",
+  "layout": {
+    "valid": [
+      {
+        "name": "a two-floor house with a stair and a roof",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#A47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        }
+      },
+      {
+        "name": "a ground floor alone",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2600
+            }
+          ],
+          "stairs": [],
+          "roofs": []
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2600
+            }
+          ],
+          "stairs": [],
+          "roofs": []
+        }
+      },
+      {
+        "name": "floors out of order with spaces round a name, stored lowest first and trimmed",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": " Ground ",
+              "heightMm": 2600
+            },
+            {
+              "level": -1,
+              "name": "Basement",
+              "heightMm": 2400
+            }
+          ],
+          "stairs": [],
+          "roofs": []
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": -1,
+              "name": "Basement",
+              "heightMm": 2400
+            },
+            {
+              "level": 0,
+              "name": "Ground",
+              "heightMm": 2600
+            }
+          ],
+          "stairs": [],
+          "roofs": []
+        }
+      },
+      {
+        "name": "every roof type at the limits",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r0",
+              "level": 0,
+              "type": "flat",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 0,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "shed",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r2",
+              "level": 0,
+              "type": "gable",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r3",
+              "level": 0,
+              "type": "hip",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r4",
+              "level": 0,
+              "type": "pyramid",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            }
+          ]
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#A47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r0",
+              "level": 0,
+              "type": "flat",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 0,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r1",
+              "level": 0,
+              "type": "shed",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r2",
+              "level": 0,
+              "type": "gable",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r3",
+              "level": 0,
+              "type": "hip",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            },
+            {
+              "id": "r4",
+              "level": 0,
+              "type": "pyramid",
+              "x": -100000,
+              "y": 100000,
+              "widthMm": 500,
+              "depthMm": 60000,
+              "rotationDeg": 270,
+              "pitchDeg": 60,
+              "overhangMm": 1000
+            }
+          ]
+        }
+      },
+      {
+        "name": "a spiral stair turned 345 degrees with one handrail",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "spiral",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 345,
+              "widthMm": 600,
+              "turn": "left",
+              "handrails": "right",
+              "colour": "#FFFFFF"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "spiral",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 345,
+              "widthMm": 600,
+              "turn": "left",
+              "handrails": "right",
+              "colour": "#FFFFFF"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "a newer schema version",
+        "document": {
+          "schemaVersion": 2,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "The house layout is from a newer version of Spacecraft."
+      },
+      {
+        "name": "no floors",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [],
+          "stairs": [],
+          "roofs": []
+        },
+        "error": "A house has 1 to 12 floors."
+      },
+      {
+        "name": "thirteen floors",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "F0",
+              "heightMm": 2600
+            },
+            {
+              "level": 1,
+              "name": "F1",
+              "heightMm": 2600
+            },
+            {
+              "level": 2,
+              "name": "F2",
+              "heightMm": 2600
+            },
+            {
+              "level": 3,
+              "name": "F3",
+              "heightMm": 2600
+            },
+            {
+              "level": 4,
+              "name": "F4",
+              "heightMm": 2600
+            },
+            {
+              "level": 5,
+              "name": "F5",
+              "heightMm": 2600
+            },
+            {
+              "level": 6,
+              "name": "F6",
+              "heightMm": 2600
+            },
+            {
+              "level": 7,
+              "name": "F7",
+              "heightMm": 2600
+            },
+            {
+              "level": 8,
+              "name": "F8",
+              "heightMm": 2600
+            },
+            {
+              "level": 9,
+              "name": "F9",
+              "heightMm": 2600
+            },
+            {
+              "level": 10,
+              "name": "F10",
+              "heightMm": 2600
+            },
+            {
+              "level": 11,
+              "name": "F11",
+              "heightMm": 2600
+            },
+            {
+              "level": 12,
+              "name": "F12",
+              "heightMm": 2600
+            }
+          ],
+          "stairs": [],
+          "roofs": []
+        },
+        "error": "A house has 1 to 12 floors."
+      },
+      {
+        "name": "a level twice",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 0,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Each floor level can appear only once."
+      },
+      {
+        "name": "a gap between floors",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 2,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Floors must follow on from each other with no gaps."
+      },
+      {
+        "name": "a level below the lowest",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": -6,
+              "name": "Deep",
+              "heightMm": 2600
+            }
+          ],
+          "stairs": [],
+          "roofs": []
+        },
+        "error": "Floor levels are from -5 to 100."
+      },
+      {
+        "name": "a blank floor name",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "   ",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Each floor needs a name of up to 50 characters."
+      },
+      {
+        "name": "a floor name too long",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Each floor needs a name of up to 50 characters."
+      },
+      {
+        "name": "a floor too low",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2049
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Floor heights are from 2050 to 6500 mm."
+      },
+      {
+        "name": "a floor too tall",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 6501
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Floor heights are from 2050 to 6500 mm."
+      },
+      {
+        "name": "twenty-one stairs",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s0",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s2",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s3",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s4",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s5",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s6",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s7",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s8",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s9",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s10",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s11",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s12",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s13",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s14",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s15",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s16",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s17",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s18",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s19",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            },
+            {
+              "id": "s20",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A house has at most 20 stairs."
+      },
+      {
+        "name": "a stair id with a space",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s 1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Each stair needs a short id of letters, digits, - or _."
+      },
+      {
+        "name": "a stair id too long",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "sssssssssssssssss",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Each stair needs a short id of letters, digits, - or _."
+      },
+      {
+        "name": "a stair and a roof with one id",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "s1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "The id s1 is used twice."
+      },
+      {
+        "name": "a stair on the top floor",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 1,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A stair needs its floor and the floor above it."
+      },
+      {
+        "name": "a ladder",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "ladder",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Stairs are straight, L-shaped, U-shaped or spiral."
+      },
+      {
+        "name": "a stair far away",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 100001,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A stair is placed too far from the house."
+      },
+      {
+        "name": "a stair turned 360 degrees",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 360,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A stair turns 0 to 359 degrees."
+      },
+      {
+        "name": "a narrow stair",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 599,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Stairs are 600 to 2000 mm wide."
+      },
+      {
+        "name": "a wide stair",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 2001,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Stairs are 600 to 2000 mm wide."
+      },
+      {
+        "name": "a stair turning up",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "up",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A stair has a turn of left or right and handrails on none, one or both sides."
+      },
+      {
+        "name": "a stair with handrails on top",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "top",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A stair has a turn of left or right and handrails on none, one or both sides."
+      },
+      {
+        "name": "a stair named colour",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "brown"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A stair colour is a hex colour such as #A0522D."
+      },
+      {
+        "name": "thirty-one roof pieces",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r0",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r2",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r3",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r4",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r5",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r6",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r7",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r8",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r9",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r10",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r11",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r12",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r13",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r14",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r15",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r16",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r17",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r18",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r19",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r20",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r21",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r22",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r23",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r24",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r25",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r26",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r27",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r28",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r29",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            },
+            {
+              "id": "r30",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A house has at most 30 roof pieces."
+      },
+      {
+        "name": "a roof id with a dot",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r.1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Each roof piece needs a short id of letters, digits, - or _."
+      },
+      {
+        "name": "a roof on a missing floor",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 2,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A roof sits on one of the house’s floors."
+      },
+      {
+        "name": "a dome",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "dome",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Roofs are flat, shed, gable, hip or pyramid."
+      },
+      {
+        "name": "a roof far away",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": -100001,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A roof is placed too far from the house."
+      },
+      {
+        "name": "a roof too narrow",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 499,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A roof piece is 500 to 60000 mm on each side."
+      },
+      {
+        "name": "a roof too wide",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 60001,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A roof piece is 500 to 60000 mm on each side."
+      },
+      {
+        "name": "a roof turned 45 degrees",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 45,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A roof piece turns in 90 degree steps."
+      },
+      {
+        "name": "a roof too steep",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 61,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A roof's pitch is 0 to 60 degrees."
+      },
+      {
+        "name": "a negative pitch",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": -1,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "A roof's pitch is 0 to 60 degrees."
+      },
+      {
+        "name": "a long overhang",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 2800
+            },
+            {
+              "level": 1,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 1001
+            }
+          ]
+        },
+        "error": "A roof's overhang is 0 to 1000 mm."
+      },
+      {
+        "name": "a short gap then a bad height, first error first",
+        "document": {
+          "schemaVersion": 1,
+          "floors": [
+            {
+              "level": 0,
+              "name": "Ground floor",
+              "heightMm": 100
+            },
+            {
+              "level": 3,
+              "name": "First floor",
+              "heightMm": 2750
+            }
+          ],
+          "stairs": [
+            {
+              "id": "s1",
+              "level": 0,
+              "type": "u",
+              "x": 2000,
+              "y": 1500,
+              "rotationDeg": 90,
+              "widthMm": 900,
+              "turn": "left",
+              "handrails": "both",
+              "colour": "#a47551"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "r1",
+              "level": 1,
+              "type": "gable",
+              "x": 3000,
+              "y": 2000,
+              "widthMm": 8000,
+              "depthMm": 6000,
+              "rotationDeg": 0,
+              "pitchDeg": 35,
+              "overhangMm": 300
+            }
+          ]
+        },
+        "error": "Floors must follow on from each other with no gaps."
+      }
+    ]
+  },
+  "finishes": {
+    "valid": [
+      {
+        "name": "slate in lower-case colours",
+        "document": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#e9e4da"
+          },
+          "roof": {
+            "materialId": "roof-slate",
+            "colour": "#8a5a44"
+          }
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#E9E4DA"
+          },
+          "roof": {
+            "materialId": "roof-slate",
+            "colour": "#8A5A44"
+          }
+        }
+      },
+      {
+        "name": "the roof-tiles material",
+        "document": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#E9E4DA"
+          },
+          "roof": {
+            "materialId": "roof-tiles",
+            "colour": "#8A5A44"
+          }
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#E9E4DA"
+          },
+          "roof": {
+            "materialId": "roof-tiles",
+            "colour": "#8A5A44"
+          }
+        }
+      },
+      {
+        "name": "the roof-metal material",
+        "document": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#E9E4DA"
+          },
+          "roof": {
+            "materialId": "roof-metal",
+            "colour": "#8A5A44"
+          }
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#E9E4DA"
+          },
+          "roof": {
+            "materialId": "roof-metal",
+            "colour": "#8A5A44"
+          }
+        }
+      },
+      {
+        "name": "the plain material",
+        "document": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#E9E4DA"
+          },
+          "roof": {
+            "materialId": "plain",
+            "colour": "#8A5A44"
+          }
+        },
+        "normalised": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#E9E4DA"
+          },
+          "roof": {
+            "materialId": "plain",
+            "colour": "#8A5A44"
+          }
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "a newer schema version",
+        "document": {
+          "schemaVersion": 2,
+          "outsideWalls": {
+            "colour": "#e9e4da"
+          },
+          "roof": {
+            "materialId": "roof-slate",
+            "colour": "#8a5a44"
+          }
+        },
+        "error": "The outside finishes are from a newer version of Spacecraft."
+      },
+      {
+        "name": "a named wall colour",
+        "document": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "white"
+          },
+          "roof": {
+            "materialId": "roof-slate",
+            "colour": "#8a5a44"
+          }
+        },
+        "error": "The outside wall colour is a hex colour such as #E9E4DA."
+      },
+      {
+        "name": "a thatched roof",
+        "document": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#e9e4da"
+          },
+          "roof": {
+            "materialId": "thatch",
+            "colour": "#8a5a44"
+          }
+        },
+        "error": "Choose one of the roof materials."
+      },
+      {
+        "name": "a short roof colour",
+        "document": {
+          "schemaVersion": 1,
+          "outsideWalls": {
+            "colour": "#e9e4da"
+          },
+          "roof": {
+            "materialId": "roof-slate",
+            "colour": "#fff"
+          }
+        },
+        "error": "The roof colour is a hex colour such as #8A5A44."
+      }
+    ]
+  }
+}
