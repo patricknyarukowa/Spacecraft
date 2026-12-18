@@ -49,6 +49,14 @@ public sealed partial class DesignService(
     private static AppError DesignLimit =>
         AppError.Conflict("design_limit_reached", $"A room can have at most {DesignRules.MaxDesignsPerRoom} designs. Delete one to add another.");
 
+    private static AppError HouseRoom => AppError.Conflict(
+        "house_room",
+        "This room is part of a house, whose versions cover every room. Add, copy, rename or delete versions from the house.");
+
+    /// <summary>Rooms of a house have one design per house version (ADR-141), so their designs are managed there.</summary>
+    private Task<bool> InHouseAsync(Guid roomId, CancellationToken cancellationToken) =>
+        db.Rooms.Where(r => r.Id == roomId).AnyAsync(r => db.Projects.Any(p => p.Id == r.ProjectId && p.Type == ProjectType.House), cancellationToken);
+
     public async Task<Result<IReadOnlyList<DesignSummary>>> ListAsync(Guid roomId, CancellationToken cancellationToken)
     {
         if (!await db.Rooms.AnyAsync(r => r.Id == roomId, cancellationToken))
@@ -81,6 +89,11 @@ public sealed partial class DesignService(
             return RoomNotFound;
         }
 
+        if (await InHouseAsync(roomId, cancellationToken))
+        {
+            return HouseRoom;
+        }
+
         var design = Design.CreateProposal(room, request.Name, time.GetUtcNow());
         return await AddWithinLimitAsync(design, cancellationToken);
     }
@@ -95,6 +108,11 @@ public sealed partial class DesignService(
             return DesignNotFound;
         }
 
+        if (await InHouseAsync(source.RoomId, cancellationToken))
+        {
+            return HouseRoom;
+        }
+
         return await AddWithinLimitAsync(source.Duplicate(request.Name, time.GetUtcNow()), cancellationToken);
     }
 
@@ -106,6 +124,11 @@ public sealed partial class DesignService(
         if (design is null)
         {
             return DesignNotFound;
+        }
+
+        if (await InHouseAsync(design.RoomId, cancellationToken))
+        {
+            return HouseRoom;
         }
 
         if (ifMatch is not null)
@@ -144,6 +167,11 @@ public sealed partial class DesignService(
         }
 
         var design = row.Design;
+        if (await InHouseAsync(design.RoomId, cancellationToken))
+        {
+            return HouseRoom;
+        }
+
         if (design.IsCurrentState)
         {
             return AppError.Conflict("current_state_design", "The current state of a room can't be deleted. Delete the room instead.");

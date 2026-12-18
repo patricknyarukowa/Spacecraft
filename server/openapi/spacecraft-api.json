@@ -2033,6 +2033,238 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/house": {
+      "get": {
+        "tags": ["Houses"],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Houses"],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveHouseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveHouseResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/house-versions": {
+      "post": {
+        "tags": ["Houses"],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHouseVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVersionSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/floor-plans/{id}": {
       "get": {
         "tags": ["Floor plans"],
@@ -3672,6 +3904,280 @@
           },
           "428": {
             "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/house-versions/{id}": {
+      "get": {
+        "tags": ["Houses"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVersionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Houses"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHouseVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVersionSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Houses"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/house-versions/{id}/thumbnail": {
+      "put": {
+        "tags": ["Houses"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": ["file"],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVersionSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6428,6 +6934,20 @@
         },
         "description": "A blank proposal: the room as it is, default finishes, no furniture."
       },
+      "CreateHouseVersionRequest": {
+        "required": ["name", "duplicateFromId"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "duplicateFromId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          }
+        },
+        "description": "A new version: blank (every room empty, default finishes) or a copy of Guid? CreateHouseVersionRequest.DuplicateFromId."
+      },
       "CreateProjectRequest": {
         "required": ["name", "type", "description", "templateId"],
         "type": "object",
@@ -6538,6 +7058,19 @@
         "type": "object",
         "properties": {
           "password": {
+            "type": "string"
+          }
+        }
+      },
+      "DeletedHouseRoom": {
+        "required": ["id", "version"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
             "type": "string"
           }
         }
@@ -7051,6 +7584,459 @@
         },
         "description": "Health status. Deliberately minimal: no version, host or dependency details are disclosed."
       },
+      "HouseFinishesDocument": {
+        "required": ["schemaVersion", "outsideWalls", "roof"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outsideWalls": {
+            "$ref": "#/components/schemas/OutsideWallsFinish"
+          },
+          "roof": {
+            "$ref": "#/components/schemas/RoofFinish"
+          }
+        },
+        "description": "What a house version adds outside the rooms (ADR-141)."
+      },
+      "HouseFloorDocument": {
+        "required": ["level", "name", "heightMm"],
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "heightMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "A floor: its level (0 is the ground floor), name and floor-to-floor height."
+      },
+      "HouseLayoutDocument": {
+        "required": ["schemaVersion", "floors", "stairs", "roofs"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "floors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseFloorDocument"
+            }
+          },
+          "stairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseStairDocument"
+            }
+          },
+          "roofs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseRoofDocument"
+            }
+          }
+        },
+        "description": "The structure every version of a house shares (ADR-141): floors, stairs and roofs. Rooms are rows of their own."
+      },
+      "HouseResponse": {
+        "required": ["projectId", "projectName", "layout", "layoutVersion", "rooms", "versions"],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/HouseLayoutDocument"
+          },
+          "layoutVersion": {
+            "type": ["null", "string"]
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseRoomResponse"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseVersionSummary"
+            }
+          }
+        },
+        "description": "Everything the house editor opens with, apart from the furniture: the layout (with its version, null until the\r\nhouse is first saved), the rooms and the versions."
+      },
+      "HouseRoofDocument": {
+        "required": [
+          "id",
+          "level",
+          "type",
+          "x",
+          "y",
+          "widthMm",
+          "depthMm",
+          "rotationDeg",
+          "pitchDeg",
+          "overhangMm"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "widthMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "depthMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pitchDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overhangMm": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "A rectangle of roof on top of int HouseRoofDocument.Level (ADR-144), centred on (X, Y), its ridge along its width."
+      },
+      "HouseRoomChange": {
+        "required": [
+          "id",
+          "version",
+          "name",
+          "floorLevel",
+          "planXMm",
+          "planYMm",
+          "planRotationDeg",
+          "geometry"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "floorLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planXMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planYMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planRotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/RoomGeometry"
+          }
+        },
+        "description": "A saved room's new state, with the version it was read at."
+      },
+      "HouseRoomResponse": {
+        "required": [
+          "id",
+          "name",
+          "floorLevel",
+          "planXMm",
+          "planYMm",
+          "planRotationDeg",
+          "placed",
+          "geometry",
+          "floorPlanId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "floorLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planXMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planYMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planRotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "placed": {
+            "type": "boolean"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/RoomGeometry"
+          },
+          "floorPlanId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "A room as the house editor places it. bool HouseRoomResponse.Placed is false for rooms made before Phase 14 that have no\r\nposition yet; the editor lays those out (ADR-142). The plan's y runs down, so the house y is -int HouseRoomResponse.PlanYMm."
+      },
+      "HouseRoomScene": {
+        "required": ["roomId", "designId", "scene", "version"],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/SceneDocument"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "A room's part of a house version: its design's scene and version."
+      },
+      "HouseSceneChange": {
+        "required": ["roomId", "designId", "version", "scene"],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/SceneDocument"
+          }
+        },
+        "description": "A room's scene in the open version, with its design's version."
+      },
+      "HouseStairDocument": {
+        "required": [
+          "id",
+          "level",
+          "type",
+          "x",
+          "y",
+          "rotationDeg",
+          "widthMm",
+          "turn",
+          "handrails",
+          "colour"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "widthMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "turn": {
+            "type": "string"
+          },
+          "handrails": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string"
+          }
+        },
+        "description": "A stair from int HouseStairDocument.Level to the floor above (ADR-143), centred on (X, Y) in the house."
+      },
+      "HouseVersionResponse": {
+        "required": [
+          "id",
+          "projectId",
+          "name",
+          "isCurrentState",
+          "finishes",
+          "rooms",
+          "catalogue",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isCurrentState": {
+            "type": "boolean"
+          },
+          "finishes": {
+            "$ref": "#/components/schemas/HouseFinishesDocument"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseRoomScene"
+            }
+          },
+          "catalogue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueItemResponse"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "A house version with every room's scene. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the scenes place,\r\nretired ones included, as for a design."
+      },
+      "HouseVersionSummary": {
+        "required": [
+          "id",
+          "name",
+          "isCurrentState",
+          "itemCount",
+          "duplicatedFromId",
+          "thumbnailUrl",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isCurrentState": {
+            "type": "boolean"
+          },
+          "itemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duplicatedFromId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "thumbnailUrl": {
+            "type": ["null", "string"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "A whole-house version (ADR-141). DateTimeOffset HouseVersionSummary.UpdatedAt is the latest change to it or any room's part of it."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -7152,6 +8138,50 @@
         },
         "description": "Exactly one of AuthSession? LoginResponse.Session, PasswordChangeChallenge? LoginResponse.PasswordChange and TwoFactorChallenge? LoginResponse.TwoFactor is set."
       },
+      "NewHouseRoom": {
+        "required": [
+          "key",
+          "name",
+          "floorLevel",
+          "planXMm",
+          "planYMm",
+          "planRotationDeg",
+          "geometry",
+          "scene"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "floorLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planXMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planYMm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planRotationDeg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/RoomGeometry"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/SceneDocument"
+          }
+        },
+        "description": "A room made in the editor. string NewHouseRoom.Key is the editor's own name for it until the save gives it an id. Its\r\nSceneDocument NewHouseRoom.Scene starts its design in every version."
+      },
       "NewRoomContent": {
         "required": ["name", "geometry", "scene"],
         "type": "object",
@@ -7174,6 +8204,15 @@
           }
         },
         "description": "A room's shape and its first design (ADR-137). `name` defaults to the project's name. The geometry goes through\r\nthe room-geometry checks and the scene through the scene checks, as for their own endpoints."
+      },
+      "OutsideWallsFinish": {
+        "required": ["colour"],
+        "type": "object",
+        "properties": {
+          "colour": {
+            "type": "string"
+          }
+        }
       },
       "PagedResponseOfAdminUserSummary": {
         "required": ["items", "page", "pageSize", "totalCount"],
@@ -8131,6 +9170,18 @@
         },
         "description": "One wall of a right-angled room: `heading` 0 = +x, 1 = +y, 2 = -x, 3 = -y."
       },
+      "RoofFinish": {
+        "required": ["materialId", "colour"],
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string"
+          }
+        }
+      },
       "RoomGeometry": {
         "required": ["schemaVersion", "source", "ceilingHeightMm", "corners", "walls", "openings"],
         "type": "object",
@@ -8260,6 +9311,11 @@
           "floorPlanId": {
             "type": ["null", "string"],
             "format": "uuid"
+          },
+          "planRotationDeg": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -8347,6 +9403,124 @@
             "format": "date-time"
           }
         }
+      },
+      "SavedHouseRoom": {
+        "required": ["id", "version", "designId", "designVersion"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string"
+          },
+          "designId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designVersion": {
+            "type": "string"
+          }
+        },
+        "description": "A room the save created or changed, or whose scene it saved: its new version and its design in the open version."
+      },
+      "SaveHouseRequest": {
+        "required": [
+          "versionId",
+          "layout",
+          "layoutVersion",
+          "finishes",
+          "finishesVersion",
+          "created",
+          "rooms",
+          "scenes",
+          "deleted"
+        ],
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "layout": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HouseLayoutDocument"
+              }
+            ]
+          },
+          "layoutVersion": {
+            "type": ["null", "string"]
+          },
+          "finishes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HouseFinishesDocument"
+              }
+            ]
+          },
+          "finishesVersion": {
+            "type": ["null", "string"]
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewHouseRoom"
+            }
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseRoomChange"
+            }
+          },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseSceneChange"
+            }
+          },
+          "deleted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeletedHouseRoom"
+            }
+          }
+        },
+        "description": "One save for everything the editor changed (PLAN section 20.7, ADR-145), all or nothing. Every part carries the\r\nversion it was read at; any mismatch is a 412 naming the stale parts. HouseLayoutDocument? SaveHouseRequest.Layout is null when unchanged;\r\nstring? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open\r\nversion's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own)."
+      },
+      "SaveHouseResponse": {
+        "required": ["layoutVersion", "finishesVersion", "rooms", "created"],
+        "type": "object",
+        "properties": {
+          "layoutVersion": {
+            "type": ["null", "string"]
+          },
+          "finishesVersion": {
+            "type": "string"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedHouseRoom"
+            }
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "description": "The new versions of what was saved, and the ids of new rooms by their keys."
       },
       "SceneDimensions": {
         "required": ["w", "d", "h"],
@@ -8756,6 +9930,16 @@
         },
         "description": "Replaces the plan's settings and draft. `scale` null clears it. Send the version from the last response as\r\n`If-Match`."
       },
+      "UpdateHouseVersionRequest": {
+        "required": ["name"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "Renames a version (and every room's part of it). Honours `If-Match` when sent."
+      },
       "UpdatePhotoRequest": {
         "required": ["wallTag"],
         "type": "object",
@@ -8911,6 +10095,9 @@
     },
     {
       "name": "Floor plans"
+    },
+    {
+      "name": "Houses"
     },
     {
       "name": "Wall textures"

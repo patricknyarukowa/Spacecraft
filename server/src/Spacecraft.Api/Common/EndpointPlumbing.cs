@@ -24,6 +24,10 @@ public static class ResultHttpExtensions
         };
 
         var extensions = new Dictionary<string, object?> { ["code"] = error.Code };
+        if (error.Stale is { Count: > 0 } stale)
+        {
+            extensions["stale"] = stale;
+        }
         return error.FieldErrors is { Count: > 0 } fields
             ? TypedResults.ValidationProblem(
                 fields.ToDictionary(f => f.Key, f => f.Value),

@@ -90,7 +90,8 @@ public sealed record RoomResponse(
     string Version,
     int? PlanXMm = null,
     int? PlanYMm = null,
-    Guid? FloorPlanId = null);
+    Guid? FloorPlanId = null,
+    int PlanRotationDeg = 0);
 
 /// <summary>
 /// Marks a wall on a photo to use as its texture (ADR-034). <c>corners</c> are fractions of the photo's width and

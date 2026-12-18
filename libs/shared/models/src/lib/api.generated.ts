@@ -2280,6 +2280,226 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/projects/{projectId}/house': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          projectId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['HouseResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          projectId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SaveHouseRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['SaveHouseResponse'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/projects/{projectId}/house-versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          projectId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateHouseVersionRequest'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['HouseVersionSummary'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/floor-plans/{id}': {
     parameters: {
       query?: never;
@@ -3811,6 +4031,258 @@ export interface paths {
         };
         /** @description Precondition Required */
         428: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/house-versions/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['HouseVersionResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch: {
+      parameters: {
+        query?: never;
+        header?: {
+          'If-Match'?: string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateHouseVersionRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['HouseVersionSummary'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/api/v1/house-versions/{id}/thumbnail': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'multipart/form-data': {
+            file: components['schemas']['IFormFile'];
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['HouseVersionSummary'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
           headers: {
             [name: string]: unknown;
           };
@@ -6150,6 +6622,12 @@ export interface components {
     CreateDesignRequest: {
       name: string;
     };
+    /** @description A new version: blank (every room empty, default finishes) or a copy of Guid? CreateHouseVersionRequest.DuplicateFromId. */
+    CreateHouseVersionRequest: {
+      name: string;
+      /** Format: uuid */
+      duplicateFromId: null | string;
+    };
     /**
      * @description `templateId` applies to Room projects, which are created with their one room. `room` gives that first room
      *             instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with
@@ -6197,6 +6675,11 @@ export interface components {
     };
     DeleteAccountRequest: {
       password: string;
+    };
+    DeletedHouseRoom: {
+      /** Format: uuid */
+      id: string;
+      version: string;
     };
     /**
      * @description A design with its scene. IReadOnlyList&lt;CatalogueItemResponse&gt; DesignResponse.Catalogue lists every catalogue item the scene places, retired ones
@@ -6399,6 +6882,174 @@ export interface components {
     HealthResponse: {
       status: string;
     };
+    /** @description What a house version adds outside the rooms (ADR-141). */
+    HouseFinishesDocument: {
+      /** Format: int32 */
+      schemaVersion: number;
+      outsideWalls: components['schemas']['OutsideWallsFinish'];
+      roof: components['schemas']['RoofFinish'];
+    };
+    /** @description A floor: its level (0 is the ground floor), name and floor-to-floor height. */
+    HouseFloorDocument: {
+      /** Format: int32 */
+      level: number;
+      name: string;
+      /** Format: int32 */
+      heightMm: number;
+    };
+    /** @description The structure every version of a house shares (ADR-141): floors, stairs and roofs. Rooms are rows of their own. */
+    HouseLayoutDocument: {
+      /** Format: int32 */
+      schemaVersion: number;
+      floors: components['schemas']['HouseFloorDocument'][];
+      stairs: components['schemas']['HouseStairDocument'][];
+      roofs: components['schemas']['HouseRoofDocument'][];
+    };
+    /**
+     * @description Everything the house editor opens with, apart from the furniture: the layout (with its version, null until the
+     *     house is first saved), the rooms and the versions.
+     */
+    HouseResponse: {
+      /** Format: uuid */
+      projectId: string;
+      projectName: string;
+      layout: components['schemas']['HouseLayoutDocument'];
+      layoutVersion: null | string;
+      rooms: components['schemas']['HouseRoomResponse'][];
+      versions: components['schemas']['HouseVersionSummary'][];
+    };
+    /** @description A rectangle of roof on top of int HouseRoofDocument.Level (ADR-144), centred on (X, Y), its ridge along its width. */
+    HouseRoofDocument: {
+      id: string;
+      /** Format: int32 */
+      level: number;
+      type: string;
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
+      /** Format: int32 */
+      widthMm: number;
+      /** Format: int32 */
+      depthMm: number;
+      /** Format: int32 */
+      rotationDeg: number;
+      /** Format: int32 */
+      pitchDeg: number;
+      /** Format: int32 */
+      overhangMm: number;
+    };
+    /** @description A saved room's new state, with the version it was read at. */
+    HouseRoomChange: {
+      /** Format: uuid */
+      id: string;
+      version: string;
+      name: string;
+      /** Format: int32 */
+      floorLevel: number;
+      /** Format: int32 */
+      planXMm: number;
+      /** Format: int32 */
+      planYMm: number;
+      /** Format: int32 */
+      planRotationDeg: number;
+      geometry: components['schemas']['RoomGeometry'];
+    };
+    /**
+     * @description A room as the house editor places it. bool HouseRoomResponse.Placed is false for rooms made before Phase 14 that have no
+     *     position yet; the editor lays those out (ADR-142). The plan's y runs down, so the house y is -int HouseRoomResponse.PlanYMm.
+     */
+    HouseRoomResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      floorLevel: number;
+      /** Format: int32 */
+      planXMm: number;
+      /** Format: int32 */
+      planYMm: number;
+      /** Format: int32 */
+      planRotationDeg: number;
+      placed: boolean;
+      geometry: components['schemas']['RoomGeometry'];
+      /** Format: uuid */
+      floorPlanId: null | string;
+      version: string;
+    };
+    /** @description A room's part of a house version: its design's scene and version. */
+    HouseRoomScene: {
+      /** Format: uuid */
+      roomId: string;
+      /** Format: uuid */
+      designId: string;
+      scene: components['schemas']['SceneDocument'];
+      version: string;
+    };
+    /** @description A room's scene in the open version, with its design's version. */
+    HouseSceneChange: {
+      /** Format: uuid */
+      roomId: string;
+      /** Format: uuid */
+      designId: string;
+      version: string;
+      scene: components['schemas']['SceneDocument'];
+    };
+    /** @description A stair from int HouseStairDocument.Level to the floor above (ADR-143), centred on (X, Y) in the house. */
+    HouseStairDocument: {
+      id: string;
+      /** Format: int32 */
+      level: number;
+      type: string;
+      /** Format: int32 */
+      x: number;
+      /** Format: int32 */
+      y: number;
+      /** Format: int32 */
+      rotationDeg: number;
+      /** Format: int32 */
+      widthMm: number;
+      turn: string;
+      handrails: string;
+      colour: string;
+    };
+    /**
+     * @description A house version with every room's scene. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the scenes place,
+     *     retired ones included, as for a design.
+     */
+    HouseVersionResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      projectId: string;
+      name: string;
+      isCurrentState: boolean;
+      finishes: components['schemas']['HouseFinishesDocument'];
+      rooms: components['schemas']['HouseRoomScene'][];
+      catalogue: components['schemas']['CatalogueItemResponse'][];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: string;
+    };
+    /** @description A whole-house version (ADR-141). DateTimeOffset HouseVersionSummary.UpdatedAt is the latest change to it or any room's part of it. */
+    HouseVersionSummary: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      isCurrentState: boolean;
+      /** Format: int32 */
+      itemCount: number;
+      /** Format: uuid */
+      duplicatedFromId: null | string;
+      thumbnailUrl: null | string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: string;
+    };
     HttpValidationProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -6429,6 +7080,24 @@ export interface components {
       twoFactor?: null | components['schemas']['TwoFactorChallenge'];
     };
     /**
+     * @description A room made in the editor. string NewHouseRoom.Key is the editor's own name for it until the save gives it an id. Its
+     *     SceneDocument NewHouseRoom.Scene starts its design in every version.
+     */
+    NewHouseRoom: {
+      key: string;
+      name: string;
+      /** Format: int32 */
+      floorLevel: number;
+      /** Format: int32 */
+      planXMm: number;
+      /** Format: int32 */
+      planYMm: number;
+      /** Format: int32 */
+      planRotationDeg: number;
+      geometry: components['schemas']['RoomGeometry'];
+      scene: components['schemas']['SceneDocument'];
+    };
+    /**
      * @description A room's shape and its first design (ADR-137). `name` defaults to the project's name. The geometry goes through
      *     the room-geometry checks and the scene through the scene checks, as for their own endpoints.
      */
@@ -6436,6 +7105,9 @@ export interface components {
       name: null | string;
       geometry: components['schemas']['RoomGeometry'];
       scene: null | components['schemas']['SceneDocument'];
+    };
+    OutsideWallsFinish: {
+      colour: string;
     };
     /** @description List envelope used by every paged endpoint (PLAN section 6). */
     PagedResponseOfAdminUserSummary: {
@@ -6809,6 +7481,10 @@ export interface components {
       /** Format: int32 */
       lengthMm: number;
     };
+    RoofFinish: {
+      materialId: string;
+      colour: string;
+    };
     /**
      * @description `RoomGeometry` v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the
      *             planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls. Interior walls
@@ -6858,6 +7534,11 @@ export interface components {
       planYMm?: null | number;
       /** Format: uuid */
       floorPlanId?: null | string;
+      /**
+       * Format: int32
+       * @default 0
+       */
+      planRotationDeg: number;
     };
     /**
      * @description `kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`), `current`, or
@@ -6889,6 +7570,42 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    /** @description A room the save created or changed, or whose scene it saved: its new version and its design in the open version. */
+    SavedHouseRoom: {
+      /** Format: uuid */
+      id: string;
+      version: string;
+      /** Format: uuid */
+      designId: string;
+      designVersion: string;
+    };
+    /**
+     * @description One save for everything the editor changed (PLAN section 20.7, ADR-145), all or nothing. Every part carries the
+     *     version it was read at; any mismatch is a 412 naming the stale parts. HouseLayoutDocument? SaveHouseRequest.Layout is null when unchanged;
+     *     string? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open
+     *     version's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own).
+     */
+    SaveHouseRequest: {
+      /** Format: uuid */
+      versionId: string;
+      layout: null | components['schemas']['HouseLayoutDocument'];
+      layoutVersion: null | string;
+      finishes: null | components['schemas']['HouseFinishesDocument'];
+      finishesVersion: null | string;
+      created: components['schemas']['NewHouseRoom'][];
+      rooms: components['schemas']['HouseRoomChange'][];
+      scenes: components['schemas']['HouseSceneChange'][];
+      deleted: components['schemas']['DeletedHouseRoom'][];
+    };
+    /** @description The new versions of what was saved, and the ids of new rooms by their keys. */
+    SaveHouseResponse: {
+      layoutVersion: null | string;
+      finishesVersion: string;
+      rooms: components['schemas']['SavedHouseRoom'][];
+      created: {
+        [key: string]: string;
+      };
     };
     SceneDimensions: {
       /** Format: int32 */
@@ -7070,6 +7787,10 @@ export interface components {
       floorLevel: number;
       draft: components['schemas']['FloorPlanDraft'];
     };
+    /** @description Renames a version (and every room's part of it). Honours `If-Match` when sent. */
+    UpdateHouseVersionRequest: {
+      name: string;
+    };
     /** @description Sets or clears (`null`) the wall a photo shows. The wall must exist in the room's geometry. */
     UpdatePhotoRequest: {
       wallTag: null | string;
@@ -7153,11 +7874,13 @@ export type CheckVerdict = components['schemas']['CheckVerdict'];
 export type ClientType = components['schemas']['ClientType'];
 export type ConfirmEmailRequest = components['schemas']['ConfirmEmailRequest'];
 export type CreateDesignRequest = components['schemas']['CreateDesignRequest'];
+export type CreateHouseVersionRequest = components['schemas']['CreateHouseVersionRequest'];
 export type CreateProjectRequest = components['schemas']['CreateProjectRequest'];
 export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
 export type CreateRoomsBatchRequest = components['schemas']['CreateRoomsBatchRequest'];
 export type CreateWallTextureRequest = components['schemas']['CreateWallTextureRequest'];
 export type DeleteAccountRequest = components['schemas']['DeleteAccountRequest'];
+export type DeletedHouseRoom = components['schemas']['DeletedHouseRoom'];
 export type DesignResponse = components['schemas']['DesignResponse'];
 export type DesignRoomResponse = components['schemas']['DesignRoomResponse'];
 export type DesignSummary = components['schemas']['DesignSummary'];
@@ -7179,12 +7902,26 @@ export type GeometryPoint = components['schemas']['GeometryPoint'];
 export type GeometrySource = components['schemas']['GeometrySource'];
 export type GeometryWall = components['schemas']['GeometryWall'];
 export type HealthResponse = components['schemas']['HealthResponse'];
+export type HouseFinishesDocument = components['schemas']['HouseFinishesDocument'];
+export type HouseFloorDocument = components['schemas']['HouseFloorDocument'];
+export type HouseLayoutDocument = components['schemas']['HouseLayoutDocument'];
+export type HouseResponse = components['schemas']['HouseResponse'];
+export type HouseRoofDocument = components['schemas']['HouseRoofDocument'];
+export type HouseRoomChange = components['schemas']['HouseRoomChange'];
+export type HouseRoomResponse = components['schemas']['HouseRoomResponse'];
+export type HouseRoomScene = components['schemas']['HouseRoomScene'];
+export type HouseSceneChange = components['schemas']['HouseSceneChange'];
+export type HouseStairDocument = components['schemas']['HouseStairDocument'];
+export type HouseVersionResponse = components['schemas']['HouseVersionResponse'];
+export type HouseVersionSummary = components['schemas']['HouseVersionSummary'];
 export type HttpValidationProblemDetails = components['schemas']['HttpValidationProblemDetails'];
 export type IFormFile = components['schemas']['IFormFile'];
 export type LegalPartyResponse = components['schemas']['LegalPartyResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
+export type NewHouseRoom = components['schemas']['NewHouseRoom'];
 export type NewRoomContent = components['schemas']['NewRoomContent'];
+export type OutsideWallsFinish = components['schemas']['OutsideWallsFinish'];
 export type PagedResponseOfAdminUserSummary = components['schemas']['PagedResponseOfAdminUserSummary'];
 export type PagedResponseOfAuditLogEntry = components['schemas']['PagedResponseOfAuditLogEntry'];
 export type PagedResponseOfCatalogueItemResponse =
@@ -7219,11 +7956,15 @@ export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type ReorderRoomsRequest = components['schemas']['ReorderRoomsRequest'];
 export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
 export type RightAngleWallRequest = components['schemas']['RightAngleWallRequest'];
+export type RoofFinish = components['schemas']['RoofFinish'];
 export type RoomGeometry = components['schemas']['RoomGeometry'];
 export type RoomResponse = components['schemas']['RoomResponse'];
 export type RoomShapeRequest = components['schemas']['RoomShapeRequest'];
 export type RoomTemplateRequest = components['schemas']['RoomTemplateRequest'];
 export type RoomTemplateResponse = components['schemas']['RoomTemplateResponse'];
+export type SavedHouseRoom = components['schemas']['SavedHouseRoom'];
+export type SaveHouseRequest = components['schemas']['SaveHouseRequest'];
+export type SaveHouseResponse = components['schemas']['SaveHouseResponse'];
 export type SceneDimensions = components['schemas']['SceneDimensions'];
 export type SceneDocument = components['schemas']['SceneDocument'];
 export type SceneFinishes = components['schemas']['SceneFinishes'];
@@ -7247,6 +7988,7 @@ export type TwoFactorStatusResponse = components['schemas']['TwoFactorStatusResp
 export type UpdateDesignRequest = components['schemas']['UpdateDesignRequest'];
 export type UpdateDesignRoomRequest = components['schemas']['UpdateDesignRoomRequest'];
 export type UpdateFloorPlanRequest = components['schemas']['UpdateFloorPlanRequest'];
+export type UpdateHouseVersionRequest = components['schemas']['UpdateHouseVersionRequest'];
 export type UpdatePhotoRequest = components['schemas']['UpdatePhotoRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];

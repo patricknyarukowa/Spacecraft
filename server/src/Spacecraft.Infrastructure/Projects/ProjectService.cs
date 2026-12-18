@@ -175,13 +175,36 @@ public sealed partial class ProjectService(
             return AppError.Conflict("too_many_rooms_for_type", "A single-room project can have only one room. Delete the other rooms first.");
         }
 
-        project.Update(request.Name, request.Type, request.Description, roomCount, time.GetUtcNow());
-        if (!await TrySaveAsync(cancellationToken))
+        var now = time.GetUtcNow();
+        var becomesRoom = project.Type == ProjectType.House && request.Type == ProjectType.Room;
+        project.Update(request.Name, request.Type, request.Description, roomCount, now);
+        if (!becomesRoom)
         {
-            return Stale;
+            return await TrySaveAsync(cancellationToken) ? await GetAsync(id, cancellationToken) : Stale;
         }
 
-        return await GetAsync(id, cancellationToken);
+        // A house becoming a single room: under the rooms lock, so no room or version is added meanwhile, its
+        // versions' designs become the room's own designs (ADR-141).
+        var strategy = db.Database.CreateExecutionStrategy();
+        var error = await strategy.ExecuteAsync(async ct =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await AppLocks.AcquireAsync(db, AppLocks.Rooms(id), ct);
+            if (await db.Rooms.CountAsync(r => r.ProjectId == id, ct) > ProjectRules.MaxRoomsFor(ProjectType.Room))
+            {
+                return AppError.Conflict("too_many_rooms_for_type", "A single-room project can have only one room. Delete the other rooms first.");
+            }
+
+            if (!await TrySaveAsync(ct))
+            {
+                return Stale;
+            }
+
+            await HouseUpgrade.DetachAsync(db, id, now, ct);
+            await transaction.CommitAsync(ct);
+            return null;
+        }, cancellationToken);
+        return error ?? await GetAsync(id, cancellationToken);
     }
 
     /// <summary>Soft delete: hidden at once, restorable for 30 days, then purged with its files by the maintenance job.</summary>
@@ -321,7 +344,11 @@ public sealed partial class ProjectService(
             var nextOrder = count == 0 ? 0 : await db.Rooms.Where(r => r.ProjectId == projectId).MaxAsync(r => r.SortOrder, ct) + 1;
             room ??= Room.Create(project, request.Name, request.FloorLevel, nextOrder, geometry, request.TemplateId, now);
             db.Rooms.Add(room);
-            db.Designs.Add(Design.CreateCurrentState(room, now, scene));
+            var design = Design.CreateCurrentState(room, now, scene);
+            db.Designs.Add(design);
+
+            // In a house, the room gets its part of every version (ADR-141).
+            await HouseUpgrade.ForNewRoomAsync(db, projectId, design, now, ct);
             await db.SaveChangesAsync(ct);
             await TouchProjectAsync(projectId, now, ct);
             return null;
@@ -417,7 +444,9 @@ public sealed partial class ProjectService(
             foreach (var room in created)
             {
                 db.Rooms.Add(room);
-                db.Designs.Add(Design.CreateCurrentState(room, now));
+                var design = Design.CreateCurrentState(room, now);
+                db.Designs.Add(design);
+                await HouseUpgrade.ForNewRoomAsync(db, projectId, design, now, ct);
             }
 
             await db.SaveChangesAsync(ct);
@@ -717,7 +746,8 @@ public sealed partial class ProjectService(
             Convert.ToBase64String(r.RowVersion),
             r.PlanXMm,
             r.PlanYMm,
-            r.FloorPlanId);
+            r.FloorPlanId,
+            r.PlanRotationDeg);
     }
 
     private async Task<string?> CoverUrlAsync(string? key, CancellationToken cancellationToken) =>

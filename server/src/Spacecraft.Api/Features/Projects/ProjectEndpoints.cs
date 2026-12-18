@@ -137,7 +137,61 @@ public static class ProjectEndpoints
             .Produces<DesignRoomResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        // A whole house (PLAN section 20.7, ADR-140 to ADR-145).
+        projects.MapGet("/{projectId:guid}/house", GetHouse).WithTags("Houses").Produces<HouseResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        // One save for everything the editor changed: every room's geometry and scene can be in it, so up to 8 MB.
+        projects.MapPut("/{projectId:guid}/house", SaveHouse).WithTags("Houses").Validate<SaveHouseRequest>()
+            .WithMetadata(new RequestSizeLimitAttribute(HouseRules.MaxSaveBytes))
+            .Produces<SaveHouseResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge);
+        projects.MapPost("/{projectId:guid}/house-versions", CreateHouseVersion).WithTags("Houses").Validate<CreateHouseVersionRequest>()
+            .Produces<HouseVersionSummary>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        var versions = Owned("/house-versions", "Houses");
+        versions.MapGet("/{id:guid}", GetHouseVersion).Produces<HouseVersionResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        versions.MapPatch("/{id:guid}", RenameHouseVersion).Validate<UpdateHouseVersionRequest>().Produces<HouseVersionSummary>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed);
+        versions.MapDelete("/{id:guid}", DeleteHouseVersion).Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        versions.MapPut("/{id:guid}/thumbnail", SetHouseVersionThumbnail).AsUpload(DesignRules.MaxThumbnailBytes)
+            .Produces<HouseVersionSummary>().ProducesProblem(StatusCodes.Status404NotFound);
         return projects;
+    }
+
+    // ---- Houses ----
+
+    private static async Task<IResult> GetHouse(Guid projectId, HouseService service, CancellationToken ct) =>
+        (await service.GetAsync(projectId, ct)).ToHttp(h => TypedResults.Ok(h));
+
+    private static async Task<IResult> SaveHouse(Guid projectId, SaveHouseRequest request, HouseService service, CancellationToken ct) =>
+        (await service.SaveAsync(projectId, request, ct)).ToHttp(r => TypedResults.Ok(r));
+
+    private static async Task<IResult> CreateHouseVersion(Guid projectId, CreateHouseVersionRequest request, HouseService service, CancellationToken ct) =>
+        (await service.CreateVersionAsync(projectId, request, ct)).ToHttp(v => TypedResults.Created($"/api/v1/house-versions/{v.Id}", v));
+
+    private static async Task<IResult> GetHouseVersion(Guid id, HttpContext http, HouseService service, CancellationToken ct) =>
+        (await service.GetVersionAsync(id, ct)).ToHttp(v => WithETag(http, v.Version, v));
+
+    private static async Task<IResult> RenameHouseVersion(
+        Guid id,
+        UpdateHouseVersionRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        HttpContext http,
+        HouseService service,
+        CancellationToken ct) =>
+        (await service.RenameVersionAsync(id, request, ifMatch, ct)).ToHttp(v => WithETag(http, v.Version, v));
+
+    private static async Task<IResult> DeleteHouseVersion(Guid id, HouseService service, CancellationToken ct) =>
+        (await service.DeleteVersionAsync(id, ct)).ToHttp(TypedResults.NoContent);
+
+    private static async Task<IResult> SetHouseVersionThumbnail(Guid id, IFormFile file, HouseService service, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return (await service.SetThumbnailAsync(id, stream, ct)).ToHttp(v => TypedResults.Ok(v));
     }
 
     // ---- Projects ----

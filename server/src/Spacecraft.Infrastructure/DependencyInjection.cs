@@ -70,6 +70,7 @@ public static class DependencyInjection
         services.AddScoped<FloorPlanService>();
         services.AddScoped<WallTextureService>();
         services.AddScoped<DesignService>();
+        services.AddScoped<HouseService>();
 
         // Reconstruction providers (CLAUDE.md section 4): the editor's manual plans and rooms from photos; ARCore later.
         services.AddSingleton<IRoomReconstructionProvider, ManualReconstructionProvider>();

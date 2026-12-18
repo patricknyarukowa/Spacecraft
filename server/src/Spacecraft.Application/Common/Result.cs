@@ -25,6 +25,9 @@ public sealed record AppError(ErrorKind Kind, string Code, string Message)
 {
     public IReadOnlyDictionary<string, string[]>? FieldErrors { get; init; }
 
+    /// <summary>For a 412 on a save of several parts: which parts were changed elsewhere (as <c>kind:id</c>).</summary>
+    public IReadOnlyList<string>? Stale { get; init; }
+
     public static AppError NotFound(string code = "not_found", string message = "The resource was not found.") =>
         new(ErrorKind.NotFound, code, message);
 
