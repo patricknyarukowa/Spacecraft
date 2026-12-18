@@ -183,6 +183,7 @@ describe('mobile ProjectPage', () => {
       'Room a',
       'Room b',
     ]);
+    expect(root.querySelector('[data-testid="open-house"]')?.getAttribute('href')).toBe('/projects/p1/house');
     // Ionic moves aria-label from the ion-button host to its inner button, so call the handler directly.
     await (fixture.componentInstance as Handle).roomActions(room('b', 1), false, true);
     await settle(fixture);
@@ -319,6 +320,22 @@ describe('mobile RoomPage', () => {
     fixture.componentRef.setInput('id', 'r1');
     return fixture;
   }
+
+  it("sends a house room's Furnish and decorate and designs to the house editor", async () => {
+    const listDesigns = vi.fn().mockResolvedValue([]);
+    const fixture = create({ listDesigns });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('sc-room-designs')).toBeNull();
+    expect(listDesigns).not.toHaveBeenCalled();
+    const links = [...root.querySelectorAll('ion-button')].map((b) => [
+      b.textContent?.trim(),
+      b.getAttribute('href'),
+    ]);
+    expect(links).toContainEqual(['Furnish and decorate', '/projects/p1/house?room=r1']);
+    expect(links).toContainEqual(["Open the house's versions", '/projects/p1/house?room=r1']);
+  });
 
   it('takes a photo with the camera and uploads it', async () => {
     const file = new File(['x'], 'photo-1.jpg', { type: 'image/jpeg' });

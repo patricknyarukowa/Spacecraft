@@ -107,7 +107,14 @@ const REFRESH_COOLDOWN_MS = 30_000;
           <ion-button expand="block" fill="outline" [routerLink]="['/rooms', room.id, 'plan']"
             >Model the room</ion-button
           >
-          @if (room.currentDesignId) {
+          @if (store.projectType() === 'house') {
+            <ion-button
+              expand="block"
+              [routerLink]="['/projects', room.projectId, 'house']"
+              [queryParams]="{ room: room.id }"
+              >Furnish and decorate</ion-button
+            >
+          } @else if (room.currentDesignId) {
             <ion-button expand="block" [routerLink]="['/designs', room.currentDesignId]"
               >Furnish and decorate</ion-button
             >
@@ -115,7 +122,24 @@ const REFRESH_COOLDOWN_MS = 30_000;
         </header>
 
         <sc-photo-job-status [roomId]="room.id" [link]="['/rooms', room.id, 'from-photos']" />
-        <sc-room-designs [room]="room" />
+        @if (store.projectType() === 'room') {
+          <sc-room-designs [room]="room" />
+        } @else if (store.projectType() === 'house') {
+          <section class="house-versions" aria-labelledby="house-versions-title">
+            <h2 id="house-versions-title">Designs</h2>
+            <p class="muted">
+              This room is part of a house, so its designs are the house's versions: “Current state” and the
+              proposals cover every room together.
+            </p>
+            <ion-button
+              expand="block"
+              fill="outline"
+              [routerLink]="['/projects', room.projectId, 'house']"
+              [queryParams]="{ room: room.id }"
+              >Open the house's versions</ion-button
+            >
+          </section>
+        }
 
         @if (store.error() || problem(); as error) {
           <sc-alert tone="danger">{{ error }}</sc-alert>

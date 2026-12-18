@@ -27,7 +27,7 @@ import { ApiError } from '@spacecraft/shared/data-access';
 import type { RoomResponse } from '@spacecraft/shared/models';
 import { Alert, controlError } from '@spacecraft/shared/ui';
 import { addIcons } from 'ionicons';
-import { add, ellipsisVertical } from 'ionicons/icons';
+import { add, ellipsisVertical, homeOutline } from 'ionicons/icons';
 
 const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label: floorLabel(level) }));
 
@@ -95,6 +95,16 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
             <p class="muted description">{{ project.description }}</p>
           }
         </header>
+
+        @if (project.type === 'house' && store.rooms().length > 0) {
+          <ion-button
+            expand="block"
+            data-testid="open-house"
+            [routerLink]="['/projects', project.id, 'house']"
+          >
+            <ion-icon slot="start" name="home-outline" aria-hidden="true" /> Open house
+          </ion-button>
+        }
 
         @for (floor of store.floors(); track floor.level) {
           <ion-list lines="full" [attr.aria-label]="floor.label">
@@ -244,7 +254,7 @@ export class ProjectPage {
   });
 
   constructor() {
-    addIcons({ add, ellipsisVertical });
+    addIcons({ add, ellipsisVertical, homeOutline });
     effect(() => {
       const id = this.id();
       untracked(() => void this.store.load(id));

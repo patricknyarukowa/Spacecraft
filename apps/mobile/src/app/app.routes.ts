@@ -20,6 +20,17 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./projects/project.page').then((m) => m.ProjectPage),
   },
   {
+    path: 'projects/:id/house',
+    canActivate: [authGuard],
+    canDeactivate: [unsavedDesignGuard],
+    loadComponent: () => import('./projects/house.page').then((m) => m.HousePage),
+  },
+  {
+    path: 'projects/:id/house/compare',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/house-compare.page').then((m) => m.HouseComparePage),
+  },
+  {
     path: 'new/wizard',
     canActivate: [authGuard],
     loadComponent: () => import('./projects/room-wizard.page').then((m) => m.RoomWizardPage),
