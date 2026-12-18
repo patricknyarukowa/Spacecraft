@@ -35,7 +35,7 @@ public sealed class CatalogueSeedTests(SqlServerFixture db)
         rows.Should().OnlyContain(i => i.IsActive && i.ModelKey != null && i.ThumbnailKey != null);
         rows.Should().OnlyContain(i => (i.Licence == "CC0-1.0" && i.Attribution != null) || (i.Licence == "Original" && i.Attribution == null),
             "kit models are CC0 with Kenney's attribution; the shapes drawn by our build script are original work");
-        rows.Count(i => i.Licence == "Original").Should().Be(51, "40 generated shapes, the Box and 10 Construction items (ADR-118, ADR-119, ADR-131)");
+        rows.Count(i => i.Licence == "Original").Should().Be(81, "40 generated shapes, the Box, 10 Construction items and 30 outdoor shapes (ADR-118, ADR-119, ADR-131, ADR-151)");
         var box = rows.Single(i => i.Id == CatalogueRules.BoxItemId);
         (box.Name, box.MinScale * box.WidthMm, box.MaxScale * box.WidthMm).Should().Be(("Box", 100m, 3000m), "a labelled box covers 100 mm to 3 m (ADR-119)");
         rows.Select(i => i.Category).Distinct().Should().BeEquivalentTo(Enum.GetValues<CatalogueCategory>(), "every category has items");

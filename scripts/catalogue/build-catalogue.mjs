@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// Builds the seeded furniture catalogue (ADR-087) from the Kenney Furniture Kit (CC0):
-//   node scripts/catalogue/build-catalogue.mjs <path-to-kenney_furniture-kit.zip>
-// Download the kit from https://kenney.nl/assets/furniture-kit; the script checks its SHA-256.
+// Builds the seeded catalogue (ADR-087, ADR-151) from Kenney's kits (CC0):
+//   node scripts/catalogue/build-catalogue.mjs <kit.zip> [<kit.zip>]
+// The kits are the Furniture Kit (https://kenney.nl/assets/furniture-kit, items.mjs) and the Nature Kit
+// (https://kenney.nl/assets/nature-kit, outdoor.mjs, category Outdoor). Each zip is recognised by its SHA-256 and
+// anything else is refused. Only the lists of the kits given are rebuilt: the other list's models, thumbnails and
+// manifest entries are kept as committed.
 // Output (committed): assets/catalogue/models/*.glb, assets/catalogue/thumbnails/*.webp, assets/catalogue/manifest.json.
-// Items with a `shape` are drawn by shapes.mjs instead of taken from a kit (the "Box", ADR-119).
+// Items with a `shape` are drawn by shapes.mjs instead of taken from a kit (the "Box", ADR-119; outdoor shapes).
 //
 // For each model in items.mjs it
 //   1. turns Kenney's unlit materials into matte PBR ones (so they take light and shadow), renames upholstery
@@ -15,28 +18,24 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ITEMS, VARIANT_COLOURS, itemId } from './items.mjs';
+import { OUTDOOR_ITEMS } from './outdoor.mjs';
 import { SHAPES } from './shapes.mjs';
 
-const KIT_SHA256 = 'e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0';
-const SOURCE_URL = 'https://kenney.nl/assets/furniture-kit';
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(repo, 'assets', 'catalogue');
 
-const zip = process.argv[2];
-if (!zip) {
-  console.error('Usage: node scripts/catalogue/build-catalogue.mjs <kenney_furniture-kit.zip>');
+const zips = process.argv.slice(2);
+if (zips.length === 0) {
+  console.error(
+    'Usage: node scripts/catalogue/build-catalogue.mjs <kenney_furniture-kit.zip> [<kenney_nature-kit.zip>]',
+  );
   process.exit(2);
-}
-const sha = createHash('sha256').update(readFileSync(zip)).digest('hex');
-if (sha !== KIT_SHA256) {
-  console.error(`Unexpected archive (sha256 ${sha}). Expected Furniture Kit 2.0, ${KIT_SHA256}.`);
-  process.exit(1);
 }
 
 // ---- 1. Extract and convert materials ----
@@ -47,7 +46,6 @@ const tar =
   process.platform === 'win32'
     ? join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tar.exe')
     : 'bsdtar';
-execFileSync(tar, ['-xf', resolve(zip), '-C', work, 'Models/GLTF format']);
 mkdirSync(join(out, 'models'), { recursive: true });
 mkdirSync(join(out, 'thumbnails'), { recursive: true });
 
@@ -76,12 +74,76 @@ const MATERIALS = {
   _defaultMat: { name: 'default', colour: null, roughness: 0.8 },
 };
 
-function convert(glb) {
+// The Nature Kit's bright greens and teals, toned down to the same calm palette.
+const NATURE_MATERIALS = {
+  grass: { name: 'grass', colour: '#8DAA73', roughness: 0.9 },
+  leafsGreen: { name: 'leaves', colour: '#7FA37A', roughness: 0.85 },
+  leafsDark: { name: 'leavesDark', colour: '#5E7F5A', roughness: 0.85 },
+  leafsFall: { name: 'leavesFall', colour: '#C98B4F', roughness: 0.85 },
+  dirt: { name: 'soil', colour: '#8C6B4F', roughness: 0.95 },
+  dirtDark: { name: 'soilDark', colour: '#6E5240', roughness: 0.95 },
+  stone: { name: 'stone', colour: '#B9B2A7', roughness: 0.9 },
+  stoneDark: { name: 'stoneDark', colour: '#8E877D', roughness: 0.9 },
+  wood: { name: 'wood', colour: '#C9A27C', roughness: 0.7 },
+  woodDark: { name: 'woodDark', colour: '#94704F', roughness: 0.7 },
+  woodBark: { name: 'bark', colour: '#8A6A4E', roughness: 0.9 },
+  woodBarkDark: { name: 'barkDark', colour: '#6F543E', roughness: 0.9 },
+  woodBirch: { name: 'birch', colour: '#E8E0D2', roughness: 0.8 },
+  woodInner: { name: 'woodInner', colour: '#D9BE9A', roughness: 0.8 },
+  water: { name: 'water', colour: '#8FB8C2', roughness: 0.1 },
+  colorRed: { name: 'petalRed', colour: '#C4584E', roughness: 0.7 },
+  colorRedDark: { name: 'petalRedDark', colour: '#9E4440', roughness: 0.7 },
+  colorPurple: { name: 'petalPurple', colour: '#9C8BC4', roughness: 0.7 },
+  colorWhite: { name: 'petalWhite', colour: '#F1EEE8', roughness: 0.7 },
+  colorYellow: { name: 'petalYellow', colour: '#E2C36B', roughness: 0.7 },
+  colorTan: { name: 'petalTan', colour: '#D9A97A', roughness: 0.7 },
+  corn: { name: 'corn', colour: '#E2C36B', roughness: 0.7 },
+  _defaultMat: { name: 'default', colour: null, roughness: 0.8 },
+};
+
+/** The kits, by the SHA-256 of their zip; each builds its own item list. */
+const KITS = [
+  {
+    id: 'furniture',
+    name: 'Kenney Furniture Kit 2.0',
+    url: 'https://kenney.nl/assets/furniture-kit',
+    sha256: 'e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0',
+    materials: MATERIALS,
+    items: ITEMS,
+  },
+  {
+    id: 'nature',
+    name: 'Kenney Nature Kit 2.1',
+    url: 'https://kenney.nl/assets/nature-kit',
+    sha256: 'fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d',
+    materials: NATURE_MATERIALS,
+    items: OUTDOOR_ITEMS.map((i) => ({ ...i, category: 'Outdoor' })),
+  },
+];
+
+const given = new Map();
+for (const zip of zips) {
+  const sha = createHash('sha256').update(readFileSync(zip)).digest('hex');
+  const kit = KITS.find((k) => k.sha256 === sha);
+  if (!kit) {
+    console.error(
+      `Unexpected archive ${zip} (sha256 ${sha}). Expected one of: ${KITS.map((k) => `${k.name} ${k.sha256}`).join('; ')}.`,
+    );
+    process.exit(1);
+  }
+  const dir = join(work, kit.id);
+  mkdirSync(dir);
+  execFileSync(tar, ['-xf', resolve(zip), '-C', dir, 'Models/GLTF format']);
+  given.set(kit.id, dir);
+}
+const building = KITS.filter((k) => given.has(k.id));
+
+function convert(glb, materials) {
   const jsonLength = glb.readUInt32LE(12);
   const json = JSON.parse(glb.subarray(20, 20 + jsonLength).toString('utf8'));
   const bin = glb.subarray(20 + jsonLength);
   for (const m of json.materials ?? []) {
-    const rule = MATERIALS[m.name] ?? { name: m.name, colour: null, roughness: 0.8 };
+    const rule = materials[m.name] ?? { name: m.name, colour: null, roughness: 0.8 };
     m.name = rule.name;
     delete m.extensions;
     const pbr = (m.pbrMetallicRoughness ??= {});
@@ -111,13 +173,15 @@ function convert(glb) {
   return Buffer.concat([header, chunk, text, bin]);
 }
 
-for (const item of ITEMS) {
-  if (item.shape) {
-    writeFileSync(join(out, 'models', `${item.key}.glb`), SHAPES[item.shape]());
-    continue;
+for (const kit of building) {
+  for (const item of kit.items) {
+    if (item.shape) {
+      writeFileSync(join(out, 'models', `${item.key}.glb`), SHAPES[item.shape]());
+      continue;
+    }
+    const source = readFileSync(join(given.get(kit.id), 'Models', 'GLTF format', `${item.key}.glb`));
+    writeFileSync(join(out, 'models', `${item.key}.glb`), convert(source, kit.materials));
   }
-  const source = readFileSync(join(work, 'Models', 'GLTF format', `${item.key}.glb`));
-  writeFileSync(join(out, 'models', `${item.key}.glb`), convert(source));
 }
 rmSync(work, { recursive: true, force: true });
 
@@ -208,44 +272,58 @@ try {
   await tab.goto(`http://127.0.0.1:${server.address().port}/`);
   await tab.waitForFunction(() => window.ready === true);
 
+  const committed = existsSync(join(out, 'manifest.json'))
+    ? JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')).items
+    : [];
   const manifest = [];
-  for (const item of ITEMS) {
-    const url = `/models/${item.key}.glb`;
-    const [x, y, z] = await tab.evaluate((u) => window.measure(u), url);
-    const axis = { w: x, d: z, h: y }[item.ref[0]];
-    const k = item.ref[1] / 1000 / axis;
-    const mm = (v) => Math.max(10, Math.round((v * k * 1000) / 10) * 10);
-    const dims = item.size
-      ? { w: item.size[0], d: item.size[1], h: item.size[2] }
-      : { w: mm(x), d: mm(z), h: mm(y) };
-    const png = await tab.evaluate(([u, d]) => window.render(u, d), [url, dims]);
-    writeFileSync(join(out, 'thumbnails', `${item.key}.webp`), Buffer.from(png.split(',')[1], 'base64'));
-    manifest.push({
-      id: itemId(item.n),
-      key: item.key,
-      name: item.name,
-      category: item.category,
-      widthMm: dims.w,
-      depthMm: dims.d,
-      heightMm: dims.h,
-      elevationMm: item.elevationMm ?? 0,
-      minScale: item.scale[0],
-      maxScale: item.scale[1],
-      variants: (item.variants ?? []).map((name) => ({ name, colourHex: VARIANT_COLOURS[name] })),
-      licence: item.shape ? 'Original' : 'CC0-1.0',
-      attribution: item.shape ? null : 'Kenney (www.kenney.nl)',
-      sourceUrl: item.shape ? null : SOURCE_URL,
-      model: `models/${item.key}.glb`,
-      thumbnail: `thumbnails/${item.key}.webp`,
-    });
-    console.log(`${item.key.padEnd(28)} ${dims.w} x ${dims.d} x ${dims.h} mm`);
+  for (const kit of KITS) {
+    if (!given.has(kit.id)) {
+      // Not rebuilt: keep the committed entries of this kit's list.
+      const ids = new Set(kit.items.map((i) => itemId(i.n)));
+      manifest.push(...committed.filter((e) => ids.has(e.id)));
+      continue;
+    }
+    for (const item of kit.items) {
+      const url = `/models/${item.key}.glb`;
+      let dims;
+      if (item.size) {
+        dims = { w: item.size[0], d: item.size[1], h: item.size[2] };
+      } else {
+        const [x, y, z] = await tab.evaluate((u) => window.measure(u), url);
+        const axis = { w: x, d: z, h: y }[item.ref[0]];
+        const k = item.ref[1] / 1000 / axis;
+        const mm = (v) => Math.max(10, Math.round((v * k * 1000) / 10) * 10);
+        dims = { w: mm(x), d: mm(z), h: mm(y) };
+      }
+      const png = await tab.evaluate(([u, d]) => window.render(u, d), [url, dims]);
+      writeFileSync(join(out, 'thumbnails', `${item.key}.webp`), Buffer.from(png.split(',')[1], 'base64'));
+      manifest.push({
+        id: itemId(item.n),
+        key: item.key,
+        name: item.name,
+        category: item.category,
+        widthMm: dims.w,
+        depthMm: dims.d,
+        heightMm: dims.h,
+        elevationMm: item.elevationMm ?? 0,
+        minScale: item.scale[0],
+        maxScale: item.scale[1],
+        variants: (item.variants ?? []).map((name) => ({ name, colourHex: VARIANT_COLOURS[name] })),
+        licence: item.shape ? 'Original' : 'CC0-1.0',
+        attribution: item.shape ? null : 'Kenney (www.kenney.nl)',
+        sourceUrl: item.shape ? null : kit.url,
+        model: `models/${item.key}.glb`,
+        thumbnail: `thumbnails/${item.key}.webp`,
+      });
+      console.log(`${item.key.padEnd(28)} ${dims.w} x ${dims.d} x ${dims.h} mm`);
+    }
   }
   writeFileSync(
     join(out, 'manifest.json'),
     JSON.stringify(
       {
         $comment: 'Generated by scripts/catalogue/build-catalogue.mjs. Do not edit by hand.',
-        source: { name: 'Kenney Furniture Kit 2.0', url: SOURCE_URL, sha256: KIT_SHA256 },
+        sources: KITS.map((k) => ({ name: k.name, url: k.url, sha256: k.sha256 })),
         items: manifest,
       },
       null,

@@ -36,6 +36,18 @@ const PALETTE = {
   stoneDark: { colour: '#8E877D', roughness: 0.9 },
   soot: { colour: '#2E2B29', roughness: 0.95 },
   ember: { colour: '#D98A4E', roughness: 0.3 },
+  // Outdoor (PLAN section 21.8)
+  canvas: { colour: '#E9E2D3', roughness: 0.9 },
+  water: { colour: '#8FB8C2', roughness: 0.1 },
+  sand: { colour: '#D9C9A3', roughness: 0.95 },
+  soil: { colour: '#6E5642', roughness: 0.95 },
+  playRed: { colour: '#C46F4E', roughness: 0.6 },
+  playBlue: { colour: '#6F8FA6', roughness: 0.6 },
+  playYellow: { colour: '#E2C36B', roughness: 0.6 },
+  bin: { colour: '#4E5D4B', roughness: 0.7 },
+  carBody: { colour: '#8E9AA3', roughness: 0.4 },
+  lamp: { colour: '#F6E7B9', roughness: 0.3 },
+  roofTile: { colour: '#8A5A44', roughness: 0.8 },
 };
 
 // ---- Geometry ----
@@ -47,7 +59,7 @@ const b = (x0, y0, z0, x1, y1, z1, m) => ({ kind: 'box', min: [x0, y0, z0], max:
  * A cylinder part: base centre (x, y, z), `len` along +`axis`, radius `r` at the base and `r2` at the end (a cone or
  * a tapered pot when different), `seg` flat sides, the first side starting `start` radians round from +x.
  */
-const c = (x, y, z, r, len, m, { axis = 'y', r2 = r, seg = 16, start = 0 } = {}) => ({
+const c = (x, y, z, r, len, m, { axis = 'y', r2 = r, seg = 16, start = 0, top = true } = {}) => ({
   kind: 'cylinder',
   at: [x, y, z],
   r,
@@ -56,8 +68,31 @@ const c = (x, y, z, r, len, m, { axis = 'y', r2 = r, seg = 16, start = 0 } = {})
   axis,
   seg,
   start,
+  top,
   m,
 });
+
+/** The part turned `deg` degrees about the x or z axis through `pivot` ([x, y, z] mm): a chute, a roof slope, a leg. */
+const turned = (part, axis, deg, pivot) => ({ ...part, rot: { axis, deg, pivot } });
+
+function rotate(g, { axis, deg, pivot }) {
+  const a = (deg * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  // About x: (y, z) -> (y cos - z sin, y sin + z cos); about z: (x, y) -> (x cos - y sin, x sin + y cos).
+  const [i, j] = axis === 'x' ? [1, 2] : [0, 1];
+  for (let k = 0; k < g.positions.length; k += 3) {
+    const u = g.positions[k + i] - pivot[i];
+    const v = g.positions[k + j] - pivot[j];
+    g.positions[k + i] = pivot[i] + u * cos - v * sin;
+    g.positions[k + j] = pivot[j] + u * sin + v * cos;
+    const nu = g.normals[k + i];
+    const nv = g.normals[k + j];
+    g.normals[k + i] = nu * cos - nv * sin;
+    g.normals[k + j] = nu * sin + nv * cos;
+  }
+  return g;
+}
 
 function boxGeometry([x0, y0, z0], [x1, y1, z1]) {
   const faces = [
@@ -129,7 +164,7 @@ function boxGeometry([x0, y0, z0], [x1, y1, z1]) {
 }
 
 /** Built upright around the origin, then turned so +y becomes the part's axis and moved to its base centre. */
-function cylinderGeometry({ at, r, r2, len, axis, seg, start = 0 }) {
+function cylinderGeometry({ at, r, r2, len, axis, seg, start = 0, top = true }) {
   const g = { positions: [], normals: [], indices: [] };
   const ring = (i) => [Math.cos((i / seg) * Math.PI * 2 + start), Math.sin((i / seg) * Math.PI * 2 + start)];
   const slope = r - r2;
@@ -147,7 +182,7 @@ function cylinderGeometry({ at, r, r2, len, axis, seg, start = 0 }) {
     [len, r2, 1],
     [0, r, -1],
   ]) {
-    if (radius <= 0) continue;
+    if (radius <= 0 || (ny > 0 && !top)) continue;
     const centre = g.positions.length / 3;
     g.positions.push(0, y, 0);
     g.normals.push(0, ny, 0);
@@ -180,7 +215,8 @@ export function glb(parts, copyright = 'Spacecraft, generated shape. Original wo
   const byMaterial = new Map();
   for (const part of parts) {
     if (!PALETTE[part.m]) throw new Error(`Unknown material ${part.m}`);
-    const g = part.kind === 'box' ? boxGeometry(part.min, part.max) : cylinderGeometry(part);
+    const shape = part.kind === 'box' ? boxGeometry(part.min, part.max) : cylinderGeometry(part);
+    const g = part.rot ? rotate(shape, part.rot) : shape;
     const merged = byMaterial.get(part.m) ?? { positions: [], normals: [], indices: [] };
     const base = merged.positions.length / 3;
     merged.positions.push(...g.positions.map((v) => v / 1000));
@@ -571,4 +607,339 @@ export const SHAPES = {
   petBed: () =>
     glb([c(350, 0, 350, 350, 200, 'fabric', { seg: 24 }), c(350, 200, 350, 270, 1, 'linen', { seg: 24 })]),
   runnerRug: () => glb([b(0, 0, 0, 2400, 10, 800, 'fabric'), b(60, 10, 60, 2340, 12, 740, 'linen')]),
+
+  // ---- Outdoor (PLAN section 21.8, ADR-151): sizes as in outdoor.mjs ----
+
+  // Garden furniture
+  gardenBench: () => {
+    const parts = [
+      b(40, 0, 480, 100, 650, 540, 'woodDark'),
+      b(1400, 0, 480, 1460, 650, 540, 'woodDark'),
+      b(40, 0, 0, 100, 850, 60, 'woodDark'),
+      b(1400, 0, 0, 1460, 850, 60, 'woodDark'),
+      b(20, 650, 0, 120, 680, 600, 'wood'),
+      b(1380, 650, 0, 1480, 680, 600, 'wood'),
+    ];
+    for (let i = 0; i < 4; i++) parts.push(b(0, 420, 80 + i * 110, 1500, 450, 170 + i * 110, 'wood'));
+    for (const y of [560, 700]) parts.push(b(100, y, 20, 1400, y + 80, 60, 'wood'));
+    return glb(parts);
+  },
+  picnicTable: () =>
+    glb([
+      b(0, 720, 450, 1800, 750, 1050, 'wood'),
+      b(0, 420, 0, 1800, 450, 300, 'wood'),
+      b(0, 420, 1200, 1800, 450, 1500, 'wood'),
+      ...[250, 1470].flatMap((x) => [
+        b(x, 0, 700, x + 80, 720, 800, 'woodDark'),
+        b(x, 380, 0, x + 80, 420, 1500, 'woodDark'),
+        b(x, 0, 100, x + 80, 380, 180, 'woodDark'),
+        b(x, 0, 1320, x + 80, 380, 1400, 'woodDark'),
+      ]),
+    ]),
+  patioTable: () => {
+    const chair = (x0, z0, x1, z1, back) => [
+      b(x0, 430, z0, x1, 460, z1, 'metalDark'),
+      b(...back, 'metalDark'),
+      ...[
+        [x0, z0],
+        [x1 - 30, z0],
+        [x0, z1 - 30],
+        [x1 - 30, z1 - 30],
+      ].map(([x, z]) => b(x, 0, z, x + 30, 430, z + 30, 'metalDark')),
+    ];
+    return glb([
+      c(900, 720, 900, 500, 30, 'wood', { seg: 24 }),
+      c(900, 0, 900, 40, 720, 'metalDark', { seg: 10 }),
+      c(900, 0, 900, 250, 20, 'metalDark', { seg: 16 }),
+      ...chair(675, 0, 1125, 450, [675, 460, 0, 1125, 900, 40]),
+      ...chair(675, 1350, 1125, 1800, [675, 460, 1760, 1125, 900, 1800]),
+      ...chair(0, 675, 450, 1125, [0, 460, 675, 40, 900, 1125]),
+      ...chair(1350, 675, 1800, 1125, [1760, 460, 675, 1800, 900, 1125]),
+    ]);
+  },
+  sunLounger: () =>
+    glb([
+      ...legs(700, 1900, 300, 40, 'metal', 40),
+      b(0, 300, 650, 700, 340, 1900, 'wood'),
+      b(30, 340, 660, 670, 400, 1890, 'fabric'),
+      // The back rests at about 43 degrees, hinged where it meets the seat.
+      turned(b(30, 340, 0, 670, 400, 650, 'fabric'), 'x', 43, [0, 370, 650]),
+    ]),
+  parasol: () =>
+    glb([
+      c(1350, 0, 1350, 250, 80, 'stone', { seg: 16 }),
+      c(1350, 80, 1350, 25, 2220, 'metal', { seg: 8 }),
+      c(1350, 1900, 1350, 1350, 500, 'canvas', { r2: 30, seg: 8 }),
+    ]),
+  barbecue: () =>
+    glb([
+      ...legs(600, 600, 650, 40, 'black', 0).map((p) => ({
+        ...p,
+        min: [p.min[0] + 300, ...p.min.slice(1)],
+        max: [p.max[0] + 300, ...p.max.slice(1)],
+      })),
+      b(0, 780, 100, 300, 810, 500, 'wood'),
+      b(900, 780, 100, 1200, 810, 500, 'wood'),
+      b(300, 650, 150, 900, 950, 450, 'black'),
+      c(300, 950, 300, 150, 600, 'black', { axis: 'x', seg: 12 }),
+      c(300, 60, 560, 60, 30, 'black', { axis: 'z', seg: 12 }),
+      c(900, 60, 560, 60, 30, 'black', { axis: 'z', seg: 12 }),
+    ]),
+  firePit: () =>
+    glb([
+      c(500, 0, 500, 500, 300, 'stone', { seg: 16, top: false }),
+      c(500, 0, 500, 420, 260, 'soot', { seg: 16 }),
+      b(300, 260, 470, 700, 320, 530, 'woodDark'),
+      b(470, 280, 300, 530, 350, 700, 'woodDark'),
+      c(500, 260, 500, 120, 60, 'ember', { seg: 8 }),
+    ]),
+  hammock: () =>
+    glb([
+      b(0, 0, 450, 3200, 80, 550, 'woodDark'),
+      b(0, 0, 0, 100, 1200, 1000, 'woodDark'),
+      b(3100, 0, 0, 3200, 1200, 1000, 'woodDark'),
+      b(400, 500, 50, 2800, 560, 950, 'canvas'),
+      b(300, 560, 50, 400, 620, 950, 'wood'),
+      b(2800, 560, 50, 2900, 620, 950, 'wood'),
+      turned(b(100, 1100, 480, 1100, 1120, 520, 'canvas'), 'z', -30, [100, 1110, 500]),
+      turned(b(2100, 1100, 480, 3100, 1120, 520, 'canvas'), 'z', 30, [3100, 1110, 500]),
+    ]),
+
+  // Play
+  swingSet: () => {
+    const lean = 21.3;
+    const leg = (x) => b(x, -150, 760, x + 100, 2050, 840, 'woodDark');
+    return glb([
+      c(0, 2050, 800, 50, 2600, 'woodDark', { axis: 'x', seg: 10 }),
+      ...[0, 2500].flatMap((x) => [
+        turned(leg(x), 'x', lean, [0, 2050, 800]),
+        turned(leg(x), 'x', -lean, [0, 2050, 800]),
+      ]),
+      ...[600, 1600].flatMap((x) => [
+        b(x, 440, 790, x + 15, 2000, 810, 'metal'),
+        b(x + 385, 440, 790, x + 400, 2000, 810, 'metal'),
+        b(x - 20, 400, 650, x + 420, 440, 950, x === 600 ? 'playRed' : 'playBlue'),
+      ]),
+    ]);
+  },
+  slide: () =>
+    glb([
+      ...legs(800, 600, 1400, 60, 'woodDark', 0),
+      b(0, 1400, 0, 800, 1450, 600, 'wood'),
+      b(0, 1450, 0, 40, 1800, 600, 'woodDark'),
+      b(760, 1450, 0, 800, 1800, 600, 'woodDark'),
+      b(0, 1750, 0, 800, 1800, 40, 'woodDark'),
+      // The chute runs 2.2 m out and 1.2 m down, about 28.6 degrees.
+      turned(b(100, 1400, 600, 700, 1440, 3106, 'playBlue'), 'x', 28.6, [0, 1420, 600]),
+      turned(b(80, 1400, 600, 120, 1560, 3106, 'playBlue'), 'x', 28.6, [0, 1420, 600]),
+      turned(b(680, 1400, 600, 720, 1560, 3106, 'playBlue'), 'x', 28.6, [0, 1420, 600]),
+      b(100, 180, 2800, 700, 220, 3000, 'playBlue'),
+      b(100, 0, 2850, 160, 180, 2950, 'playBlue'),
+      b(640, 0, 2850, 700, 180, 2950, 'playBlue'),
+    ]),
+  trampoline: () => {
+    const parts = [
+      c(1500, 820, 1500, 1500, 60, 'playBlue', { seg: 24, top: false }),
+      c(1500, 820, 1500, 1350, 70, 'black', { seg: 24 }),
+    ];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      parts.push(
+        c(1500 + 1430 * Math.cos(a), 0, 1500 + 1430 * Math.sin(a), 30, 820, 'metalDark', { seg: 8 }),
+      );
+    }
+    return glb(parts);
+  },
+  sandpit: () =>
+    glb([
+      b(0, 0, 0, 1800, 250, 100, 'wood'),
+      b(0, 0, 1700, 1800, 250, 1800, 'wood'),
+      b(0, 0, 100, 100, 250, 1700, 'wood'),
+      b(1700, 0, 100, 1800, 250, 1700, 'wood'),
+      b(100, 0, 100, 1700, 200, 1700, 'sand'),
+    ]),
+  playhouse: () =>
+    glb([
+      b(50, 0, 50, 1250, 1050, 1250, 'playYellow'),
+      b(450, 0, 1250, 850, 800, 1260, 'playRed'),
+      ...gable(0, 1300, 0, 1300, 1050, 1600, 'playRed'),
+    ]),
+
+  // Structures
+  gardenShed: () =>
+    glb([
+      b(50, 0, 50, 2350, 1900, 1750, 'wood'),
+      b(900, 0, 1750, 1500, 1750, 1760, 'woodDark'),
+      b(1700, 1000, 1750, 2100, 1400, 1760, 'glass'),
+      ...gable(0, 2400, 0, 1800, 1900, 2300, 'roofTile'),
+    ]),
+  pergola: () => {
+    const parts = [];
+    for (const [x, z] of [
+      [100, 100],
+      [2750, 100],
+      [100, 2750],
+      [2750, 2750],
+    ])
+      parts.push(b(x, 0, z, x + 150, 2250, z + 150, 'wood'));
+    parts.push(b(0, 2250, 100, 3000, 2400, 250, 'wood'), b(0, 2250, 2750, 3000, 2400, 2900, 'wood'));
+    for (let x = 100; x <= 2850; x += 393) parts.push(b(x, 2400, 0, x + 60, 2500, 3000, 'wood'));
+    return glb(parts);
+  },
+  gazebo: () =>
+    glb([
+      b(0, 0, 0, 3000, 150, 3000, 'wood'),
+      ...[
+        [150, 150],
+        [2700, 150],
+        [150, 2700],
+        [2700, 2700],
+      ].map(([x, z]) => b(x, 150, z, x + 150, 2300, z + 150, 'white')),
+      b(150, 150, 150, 2850, 1000, 200, 'white'),
+      b(150, 150, 150, 200, 1000, 2850, 'white'),
+      b(2800, 150, 150, 2850, 1000, 2850, 'white'),
+      c(1500, 2300, 1500, 2121, 700, 'roofTile', { r2: 0, seg: 4, start: Math.PI / 4 }),
+    ]),
+  carport: () => {
+    const parts = [b(0, 2300, 0, 3000, 2400, 5500, 'metalDark')];
+    for (const x of [0, 2900])
+      for (const z of [0, 2700, 5400]) parts.push(b(x, 0, z, x + 100, 2300, z + 100, 'metal'));
+    return glb(parts);
+  },
+  raisedBed: () =>
+    glb([
+      b(0, 0, 0, 2400, 400, 50, 'wood'),
+      b(0, 0, 1150, 2400, 400, 1200, 'wood'),
+      b(0, 0, 50, 50, 400, 1150, 'wood'),
+      b(2350, 0, 50, 2400, 400, 1150, 'wood'),
+      b(50, 0, 50, 2350, 350, 1150, 'soil'),
+    ]),
+  compostBin: () =>
+    glb([
+      c(400, 0, 400, 360, 850, 'bin', { r2: 300, seg: 16 }),
+      c(400, 850, 400, 400, 50, 'bin', { r2: 320, seg: 16 }),
+    ]),
+  washingLine: () => {
+    const parts = [
+      c(1300, 0, 1300, 30, 1900, 'metal', { seg: 8 }),
+      b(0, 1800, 1285, 2600, 1830, 1315, 'metal'),
+      b(1285, 1800, 0, 1315, 1830, 2600, 'metal'),
+    ];
+    for (const r of [600, 900, 1200]) {
+      parts.push(
+        b(1300 - r, 1790, 1300 - r, 1300 + r, 1800, 1300 - r + 5, 'metalDark'),
+        b(1300 - r, 1790, 1300 + r - 5, 1300 + r, 1800, 1300 + r, 'metalDark'),
+        b(1300 - r, 1790, 1300 - r, 1300 - r + 5, 1800, 1300 + r, 'metalDark'),
+        b(1300 + r - 5, 1790, 1300 - r, 1300 + r, 1800, 1300 + r, 'metalDark'),
+      );
+    }
+    return glb(parts);
+  },
+  letterbox: () =>
+    glb([
+      b(150, 0, 100, 250, 900, 200, 'woodDark'),
+      b(0, 900, 0, 400, 1200, 300, 'black'),
+      b(120, 1100, 300, 280, 1120, 305, 'metal'),
+    ]),
+
+  // Pool and water
+  hotTub: () =>
+    glb([
+      b(0, 0, 0, 2100, 900, 150, 'woodDark'),
+      b(0, 0, 1950, 2100, 900, 2100, 'woodDark'),
+      b(0, 0, 150, 150, 900, 1950, 'woodDark'),
+      b(1950, 0, 150, 2100, 900, 1950, 'woodDark'),
+      b(150, 0, 150, 1950, 400, 1950, 'white'),
+      b(150, 400, 150, 1950, 780, 1950, 'water'),
+    ]),
+  aboveGroundPool: () =>
+    glb([
+      c(1800, 0, 1800, 1800, 1100, 'playBlue', { seg: 32, top: false }),
+      c(1800, 0, 1800, 1740, 980, 'water', { seg: 32 }),
+    ]),
+  fountain: () =>
+    glb([
+      c(700, 0, 700, 700, 400, 'stone', { seg: 24, top: false }),
+      c(700, 0, 700, 640, 340, 'water', { seg: 24 }),
+      c(700, 0, 700, 100, 1000, 'stone', { seg: 12 }),
+      c(700, 1000, 700, 150, 150, 'stone', { r2: 350, seg: 16 }),
+      c(700, 1150, 700, 40, 150, 'stone', { r2: 15, seg: 8 }),
+    ]),
+  birdBath: () =>
+    glb([
+      c(250, 0, 250, 150, 60, 'stone', { seg: 16 }),
+      c(250, 60, 250, 60, 560, 'stone', { seg: 12 }),
+      c(250, 620, 250, 120, 125, 'stone', { r2: 250, seg: 16 }),
+      c(250, 745, 250, 225, 5, 'water', { seg: 16 }),
+    ]),
+
+  // Lighting
+  gardenLamp: () =>
+    glb([
+      c(200, 0, 200, 200, 150, 'black', { r2: 120, seg: 12 }),
+      c(200, 150, 200, 40, 1950, 'black', { seg: 8 }),
+      b(80, 2100, 80, 320, 2330, 320, 'lamp'),
+      c(200, 2330, 200, 170, 70, 'black', { r2: 40, seg: 4, start: Math.PI / 4 }),
+    ]),
+  bollardLight: () =>
+    glb([
+      c(100, 0, 100, 100, 580, 'metalDark', { seg: 12 }),
+      c(100, 580, 100, 95, 80, 'lamp', { seg: 12 }),
+      c(100, 660, 100, 100, 40, 'metalDark', { seg: 12 }),
+    ]),
+  pathLight: () =>
+    glb([
+      c(75, 0, 75, 20, 330, 'black', { seg: 8 }),
+      c(75, 330, 75, 45, 80, 'lamp', { seg: 10 }),
+      c(75, 410, 75, 75, 40, 'black', { r2: 10, seg: 10 }),
+    ]),
+
+  // Vehicles
+  car: () =>
+    glb([
+      b(0, 250, 0, 1800, 850, 4500, 'carBody'),
+      b(120, 850, 1100, 1680, 1420, 3300, 'glass'),
+      b(150, 1420, 1200, 1650, 1500, 3200, 'carBody'),
+      b(200, 550, 4490, 500, 700, 4500, 'lamp'),
+      b(1300, 550, 4490, 1600, 700, 4500, 'lamp'),
+      b(200, 550, 0, 500, 700, 10, 'playRed'),
+      b(1300, 550, 0, 1600, 700, 10, 'playRed'),
+      ...[900, 3600].flatMap((z) => [
+        c(0, 330, z, 330, 250, 'black', { axis: 'x', seg: 16 }),
+        c(1550, 330, z, 330, 250, 'black', { axis: 'x', seg: 16 }),
+      ]),
+    ]),
+  bicycle: () =>
+    glb([
+      c(275, 350, 350, 350, 50, 'black', { axis: 'x', seg: 20 }),
+      c(275, 350, 1400, 350, 50, 'black', { axis: 'x', seg: 20 }),
+      b(285, 330, 350, 315, 370, 1400, 'carBody'),
+      b(285, 820, 520, 315, 860, 1360, 'carBody'),
+      b(285, 350, 500, 315, 900, 530, 'carBody'),
+      b(240, 900, 430, 360, 940, 620, 'black'),
+      b(285, 350, 1350, 315, 1020, 1380, 'carBody'),
+      b(0, 1020, 1340, 600, 1050, 1390, 'black'),
+    ]),
 };
+
+/** A gable roof over x0..x1 with its ridge along x halfway across z0..z1, from the eaves at eaveY up to ridgeY. */
+function gable(x0, x1, z0, z1, eaveY, ridgeY, m) {
+  const zm = (z0 + z1) / 2;
+  const rise = ridgeY - eaveY;
+  const half = zm - z0;
+  const length = Math.hypot(half, rise);
+  const deg = (Math.atan2(rise, half) * 180) / Math.PI;
+  return [
+    turned(b(x0, ridgeY - 40, zm - length, x1, ridgeY, zm, m), 'x', -deg, [0, ridgeY, zm]),
+    turned(b(x0, ridgeY - 40, zm, x1, ridgeY, zm + length, m), 'x', deg, [0, ridgeY, zm]),
+    // The gable ends: a stack of thin boxes narrowing to the ridge.
+    ...Array.from({ length: 8 }, (_, i) => {
+      const y = eaveY + (rise * i) / 8;
+      const inset = (half * i) / 8;
+      return [
+        b(x0 + 20, y, z0 + inset, x0 + 60, y + rise / 8, z1 - inset, m),
+        b(x1 - 60, y, z0 + inset, x1 - 20, y + rise / 8, z1 - inset, m),
+      ];
+    }).flat(),
+  ];
+}

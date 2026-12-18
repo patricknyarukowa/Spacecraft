@@ -218,6 +218,98 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 | `formCone` | Cone | Construction | 500 × 500 × 500 | |
 | `formPyramid` | Pyramid | Construction | 500 × 500 × 500 | |
 
+### Outdoor catalogue (`assets/catalogue/`, category Outdoor)
+
+Phase 15 (ADR-151). 77 items: 47 models from the Kenney Nature Kit and 30 generated shapes (original work, drawn by `scripts/catalogue/shapes.mjs`).
+
+| | |
+|---|---|
+| Source | [Kenney Nature Kit 2.1](https://kenney.nl/assets/nature-kit) by Kenney (www.kenney.nl) |
+| Licence | CC0 1.0 (public domain); attribution given anyway in each item's `attribution` field and GLB `asset.copyright`. |
+| Archive | `kenney_nature-kit.zip`, SHA-256 `fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d` (checked by the build script) |
+| Built by | `node scripts/catalogue/build-catalogue.mjs <zip>` with the item list in `scripts/catalogue/outdoor.mjs` |
+| Modifications | Unlit materials converted to matte PBR; the kit's bright greens and teals toned down to the product palette. Geometry unchanged. Thumbnails are original renders of these models (same licence). |
+
+| Model | Name | Group | Size | Source |
+|---|---|---|---|---|
+| `tree_oak` | Oak tree | Trees | 3660 × 4220 × 7000 | Nature Kit, CC0 1.0 |
+| `tree_oak_fall` | Birch, autumn | Trees | 3660 × 4220 × 7000 | Nature Kit, CC0 1.0 |
+| `tree_default` | Round tree | Trees | 2430 × 2110 × 5500 | Nature Kit, CC0 1.0 |
+| `tree_default_fall` | Round birch, autumn | Trees | 2430 × 2110 × 5500 | Nature Kit, CC0 1.0 |
+| `tree_detailed` | Shade tree | Trees | 5090 × 4570 × 8000 | Nature Kit, CC0 1.0 |
+| `tree_fat` | Broad tree | Trees | 3940 × 3410 × 6000 | Nature Kit, CC0 1.0 |
+| `tree_tall` | Tall tree | Trees | 2130 × 2460 × 9000 | Nature Kit, CC0 1.0 |
+| `tree_thin` | Slender tree | Trees | 2740 × 2480 × 6000 | Nature Kit, CC0 1.0 |
+| `tree_small` | Small tree | Trees | 1120 × 1290 × 3500 | Nature Kit, CC0 1.0 |
+| `tree_cone` | Cone tree | Trees | 1850 × 1850 × 5000 | Nature Kit, CC0 1.0 |
+| `tree_plateau` | Flat-topped tree | Trees | 2940 × 3150 × 6000 | Nature Kit, CC0 1.0 |
+| `tree_simple` | Young tree | Trees | 930 × 1080 × 4000 | Nature Kit, CC0 1.0 |
+| `tree_pineDefaultA` | Pine | Trees | 3100 × 3100 × 9000 | Nature Kit, CC0 1.0 |
+| `tree_pineTallA_detailed` | Tall pine | Trees | 2530 × 2560 × 10000 | Nature Kit, CC0 1.0 |
+| `tree_pineRoundA` | Round pine | Trees | 2710 × 3130 × 6000 | Nature Kit, CC0 1.0 |
+| `tree_pineSmallA` | Small pine | Trees | 1550 × 1550 × 3000 | Nature Kit, CC0 1.0 |
+| `tree_palmTall` | Palm tree | Trees | 6100 × 6100 × 8000 | Nature Kit, CC0 1.0 |
+| `tree_palmBend` | Leaning palm | Trees | 4750 × 5140 × 7000 | Nature Kit, CC0 1.0 |
+| `tree_palmDetailedShort` | Short palm | Trees | 5210 × 5210 × 4000 | Nature Kit, CC0 1.0 |
+| `plant_bush` | Bush | Shrubs and flowers | 1460 × 1460 × 900 | Nature Kit, CC0 1.0 |
+| `plant_bushDetailed` | Leafy bush | Shrubs and flowers | 1670 × 1670 × 1000 | Nature Kit, CC0 1.0 |
+| `plant_bushLarge` | Large bush | Shrubs and flowers | 2310 × 2070 × 1500 | Nature Kit, CC0 1.0 |
+| `plant_bushSmall` | Small bush | Shrubs and flowers | 920 × 810 × 500 | Nature Kit, CC0 1.0 |
+| `plant_bushTriangle` | Clipped shrub | Shrubs and flowers | 1730 × 1960 × 1400 | Nature Kit, CC0 1.0 |
+| `plant_flatTall` | Tall leaves | Shrubs and flowers | 860 × 860 × 900 | Nature Kit, CC0 1.0 |
+| `flower_redA` | Red flowers | Shrubs and flowers | 220 × 250 × 400 | Nature Kit, CC0 1.0 |
+| `flower_yellowA` | Yellow flowers | Shrubs and flowers | 330 × 380 × 400 | Nature Kit, CC0 1.0 |
+| `flower_purpleA` | Purple flowers | Shrubs and flowers | 260 × 300 × 400 | Nature Kit, CC0 1.0 |
+| `grass_large` | Ornamental grass | Shrubs and flowers | 1130 × 1120 × 700 | Nature Kit, CC0 1.0 |
+| `grass_leafsLarge` | Ground cover | Shrubs and flowers | 1000 × 1030 × 300 | Nature Kit, CC0 1.0 |
+| `cactus_tall` | Tall cactus | Shrubs and flowers | 1060 × 900 × 2000 | Nature Kit, CC0 1.0 |
+| `cactus_short` | Short cactus | Shrubs and flowers | 510 × 450 × 800 | Nature Kit, CC0 1.0 |
+| `pot_large` | Large planter | Shrubs and flowers | 1200 × 1040 × 430 | Nature Kit, CC0 1.0 |
+| `pot_small` | Small planter | Shrubs and flowers | 480 × 420 × 400 | Nature Kit, CC0 1.0 |
+| `stump_round` | Tree stump | Shrubs and flowers | 780 × 900 × 500 | Nature Kit, CC0 1.0 |
+| `log` | Log | Shrubs and flowers | 660 × 2000 × 490 | Nature Kit, CC0 1.0 |
+| `log_stack` | Log pile | Shrubs and flowers | 900 × 1500 × 730 | Nature Kit, CC0 1.0 |
+| `stone_largeA` | Boulder | Rocks | 1600 × 2070 × 530 | Nature Kit, CC0 1.0 |
+| `stone_largeC` | Wide boulder | Rocks | 1600 × 1530 × 480 | Nature Kit, CC0 1.0 |
+| `stone_largeE` | Rounded boulder | Rocks | 1600 × 1340 × 430 | Nature Kit, CC0 1.0 |
+| `stone_smallA` | Rock | Rocks | 750 × 750 × 400 | Nature Kit, CC0 1.0 |
+| `stone_smallC` | Small rock | Rocks | 880 × 880 × 300 | Nature Kit, CC0 1.0 |
+| `stone_smallFlatA` | Flat rock | Rocks | 800 × 690 × 100 | Nature Kit, CC0 1.0 |
+| `stone_smallE` | Pebbles | Rocks | 400 × 350 × 280 | Nature Kit, CC0 1.0 |
+| `stone_tallA` | Standing stone | Rocks | 1780 × 1230 × 1800 | Nature Kit, CC0 1.0 |
+| `stone_tallC` | Tall standing stone | Rocks | 1400 × 1340 × 2400 | Nature Kit, CC0 1.0 |
+| `gardenBench` | Garden bench | Garden furniture | 1500 × 600 × 850 | Generated shape (original) |
+| `picnicTable` | Picnic table | Garden furniture | 1800 × 1500 × 750 | Generated shape (original) |
+| `patioTable` | Patio table and chairs | Garden furniture | 1800 × 1800 × 900 | Generated shape (original) |
+| `sunLounger` | Sun lounger | Garden furniture | 700 × 1900 × 800 | Generated shape (original) |
+| `parasol` | Parasol | Garden furniture | 2700 × 2700 × 2400 | Generated shape (original) |
+| `barbecue` | Barbecue | Garden furniture | 1200 × 600 × 1100 | Generated shape (original) |
+| `firePit` | Fire pit | Garden furniture | 1000 × 1000 × 350 | Generated shape (original) |
+| `hammock` | Hammock | Garden furniture | 3200 × 1000 × 1200 | Generated shape (original) |
+| `swingSet` | Swing set | Play | 2600 × 1600 × 2100 | Generated shape (original) |
+| `slide` | Slide | Play | 800 × 3000 × 1800 | Generated shape (original) |
+| `trampoline` | Trampoline | Play | 3000 × 3000 × 900 | Generated shape (original) |
+| `sandpit` | Sandpit | Play | 1800 × 1800 × 250 | Generated shape (original) |
+| `playhouse` | Playhouse | Play | 1300 × 1300 × 1600 | Generated shape (original) |
+| `gardenShed` | Garden shed | Structures | 2400 × 1800 × 2300 | Generated shape (original) |
+| `pergola` | Pergola | Structures | 3000 × 3000 × 2500 | Generated shape (original) |
+| `gazebo` | Gazebo | Structures | 3000 × 3000 × 3000 | Generated shape (original) |
+| `carport` | Carport | Structures | 3000 × 5500 × 2400 | Generated shape (original) |
+| `raisedBed` | Raised bed | Structures | 2400 × 1200 × 400 | Generated shape (original) |
+| `compostBin` | Compost bin | Structures | 800 × 800 × 900 | Generated shape (original) |
+| `washingLine` | Rotary washing line | Structures | 2600 × 2600 × 1900 | Generated shape (original) |
+| `letterbox` | Letterbox | Structures | 400 × 300 × 1200 | Generated shape (original) |
+| `hotTub` | Hot tub | Pool and water | 2100 × 2100 × 900 | Generated shape (original) |
+| `aboveGroundPool` | Above-ground pool | Pool and water | 3600 × 3600 × 1100 | Generated shape (original) |
+| `fountain` | Fountain | Pool and water | 1400 × 1400 × 1300 | Generated shape (original) |
+| `birdBath` | Bird bath | Pool and water | 500 × 500 × 750 | Generated shape (original) |
+| `lily_large` | Water lily | Pool and water | 600 × 690 × 220 | Nature Kit, CC0 1.0 |
+| `gardenLamp` | Lamp post | Lighting | 400 × 400 × 2400 | Generated shape (original) |
+| `bollardLight` | Bollard light | Lighting | 200 × 200 × 700 | Generated shape (original) |
+| `pathLight` | Path light | Lighting | 150 × 150 × 450 | Generated shape (original) |
+| `car` | Car | Vehicles | 1800 × 4500 × 1500 | Generated shape (original) |
+| `bicycle` | Bicycle | Vehicles | 600 × 1750 × 1050 | Generated shape (original) |
+
 ## Photographs
 
 ### Furnish room tiles (`libs/planner/three/src/assets/rooms/`)

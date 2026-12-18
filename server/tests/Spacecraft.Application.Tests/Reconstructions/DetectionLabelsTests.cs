@@ -12,9 +12,10 @@ public sealed class DetectionLabelsTests
     {
         using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "catalogue-manifest.json"));
         using var json = JsonDocument.Parse(file);
-        // The processor never offers Construction items (ADR-131) to a label, so neither does this list.
+        // The processor never offers Construction (ADR-131) or Outdoor (ADR-151) items to a label, so neither does this
+        // list: rooms from photos are indoors, and "bed" must not become a raised bed.
         return [.. json.RootElement.GetProperty("items").EnumerateArray()
-            .Where(i => i.GetProperty("category").GetString() != "Construction")
+            .Where(i => i.GetProperty("category").GetString() is not ("Construction" or "Outdoor"))
             .Select(i => i.GetProperty("name").GetString()!)];
     }
 
