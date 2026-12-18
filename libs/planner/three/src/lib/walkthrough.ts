@@ -27,17 +27,22 @@ export class WalkControls {
   private joystick: [number, number] = [0, 0];
   private enabled = false;
 
+  /**
+   * `canStandAt` keeps the viewer inside; `groundAt` gives the height of the ground at a spot it may stand on, in
+   * scene units (a stair's tread, an upper floor; 0 in a room on its own).
+   */
   constructor(
     private readonly camera: PerspectiveCamera,
     private readonly canStandAt: (x: number, z: number) => boolean,
     private readonly onChange: () => void,
+    private readonly groundAt: (x: number, z: number) => number = () => 0,
   ) {}
 
   /** Puts the viewer at (x, z) looking along `yaw` (radians, 0 = north), tilted by `pitch` (negative = down). */
   place(x: number, z: number, yaw: number, pitch = 0): void {
     this.yaw = yaw;
     this.pitch = pitch;
-    this.camera.position.set(x, EYE_HEIGHT, z);
+    this.camera.position.set(x, this.groundAt(x, z) + EYE_HEIGHT, z);
     this.apply();
   }
 
@@ -93,15 +98,17 @@ export class WalkControls {
     const dx = (-Math.sin(this.yaw) * forward + Math.cos(this.yaw) * strafe) * step;
     const dz = (-Math.cos(this.yaw) * forward - Math.sin(this.yaw) * strafe) * step;
     const { x, z } = this.camera.position;
+    let to: [number, number];
     if (this.canStandAt(x + dx, z + dz)) {
-      this.camera.position.set(x + dx, EYE_HEIGHT, z + dz);
+      to = [x + dx, z + dz];
     } else if (this.canStandAt(x + dx, z)) {
-      this.camera.position.setX(x + dx);
+      to = [x + dx, z];
     } else if (this.canStandAt(x, z + dz)) {
-      this.camera.position.setZ(z + dz);
+      to = [x, z + dz];
     } else {
       return false;
     }
+    this.camera.position.set(to[0], this.groundAt(to[0], to[1]) + EYE_HEIGHT, to[1]);
     this.onChange();
     return true;
   }

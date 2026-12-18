@@ -192,6 +192,20 @@ describe('WalkControls', () => {
     expect(camera.position.x).toBeGreaterThan(2);
   });
 
+  it('stands on the ground under it: a stair tread, an upper floor', () => {
+    const camera = new PerspectiveCamera();
+    // Ground rising 0.2 m for every 0.25 m walked north (-z), as up a stair.
+    const ground = (_x: number, z: number) => Math.max(0, Math.floor((-1.5 - z) / 0.25) * 0.2);
+    const controls = new WalkControls(camera, () => true, vi.fn(), ground);
+    controls.setEnabled(true);
+    controls.place(2, -1.5, 0);
+    expect(camera.position.y).toBe(EYE_HEIGHT);
+    controls.key('KeyW', true);
+    for (let i = 0; i < 10; i++) controls.update(0.1);
+    expect(camera.position.z).toBeCloseTo(-2.9);
+    expect(camera.position.y).toBeCloseTo(EYE_HEIGHT + 1);
+  });
+
   it('ignores input while disabled and limits looking up and down', () => {
     const { camera, controls } = walker();
     controls.setEnabled(false);
