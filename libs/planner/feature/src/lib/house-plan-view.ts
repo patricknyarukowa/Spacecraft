@@ -650,7 +650,9 @@ export class HousePlanView {
   ): void {
     const start = this.planPoint(event);
     if (!start) return;
-    (event.target as Element).setPointerCapture?.(event.pointerId);
+    // On the plan itself, not the shape pressed: an item crossing into another room is redrawn under the pointer, and a
+    // capture on its old shape would be lost with it, leaving the drag (and the autosave waiting on it) unfinished.
+    this.svg().nativeElement.setPointerCapture?.(event.pointerId);
     this.drag = {
       pointerId: event.pointerId,
       kind,
