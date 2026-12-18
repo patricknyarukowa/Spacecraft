@@ -1099,6 +1099,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Tracing:** optional, over the Phase 13 plan image at the place its rooms came from (ADR-139).
   - **Past the plot:** anything past the boundary is warned in red, not refused.
 - **Consequences:** No new upload: tracing reuses the stored plan. A plot with curved sides is drawn with more corners.
+- **As built (2026-12-19):** every house gets its first plot when it next opens (not only sloped ones), 5 m past the outside of its walls. Tracing uses the newest ground-floor plan with its scale set (PLAN §21.13).
 
 ### ADR-148: Flat ground by default, slopes on request
 **Status:** Accepted (2026-12-18)
@@ -1111,6 +1112,10 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Level things:** pools and decks are level and cut into or stand above the ground.
   - **Natural cover:** grass, soil, sand or rock, with drawn areas.
 - **Consequences:** Terraces and retaining walls between levels are made from walls and level decks, not a terrace tool. Contours and importing survey data are future items.
+- **As built (2026-12-19):**
+  - heights blend the 8 nearest points (modified Shepard), so far points don't pull on the ground by the house;
+  - the pad is applied when a height is read, so the ground steps at its edge;
+  - hills and hollows add an outer ring of points on the existing ground (PLAN §21.13).
 
 ### ADR-149: The garden document
 **Status:** Accepted (2026-12-18)
@@ -1145,3 +1150,8 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **Textures:** ambientCG CC0 for grass, paving, gravel, soil, sand, rock, pool tiles and concrete, built like the floor textures.
   - **Recording:** every zip is SHA-256 checked by the build script, and every asset recorded in ASSETS.md.
 - **Consequences:** Outdoor items join the same catalogue, admin tools and size checks as furniture. Admins can add more through the existing catalogue upload.
+- **As built (2026-12-19):**
+  - 77 items: 47 Kenney Nature Kit models and 30 generated shapes;
+  - ambientCG grass, soil, sand, rock, gravel, three pavings and pool tiles;
+  - decking and concrete reuse the floor textures;
+  - Outdoor items are never offered for a photo detection.

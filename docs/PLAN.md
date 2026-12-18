@@ -1083,12 +1083,12 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
     - **Not checked:** the Android house editor on a real phone (unit tests, build and release check only).
   - *Exit:* a traced two-room house opens joined; rooms can be added and changed in 2D and 3D; furniture moves between rooms; a second floor with stairs and a roof saves and reloads; Proposal A covers the whole house and compares with the current state; the house budget holds; every Definition of Done item holds.
 - [ ] **Phase 15: Outdoors: plot, paths, lawns, fences, trees, pools and garden** (§21, ADR-146 to ADR-151). The owner chose (2026-12-18): the plot and its ground shared by every version and the garden per version; flat ground by default with slopes (hills, mountains, rocky ground) chosen when the house is made or later; houses only; the plot typed or dragged, or traced over the uploaded plan.
-  - [ ] Engine: the plot, the ground (height points, tools, levelling round the house), the garden document and its rules, layout schema 2, what lies where, compare's Outside list, shared fixtures.
-  - [ ] Server: layout schema 2, `HouseVersion.GardenJson`, the garden in the one save, the ground option on new houses, the Outdoor category and its items.
-  - [ ] Assets: outdoor models and ground textures (CC0), recorded in ASSETS.md.
-  - [ ] 3D: the ground, surfaces, paths, fences and hedges, pools and decks, instancing, the house on a slope, the walkthrough outdoors.
-  - [ ] Web: the Outdoor panel, plot and ground editing, tracing the plot, the garden in 2D and 3D, the ground choice, compare.
-  - [ ] Android: the same.
+  - [x] Engine: the plot, the ground (height points, tools, levelling round the house), the garden document and its rules, layout schema 2, what lies where, compare's Outside list, shared fixtures.
+  - [x] Server: layout schema 2, `HouseVersion.GardenJson`, the garden in the one save, the ground option on new houses, the Outdoor category and its items.
+  - [x] Assets: outdoor models and ground textures (CC0), recorded in ASSETS.md.
+  - [x] 3D: the ground, surfaces, paths, fences and hedges, pools and decks, instancing, the house on a slope, the walkthrough outdoors.
+  - [x] Web: the Outdoor panel, plot and ground editing, tracing the plot, the garden in 2D and 3D, the ground choice, compare.
+  - [x] Android: the same (the shared house editor, and the ground choice on a new house).
   - *Exit:* a sloped house's plot traced and shaped; a lawn, a path, a fence with a gate, a pool and trees placed and saved; a chair moved from a room to the garden; Proposal A with a pool compares with the current state; the budget holds; the AppSec review is reported; every Definition of Done item holds.
 - [ ] **Phase 16: Automatic floor-plan recognition from an image** (spike first).
 - [ ] **Phase 17: Rooms from video.** (owner's choice, 2026-12-16; moved after Phases 12 to 16 the same day) Not designed yet. Planned with a spike, as Phase 9 was.
@@ -2122,3 +2122,26 @@ Everything built or planted on the plot, kept with each version:
   - the budget test;
   - axe and 360 px checks.
 - **Look at the result:** screenshots of a flat and a sloped plot in 3D (the house on its levelled ground, the plinth and retaining edge), each surface and fence style, a pool and a deck on a slope, the walkthrough in the garden, and the phone layout.
+
+### 21.13 As built (2026-12-19)
+
+Where the build differs from the design above, or settles something it left open:
+
+- **The first plot:** every house gets one when it next opens, not only a sloped one: a rectangle 5 m past the outside of its walls, on 100 mm. The first autosave keeps it.
+- **The ground choice** is asked when a house is made from scratch or by tracing, on the web and Android. The room wizard makes Room projects, so it doesn't ask.
+- **Heights between points** blend the 8 nearest height points (modified Shepard with Franke–Little weights), not every point, so a slope or hill drawn far off leaves the ground by the house alone. The grid keeps the natural ground everywhere, and the house's level pad is applied when a height is read, so the ground steps at the pad's edge (the retaining edge or plinth) instead of ramping across a cell. **Hill** and **Hollow** add a second ring of points at twice the radius, on the ground as it was, so the hill doesn't lift the land beyond it.
+- **The plot:** a typed size keeps the plot's middle. Corners and sides are dragged on 100 mm, a **+** on a side adds a corner, and the side bar removes one. **Trace on the floor plan** appears under Plot when the house has a ground-floor plan with its scale set (the newest, if there are several). The image shows only while tracing. Cover areas are drawn with **Draw an area** and removed from the plot's side bar; they have no selection of their own.
+- **Drawing tools** share one bar above the plan, with **Undo point**, **Cancel** and **Done** (Enter finishes, Escape cancels). A rectangle surface is 4 × 3 m at the click. A pool is 4 × 8 m, 1.5 m deep with a 1 m sandstone surround, and a pond is 2 × 3 m, 0.8 m deep with no surround, each with its rim at the ground under its middle. A gate is added at the middle of a fence from the side bar. A duplicated shape is moved 0.5 m.
+- **In 3D:**
+  - the ground is draped over the height grid, cut to the plot and round pools, with an earth skirt round a sloped plot;
+  - fences step with the ground, and gates are drawn open;
+  - posts, rails, panels and stepping stones are instanced boxes, one draw call per material;
+  - three or more plain copies of a model (trees, rocks) are drawn as instances.
+  Garden shapes are picked in 3D and edited from the side bar; they are dragged in the plan. 3D outlines are drawn for items, not for garden shapes.
+- **Textures:** ambientCG CC0 grass, soil, sand, rock, gravel, three pavings and pool tiles. Decking uses the wood floors, and concrete uses the floors' concrete.
+- **Catalogue:** 77 Outdoor items. 47 are Kenney Nature Kit models, toned to the product palette. 30 are our own generated shapes, for garden furniture, play, structures, water, lights and vehicles. Trees can be resized from half to twice their size. Search finds outdoor items, and rooms from photos never offers one for a detection.
+- **Compare's Outside list** gives one line per kind of thing, by name: how many version A has, then what B added, removed, moved or changed ("Pool: None, Added", "Oak tree: 3, 3 removed").
+- **Found by the E2E and fixed:**
+  - Pressing an unselected item opened the side bar at once, so the plan re-framed under the pointer and a drag carried the item metres off. The side bar now opens when the pointer lifts.
+  - The ring round a selection didn't follow a resized plan, so on a phone it stood past the screen's edge.
+- **Load budget** (E2E, desktop; a two-floor house of 8 rooms and 150 items on a sloped 30 × 40 m plot with 150 outdoor items, 60 of them trees, 60 m of fence, a pool and two paths): the house is on screen in about 1.6 s and every model has arrived in about 1.2 s (1.1 s and 0.9 s on a second visit). Frame rates on a mid-range Android phone need a real device.
