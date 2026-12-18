@@ -403,19 +403,55 @@ export class HouseView {
       [...onFloor].sort((a, b) => area(b) - area(a))[0] ??
       model.rooms[0];
     if (!room) return;
+    // Looking down the room's longer side, so the room is in view (from the middle of a 4 m x 3 m room, facing north
+    // put a bare wall 1.5 m away across the whole screen).
+    const corners = room.geometry.corners.map((c) => toHouse(room, c));
+    const xs = corners.map((c) => c.x);
+    const ys = corners.map((c) => c.y);
+    const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const centre = centreOf(room);
-    const base = this.stage.elevation(room.floorLevel);
-    for (const p of [centre, { x: centre.x + 300, y: centre.y }, { x: centre.x, y: centre.y + 300 }]) {
-      const ground = stepTo(map, p, p, base);
-      if (ground) {
-        this.standing = { p, ground };
-        this.candidate = null;
-        this.walk.place(p.x * MM, -p.y * MM, 0, -0.2);
-        return;
+    const alongX = maxX - minX >= maxY - minY;
+    const yaw = alongX ? -Math.PI / 2 : 0; // East, or north.
+    // Spots across the room, each looking four ways: the one with the longest run of plain floor ahead wins, so a
+    // stair, its opening or a railing isn't the first thing seen (a stair's opening can cross the whole room). Ties go
+    // to the spot met first (west, then south), and at one spot to looking down the longer side.
+    const spots: [Point, number][] = [];
+    const step = 400;
+    for (let x = minX + step / 2; x < maxX; x += step) {
+      for (let y = minY + step / 2; y < maxY; y += step) {
+        for (const facing of [yaw, yaw + Math.PI, yaw + Math.PI / 2, yaw - Math.PI / 2])
+          spots.push([{ x, y }, facing]);
       }
     }
+    const base = this.stage.elevation(room.floorLevel);
+    const plainFloor = (p: Point, from: Point): boolean => {
+      const ground = stepTo(map, from, p, base);
+      // On the floor itself: not on a stair, nor over the opening a stair comes up through.
+      return !!ground && ground.level === room.floorLevel && ground.heightMm === base;
+    };
+    let best: { p: Point; facing: number; clear: number } | null = null;
+    for (const [p, facing] of spots) {
+      if (!plainFloor(p, p)) continue;
+      // Forward at yaw 0 is north (+y); at -pi/2 east (+x).
+      const dir = { x: -Math.sin(facing), y: Math.cos(facing) };
+      let clear = 0;
+      let at = p;
+      while (clear < 6000) {
+        const next = { x: at.x + dir.x * 200, y: at.y + dir.y * 200 };
+        if (!plainFloor(next, at)) break;
+        at = next;
+        clear += 200;
+      }
+      if (!best || clear > best.clear) best = { p, facing, clear };
+    }
+    if (best) {
+      this.standing = { p: best.p, ground: { level: room.floorLevel, heightMm: base } };
+      this.candidate = null;
+      this.walk.place(best.p.x * MM, -best.p.y * MM, best.facing, -0.15);
+      return;
+    }
     this.standing = { p: centre, ground: { level: room.floorLevel, heightMm: base } };
-    this.walk.place(centre.x * MM, -centre.y * MM, 0, -0.2);
+    this.walk.place(centre.x * MM, -centre.y * MM, yaw, -0.15);
   }
 
   private canStandAt(x: number, z: number): boolean {
