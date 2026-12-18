@@ -1,0 +1,442 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+  buildGeometry,
+  DEFAULT_HOUSE_FINISHES,
+  emptyScene,
+  placedPolygon,
+  wallFrames,
+} from '@spacecraft/planner/engine';
+import { ProjectsApi } from '@spacecraft/projects/state';
+import { ApiError } from '@spacecraft/shared/data-access';
+import type {
+  CatalogueItemResponse,
+  HouseResponse,
+  HouseRoomResponse,
+  HouseVersionResponse,
+  SaveHouseRequest,
+  SaveHouseResponse,
+  SceneDocument,
+} from '@spacecraft/shared/models';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AUTOSAVE_DELAY_MS } from './design-planner.store';
+import { HouseEditorStore, renameRooms } from './house-editor.store';
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const LAMP: CatalogueItemResponse = {
+  id: 'c-lamp',
+  name: 'Floor lamp',
+  category: 'decor',
+  widthMm: 400,
+  depthMm: 400,
+  heightMm: 1600,
+  elevationMm: 0,
+  minScale: 0.5,
+  maxScale: 1.5,
+  variants: [],
+  licence: 'CC0-1.0',
+  attribution: null,
+  sourceUrl: null,
+  modelUrl: '/media/catalogue/c-lamp.glb',
+  modelBytes: 1000,
+  thumbnailUrl: null,
+  isActive: true,
+  createdAt: '2026-12-18T10:00:00Z',
+  updatedAt: '2026-12-18T10:00:00Z',
+  version: 'c1',
+} as CatalogueItemResponse;
+
+function houseRoom(id: string, name: string, x: number, placed: boolean): HouseRoomResponse {
+  return {
+    id,
+    name,
+    floorLevel: 0,
+    planXMm: x,
+    planYMm: 0,
+    planRotationDeg: 0,
+    placed,
+    geometry: buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }),
+    floorPlanId: null,
+    version: `${id}-v1`,
+  } as HouseRoomResponse;
+}
+
+let house: HouseResponse;
+let version: HouseVersionResponse;
+let saves: SaveHouseRequest[];
+let n: number;
+
+function apiMock() {
+  return {
+    getHouse: vi.fn(async () => house),
+    getHouseVersion: vi.fn(async () => version),
+    getProject: vi.fn(async () => ({ name: 'Home', recentColours: [] as string[] })),
+    listWholeCatalogue: vi.fn(async () => [LAMP]),
+    listWallTextures: vi.fn(async () => []),
+    saveRecentColours: vi.fn(async (_id: string, colours: readonly string[]) => [...colours]),
+    saveHouse: vi.fn(async (_id: string, request: SaveHouseRequest): Promise<SaveHouseResponse> => {
+      saves.push(structuredClone(request));
+      n++;
+      const touched = new Set([...request.rooms.map((r) => r.id), ...request.scenes.map((s) => s.roomId)]);
+      const created: Record<string, string> = {};
+      for (const c of request.created) created[c.key] = `saved-${c.key}`;
+      return {
+        layoutVersion: `l${n}`,
+        finishesVersion: `f${n}`,
+        rooms: [
+          ...[...touched].map((id) => ({
+            id,
+            version: `${id}-v${n}`,
+            designId: `d-${id}`,
+            designVersion: `dv-${id}-${n}`,
+          })),
+          ...Object.values(created).map((id) => ({
+            id,
+            version: `${id}-v1`,
+            designId: `d-${id}`,
+            designVersion: 'dv1',
+          })),
+        ],
+        created,
+      } as SaveHouseResponse;
+    }),
+    createHouseVersion: vi.fn(),
+    renameHouseVersion: vi.fn(),
+    deleteHouseVersion: vi.fn(),
+    uploadHouseVersionThumbnail: vi.fn(),
+  };
+}
+
+let api: ReturnType<typeof apiMock>;
+
+const scene = (): SceneDocument => emptyScene();
+
+beforeEach(() => {
+  saves = [];
+  n = 1;
+  house = {
+    projectId: 'p1',
+    projectName: 'Home',
+    layout: {
+      schemaVersion: 1,
+      floors: [{ level: 0, name: 'Ground floor', heightMm: 2800 }],
+      stairs: [],
+      roofs: [],
+    },
+    layoutVersion: 'l1',
+    rooms: [houseRoom('a', 'Lounge', 0, true), houseRoom('b', 'Kitchen', 0, true)],
+    versions: [
+      {
+        id: 'v1',
+        name: 'Current state',
+        isCurrentState: true,
+        itemCount: 0,
+        duplicatedFromId: null,
+        thumbnailUrl: null,
+        createdAt: '2026-12-18T10:00:00Z',
+        updatedAt: '2026-12-18T10:00:00Z',
+        version: 'f1',
+      },
+    ],
+  } as HouseResponse;
+  // Room b starts east of a, wall to wall (100 mm walls: one shared wall 100 mm thick).
+  house.rooms[1] = { ...house.rooms[1], planXMm: 4100 };
+  version = {
+    id: 'v1',
+    projectId: 'p1',
+    name: 'Current state',
+    isCurrentState: true,
+    finishes: DEFAULT_HOUSE_FINISHES,
+    rooms: [
+      { roomId: 'a', designId: 'd-a', scene: scene(), version: 'dv-a-1' },
+      { roomId: 'b', designId: 'd-b', scene: scene(), version: 'dv-b-1' },
+    ],
+    catalogue: [],
+    createdAt: '2026-12-18T10:00:00Z',
+    updatedAt: '2026-12-18T10:00:00Z',
+    version: 'f1',
+  } as HouseVersionResponse;
+  api = apiMock();
+  TestBed.configureTestingModule({
+    providers: [provideZonelessChangeDetection(), HouseEditorStore, { provide: ProjectsApi, useValue: api }],
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function loaded(): Promise<InstanceType<typeof HouseEditorStore>> {
+  const store = TestBed.inject(HouseEditorStore);
+  await store.load('p1');
+  await settle();
+  return store;
+}
+
+type Store = InstanceType<typeof HouseEditorStore>;
+
+function docOf(store: Store) {
+  const doc = store.doc();
+  if (!doc) throw new Error('no house open');
+  return doc;
+}
+
+function roomOf(store: Store, id: string) {
+  const room = store.rooms().find((r) => r.id === id);
+  if (!room) throw new Error(`no room ${id}`);
+  return room;
+}
+
+function itemOf(added: { itemId: string } | null): string {
+  if (!added) throw new Error('nothing added');
+  return added.itemId;
+}
+
+describe('HouseEditorStore', () => {
+  it('opens the current state with every room on its floor and nothing to save', async () => {
+    const store = await loaded();
+    expect(store.projectName()).toBe('Home');
+    expect(store.versionName()).toBe('Current state');
+    expect(store.rooms().map((r) => [r.id, r.x, r.y])).toEqual([
+      ['a', 0, 0],
+      ['b', 4100, 0],
+    ]);
+    expect(store.level()).toBe(0);
+    expect(store.dirty()).toBe(false);
+    expect(store.problems()).toEqual([]);
+  });
+
+  it('lays out rooms made before the house editor and saves their places with the versions they were read at', async () => {
+    house.rooms[1] = { ...house.rooms[1], planXMm: 0, placed: false };
+    vi.useFakeTimers();
+    const store = TestBed.inject(HouseEditorStore);
+    const loading = store.load('p1');
+    await vi.advanceTimersByTimeAsync(0);
+    await loading;
+
+    const b = store.rooms().find((r) => r.id === 'b');
+    expect(b?.x).toBeGreaterThan(4000);
+    expect(store.dirty()).toBe(true);
+    // Laid out on opening, not by the user: nothing to undo.
+    expect(store.canUndo()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(saves).toHaveLength(1);
+    expect(saves[0]).toMatchObject({
+      versionId: 'v1',
+      layout: null,
+      layoutVersion: 'l1',
+      finishes: null,
+      created: [],
+      scenes: [],
+      deleted: [],
+    });
+    expect(saves[0].rooms).toEqual([
+      expect.objectContaining({ id: 'b', version: 'b-v1', planXMm: b?.x, planYMm: 0 }),
+    ]);
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('moves an item into the next room as one undo step and saves both rooms with their design versions', async () => {
+    const store = await loaded();
+    vi.useFakeTimers();
+    const added = store.addItem('c-lamp', { x: 1000, y: 1500 });
+    expect(added?.roomId).toBe('a');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(saves[0].scenes.map((s) => [s.roomId, s.designId, s.version])).toEqual([['a', 'd-a', 'dv-a-1']]);
+
+    store.dragItem('a', itemOf(added), { x: 3000, y: 1500 }, 'move');
+    store.dragItem('a', itemOf(added), { x: 6000, y: 1500 }, 'move');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 2);
+    expect(saves).toHaveLength(1);
+    store.dragItem('a', itemOf(added), { x: 6100, y: 1500 }, 'end');
+
+    const doc = docOf(store);
+    expect(doc.scenes['a'].items).toHaveLength(0);
+    expect(doc.scenes['b'].items).toHaveLength(1);
+    // Room b starts at x 4100: the lamp is 2000 mm into it.
+    expect(doc.scenes['b'].items[0].position).toMatchObject({ x: 2000, y: 1500 });
+    expect(store.selection()).toEqual({ kind: 'item', roomId: 'b', itemId: doc.scenes['b'].items[0].id });
+
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(saves).toHaveLength(2);
+    expect(saves[1].scenes.map((s) => [s.roomId, s.version])).toEqual([
+      ['a', 'dv-a-2'],
+      ['b', 'dv-b-1'],
+    ]);
+
+    store.undo();
+    expect(docOf(store).scenes['a'].items).toHaveLength(1);
+    expect(docOf(store).scenes['b'].items).toHaveLength(0);
+    // The selected copy in room b went with the undo.
+    expect(store.selection()).toBeNull();
+  });
+
+  it('keeps furniture inside the rooms', async () => {
+    const store = await loaded();
+    const added = store.addItem('c-lamp', { x: 1000, y: 1500 });
+    store.dragItem('a', itemOf(added), { x: 1000, y: 9000 }, 'end');
+    expect(docOf(store).scenes['a'].items[0].position).toMatchObject({ x: 1000, y: 1500 });
+    expect(store.notice()).toBe('Furniture stays inside the rooms.');
+    expect(store.addItem('c-lamp', { x: 1000, y: 9000 })).toBeNull();
+  });
+
+  it('adds a room snapped against its neighbour, saves it under its key and takes its id everywhere', async () => {
+    const store = await loaded();
+    vi.useFakeTimers();
+    const g = buildGeometry({ kind: 'rectangle', widthMm: 3000, depthMm: 3000 });
+    // Dropped 150 mm short of room a's north wall: it snaps onto it, one 100 mm wall between them.
+    const key = store.addRoom('Study', g, { x: 1500, y: 3000 + 100 + 150 + 1500 });
+    expect(key).toBe('new-1');
+    const study = roomOf(store, 'new-1');
+    expect(Math.min(...placedPolygon(study).map((p) => p.y))).toBe(3100);
+    expect(store.selection()).toEqual({ kind: 'room', roomId: 'new-1' });
+
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(saves[0].created).toEqual([
+      expect.objectContaining({ key: 'new-1', name: 'Study', floorLevel: 0, planRotationDeg: 0 }),
+    ]);
+    expect(saves[0].scenes).toEqual([]);
+    expect(store.rooms().map((r) => r.id)).toEqual(['a', 'b', 'saved-new-1']);
+    expect(store.selection()).toEqual({ kind: 'room', roomId: 'saved-new-1' });
+    expect(store.dirty()).toBe(false);
+
+    // Later edits to it go out as changes to the saved room, with its new versions.
+    store.renameRoom('saved-new-1', 'Office');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(saves[1].created).toEqual([]);
+    expect(saves[1].rooms).toEqual([
+      expect.objectContaining({ id: 'saved-new-1', name: 'Office', version: 'saved-new-1-v1' }),
+    ]);
+  });
+
+  it('refuses a room on top of another and says why', async () => {
+    const store = await loaded();
+    expect(
+      store.addRoom('Hall', buildGeometry({ kind: 'rectangle', widthMm: 2000, depthMm: 2000 }), {
+        x: 2000,
+        y: 1500,
+      }),
+    ).toBeNull();
+    expect(store.notice()).toBe('Hall would overlap Lounge.');
+    expect(store.rooms()).toHaveLength(2);
+  });
+
+  it('drags a room as one undo step and skips spots it cannot take until letting go there', async () => {
+    const store = await loaded();
+    store.select({ kind: 'room', roomId: 'b' });
+    store.dragRoom('b', 1000, 0, 'move');
+    store.dragRoom('b', 2000, 500, 'move');
+    expect(store.rooms().find((r) => r.id === 'b')).toMatchObject({ x: 6100, y: 500 });
+    // Over room a: skipped quietly while dragging.
+    store.dragRoom('b', -3000, 0, 'move');
+    expect(store.rooms().find((r) => r.id === 'b')).toMatchObject({ x: 6100, y: 500 });
+    expect(store.notice()).toBeNull();
+    store.dragRoom('b', -3000, 0, 'end');
+    expect(store.notice()).toBe('Kitchen would overlap Lounge.');
+
+    store.undo();
+    expect(store.rooms().find((r) => r.id === 'b')).toMatchObject({ x: 4100, y: 0 });
+    expect(store.canUndo()).toBe(false);
+  });
+
+  it('drags a wall out of its room with the furniture against it following', async () => {
+    const store = await loaded();
+    const lamp = store.addItem('c-lamp', { x: 6000, y: 2700 });
+    const before = docOf(store).scenes['b'].items[0].position.y;
+    expect(before).toBe(2800);
+    const north = wallFrames(roomOf(store, 'b').geometry).find((f) => Math.round(f.ny) === 1)?.wall;
+    if (!north) throw new Error('no north wall');
+    store.dragWall('b', north.id, 300, 'move');
+    store.dragWall('b', north.id, 500, 'end');
+    const g = roomOf(store, 'b').geometry;
+    expect(Math.max(...g.corners.map((c) => c.y))).toBe(3500);
+    expect(docOf(store).scenes['b'].items[0].position.y).toBe(3300);
+    expect(lamp?.roomId).toBe('b');
+    store.undo();
+    expect(Math.max(...roomOf(store, 'b').geometry.corners.map((c) => c.y))).toBe(3000);
+  });
+
+  it('adds floors, refuses a stair with no floor above, and covers the floor with a roof', async () => {
+    const store = await loaded();
+    expect(store.addStair('straight', { x: 2000, y: 1500 })).toBeNull();
+    expect(store.notice()).toContain('Add a floor above');
+
+    store.addFloor('above');
+    expect(store.floors().map((f) => f.level)).toEqual([0, 1]);
+    expect(store.level()).toBe(1);
+    store.setLevel(0);
+    store.coverHouse('gable');
+    expect(docOf(store).layout.roofs.length).toBeGreaterThan(0);
+    expect(store.show().showRoofs).toBe(true);
+    expect(store.changes()?.layout).toBe(true);
+  });
+
+  it('paints every wall on the floor and sets the outside finishes, one step each', async () => {
+    const store = await loaded();
+    store.paintFloor({ kind: 'paint', colour: '#123456', sheen: 'matte' });
+    expect(docOf(store).scenes['a'].finishes.wallDefault).toMatchObject({ colour: '#123456' });
+    expect(docOf(store).scenes['b'].finishes.wallDefault).toMatchObject({ colour: '#123456' });
+    store.setOutsideWalls('#ABCDEF');
+    expect(docOf(store).finishes.outsideWalls.colour).toBe('#ABCDEF');
+    expect(store.recentColours()).toEqual(['#ABCDEF', '#123456']);
+    store.undo();
+    store.undo();
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('stops saving on a conflict, names what changed, and can keep these edits over the others', async () => {
+    const store = await loaded();
+    vi.useFakeTimers();
+    api.saveHouse.mockRejectedValueOnce(
+      new ApiError(412, 'stale_version', 'Stale', null, {}, ['room:b', 'design:d-b']),
+    );
+    store.renameRoom('b', 'Galley');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 10);
+    expect(store.stale()).toEqual(['room:b', 'design:d-b']);
+    store.renameRoom('b', 'Galley kitchen');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 2);
+    expect(api.saveHouse).toHaveBeenCalledTimes(1);
+
+    house.rooms[1] = { ...house.rooms[1], version: 'b-v9' };
+    expect(await store.overwrite()).toBe(true);
+    expect(store.stale()).toBeNull();
+    expect(saves.at(-1)?.rooms).toEqual([
+      expect.objectContaining({ id: 'b', name: 'Galley kitchen', version: 'b-v9' }),
+    ]);
+  });
+
+  it('does not send a house the server would refuse', async () => {
+    const store = await loaded();
+    store.updateFloor(0, { name: 'x'.repeat(51) });
+    expect(store.notice()).toBeTruthy();
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('says when the house does not exist or is not yours', async () => {
+    api.getHouse.mockRejectedValueOnce(new ApiError(404, 'project_not_found', 'Not found', null, {}));
+    const store = await loaded();
+    expect(store.notFound()).toBe(true);
+    expect(store.doc()).toBeNull();
+  });
+});
+
+describe('renameRooms', () => {
+  it('gives new rooms their saved ids, scenes included, and leaves others alone', () => {
+    const g = buildGeometry({ kind: 'rectangle', widthMm: 2000, depthMm: 2000 });
+    const doc = {
+      layout: { schemaVersion: 1 as const, floors: [], stairs: [], roofs: [] },
+      rooms: [
+        { id: 'a', name: 'A', floorLevel: 0, x: 0, y: 0, rotationDeg: 0 as const, geometry: g },
+        { id: 'new-1', name: 'B', floorLevel: 0, x: 3000, y: 0, rotationDeg: 0 as const, geometry: g },
+      ],
+      scenes: { a: emptyScene(), 'new-1': emptyScene() },
+      finishes: DEFAULT_HOUSE_FINISHES,
+    };
+    const renamed = renameRooms(doc, { 'new-1': 'r2' });
+    expect(renamed.rooms.map((r) => r.id)).toEqual(['a', 'r2']);
+    expect(Object.keys(renamed.scenes)).toEqual(['a', 'r2']);
+    expect(renameRooms(doc, { other: 'x' })).toBe(doc);
+  });
+});

@@ -13,6 +13,11 @@ import type {
   DesignRoomResponse,
   DesignSummary,
   FloorPlanResponse,
+  HouseResponse,
+  HouseVersionResponse,
+  HouseVersionSummary,
+  SaveHouseRequest,
+  SaveHouseResponse,
   PagedResponseOfCatalogueItemResponse,
   PagedResponseOfProjectResponse,
   PhotoResponse,
@@ -295,6 +300,64 @@ export class ProjectsApi {
       }),
     );
     return response.colours;
+  }
+
+  // ---- The house editor (Phase 14, PLAN section 20.7)
+  /** The house's layout, every room placed on its floor, and its versions. 409 `not_a_house` for a Room project. */
+  getHouse(projectId: string): Promise<HouseResponse> {
+    return this.call(this.http.get<HouseResponse>(this.url(`/projects/${enc(projectId)}/house`)));
+  }
+
+  /** A version's outside finishes and every room's scene for it. */
+  getHouseVersion(id: string): Promise<HouseVersionResponse> {
+    return this.call(this.http.get<HouseVersionResponse>(this.url(`/house-versions/${enc(id)}`)));
+  }
+
+  /**
+   * Everything the editor changed, in one transaction. A part read at an old version fails the whole save with 412;
+   * the error's `stale` list names the parts (`layout`, `finishes:{id}`, `room:{id}`, `design:{id}`).
+   */
+  saveHouse(projectId: string, request: SaveHouseRequest): Promise<SaveHouseResponse> {
+    return this.call(
+      this.http.put<SaveHouseResponse>(this.url(`/projects/${enc(projectId)}/house`), request),
+    );
+  }
+
+  /** A blank version, or a copy of `duplicateFromId`. A house holds at most 20 (409 past that). */
+  createHouseVersion(
+    projectId: string,
+    name: string,
+    duplicateFromId: string | null,
+  ): Promise<HouseVersionSummary> {
+    return this.call(
+      this.http.post<HouseVersionSummary>(this.url(`/projects/${enc(projectId)}/house-versions`), {
+        name,
+        duplicateFromId,
+      }),
+    );
+  }
+
+  renameHouseVersion(id: string, name: string, version?: string): Promise<HouseVersionSummary> {
+    return this.call(
+      this.http.patch<HouseVersionSummary>(
+        this.url(`/house-versions/${enc(id)}`),
+        { name },
+        version ? { headers: new HttpHeaders({ 'If-Match': `"${version}"` }) } : {},
+      ),
+    );
+  }
+
+  /** The current state can't be deleted (409 `current_state_version`). */
+  deleteHouseVersion(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(this.url(`/house-versions/${enc(id)}`)));
+  }
+
+  uploadHouseVersionThumbnail(id: string, image: Blob): Promise<HouseVersionSummary> {
+    const form = new FormData();
+    form.append('file', image, image.type === 'image/png' ? 'render.png' : 'render.webp');
+    return this.call(
+      this.http.put<HouseVersionSummary>(this.url(`/house-versions/${enc(id)}/thumbnail`), form),
+    );
   }
 
   // ---- Furniture catalogue (active items only)

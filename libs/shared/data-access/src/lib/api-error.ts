@@ -12,6 +12,8 @@ export class ApiError extends Error {
     readonly title: string,
     readonly detail: string | null,
     readonly fieldErrors: Readonly<Record<string, readonly string[]>>,
+    /** What changed since it was read, for a 412 on a save of several parts (the house save: `room:{id}` and so on). */
+    readonly stale: readonly string[] = [],
   ) {
     super(detail ?? title);
     this.name = 'ApiError';
@@ -48,6 +50,7 @@ export class ApiError extends Error {
         typeof body['title'] === 'string' ? body['title'] : defaultTitle(error.status),
         typeof body['detail'] === 'string' ? body['detail'] : null,
         fieldErrors,
+        Array.isArray(body['stale']) ? body['stale'].filter((s): s is string => typeof s === 'string') : [],
       );
     }
     return new ApiError(0, null, defaultTitle(0), null, {});

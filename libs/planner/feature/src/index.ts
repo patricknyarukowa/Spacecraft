@@ -12,3 +12,4 @@ export * from './lib/design-differences';
 export * from './lib/image-export';
 export * from './lib/unsaved-design.guard';
 export * from './lib/room-wizard';
+export * from './lib/house-editor.store';
