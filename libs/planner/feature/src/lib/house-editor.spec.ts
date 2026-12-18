@@ -377,6 +377,12 @@ describe('HouseEditorStore', () => {
     expect(store.addStair('straight', centre)).not.toBeNull();
     expect([90, 270]).toContain(docOf(store).layout.stairs[0].rotationDeg);
 
+    // Furniture on the stair is flagged like an overlap; moved off it, the flag goes.
+    const lamp = store.addItem('c-lamp', centre);
+    expect(store.warned()).toContain(`a/${itemOf(lamp)}`);
+    store.dragItem('a', itemOf(lamp), { x: centre.x, y: centre.y - 1200 }, 'end');
+    expect(store.warned().size).toBe(0);
+
     store.coverHouse('gable');
     expect(docOf(store).layout.roofs.length).toBeGreaterThan(0);
     expect(store.show().showRoofs).toBe(true);

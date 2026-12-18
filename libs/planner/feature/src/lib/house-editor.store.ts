@@ -25,6 +25,7 @@ import {
   houseChanges,
   hasHouseChanges,
   isNewRoom,
+  itemsOnStairs,
   layoutWarnings,
   type LightingMode,
   moveItem,
@@ -281,7 +282,7 @@ export const HouseEditorStore = signalStore(
       const present = doc();
       return saved && present ? houseChanges(saved, present) : null;
     });
-    /** `roomId/itemId` for every item standing outside its walls or overlapping another. */
+    /** `roomId/itemId` for every item standing outside its walls, overlapping another, or on a stair or its hole. */
     const warned = computed(() => {
       const d = doc();
       const out = new Set<string>();
@@ -290,6 +291,8 @@ export const HouseEditorStore = signalStore(
         const scene = d.scenes[room.id];
         if (!scene) continue;
         for (const id of warnedItemIds(layoutWarnings(scene, room.geometry))) out.add(`${room.id}/${id}`);
+        for (const id of itemsOnStairs(room, scene, d.layout.floors, d.layout.stairs))
+          out.add(`${room.id}/${id}`);
       }
       return out;
     });

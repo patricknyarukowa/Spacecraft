@@ -762,7 +762,7 @@ const NUDGE_FAR_MM = 100;
             <p class="badge" role="status">
               {{ store.warned().size }}
               {{ store.warned().size === 1 ? 'item needs' : 'items need' }} attention: outlined in red, they
-              overlap or stick out of their room.
+              overlap, stick out of their room or stand on a stair or its opening.
             </p>
           }
           @if (store.problems().length > 0) {

@@ -26,6 +26,7 @@ import { coverFloor, roofFaces, roofOutline, roofRise, splitIntoRectangles } fro
 import {
   DEFAULT_STAIR,
   holesIn,
+  itemsOnStairs,
   polygonInside,
   STAIR_RULES,
   stairPlan,
@@ -202,6 +203,32 @@ describe('stair step rules', () => {
     const two = floors(2800, 2800);
     expect(holesIn(1, two, [stair()])).toHaveLength(1);
     expect(holesIn(0, two, [stair()])).toHaveLength(0);
+  });
+
+  it('finds the items standing on a stair or over its hole, not those beside it or hung on a wall', () => {
+    const two = floors(2800, 2800);
+    const item = (id: string, x: number, y: number, elevationMm = 0): SceneItem => ({
+      id,
+      catalogueItemId: 'c',
+      variant: null,
+      position: { x, y, elevationMm },
+      rotationDeg: 0,
+      dimensionsMm: { w: 600, d: 600, h: 800 },
+      locked: false,
+    });
+    const scene = (...items: SceneItem[]): SceneDocument => ({ ...emptyScene(), items });
+    // The default straight stair at (2500, 2500) runs north: its footprint covers x 2050 to 2950.
+    const below = room('a', 5000, 5000);
+    const onIt = item('on', 2500, 2500);
+    const beside = item('beside', 600, 600);
+    const shelf = item('shelf', 2500, 2500, 1500);
+    expect(itemsOnStairs(below, scene(onIt, beside, shelf), two, [stair()])).toEqual(['on']);
+    // Upstairs, a room moved 1000 mm east: the hole is 1000 mm further west in its own terms.
+    const above = room('b', 5000, 5000, 1000, 0, 1);
+    expect(
+      itemsOnStairs(above, scene(item('over', 1500, 3500), item('clear', 4000, 600)), two, [stair()]),
+    ).toEqual(['over']);
+    expect(itemsOnStairs(below, scene(onIt), two, [])).toEqual([]);
   });
 });
 

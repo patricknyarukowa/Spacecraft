@@ -1,5 +1,7 @@
 import { type Point, pointInPolygon, segmentsIntersect } from '../geometry/math';
-import { offsetPolygon, placedPolygon, rotatePoint } from './place';
+import type { SceneDocument } from '@spacecraft/shared/models';
+import { footprintCorners, itemFootprint } from '../scene/layout';
+import { offsetPolygon, placedPolygon, rotatePoint, toHouse } from './place';
 import { HOUSE_LIMITS, type HouseFloor, type HouseRoom, type HouseStair } from './types';
 
 /**
@@ -378,6 +380,32 @@ function footprintsOverlap(a: readonly Point[], b: readonly Point[]): boolean {
     }
   }
   return pa.some((p) => pointInPolygon(p, pb)) || pb.some((p) => pointInPolygon(p, pa));
+}
+
+/**
+ * The room's items standing on the floor (not hung on a wall) where a stair is: on a stair's footprint on the room's
+ * floor, or over the hole a stair from the floor below comes up through. The planner warns about them, as it does for
+ * items overlapping each other (PLAN section 20.5).
+ */
+export function itemsOnStairs(
+  room: HouseRoom,
+  scene: SceneDocument,
+  floors: readonly HouseFloor[],
+  stairs: readonly HouseStair[],
+): string[] {
+  const blocked: Point[][] = [...holesIn(room.floorLevel, floors, stairs)];
+  for (const s of stairs) {
+    const floor = floors.find((f) => f.level === s.level);
+    if (s.level === room.floorLevel && floor) blocked.push(stairPlan(s, floor.heightMm).footprint);
+  }
+  if (!blocked.length) return [];
+  return scene.items
+    .filter((item) => item.position.elevationMm <= 0)
+    .filter((item) => {
+      const corners = footprintCorners(itemFootprint(item)).map((c) => toHouse(room, c));
+      return blocked.some((b) => footprintsOverlap(corners, b));
+    })
+    .map((item) => item.id);
 }
 
 /** The holes cut in a floor's rooms by the stairs climbing to it, in the house. */
