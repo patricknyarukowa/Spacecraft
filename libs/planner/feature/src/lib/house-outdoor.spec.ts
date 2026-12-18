@@ -10,7 +10,9 @@ import {
   type HouseDocument,
 } from '@spacecraft/planner/engine';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { gardenDifferences } from './garden-differences';
 import type { HouseEditorSelection } from './house-editor.store';
+import { houseDifferences } from './house-differences';
 import { HouseOutdoorInspector, type GardenShapeChange } from './house-outdoor-inspector';
 import { HousePlanView, type HousePlanGesture, snapDrawPoint } from './house-plan-view';
 
@@ -334,5 +336,55 @@ describe('HouseOutdoorInspector', () => {
     deep.checked = true;
     deep.dispatchEvent(new Event('change'));
     expect((changes[0].shape.element as GardenPool).deepEndMm).toBe(3000);
+  });
+});
+
+describe('gardenDifferences', () => {
+  const tree = (id: string, x: number) => ({
+    id,
+    catalogueItemId: 'c-tree',
+    variant: null,
+    position: { x, y: 9000, elevationMm: 0 },
+    rotationDeg: 0,
+    dimensionsMm: { w: 3000, d: 3000, h: 6000 },
+    locked: false,
+  });
+  const names = new Map([['c-tree', { name: 'Oak tree' }]]) as never;
+
+  it('says what was added, removed, moved or changed, one line per kind of thing', () => {
+    const a = {
+      ...EMPTY_GARDEN,
+      fences: [FENCE],
+      surfaces: [DECK],
+      items: [tree('i1', 0), tree('i2', 4000), tree('i3', 8000)],
+    };
+    const b = {
+      ...EMPTY_GARDEN,
+      fences: [{ ...FENCE, points: FENCE.points.map((p) => ({ x: p.x + 500, y: p.y })) }],
+      surfaces: [{ ...DECK, raisedMm: 600 }],
+      pools: [POOL],
+      items: [],
+    };
+    expect(gardenDifferences(a, b, names)).toEqual([
+      { label: 'Decking', a: '1', b: 'Changed', differs: true },
+      { label: 'Oak tree', a: '3', b: '3 removed', differs: true },
+      { label: 'Picket fence', a: '1', b: 'Moved', differs: true },
+      { label: 'Pool', a: 'None', b: 'Added', differs: true },
+    ]);
+    // The same garden: nothing.
+    expect(gardenDifferences(a, a, names)).toEqual([]);
+    // Several changes to one kind are listed together.
+    const c = { ...a, items: [tree('i1', 500), tree('i4', 0)] };
+    expect(gardenDifferences(a, c, names)).toEqual([
+      { label: 'Oak tree', a: '3', b: '1 added, 2 removed, 1 moved', differs: true },
+    ]);
+  });
+
+  it('starts the house comparison with the garden under Outside', () => {
+    const doc = house('flat');
+    const other = { ...doc, garden: { ...doc.garden, pools: [] } };
+    const outside = houseDifferences(doc, other, names)[0];
+    expect(outside.title).toBe('Outside');
+    expect(outside.rows).toEqual([{ label: 'Pool', a: '1', b: 'Removed', differs: true }]);
   });
 });

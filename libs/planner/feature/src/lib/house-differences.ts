@@ -1,6 +1,7 @@
 import { emptyScene, type HouseDocument, ROOF_MATERIALS } from '@spacecraft/planner/engine';
 import type { CatalogueItemResponse } from '@spacecraft/shared/models';
 import { type DifferenceRow, designDifferences } from './design-differences';
+import { gardenDifferences } from './garden-differences';
 
 /** One room's lines in a house comparison, or the outside of the house. */
 export interface DifferenceGroup {
@@ -18,7 +19,8 @@ const ROOF_NAMES: Record<(typeof ROOF_MATERIALS)[number], string> = {
 };
 
 /**
- * What differs between two versions of a house (PLAN section 20.4), grouped by room: the outside first, then each
+ * What differs between two versions of a house (PLAN sections 20.4, 21.5), grouped by room: the outside (its walls,
+ * roof and garden) first, then each
  * room from the lowest floor up. Both versions share the structure, so the rooms are those of `a`; a room's lines are
  * the room comparison's ({@link designDifferences}), keeping only those that differ.
  */
@@ -39,6 +41,8 @@ export function houseDifferences(
       differs: a.finishes.outsideWalls.colour.toUpperCase() !== b.finishes.outsideWalls.colour.toUpperCase(),
     },
     { label: 'Roof', a: roof(a), b: roof(b), differs: roof(a) !== roof(b) },
+    // The garden: what was added, removed, moved or changed (PLAN section 21.5).
+    ...gardenDifferences(a.garden, b.garden, names),
   ];
   const floorName = new Map(a.layout.floors.map((f) => [f.level, f.name]));
   const rooms = [...a.rooms].sort((x, y) => x.floorLevel - y.floorLevel || x.name.localeCompare(y.name));
