@@ -115,7 +115,23 @@ const REFRESH_COOLDOWN_MS = 30_000;
         }
 
         <sc-photo-job-status [roomId]="room.id" [link]="['/app/rooms', room.id, 'from-photos']" />
-        <sc-room-designs [room]="room" />
+        @if (store.projectType() === 'room') {
+          <sc-room-designs [room]="room" />
+        } @else if (store.projectType() === 'house') {
+          <section class="house-versions" aria-labelledby="house-versions-title">
+            <h2 id="house-versions-title">Designs</h2>
+            <p class="sc-muted">
+              This room is part of a house, so its designs are the house's versions: “Current state” and the
+              proposals cover every room together.
+            </p>
+            <a
+              scButton="secondary"
+              [routerLink]="['/app/projects', room.projectId, 'house']"
+              [queryParams]="{ room: room.id }"
+              >Open the house's versions</a
+            >
+          </section>
+        }
 
         <section class="uploader" aria-labelledby="upload-title">
           <h2 id="upload-title" class="visually-hidden">Add photos</h2>

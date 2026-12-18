@@ -316,6 +316,9 @@ describe('Project page', () => {
       'First floor',
     ]);
     expect(root.textContent).toContain('3 × 4.5 m');
+    expect(root.querySelector('[data-testid="open-house"]')?.getAttribute('href')).toBe(
+      '/app/projects/p1/house',
+    );
     expect(getProject).toHaveBeenCalledTimes(1);
     const up = root.querySelector('[aria-label="Move Room a up"]') as HTMLButtonElement;
     expect(up.disabled).toBe(true);
@@ -418,7 +421,8 @@ describe('Room page', () => {
       {
         getRoom: vi.fn().mockResolvedValue(room('r1')),
         listPhotos: vi.fn().mockResolvedValue([photo('a')]),
-        getProject: vi.fn().mockResolvedValue(project()),
+        // A single room: a house room's designs are the house's versions (below).
+        getProject: vi.fn().mockResolvedValue(project({ type: 'room' })),
         listDesigns: vi.fn().mockResolvedValue([designSummary('d1', 'Current state')]),
         ...api,
       },
@@ -457,6 +461,21 @@ describe('Room page', () => {
     type(select, 'w2', 'change');
     await settle(fixture);
     expect(tagPhoto).toHaveBeenCalledWith('a', 'w2');
+  });
+
+  it("points a house room's designs and Furnish and decorate to the house editor", async () => {
+    const listDesigns = vi.fn().mockResolvedValue([]);
+    const fixture = create({ getProject: vi.fn().mockResolvedValue(project()), listDesigns });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('sc-room-designs')).toBeNull();
+    expect(listDesigns).not.toHaveBeenCalled();
+    const links = [...root.querySelectorAll('a')];
+    const furnish = links.find((a) => a.textContent?.trim() === 'Furnish and decorate');
+    expect(furnish?.getAttribute('href')).toBe('/app/projects/p1/house?room=r1');
+    const versions = links.find((a) => a.textContent?.trim() === "Open the house's versions");
+    expect(versions?.getAttribute('href')).toBe('/app/projects/p1/house?room=r1');
   });
 
   it('asks for consent before the first upload and sends nothing if declined', async () => {
