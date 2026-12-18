@@ -220,6 +220,60 @@ describe('the ground', () => {
     expect(h).toBeLessThan(4000);
   });
 
+  it('lets a hill shape only the ground round it, not the ground by the house', () => {
+    // Corners at 0 and a 3 m hill 6 m across at the far corner of a 40 m plot.
+    const flat = rectangle(-20000, -20000, 20000, 20000).map((c, i) => ({ id: `c${i}`, ...c, heightMm: 0 }));
+    const plot = { ...sloped(), ground: { ...sloped().ground, points: flat } };
+    const hill = addHill(plot, { x: 14000, y: 14000 }, 3000, 3000);
+    if (!hill.ok) throw new Error(hill.reason);
+    const grid = groundGrid({ ...plot, ground: { ...plot.ground, points: hill.points } });
+    expect(heightAt(grid, { x: 14000, y: 14000 })).toBeCloseTo(3000, 0);
+    expect(Math.abs(heightAt(grid, { x: 0, y: 0 }))).toBeLessThan(20);
+  });
+
+  it('has no seams where the nearest points change', () => {
+    // 40 points scattered over 20 m with heights up to 2.5 m, sampled every 10 mm along a line.
+    const points = Array.from({ length: 40 }, (_, i) => ({
+      id: `h${i}`,
+      x: ((i * 7919) % 20000) - 10000,
+      y: ((i * 104729) % 20000) - 10000,
+      heightMm: (i * 613) % 2500,
+    }));
+    let before = naturalHeight(points, { x: -10000, y: 1234 });
+    let worst = 0;
+    for (let x = -9990; x <= 10000; x += 10) {
+      const h = naturalHeight(points, { x, y: 1234 });
+      worst = Math.max(worst, Math.abs(h - before));
+      before = h;
+    }
+    // A smooth surface changes a few millimetres in 10 mm; a point joining or leaving the nearest unweighted jumps.
+    expect(worst).toBeLessThan(15);
+    // Two points far apart: a smooth blend from one to the other across the plot.
+    const two = [
+      { id: 'h1', x: -20000, y: 0, heightMm: 0 },
+      { id: 'h2', x: 20000, y: 0, heightMm: 4000 },
+    ];
+    const grid = groundGrid({ ...sloped(), ground: { ...sloped().ground, points: two } });
+    expect(heightAt(grid, { x: 0, y: 0 })).toBeCloseTo(2000);
+  });
+
+  it('works out the largest grid from the most points quickly enough to redraw while editing', () => {
+    const points = Array.from({ length: 400 }, (_, i) => ({
+      id: `h${i}`,
+      x: -63000 + (i % 20) * 6600,
+      y: -63000 + Math.floor(i / 20) * 6600,
+      heightMm: (i * 37) % 3000,
+    }));
+    const big = {
+      ...sloped(rectangle(-64000, -64000, 64000, 64000)),
+      ground: { ...sloped().ground, points },
+    };
+    const started = performance.now();
+    const grid = groundGrid(big);
+    expect(grid.cols).toBe(128);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
   it('keeps the house pad level at 0, 1 m past the walls', () => {
     const rooms = [room('a', 4000, 3000), room('up', 4000, 3000, 0, 0, 1)];
     const pad = housePad(rooms);

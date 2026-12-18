@@ -1,10 +1,11 @@
 import { type Point, pointInPolygon } from '../geometry/math';
+import { isOutdoorCoordinate } from './outline';
 import { type HeightPoint, type HousePlot, OUTDOOR_LIMITS, type PlotPoint } from './types';
 
 /**
  * The ground's shape (PLAN section 21.3, ADR-148). A flat plot is level with the ground floor's base (0). A sloped
- * one follows its height points: between them, heights are weighted by the inverse square of the distance, worked
- * out on a grid of at most `maxGroundCells` cells a side. The house's pad is level at 0. The same code runs on the
+ * one follows its height points: between them, the nearest points are blended (modified Shepard, see
+ * {@link naturalHeight}), worked out on a grid of at most `maxGroundCells` cells a side. The house's pad is level at 0. The same code runs on the
  * web and Android, so both draw the same ground.
  */
 
@@ -27,23 +28,62 @@ export function groundCellMm(spanMm: number): number {
   return Math.max(O.minGroundCellMm, Math.ceil(spanMm / O.maxGroundCells / 100) * 100);
 }
 
-/** The ground's height where its points say, ignoring the house's pad. */
+/** How many of the nearest points shape the ground at any place (modified Shepard's method). */
+const NEIGHBOURS = 8;
+
+/**
+ * The ground's height where its points say, ignoring the house's pad: modified Shepard interpolation over the
+ * {@link NEIGHBOURS} nearest points, with Franke-Little weights ((R - d) / (R d))^2 that fall to nothing at R, the
+ * distance to the next nearest point. A point's weight is nothing just as it joins or leaves the nearest, so the
+ * surface has no seams; it passes through every point and stays between their heights; and a point only counts near
+ * it, so a hill's rim keeps it from the ground beyond (a hill at the end of the garden leaves the house's ground alone).
+ */
 export function naturalHeight(points: readonly HeightPoint[], p: Point): number {
-  if (points.length === 0) {
+  const n = points.length;
+  if (n === 0) {
     return 0;
   }
+  const keep = Math.min(NEIGHBOURS + 1, n);
+  // The nearest `keep` points by squared distance, nearest first.
+  const d2s: number[] = [];
+  const heights: number[] = [];
+  for (const h of points) {
+    const dx = h.x - p.x;
+    const dy = h.y - p.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2s.length === keep && d2 >= d2s[keep - 1]) continue;
+    let at = d2s.length === keep ? keep - 1 : d2s.length;
+    while (at > 0 && d2s[at - 1] > d2) {
+      if (at < keep) {
+        d2s[at] = d2s[at - 1];
+        heights[at] = heights[at - 1];
+      }
+      at--;
+    }
+    d2s[at] = d2;
+    heights[at] = h.heightMm;
+  }
+  if (d2s[0] < 1) {
+    return heights[0];
+  }
+  const used = n > NEIGHBOURS ? NEIGHBOURS : n;
+  // With few points, every one counts out to half as far again as the farthest.
+  const reach = n > NEIGHBOURS ? Math.sqrt(d2s[NEIGHBOURS]) : Math.sqrt(d2s[n - 1]) * 1.5;
   let weights = 0;
   let sum = 0;
-  for (const h of points) {
-    const dx = (h.x - p.x) / 1000;
-    const dy = (h.y - p.y) / 1000;
-    const d2 = dx * dx + dy * dy;
-    if (d2 < 1e-6) {
-      return h.heightMm;
-    }
-    const w = 1 / d2;
+  for (let i = 0; i < used; i++) {
+    const d = Math.sqrt(d2s[i]);
+    const w = ((reach - d) / (reach * d)) ** 2;
     weights += w;
-    sum += w * h.heightMm;
+    sum += w * heights[i];
+  }
+  if (weights > 0) {
+    return sum / weights;
+  }
+  // Ties at the reach: the nearest count equally by distance.
+  for (let i = 0; i < used; i++) {
+    weights += 1 / d2s[i];
+    sum += heights[i] / d2s[i];
   }
   return sum / weights;
 }
@@ -187,15 +227,22 @@ export function addHill(plot: HousePlot, centre: Point, radiusMm: number, height
   const base = plot.ground.points;
   const points = [...withCorners(plot)];
   const id = nextIds(points);
-  // The rim keeps today's ground; the top (or bottom) is raised (or lowered) from it.
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    const p = {
-      x: Math.round(centre.x + radiusMm * Math.cos(a)),
-      y: Math.round(centre.y + radiusMm * Math.sin(a)),
-    };
-    if (!points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= 300)) {
-      points.push({ id: id(), ...p, heightMm: clampHeight(naturalHeight(base, p)) });
+  // The rim keeps today's ground, and so does a ring twice as far out (turned to sit between the rim's points), which
+  // keeps the hill from the ground beyond it; the top (or bottom) is raised (or lowered) from today's ground.
+  for (const [reach, turn] of [
+    [radiusMm, 0],
+    [radiusMm * 2, Math.PI / 8],
+  ]) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + turn;
+      const p = {
+        x: Math.round(centre.x + reach * Math.cos(a)),
+        y: Math.round(centre.y + reach * Math.sin(a)),
+      };
+      if (!isOutdoorCoordinate(p.x) || !isOutdoorCoordinate(p.y)) continue;
+      if (!points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= 300)) {
+        points.push({ id: id(), ...p, heightMm: clampHeight(naturalHeight(base, p)) });
+      }
     }
   }
   const top = { x: Math.round(centre.x), y: Math.round(centre.y) };
