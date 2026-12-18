@@ -5,6 +5,7 @@ export * from './lib/compare-view';
 export * from './lib/design-stage';
 export * from './lib/finishes';
 export * from './lib/furniture';
+export * from './lib/house-builder';
 export * from './lib/lighting';
 export * from './lib/planner-view';
 export * from './lib/room-builder';

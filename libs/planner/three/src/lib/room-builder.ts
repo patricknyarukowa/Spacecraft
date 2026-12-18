@@ -1,4 +1,4 @@
-import type { RoomGeometry } from '@spacecraft/shared/models';
+import type { GeometryOpening, RoomGeometry } from '@spacecraft/shared/models';
 import {
   BoxGeometry,
   BufferAttribute,
@@ -18,7 +18,7 @@ import {
   type Material,
   type Texture,
 } from 'three';
-import { wallFrames, type WallFrame } from '@spacecraft/planner/engine';
+import { type Point, wallFrames, type WallFrame } from '@spacecraft/planner/engine';
 import { buildOpening, openingHole, openingMaterials, OPENING_PART } from './openings';
 
 /** Scene units are metres; plan (x, y) in mm maps to (x, height, -y) so north is -z and the plan reads north-up. */
@@ -32,6 +32,21 @@ export interface RoomLook {
   readonly wallTextures?: ReadonlyMap<string, Texture>;
   /** Hide the ceiling so an orbit camera can look in from above. */
   readonly showCeiling?: boolean;
+}
+
+/** How a room is built when it is part of a house (ADR-142); a room on its own takes the defaults. */
+export interface RoomBuildOptions {
+  /** Each wall's slab (default true). A house builds its walls once per stretch instead. */
+  readonly slabs?: boolean;
+  /** Door and window frames, leaves and glass (default true). A house builds them with its wall pieces. */
+  readonly openings?: boolean;
+  /** Moves a wall's face this far into the room, where a shared wall centred on the joint takes part of it. */
+  readonly faceInsetMm?: ReadonlyMap<string, number>;
+  /** More holes in wall faces: a neighbour's door or window on a shared wall, in this room's wall coordinates. */
+  readonly extraOpenings?: readonly GeometryOpening[];
+  /** Holes in the floor and the ceiling (stairs), on the room's own plan in mm. */
+  readonly floorHoles?: readonly (readonly Point[])[];
+  readonly ceilingHoles?: readonly (readonly Point[])[];
 }
 
 export const DEFAULT_LOOK = {
@@ -59,7 +74,11 @@ export const PART = {
  * textures; each opening's frame, door leaves and glass (ADR-123); the floor and an optional ceiling. Everything the
  * group owns is released by {@link disposeObject}.
  */
-export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
+export function buildRoom(
+  geometry: RoomGeometry,
+  look: RoomLook = {},
+  options: RoomBuildOptions = {},
+): Group {
   const room = new Group();
   room.name = 'room';
   const height = geometry.ceilingHeightMm * MM;
@@ -67,7 +86,7 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
   const outline = new Shape(geometry.corners.map((c) => new Vector2(c.x * MM, c.y * MM)));
 
   const floor = new Mesh(
-    new ShapeGeometry(outline),
+    new ShapeGeometry(withHoles(outline, options.floorHoles)),
     standard(look.floorColor ?? DEFAULT_LOOK.floorColor, 0.85),
   );
   floor.geometry.rotateX(-Math.PI / 2);
@@ -75,7 +94,7 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
   room.add(floor);
 
   if (look.showCeiling ?? true) {
-    const ceilingGeometry = new ShapeGeometry(outline);
+    const ceilingGeometry = new ShapeGeometry(withHoles(outline, options.ceilingHoles));
     ceilingGeometry.rotateX(-Math.PI / 2);
     const ceiling = new Mesh(ceilingGeometry, standard(look.ceilingColor ?? DEFAULT_LOOK.ceilingColor, 0.95));
     (ceiling.material as MeshStandardMaterial).side = BackSide;
@@ -90,6 +109,7 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
     const previous = frames[(i - 1 + frames.length) % frames.length];
     const next = frames[(i + 1) % frames.length];
     const openings = geometry.openings.filter((o) => o.wallId === frame.wall.id);
+    const borrowed = (options.extraOpenings ?? []).filter((o) => o.wallId === frame.wall.id);
     const toWorld = wallMatrix(frame);
 
     // Extend into the corner only where the corner is convex; reflex corners already overlap on the outside.
@@ -98,21 +118,26 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
     const length = frame.length * MM;
     const slabShape = rectangle(-startExtension, 0, length + endExtension, height);
     const holes = openings.map((o) => openingHole(o, geometry.ceilingHeightMm));
-    slabShape.holes.push(...holes);
-    const slab = new Mesh(
-      new ExtrudeGeometry(slabShape, { depth: frame.wall.thicknessMm * MM, bevelEnabled: false }),
-      wallMaterial,
-    );
-    slab.geometry.applyMatrix4(toWorld);
-    slab.name = PART.wall(frame.wall.id);
-    room.add(slab);
+    if (options.slabs ?? true) {
+      slabShape.holes.push(...holes);
+      const slab = new Mesh(
+        new ExtrudeGeometry(slabShape, { depth: frame.wall.thicknessMm * MM, bevelEnabled: false }),
+        wallMaterial,
+      );
+      slab.geometry.applyMatrix4(toWorld);
+      slab.name = PART.wall(frame.wall.id);
+      room.add(slab);
+    }
 
     // The interior face: same outline without the corner extensions, a hair inside the slab to avoid z-fighting.
     const faceShape = rectangle(0, 0, length, height);
-    faceShape.holes.push(...holes.map(copyPath));
+    faceShape.holes.push(
+      ...holes.map(copyPath),
+      ...borrowed.map((o) => openingHole(o, geometry.ceilingHeightMm)),
+    );
     const faceGeometry = new ShapeGeometry(faceShape);
     normaliseUvs(faceGeometry, length, height);
-    faceGeometry.translate(0, 0, -0.0015);
+    faceGeometry.translate(0, 0, -0.0015 - (options.faceInsetMm?.get(frame.wall.id) ?? 0) * MM);
     faceGeometry.applyMatrix4(toWorld);
     const texture = look.wallTextures?.get(frame.wall.id);
     const face = new Mesh(
@@ -123,7 +148,7 @@ export function buildRoom(geometry: RoomGeometry, look: RoomLook = {}): Group {
     face.name = PART.wallFace(frame.wall.id);
     room.add(face);
 
-    for (const opening of openings) {
+    for (const opening of options.openings === false ? [] : openings) {
       const parts = buildOpening(
         opening,
         { lengthMm: frame.length, thicknessMm: frame.wall.thicknessMm, ceilingMm: geometry.ceilingHeightMm },
@@ -212,6 +237,16 @@ function rectangle(x0: number, y0: number, x1: number, y1: number): Shape {
   shape.lineTo(x1, y1);
   shape.lineTo(x0, y1);
   shape.closePath();
+  return shape;
+}
+
+/** The outline with holes cut in it (plan mm), for a floor or ceiling a stair passes through. */
+function withHoles(outline: Shape, holes: readonly (readonly Point[])[] | undefined): Shape {
+  if (!holes?.length) return outline;
+  const shape = new Shape(outline.getPoints());
+  for (const hole of holes) {
+    shape.holes.push(new Path(hole.map((p) => new Vector2(p.x * MM, p.y * MM))));
+  }
   return shape;
 }
 
