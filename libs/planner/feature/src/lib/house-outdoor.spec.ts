@@ -172,9 +172,9 @@ describe('HousePlanView outdoors', () => {
   };
   /** jsdom has no layout: screen position = house position with y flipped. */
   const flatScreen = () => {
-    const svg = el().querySelector('svg') as SVGSVGElement & { getScreenCTM: () => unknown };
+    const svg = el().querySelector('svg') as SVGSVGElement;
     const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => identity };
-    svg.getScreenCTM = () => identity;
+    svg.getScreenCTM = () => identity as unknown as DOMMatrix;
   };
   const pointer = (target: Element | null, type: string, x: number, y: number) =>
     (type === 'pointerdown' ? target : el().querySelector('svg'))?.dispatchEvent(

@@ -351,11 +351,9 @@ describe('HouseEditor', () => {
 describe('HouseEditor outdoors (PLAN section 21)', () => {
   /** jsdom has no layout: the plan's screen position is its house position, y flipped. */
   const flatScreen = () => {
-    const svg = el().querySelector('sc-house-plan-view svg') as SVGSVGElement & {
-      getScreenCTM: () => unknown;
-    };
+    const svg = el().querySelector('sc-house-plan-view svg') as SVGSVGElement;
     const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => identity };
-    svg.getScreenCTM = () => identity;
+    svg.getScreenCTM = () => identity as unknown as DOMMatrix;
   };
   /** A press and a lift, as a click is (the side bar opens on the lift). */
   const click = (target: Element, x: number, y: number) => {
