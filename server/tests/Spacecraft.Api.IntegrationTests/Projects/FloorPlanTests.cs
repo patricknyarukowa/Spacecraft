@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Spacecraft.Api.IntegrationTests.Admin;
 using Spacecraft.Api.IntegrationTests.Infrastructure;
+using Spacecraft.Application.Auth;
 using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Projects;
@@ -11,6 +12,7 @@ using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
 using Spacecraft.Domain.Storage;
+using Spacecraft.Domain.Users;
 using Spacecraft.Infrastructure.Storage;
 
 namespace Spacecraft.Api.IntegrationTests.Projects;
@@ -492,6 +494,177 @@ public sealed class FloorPlanTests(SqlServerFixture db)
         new(scale, 0, 0, draft ?? FloorPlanDraft.Empty());
 
     private static FloorPlanDraft Draft(params TracedRoomDraft[] rooms) => new(1, rooms);
+
+    // ---- Find rooms (PLAN 22.2) ----
+
+    [Fact]
+    public async Task Find_rooms_suggests_the_rooms_and_door_of_a_drawn_plan_and_saves_nothing()
+    {
+        var user = await ConsentingUserAsync();
+        var project = await user.CreateProjectAsync();
+        using var drawing = PlanDrawings.TwoRooms();
+        var plan = await user.AddFloorPlanAsync(project.Id, drawing.Png());
+        var scaled = await SetScaleAsync(user, plan, mmPerPixel: drawing.MmPerPx);
+
+        using var response = await user.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(_ct));
+        var found = await response.ReadAsync<FindRoomsResponse>();
+        found.Rooms.Should().HaveCount(2).And.OnlyContain(r => r.Suggested);
+        (found.Doors, found.Windows, found.Passages).Should().Be((1, 0, 0));
+        found.Rooms.Select(r => (r.Points.Max(p => p.X) - r.Points.Min(p => p.X)) * drawing.MmPerPx).Order()
+            .Should().SatisfyRespectively(w => w.Should().BeApproximately(2830, 50), w => w.Should().BeApproximately(3830, 50));
+
+        // Nothing was stored: the draft is still empty, at the same version.
+        var after = await user.GetAsync<FloorPlanResponse>($"/api/v1/floor-plans/{plan.Id}");
+        after.Draft.Rooms.Should().BeEmpty();
+        after.Version.Should().Be(scaled.Version);
+
+        // Kept through the ordinary save, flag and all.
+        var request = new UpdateFloorPlanRequest(scaled.Scale, 0, 0, new FloorPlanDraft(1, found.Rooms));
+        using var saved = await user.SendWithIfMatch(HttpMethod.Put, $"/api/v1/floor-plans/{plan.Id}", request, scaled.Version);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(_ct));
+        (await saved.ReadAsync<FloorPlanResponse>()).Draft.Rooms.Should().BeEquivalentTo(found.Rooms);
+    }
+
+    [Fact]
+    public async Task Find_rooms_needs_the_scale()
+    {
+        var user = await ConsentingUserAsync();
+        var project = await user.CreateProjectAsync();
+        var plan = await user.AddFloorPlanAsync(project.Id, PlanDrawings.TwoRooms().Png());
+
+        using var response = await user.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.ReadProblemAsync()).GetProperty("code").GetString().Should().Be("scale_required");
+    }
+
+    [Fact]
+    public async Task Find_rooms_needs_the_current_photo_consent()
+    {
+        var user = await ConsentingUserAsync();
+        var project = await user.CreateProjectAsync();
+        var plan = await user.AddFloorPlanAsync(project.Id, PlanDrawings.BlankPng(200, 150));
+        await SetScaleAsync(user, plan, mmPerPixel: 10);
+        using (var withdraw = await user.Send(HttpMethod.Delete, "/api/v1/account/photo-consent"))
+        {
+            withdraw.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        using var response = await user.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await response.ReadProblemAsync()).GetProperty("code").GetString().Should().Be("photo_consent_required");
+
+        // Consent to an older notice, from before finding rooms was described, is not enough either (ADR-156).
+        using (var stale = await user.Send(HttpMethod.Post, "/api/v1/account/photo-consent", new PhotoConsentRequest(PrivacyNotice.CurrentPhotoNoticeVersion - 1)))
+        {
+            stale.IsSuccessStatusCode.Should().BeFalse("only the current notice can be agreed to");
+        }
+
+        await user.GiveConsentAsync();
+        using var again = await user.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+        again.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_page_with_nothing_drawn_finds_no_rooms()
+    {
+        var user = await ConsentingUserAsync();
+        var project = await user.CreateProjectAsync();
+        var plan = await user.AddFloorPlanAsync(project.Id, PlanDrawings.BlankPng());
+        await SetScaleAsync(user, plan, mmPerPixel: 10);
+
+        using var response = await user.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var found = await response.ReadAsync<FindRoomsResponse>();
+        found.Rooms.Should().BeEmpty();
+        (found.Doors, found.Windows, found.Passages).Should().Be((0, 0, 0));
+    }
+
+    [Fact]
+    public async Task Find_rooms_says_when_the_plan_image_is_missing()
+    {
+        var user = await ConsentingUserAsync();
+        var project = await user.CreateProjectAsync();
+        var plan = await user.AddFloorPlanAsync(project.Id, PlanDrawings.TwoRooms().Png());
+        await SetScaleAsync(user, plan, mmPerPixel: 10);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var stored = await scope.ServiceProvider.GetRequiredService<Spacecraft.Infrastructure.Persistence.AppDbContext>().FloorPlans
+                .IgnoreQueryFilters().SingleAsync(p => p.Id == plan.Id, _ct);
+            await scope.ServiceProvider.GetRequiredService<IFileStorage>().DeletePrefixAsync(stored.StoragePrefix, _ct);
+        }
+
+        using var response = await user.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.ReadProblemAsync()).GetProperty("code").GetString().Should().Be("floor_plan_file_missing");
+    }
+
+    [Fact]
+    public async Task Find_rooms_is_limited_per_user()
+    {
+        var user = await ConsentingUserAsync();
+        var other = await ConsentingUserAsync();
+        var project = await user.CreateProjectAsync();
+        var plan = await user.AddFloorPlanAsync(project.Id, PlanDrawings.BlankPng(200, 150));
+        await SetScaleAsync(user, plan, mmPerPixel: 10);
+        var otherProject = await other.CreateProjectAsync();
+        var otherPlan = await other.AddFloorPlanAsync(otherProject.Id, PlanDrawings.BlankPng(200, 150));
+        await SetScaleAsync(other, otherPlan, mmPerPixel: 10);
+        await using var limited = Factory.WithSettings(("RateLimits:FindRoomsPerHourPerUser", "2"));
+        var mine = user with { Client = limited.CreateClient() };
+        var theirs = other with { Client = limited.CreateClient() };
+
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 3; i++)
+        {
+            using var response = await mine.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+            statuses.Add(response.StatusCode);
+        }
+
+        statuses.Should().Equal(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests);
+        using var someoneElse = await theirs.Send(HttpMethod.Post, $"/api/v1/floor-plans/{otherPlan.Id}/find-rooms");
+        someoneElse.StatusCode.Should().Be(HttpStatusCode.OK, "the limit is per user");
+    }
+
+    [Fact]
+    public async Task Find_rooms_says_the_server_is_busy_when_every_slot_is_taken()
+    {
+        var user = await ConsentingUserAsync();
+        var project = await user.CreateProjectAsync();
+        var plan = await user.AddFloorPlanAsync(project.Id, PlanDrawings.BlankPng(200, 150));
+        await SetScaleAsync(user, plan, mmPerPixel: 10);
+        await using var narrow = Factory.WithSettings(("PlanRecognition:MaxConcurrent", "1"), ("PlanRecognition:WaitSeconds", "0"));
+        var caller = user with { Client = narrow.CreateClient() };
+        var gate = narrow.Services.GetRequiredService<Spacecraft.Infrastructure.Projects.PlanRecognition.PlanRecognitionGate>();
+
+        (await gate.EnterAsync(_ct)).Should().BeTrue();
+        try
+        {
+            using var busy = await caller.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+            busy.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+            (await busy.ReadProblemAsync()).GetProperty("code").GetString().Should().Be("too_many_requests");
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        using var free = await caller.Send(HttpMethod.Post, $"/api/v1/floor-plans/{plan.Id}/find-rooms");
+        free.StatusCode.Should().Be(HttpStatusCode.OK, "the slot was given back");
+    }
+
+    private static async Task<FloorPlanResponse> SetScaleAsync(SignedIn user, FloorPlanResponse plan, double mmPerPixel)
+    {
+        var request = new UpdateFloorPlanRequest(new FloorPlanScaleDto(0, 0, 100, 0, (int)Math.Round(100 * mmPerPixel)), 0, 0, FloorPlanDraft.Empty());
+        using var response = await user.SendWithIfMatch(HttpMethod.Put, $"/api/v1/floor-plans/{plan.Id}", request, plan.Version);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.ReadAsync<FloorPlanResponse>();
+    }
 
     private async Task<SignedIn> ConsentingUserAsync()
     {

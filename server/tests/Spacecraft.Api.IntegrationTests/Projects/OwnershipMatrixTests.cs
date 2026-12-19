@@ -248,6 +248,7 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
             ("POST", "/api/v1/projects/{projectId:guid}/rooms/batch") => new CreateRoomsBatchRequest(
                 null, 0, [new TracedRoomRequest("Intruder room", RoomShapes.Rectangle(3000, 4000), 0, 0)]),
             ("POST", "/api/v1/projects/{projectId:guid}/floor-plans") => "multipart",
+            ("POST", "/api/v1/floor-plans/{id:guid}/find-rooms") => null,
             ("PUT", "/api/v1/floor-plans/{id:guid}") => new UpdateFloorPlanRequest(new FloorPlanScaleDto(0, 0, 100, 0, 1000), 90, 1, FloorPlanDraft.Empty()),
             ("PUT", "/api/v1/projects/{projectId:guid}/rooms/order") => new ReorderRoomsRequest([room?.Id ?? Guid.NewGuid()]),
             ("PATCH", "/api/v1/rooms/{id:guid}") => new UpdateRoomRequest("Hijacked", 3),

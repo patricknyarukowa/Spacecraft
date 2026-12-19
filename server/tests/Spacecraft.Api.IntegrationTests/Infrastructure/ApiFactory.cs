@@ -70,6 +70,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["RateLimits:UploadsPerMinutePerUser"] = "100000",
             ["RateLimits:AdminPasswordActionsPerHourPerAdmin"] = "100000",
             ["RateLimits:MediaPerMinutePerIp"] = "100000",
+            ["RateLimits:FindRoomsPerHourPerUser"] = "100000",
             ["Storage:Provider"] = "Local",
             ["Storage:LocalRoot"] = StorageRoot,
             ["Storage:MediaSigningKey"] = Convert.ToBase64String(MediaSigningKey),

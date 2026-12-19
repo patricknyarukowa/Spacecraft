@@ -97,6 +97,21 @@ public sealed class FloorPlanTests
         parseQuoted.Should().Throw<System.Text.Json.JsonException>();
     }
 
+    [Fact]
+    public void A_suggested_room_keeps_its_flag_and_older_drafts_store_unchanged()
+    {
+        var suggested = Room("s1", "Room 1", Square) with { Suggested = true };
+        var kept = Room("r1", "Kitchen", Square);
+
+        var json = FloorPlanDraft.Serialize(Draft(suggested, kept));
+
+        json.Should().Contain("\"suggested\":true").And.NotContain("\"suggested\":false");
+        FloorPlanDraft.Parse(json).Rooms.Select(r => r.Suggested).Should().Equal(true, false);
+        FloorPlanDraft.Parse("""{"schemaVersion":1,"rooms":[{"id":"r1","name":"Hall","points":[],"openings":[]}]}""").Rooms[0].Suggested.Should().BeFalse();
+        var quoted = () => FloorPlanDraft.Parse("""{"schemaVersion":1,"rooms":[{"id":"r1","name":"Hall","points":[],"openings":[],"suggested":"yes"}]}""");
+        quoted.Should().Throw<System.Text.Json.JsonException>();
+    }
+
     private static FloorPlanDraft Draft(params TracedRoomDraft[] rooms) => new(FloorPlanDraft.CurrentSchemaVersion, rooms);
 
     private static TracedRoomDraft Room(string id, string name, DraftPoint[] points, params DraftOpening[] openings) => new(id, name, points, openings);
