@@ -51,6 +51,7 @@ public static class DependencyInjection
                 sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null);
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", "dbo");
             });
+            options.AddInterceptors(IsolationLevelReset.Instance);
         });
 
         // Hosts with requests (the API) register their own ICurrentUser first; everything else has no user.
