@@ -1155,3 +1155,27 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - ambientCG grass, soil, sand, rock, gravel, three pavings and pool tiles;
   - decking and concrete reuse the floor textures;
   - Outdoor items are never offered for a photo detection.
+
+### ADR-152: Rooms found on a floor plan are suggestions in the tracer
+**Status:** Accepted (2026-12-19)
+- **Context:** the owner asked for automatic floor-plan recognition after tracing (2026-12-16). The spike (`docs/PHASE16-SPIKE.md`) found 99 % of rooms on generated plans when the scale is known, but only some or none on rendered and historic real plans, and open-plan spaces always come out as one room. Phase 9 settled the same trade-off for photos with assisted mode.
+- **Decision:** **Find rooms** on the trace page, available once the scale is set, adds what it finds as traced rooms marked **Suggested**. The user keeps, edits or deletes each one; Make the rooms waits until none is unchecked. Rooms already traced win over overlapping suggestions, and a new run replaces only unchecked suggestions.
+- **Consequences:** a bad result costs a few clicks, never a wrong room. Plans the recognizer can't read are traced by hand as before. The owner wasn't asked: the choice follows the Phase 9 assisted-mode decision and is easy to change.
+
+### ADR-153: One read-only endpoint, run on our server
+**Status:** Accepted (2026-12-19)
+- **Context:** plans can show an address or names (ADR-139). The recognizer needs a few seconds of CPU and a few hundred MB at most.
+- **Decision:** `POST /floor-plans/{id}/find-rooms` reads the stored plan and its saved scale and returns suggestions without saving them; the client saves the draft through the existing `PUT` with `If-Match`. The image is read with the hardened Magick.NET reader and handed to OpenCV as pixels, so no OpenCV decoder sees file bytes. Limits: owner-only (404), 409 without a scale, 20 runs an hour per user, 2 at once on the server (waited for up to 10 s, then 429), answers bounded by the draft's own limits.
+- **Consequences:** no new table, file or job; the review happens before anything is stored; one write path keeps the 412 protection between tabs.
+
+### ADR-154: A classical recognizer, no trained model
+**Status:** Accepted (2026-12-19)
+- **Context:** no open-licence floor-plan model or dataset we can ship was found (the best-known dataset, CubiCasa5k, is for non-commercial use), and training our own needs labelled plans. OpenCvSharp is already shipped (Phase 9).
+- **Decision:** the spike's method in `PlanRecognizer`: ink runs for wall thickness within 60–400 mm of the user's scale, solid and double-line readings, gaps bridged along wall lines, enclosed free spaces as rooms, openings typed by swing arcs and frame lines. Thresholds are pinned by tests on generated plans drawn in the test project.
+- **Consequences:** fast (about a second on the server CPU), explainable and deterministic. It reads plans drawn for building well and coloured sales plans poorly. A trained model could replace it behind the same endpoint later.
+
+### ADR-155: Suggested rooms in the draft
+**Status:** Accepted (2026-12-19)
+- **Context:** suggestions have to survive a reload and another device until checked, like any traced room (ADR-139).
+- **Decision:** `TracedRoomDraft` gains an optional `suggested` flag (false by default). The draft stays at schema version 1 because the field is additive and old drafts read unchanged. The engine's `mergeSuggestions`, `keepSuggestion`, `keepAllSuggestions`, `removeSuggestions` and `uncheckedSuggestions` hold the rules; the server only validates the flag's type.
+- **Consequences:** the existing autosave, 412 handling and batch room creation work unchanged; the batch endpoint never sees the flag.

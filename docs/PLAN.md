@@ -1094,7 +1094,13 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
     - **AppSec review (2026-12-19):** one Low finding, fixed before Phase 16. A null entry in a request list (the garden's surfaces, paths and pools, the layout's floors, and the Phase 14 save's `created`, `rooms`, `scenes` and `deleted`) reached code that read its fields and gave a 500. Every API request now refuses a null list entry as the JSON is read (400), and the layout and garden checks in the engine and the server refuse one with a shared message.
     - **Not checked:** frame rates (including 30 fps on a mid-range Android phone) and the outdoor tools by touch on a real phone.
   - *Exit:* a sloped house's plot traced and shaped; a lawn, a path, a fence with a gate, a pool and trees placed and saved; a chair moved from a room to the garden; Proposal A with a pool compares with the current state; the budget holds; the AppSec review is reported; every Definition of Done item holds.
-- [ ] **Phase 16: Automatic floor-plan recognition from an image** (spike first).
+- [ ] **Phase 16: Finding rooms on a floor plan** (§22, ADR-152 to ADR-155). The spike is done (`docs/PHASE16-SPIKE.md`): suggestions in the tracer after the scale is set, checked by the user.
+  - [x] Spike (2026-12-19): 99 % of rooms on generated plans with the scale; clean real drawings mostly right, rendered and historic ones partly or not at all.
+  - [ ] Server: the draft's `suggested` field, the recognizer, `POST /floor-plans/{id}/find-rooms`, limits, tests.
+  - [ ] Engine: merging, keeping and removing suggestions.
+  - [ ] Web and Android: Find rooms and the review in the tracer.
+  - [ ] Gate, and the AppSec review of the whole application.
+  - *Exit:* on a plan we draw, Find rooms suggests both rooms and the door; kept and made into rooms, their sizes are within 50 mm; another user's plan is 404; nothing is stored until the user saves; every Definition of Done item holds.
 - [ ] **Phase 17: Rooms from video.** (owner's choice, 2026-12-16; moved after Phases 12 to 16 the same day) Not designed yet. Planned with a spike, as Phase 9 was.
 
 ---
@@ -2149,3 +2155,64 @@ Where the build differs from the design above, or settles something it left open
   - Pressing an unselected item opened the side bar at once, so the plan re-framed under the pointer and a drag carried the item metres off. The side bar now opens when the pointer lifts.
   - The ring round a selection didn't follow a resized plan, so on a phone it stood past the screen's edge.
 - **Load budget** (E2E, desktop; a two-floor house of 8 rooms and 150 items on a sloped 30 × 40 m plot with 150 outdoor items, 60 of them trees, 60 m of fence, a pool and two paths): the house is on screen in about 1.6 s and every model has arrived in about 1.2 s (1.1 s and 0.9 s on a second visit). Frame rates on a mid-range Android phone need a real device.
+
+## 22. Phase 16 design: finding rooms on a floor plan (2026-12-19)
+
+The owner chose tracing first and automatic recognition later (2026-12-16), with plan images kept on our own server. The spike (`docs/PHASE16-SPIKE.md`) showed that a classical recognizer, given the scale the user sets, finds 99 % of the rooms on generated plans and most rooms on clean real drawings, but only some or none on rendered and historic ones. As with rooms from photos (Phase 9), the result is therefore a **suggestion the user checks**, inside the Phase 13 tracer, not a separate flow.
+
+### 22.1 What the user sees (ADR-152)
+
+On the trace page (`/app/projects/{id}/plans/{planId}`, web and Android), once the scale is set:
+
+1. **Find rooms** sits beside the tracing tools, with the line "Our own server reads the plan. It isn't sent anywhere else." Before the scale is set the button explains that the scale comes first.
+2. A few seconds later the rooms found appear as traced outlines, each with its doors, windows and openings, **marked Suggested**: drawn dashed, listed with a Suggested badge, named "Room N" after the rooms already traced. A message says what was found ("Found 7 rooms, 9 doors and 4 windows. Check each one.").
+3. Each suggestion can be **kept**, changed like any traced room (corners, wall lengths, openings, name), or **deleted**. **Keep all** keeps every one, and **Remove suggestions** deletes the unchecked ones. Changing a suggested room's corners or openings keeps it.
+4. Rooms already traced win: a suggestion that overlaps one of them is left out. Running Find rooms again replaces the unchecked suggestions and leaves kept rooms alone.
+5. **Make the rooms** waits until no suggestion is unchecked ("Check the 2 suggested rooms first: keep or delete them").
+6. When nothing is found, the message says so and suggests tracing by hand: "No rooms were found on this plan. Plans with solid or double-line walls work best; trace the rooms by hand."
+7. Undo covers a Find rooms run as one step.
+
+### 22.2 The server (ADR-153)
+
+- **`POST /floor-plans/{id}/find-rooms`**, no body. It returns the suggestions as draft rooms (`TracedRoomDraft` with `suggested: true`; points in image pixels, openings on their walls as fractions) and counts of rooms, doors, windows and passages. It **saves nothing**: the client merges the suggestions into the draft and saves it through `PUT /floor-plans/{id}` with `If-Match`, so there is one write path and the review happens before anything is stored.
+- **Refusals:** 404 for a plan that isn't the caller's (IDOR tests, route matrix), 409 `scale_required` when the scale isn't set, 429 from a per-user limit (`find-rooms`, 20 an hour) and when two runs are already going on the server (a process-wide limit of 2, waited for up to 10 seconds).
+- **Reading the image:** the stored plan is our own re-encoded WebP (at most 6000 px). It is read with the hardened Magick.NET reader (explicit WebP coder, resource limits; ADR-010), cut to 2400 px on its long edge, and passed to OpenCV as grey pixels, so no OpenCV image decoder is exposed.
+- **Bounds on the answer:** at most the draft's room limit, 64 corners per room (outlines simplified further or dropped), 32 openings per room, and every room passes the draft's own checks (`FloorPlanDraft.Problems`). A run takes a few seconds and is cancelled when the request is.
+- **Logging:** the plan id, counts and time; never the image or its contents.
+
+### 22.3 The recognizer (ADR-154)
+
+`PlanRecognizer` (Infrastructure, OpenCvSharp 4.14, already shipped for Phase 9) is the spike's method, made pure (grey pixels and millimetres per pixel in, outlines and openings out):
+
+- ink and light ink, turned square to the page;
+- wall thickness from ink runs that keep their width, searched between 60 and 400 mm;
+- two readings (solid or hatched walls; walls drawn as two lines), the one covering more plan winning;
+- gaps bridged along wall lines (doors up to 1.1 m, windows with frame lines, openings ending on an in-line wall up to 3 m);
+- rooms of at least 1 m² and 0.6 m across, squared when every edge is near level or upright (slanted walls are kept);
+- each opening joined to the nearest parallel wall of each room beside it, as a door (swing arc), window (frame lines) or passage.
+
+### 22.4 Engine, web and Android (ADR-155)
+
+- **Draft:** `TracedRoomDraft` gains `suggested` (optional, false by default; schema version 1 stays, as the field is additive). The server and the engine's `draftProblems` accept it.
+- **Engine (`trace`):** `mergeSuggestions(draft, suggestions, frame)` drops suggestions overlapping traced rooms, replaces unchecked ones, gives fresh ids and continues the "Room N" names; `keepSuggestion`, `keepAllSuggestions`, `removeSuggestions`, `uncheckedSuggestions`.
+- **Tracer (shared `planner/floorplan`):** Find rooms, the dashed drawing and badge, the list's Keep and Delete, Keep all and Remove suggestions, the message, and Make the rooms waiting on unchecked suggestions. The Android page hosts the same component.
+
+### 22.5 Privacy
+
+Nothing new is stored and the image never leaves our server. The photo notice (version 3) says floor plans are handled like photos, which our server analyses only when asked; the button's line repeats it. The notice wording joins the lawyer review list.
+
+### 22.6 Testing
+
+- **Unit (server):** the recognizer on generated plans drawn in the tests (solid, hatched, double-line, scanned): rooms within 0.9 IoU and openings found, to thresholds set from the spike; an image with no walls gives no rooms; limits (corners, openings, rooms); opening fractions on the right wall.
+- **Integration:** ownership (another user's plan is 404; route matrix), 409 without a scale, the per-user limit, the draft unchanged by a run, every suggestion passing the draft's checks, and a real two-room plan image giving two rooms and a door.
+- **Engine and components:** merging, keeping and removing; Make the rooms blocked by unchecked suggestions; the panel's states.
+- **E2E (web):** upload a plan we draw ourselves, set the scale, Find rooms, keep all, make the rooms: both rooms are listed with sizes within 50 mm and the door between them; axe and 360 px.
+- **Look at the result:** screenshots of suggestions on desktop and a phone.
+
+### 22.7 Order of work
+
+1. Docs: this section, ADR-152 to ADR-155, CLAUDE.md.
+2. Server: the draft field, the recognizer and its tests, the endpoint, limits and integration tests, OpenAPI and TypeScript types.
+3. Engine: the merge rules and tests.
+4. Web and Android: the tracer's Find rooms and review.
+5. Docs, the full gate, and the whole-application AppSec review (the owner's request, 2026-12-19).
