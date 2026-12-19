@@ -402,6 +402,12 @@ describe('mobile RoomPage', () => {
 });
 
 describe('mobile Phase 13 pages', () => {
+  // The first import of the planner library compiles all of it, which takes most of a minute on a busy machine;
+  // do it once here with its own budget, so each test's time is its own.
+  beforeAll(async () => {
+    await Promise.all([import('./room-wizard.page'), import('./plan-trace.page')]);
+  }, 120_000);
+
   it("offers a house's Add room through the wizard or a floor plan", async () => {
     const { navigate, actionSheets } = setup(
       { getProject: vi.fn().mockResolvedValue(project()), listRooms: vi.fn().mockResolvedValue([]) },
@@ -432,7 +438,7 @@ describe('mobile Phase 13 pages', () => {
       scene: result.scene,
     });
     expect(navigate).toHaveBeenCalledWith(['/designs', room('r9', 0).currentDesignId], { replaceUrl: true });
-  }, 30_000); // The first import of the planner library is slow.
+  });
 
   describe('plan upload', () => {
     async function create(api: ApiStub, options: Parameters<typeof setup>[1] = {}) {
