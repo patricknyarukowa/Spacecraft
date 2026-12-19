@@ -108,10 +108,10 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         <li>
           <strong>Floor plans:</strong> a plan image you upload to trace your rooms from can show your address
           or names, so it is treated like a photo: everything in this section applies to it too. We show it
-          back only to you, to trace on. Only when you press <em>Find rooms</em>, our own server reads the plan
-          to suggest rooms, doors and windows, with the same open-licence software on our servers; the plan is
-          never sent to an outside AI service or used to train AI, and nothing is saved until you keep the
-          suggestions. We accept images only, not PDFs.
+          back only to you, to trace on. Only when you press <em>Find rooms</em>, our own server reads the
+          plan to suggest rooms, doors and windows, with the same open-licence software on our servers; the
+          plan is never sent to an outside AI service or used to train AI, and nothing is saved until you keep
+          the suggestions. We accept images only, not PDFs.
         </li>
         <li>
           <strong>How they are processed:</strong> every photo is decoded and saved again on our server. This
