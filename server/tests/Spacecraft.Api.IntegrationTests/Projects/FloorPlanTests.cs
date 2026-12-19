@@ -212,9 +212,13 @@ public sealed class FloorPlanTests(SqlServerFixture db)
 
         using var response = await user.Client.SendAsync(request, _ct);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(_ct));
+        var body = await response.Content.ReadAsStringAsync(_ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         var stored = await Factory.WithDbAsync(d => d.FloorPlans.IgnoreQueryFilters().Where(p => p.Id == plan.Id).Select(p => p.DraftJson).SingleAsync(_ct));
         stored.Should().Be("""{"schemaVersion":1,"rooms":[{"id":"r1","name":"Hall","points":[],"openings":[]}]}""");
+
+        // The API always sends the suggested flag; only the stored draft leaves it out when false (ADR-155).
+        body.Should().Contain("\"suggested\":false").And.NotContain("note").And.NotContain("script");
     }
 
     // ---- Rooms traced from a plan ----

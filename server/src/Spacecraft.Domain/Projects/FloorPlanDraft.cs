@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Spacecraft.Domain.Common;
 using Spacecraft.Domain.Geometry;
 
@@ -26,7 +27,22 @@ public sealed record FloorPlanDraft(int SchemaVersion, IReadOnlyList<TracedRoomD
         MaxDepth = 8,
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { StoreSuggestedOnlyWhenSet } },
     };
+
+    /// <summary>The stored draft leaves out <c>suggested</c> when it is false (ADR-155); the API's own options always send it.</summary>
+    private static void StoreSuggestedOnlyWhenSet(JsonTypeInfo info)
+    {
+        if (info.Type != typeof(TracedRoomDraft))
+        {
+            return;
+        }
+
+        foreach (var property in info.Properties.Where(p => p.Name == "suggested"))
+        {
+            property.ShouldSerialize = static (_, value) => value is true;
+        }
+    }
 
     /// <summary>Declared after <see cref="Options"/>: static fields initialise in order, and this one serialises with them.</summary>
     public static readonly string EmptyJson = Serialize(Empty());
@@ -122,15 +138,15 @@ public sealed record FloorPlanDraft(int SchemaVersion, IReadOnlyList<TracedRoomD
 
 /// <summary>
 /// An outline traced on the plan. <c>Suggested</c> marks one Find rooms added that the user hasn't kept yet (ADR-155);
-/// it is optional and false by default, and left out of the JSON when false, so drafts saved before Phase 16 read and
-/// store unchanged.
+/// it is optional and false by default. The API always sends it; the stored JSON leaves it out when false, so drafts
+/// saved before Phase 16 read and store unchanged.
 /// </summary>
 public sealed record TracedRoomDraft(
     string Id,
     string Name,
     IReadOnlyList<DraftPoint> Points,
     IReadOnlyList<DraftOpening> Openings,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Suggested = false);
+    bool Suggested = false);
 
 public sealed record DraftPoint(double X, double Y);
 

@@ -7912,8 +7912,8 @@ export interface components {
     };
     /**
      * @description An outline traced on the plan. `Suggested` marks one Find rooms added that the user hasn't kept yet (ADR-155);
-     *     it is optional and false by default, and left out of the JSON when false, so drafts saved before Phase 16 read and
-     *     store unchanged.
+     *     it is optional and false by default. The API always sends it; the stored JSON leaves it out when false, so drafts
+     *     saved before Phase 16 read and store unchanged.
      */
     TracedRoomDraft: {
       id: string;
