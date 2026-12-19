@@ -56,6 +56,8 @@ export interface TraceRoom {
   /** Corners in image pixels, in the order clicked; wall i runs from corner i to corner i + 1. */
   readonly points: readonly Point[];
   readonly openings: readonly TraceOpening[];
+  /** Added by Find rooms and not checked yet (ADR-155); absent or false for rooms the user traced or kept. */
+  readonly suggested?: boolean;
 }
 
 export interface TraceDraft {
@@ -308,6 +310,9 @@ export function draftProblems(draft: TraceDraft, frame: Pick<PlanFrame, 'widthPx
     ids.add(room.id);
     if (room.name.trim().length === 0 || room.name.length > TRACE_LIMITS.maxNameLength) {
       problems.push(`${where} needs a name of up to ${TRACE_LIMITS.maxNameLength} characters.`);
+    }
+    if (room.suggested !== undefined && typeof room.suggested !== 'boolean') {
+      problems.push(`${where} has a bad suggested mark.`);
     }
     if (room.points.length > TRACE_LIMITS.maxCorners) {
       problems.push(`${where} has too many corners.`);

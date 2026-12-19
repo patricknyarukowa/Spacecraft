@@ -26,6 +26,7 @@ export * from './lib/wizard/rules';
 export * from './lib/wizard/seed-items.generated';
 export * from './lib/wizard/wizard-room';
 export * from './lib/trace/trace';
+export * from './lib/trace/suggestions';
 export * from './lib/house/document';
 export * from './lib/house/floors';
 export * from './lib/house/garden';
