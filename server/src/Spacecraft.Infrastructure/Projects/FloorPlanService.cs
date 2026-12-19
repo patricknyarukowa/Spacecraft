@@ -8,6 +8,7 @@ using Spacecraft.Domain.Storage;
 using Spacecraft.Domain.Users;
 using Spacecraft.Infrastructure.Configuration;
 using Spacecraft.Infrastructure.Persistence;
+using Spacecraft.Infrastructure.Projects.PlanRecognition;
 using Spacecraft.Infrastructure.Storage;
 
 namespace Spacecraft.Infrastructure.Projects;
@@ -26,6 +27,7 @@ public sealed partial class FloorPlanService(
     IFileStorage storage,
     IImageProcessor images,
     IMalwareScanner scanner,
+    PlanRecognitionGate recognitionGate,
     IOptions<StorageSettings> storageSettings,
     TimeProvider time,
     ILogger<FloorPlanService> logger)
@@ -206,6 +208,72 @@ public sealed partial class FloorPlanService(
     }
 
     /// <summary>
+    /// Finds rooms, doors and windows on the plan (PLAN 22.2, ADR-152 to ADR-154) and returns them as suggested draft
+    /// rooms without saving anything. Needs the scale (409 without it). The stored image (our own WebP) is decoded by
+    /// the hardened Magick.NET reader and read by <see cref="PlanRecognizer"/> on this server; only a few plans are read
+    /// at once across all users (429 when none comes free in time). Logs counts and time, never the image.
+    /// </summary>
+    public async Task<Result<FindRoomsResponse>> FindRoomsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var plan = await db.FloorPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        if (plan is null)
+        {
+            return PlanNotFound;
+        }
+
+        if (plan.Scale is not { } scale)
+        {
+            return AppError.Conflict("scale_required", "Set the plan's scale first: finding rooms needs to know how long things are.");
+        }
+
+        // Reading a plan is analysis, covered by the photo notice from version 4 (ADR-156); ownership is checked first.
+        var consent = await db.Users.AsNoTracking().Where(u => u.Id == plan.OwnerId).Select(u => u.PhotoConsentVersion).SingleOrDefaultAsync(cancellationToken);
+        if (consent != PrivacyNotice.CurrentPhotoNoticeVersion)
+        {
+            return AppError.Forbidden("photo_consent_required", "Please read and accept the photo privacy notice before finding rooms on a plan.");
+        }
+
+        if (!await recognitionGate.EnterAsync(cancellationToken))
+        {
+            LogRecognitionBusy(logger, UserId, id);
+            return AppError.TooManyRequests("The server is busy reading other plans. Try again in a minute.");
+        }
+
+        try
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Result<AnalysisImage> decoded;
+            await using (var source = await storage.OpenReadAsync(plan.StorageKey, cancellationToken))
+            {
+                if (source is null)
+                {
+                    return AppError.Conflict("floor_plan_file_missing", "The plan's image is missing. Upload it again.");
+                }
+
+                var longEdge = Math.Min(PlanRecognizer.WorkingEdge, Math.Max(plan.Width, plan.Height));
+                decoded = await images.DecodeForAnalysisAsync(source.Content, longEdge, grey: true, cancellationToken);
+            }
+
+            if (!decoded.IsSuccess)
+            {
+                return decoded.Error!;
+            }
+
+            var image = decoded.Value!;
+            var toImage = plan.Width / (double)image.Width;
+            var mmPerPx = scale.MillimetresPerPixel;
+            var reading = await Task.Run(() => PlanRecognizer.Read(image.Pixels, image.Width, image.Height, mmPerPx * toImage, cancellationToken), cancellationToken);
+            var found = PlanSuggestions.Build(reading, toImage, plan.Width, plan.Height, mmPerPx);
+            LogRoomsFound(logger, UserId, id, found.Rooms.Count, found.Doors, found.Windows, found.Passages, reading.Problem ?? "none", (long)clock.Elapsed.TotalMilliseconds);
+            return new FindRoomsResponse(found.Rooms, found.Doors, found.Windows, found.Passages);
+        }
+        finally
+        {
+            recognitionGate.Release();
+        }
+    }
+
+    /// <summary>
     /// Deletes the plan; its files go to the deletion outbox in the same transaction. Rooms traced from it stay, with
     /// their positions, and forget which plan they came from (ADR-139).
     /// </summary>
@@ -294,6 +362,14 @@ public sealed partial class FloorPlanService(
 
     [LoggerMessage(EventId = 4018, EventName = "FloorPlanDeleted", Level = LogLevel.Information, Message = "User {UserId} deleted floor plan {PlanId}.")]
     private static partial void LogPlanDeleted(ILogger logger, Guid userId, Guid planId);
+
+    [LoggerMessage(EventId = 4020, EventName = "FloorPlanRoomsFound", Level = LogLevel.Information,
+        Message = "User {UserId} found rooms on floor plan {PlanId}: {Rooms} rooms, {Doors} doors, {Windows} windows, {Passages} passages ({Problem}; {Ms} ms).")]
+    private static partial void LogRoomsFound(ILogger logger, Guid userId, Guid planId, int rooms, int doors, int windows, int passages, string problem, long ms);
+
+    [LoggerMessage(EventId = 3006, EventName = "FloorPlanRecognitionBusy", Level = LogLevel.Warning,
+        Message = "Find rooms for user {UserId} on floor plan {PlanId} refused: every reading slot was busy.")]
+    private static partial void LogRecognitionBusy(ILogger logger, Guid userId, Guid planId);
 
     [LoggerMessage(EventId = 4019, EventName = "FloorPlanCleanupFailed", Level = LogLevel.Warning,
         Message = "Could not remove the files of an unsaved floor plan ({ExceptionType}); the orphan sweeper will.")]

@@ -2455,6 +2455,74 @@
         }
       }
     },
+    "/api/v1/floor-plans/{id}/find-rooms": {
+      "post": {
+        "tags": ["Floor plans"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindRoomsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rooms/{id}": {
       "get": {
         "tags": ["Rooms"],
@@ -7311,6 +7379,31 @@
           }
         }
       },
+      "FindRoomsResponse": {
+        "required": ["rooms", "doors", "windows", "passages"],
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TracedRoomDraft"
+            }
+          },
+          "doors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "windows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Rooms found on the plan by Find rooms (PLAN 22.2, ADR-152, ADR-153), as draft rooms marked `suggested`, with\r\nhow many doors, windows and passages they carry. Nothing is saved: merge them into the draft and save it with\r\n`PUT /floor-plans/{id}`. An empty list means nothing was found."
+      },
       "FloorFinish": {
         "required": ["materialId", "rotationDeg"],
         "type": "object",
@@ -10102,8 +10195,13 @@
             "items": {
               "$ref": "#/components/schemas/DraftOpening"
             }
+          },
+          "suggested": {
+            "type": "boolean",
+            "default": false
           }
-        }
+        },
+        "description": "An outline traced on the plan. `Suggested` marks one Find rooms added that the user hasn't kept yet (ADR-155);\r\nit is optional and false by default, and left out of the JSON when false, so drafts saved before Phase 16 read and\r\nstore unchanged."
       },
       "TracedRoomRequest": {
         "required": ["name", "geometry", "planXMm", "planYMm"],

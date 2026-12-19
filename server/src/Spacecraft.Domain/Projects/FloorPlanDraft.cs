@@ -120,7 +120,17 @@ public sealed record FloorPlanDraft(int SchemaVersion, IReadOnlyList<TracedRoomD
     }
 }
 
-public sealed record TracedRoomDraft(string Id, string Name, IReadOnlyList<DraftPoint> Points, IReadOnlyList<DraftOpening> Openings);
+/// <summary>
+/// An outline traced on the plan. <c>Suggested</c> marks one Find rooms added that the user hasn't kept yet (ADR-155);
+/// it is optional and false by default, and left out of the JSON when false, so drafts saved before Phase 16 read and
+/// store unchanged.
+/// </summary>
+public sealed record TracedRoomDraft(
+    string Id,
+    string Name,
+    IReadOnlyList<DraftPoint> Points,
+    IReadOnlyList<DraftOpening> Openings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Suggested = false);
 
 public sealed record DraftPoint(double X, double Y);
 

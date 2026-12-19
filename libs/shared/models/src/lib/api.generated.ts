@@ -2673,6 +2673,79 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/floor-plans/{id}/find-rooms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['FindRoomsResponse'];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Too Many Requests */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/rooms/{id}': {
     parameters: {
       query?: never;
@@ -6772,6 +6845,20 @@ export interface components {
       code: string;
       client: components['schemas']['ClientType'];
     };
+    /**
+     * @description Rooms found on the plan by Find rooms (PLAN 22.2, ADR-152, ADR-153), as draft rooms marked `suggested`, with
+     *     how many doors, windows and passages they carry. Nothing is saved: merge them into the draft and save it with
+     *     `PUT /floor-plans/{id}`. An empty list means nothing was found.
+     */
+    FindRoomsResponse: {
+      rooms: components['schemas']['TracedRoomDraft'][];
+      /** Format: int32 */
+      doors: number;
+      /** Format: int32 */
+      windows: number;
+      /** Format: int32 */
+      passages: number;
+    };
     FloorFinish: {
       materialId: string;
       /** Format: int32 */
@@ -7823,11 +7910,18 @@ export interface components {
       /** Format: double */
       y: number;
     };
+    /**
+     * @description An outline traced on the plan. `Suggested` marks one Find rooms added that the user hasn't kept yet (ADR-155);
+     *     it is optional and false by default, and left out of the JSON when false, so drafts saved before Phase 16 read and
+     *     store unchanged.
+     */
     TracedRoomDraft: {
       id: string;
       name: string;
       points: components['schemas']['DraftPoint'][];
       openings: components['schemas']['DraftOpening'][];
+      /** @default false */
+      suggested: boolean;
     };
     /** @description A traced room: its geometry from 0,0 and where that origin sits on the plan, in millimetres, y down. */
     TracedRoomRequest: {
@@ -8001,6 +8095,7 @@ export type DraftPoint = components['schemas']['DraftPoint'];
 export type DuplicateDesignRequest = components['schemas']['DuplicateDesignRequest'];
 export type EmailRequest = components['schemas']['EmailRequest'];
 export type EnableTwoFactorRequest = components['schemas']['EnableTwoFactorRequest'];
+export type FindRoomsResponse = components['schemas']['FindRoomsResponse'];
 export type FloorFinish = components['schemas']['FloorFinish'];
 export type FloorPlanDraft = components['schemas']['FloorPlanDraft'];
 export type FloorPlanResponse = components['schemas']['FloorPlanResponse'];

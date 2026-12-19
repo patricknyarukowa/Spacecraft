@@ -71,6 +71,11 @@ public static class ProjectEndpoints
             .Produces<FloorPlanResponse>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+        // Find rooms (PLAN 22.2): reads the stored image on this server and returns suggestions without saving; no body.
+        plans.MapPost("/{id:guid}/find-rooms", FindRooms).RequireRateLimiting(RateLimitPolicies.FindRooms)
+            .WithMetadata(new RequestSizeLimitAttribute(1024))
+            .Produces<FindRoomsResponse>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
         plans.MapDelete("/{id:guid}", DeleteFloorPlan).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         projects.MapPut("/{projectId:guid}/rooms/order", ReorderRooms).WithTags("Rooms").Validate<ReorderRoomsRequest>()
             .Produces<IReadOnlyList<RoomResponse>>().ProducesProblem(StatusCodes.Status404NotFound);
@@ -311,6 +316,9 @@ public static class ProjectEndpoints
         FloorPlanService service,
         CancellationToken ct) =>
         (await service.UpdateAsync(id, request, ifMatch, ct)).ToHttp(p => WithETag(http, p.Version, p));
+
+    private static async Task<IResult> FindRooms(Guid id, FloorPlanService service, CancellationToken ct) =>
+        (await service.FindRoomsAsync(id, ct)).ToHttp(r => TypedResults.Ok(r));
 
     private static async Task<IResult> DeleteFloorPlan(Guid id, FloorPlanService service, CancellationToken ct) =>
         (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());

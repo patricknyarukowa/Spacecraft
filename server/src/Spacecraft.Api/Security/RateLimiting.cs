@@ -16,6 +16,7 @@ public static class RateLimitPolicies
     public const string Uploads = "uploads";
     public const string AdminPasswordActions = "admin-password-actions";
     public const string Media = "media";
+    public const string FindRooms = "find-rooms";
 }
 
 /// <summary>
@@ -44,6 +45,8 @@ public static class RateLimiting
                 RateLimitPartition.GetFixedWindowLimiter("upload:" + UserKey(http), _ => Window(Settings(http).UploadsPerMinutePerUser, TimeSpan.FromMinutes(1))));
             options.AddPolicy(RateLimitPolicies.AdminPasswordActions, http =>
                 RateLimitPartition.GetFixedWindowLimiter("admin-pw:" + UserKey(http), _ => Window(Settings(http).AdminPasswordActionsPerHourPerAdmin, TimeSpan.FromHours(1))));
+            options.AddPolicy(RateLimitPolicies.FindRooms, http =>
+                RateLimitPartition.GetFixedWindowLimiter("find-rooms:" + UserKey(http), _ => Window(Settings(http).FindRoomsPerHourPerUser, TimeSpan.FromHours(1))));
             options.AddPolicy(RateLimitPolicies.Media, http => PerIp(http, s => s.MediaPerMinutePerIp, TimeSpan.FromMinutes(1)));
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>

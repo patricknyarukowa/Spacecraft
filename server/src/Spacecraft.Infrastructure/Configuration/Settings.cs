@@ -206,6 +206,10 @@ public sealed class RateLimitSettings
     [Range(1, 100_000)]
     public int AdminPasswordActionsPerHourPerAdmin { get; init; } = 30;
 
+    /// <summary>Find rooms on a floor plan, per user (PLAN 22.2): each run reads a whole plan image.</summary>
+    [Range(1, 100_000)]
+    public int FindRoomsPerHourPerUser { get; init; } = 20;
+
     /// <summary>Anonymous /media reads, per IP (a planner session loads many thumbnails and models).</summary>
     [Range(1, 100_000)]
     public int MediaPerMinutePerIp { get; init; } = 1200;

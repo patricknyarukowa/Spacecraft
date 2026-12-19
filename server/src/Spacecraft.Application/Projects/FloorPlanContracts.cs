@@ -38,6 +38,13 @@ public sealed record FloorPlanResponse(
     DateTimeOffset UrlsExpireAt,
     string Version);
 
+/// <summary>
+/// Rooms found on the plan by Find rooms (PLAN 22.2, ADR-152, ADR-153), as draft rooms marked <c>suggested</c>, with
+/// how many doors, windows and passages they carry. Nothing is saved: merge them into the draft and save it with
+/// <c>PUT /floor-plans/{id}</c>. An empty list means nothing was found.
+/// </summary>
+public sealed record FindRoomsResponse(IReadOnlyList<TracedRoomDraft> Rooms, int Doors, int Windows, int Passages);
+
 public sealed class UpdateFloorPlanRequestValidator : AbstractValidator<UpdateFloorPlanRequest>
 {
     public UpdateFloorPlanRequestValidator()

@@ -21,6 +21,7 @@ using Spacecraft.Infrastructure.Imaging;
 using Spacecraft.Infrastructure.Maintenance;
 using Spacecraft.Infrastructure.Persistence;
 using Spacecraft.Infrastructure.Projects;
+using Spacecraft.Infrastructure.Projects.PlanRecognition;
 using Spacecraft.Infrastructure.Reconstructions;
 using Spacecraft.Infrastructure.Reconstructions.Vision;
 using Spacecraft.Infrastructure.Storage;
@@ -68,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<ProjectService>();
         services.AddScoped<PhotoService>();
         services.AddScoped<FloorPlanService>();
+        services.AddSingleton<PlanRecognitionGate>();
         services.AddScoped<WallTextureService>();
         services.AddScoped<DesignService>();
         services.AddScoped<HouseService>();
@@ -98,6 +100,7 @@ public static class DependencyInjection
         services.AddOptions<DataProtectionSettings>().Bind(configuration.GetSection(DataProtectionSettings.Section)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<DataProtectionSettings>, DataProtectionSettingsValidator>();
         services.AddOptions<MaintenanceSettings>().Bind(configuration.GetSection(MaintenanceSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<PlanRecognitionSettings>().Bind(configuration.GetSection(PlanRecognitionSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimitSettings>().Bind(configuration.GetSection(RateLimitSettings.Section)).ValidateDataAnnotations().ValidateOnStart();
     }
 
