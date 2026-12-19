@@ -149,6 +149,24 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
     ol.rooms > li.selected {
       border-color: var(--sc-color-accent-strong);
     }
+    ol.rooms > li.suggested {
+      border-style: dashed;
+    }
+    .badge {
+      justify-self: start;
+      padding: 0 var(--sc-space-2);
+      border: 1px solid var(--sc-color-accent-strong);
+      border-radius: 999px;
+      color: var(--sc-color-accent-strong);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .find {
+      display: grid;
+      gap: var(--sc-space-1);
+      padding-top: var(--sc-space-2);
+      border-top: 1px solid var(--sc-color-border);
+    }
     .walls {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -213,6 +231,12 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
           <button type="button" class="primary" [disabled]="!store.frame()" (click)="startTracing()">
             Scale is right: trace rooms
           </button>
+          @if (!store.frame()) {
+            <p class="status">
+              Once the scale is set you can trace rooms, or let Find rooms suggest them: it needs the scale to
+              know how long things are.
+            </p>
+          }
         } @else {
           <p class="status">
             {{
@@ -265,6 +289,26 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
                 Doors and windows
               </button>
             </div>
+            <div class="find">
+              <div class="row">
+                <button type="button" [disabled]="store.finding()" (click)="findRooms()">
+                  {{ store.finding() ? 'Finding rooms…' : 'Find rooms' }}
+                </button>
+                @if (store.canUndoFind()) {
+                  <button type="button" (click)="store.undoFind()">Undo Find rooms</button>
+                }
+              </div>
+              <p class="status">Our own server reads the plan. It isn't sent anywhere else.</p>
+              <p class="status" role="status">{{ store.findMessage() }}</p>
+              @if (store.unchecked().length > 0) {
+                <div class="row">
+                  <button type="button" (click)="store.keepAllSuggestions()">
+                    Keep all {{ store.unchecked().length }}
+                  </button>
+                  <button type="button" (click)="store.removeSuggestions()">Remove suggestions</button>
+                </div>
+              }
+            </div>
           }
           @if (store.mode() === 'opening') {
             <fieldset class="row">
@@ -297,7 +341,13 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
             </datalist>
             <ol class="rooms">
               @for (view of store.rooms(); track view.room.id) {
-                <li [class.selected]="view.room.id === store.selectedRoomId()">
+                <li
+                  [class.selected]="view.room.id === store.selectedRoomId()"
+                  [class.suggested]="view.room.suggested"
+                >
+                  @if (view.room.suggested) {
+                    <span class="badge">Suggested</span>
+                  }
                   <label>
                     Name
                     <input
@@ -368,6 +418,15 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
                     }
                   }
                   <div class="row">
+                    @if (view.room.suggested) {
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Keep ' + view.room.name"
+                        (click)="store.keepSuggestion(view.room.id)"
+                      >
+                        Keep
+                      </button>
+                    }
                     @if (view.room.id !== store.selectedRoomId()) {
                       <button type="button" (click)="select(view.room.id)">Edit</button>
                     }
@@ -406,6 +465,9 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
               <option value="imperial" [selected]="units() === 'imperial'">Feet and inches</option>
             </select>
           </label>
+          @if (store.createBlocked(); as blocked) {
+            <p class="status">{{ blocked }}</p>
+          }
           <button type="button" class="primary" [disabled]="!store.canCreate()" (click)="create()">
             {{
               store.creating()
@@ -424,6 +486,8 @@ export class PlanTraceEditor implements OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly planId = input.required<string>();
+  /** Asks for the photo notice consent Find rooms needs (the page owns the dialog); resolves true once given. */
+  readonly askConsent = input<(() => Promise<boolean>) | null>(null);
   readonly created = output<RoomResponse[]>();
 
   protected readonly units = signal<LengthUnits>('metric');
@@ -546,6 +610,16 @@ export class PlanTraceEditor implements OnDestroy {
 
   protected setUnits(event: Event): void {
     this.units.set((event.target as HTMLSelectElement).value as LengthUnits);
+  }
+
+  /** Find rooms; when the server wants consent to the current photo notice first, asks once and tries again. */
+  protected async findRooms(): Promise<void> {
+    if ((await this.store.findRooms()) !== 'consent') return;
+    const ask = this.askConsent();
+    if (ask && (await ask())) {
+      if ((await this.store.findRooms()) !== 'consent') return;
+    }
+    this.store.error.set('Find rooms needs your agreement to the photo privacy notice first.');
   }
 
   protected async create(): Promise<void> {

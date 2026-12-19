@@ -135,7 +135,7 @@ import { PhotoConsentSheet } from './photo-consent.sheet';
           <ion-note>Tap a plan to carry on tracing it.</ion-note>
         }
       } @else {
-        <sc-plan-trace-editor [planId]="planId()" (created)="done($event)" />
+        <sc-plan-trace-editor [planId]="planId()" [askConsent]="askReadConsent" (created)="done($event)" />
       }
       <sc-photo-consent-sheet />
     </ion-content>
@@ -149,6 +149,8 @@ export class PlanTracePage {
   private readonly alerts = inject(AlertController);
   private readonly consent = viewChild.required(PhotoConsentSheet);
   private readonly editor = viewChild(PlanTraceEditor);
+  /** Find rooms reads the plan on our server, which the photo notice covers from version 4 (ADR-156). */
+  protected readonly askReadConsent = () => this.consent().ask('read');
 
   /** Route parameters (component input binding). */
   readonly id = input.required<string>();

@@ -40,7 +40,15 @@ import { environment } from '../../environments/environment';
         </ion-header>
         <ion-content class="ion-padding">
           <div class="consent">
-            <h2>{{ purpose() === 'plan' ? 'Before you add a floor plan' : 'Before you add photos' }}</h2>
+            <h2>
+              {{
+                purpose() === 'plan'
+                  ? 'Before you add a floor plan'
+                  : purpose() === 'read'
+                    ? 'Before we read your plan'
+                    : 'Before you add photos'
+              }}
+            </h2>
             <p>
               Photos of your rooms show the inside of your home, so we treat them as personal information.
             </p>
@@ -61,6 +69,8 @@ import { environment } from '../../environments/environment';
               <li>We never share your photos or use them to train AI or for advertising.</li>
               <li>
                 Floor plans you upload are handled the same way, because they can show your address or names.
+                If you press Find rooms, our own server reads the plan to suggest rooms. It is never sent to
+                an outside AI service.
               </li>
             </ul>
             <p>
@@ -72,7 +82,13 @@ import { environment } from '../../environments/environment';
             }
             <ion-button expand="block" (click)="agree()" [disabled]="busy()">
               {{
-                busy() ? 'Saving…' : purpose() === 'plan' ? 'I agree, add the plan' : 'I agree, add photos'
+                busy()
+                  ? 'Saving…'
+                  : purpose() === 'plan'
+                    ? 'I agree, add the plan'
+                    : purpose() === 'read'
+                      ? 'I agree, find rooms'
+                      : 'I agree, add photos'
               }}
             </ion-button>
           </div>
@@ -89,12 +105,12 @@ export class PhotoConsentSheet {
   protected readonly privacyUrl = `${environment.webAppUrl}/privacy#photos`;
   protected readonly open = signal(false);
   /** A floor plan gets its own heading and button (ADR-138); the notice is the same. */
-  protected readonly purpose = signal<'add' | 'plan'>('add');
+  protected readonly purpose = signal<'add' | 'plan' | 'read'>('add');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
   /** Opens the notice; resolves true once consent has been recorded by the server. */
-  ask(purpose: 'add' | 'plan' = 'add'): Promise<boolean> {
+  ask(purpose: 'add' | 'plan' | 'read' = 'add'): Promise<boolean> {
     this.settle();
     this.purpose.set(purpose);
     this.agreed = false;

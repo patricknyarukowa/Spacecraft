@@ -125,7 +125,7 @@ import { PhotoConsent } from './photo-consent';
           </ul>
         }
       } @else {
-        <sc-plan-trace-editor [planId]="planId()" (created)="done($event)" />
+        <sc-plan-trace-editor [planId]="planId()" [askConsent]="askReadConsent" (created)="done($event)" />
       }
     </div>
     <sc-photo-consent #consent />
@@ -141,6 +141,8 @@ export class PlanTracePage {
   private readonly consent = viewChild.required<PhotoConsent>('consent');
   private readonly confirmDelete = viewChild.required<ConfirmDialog>('confirmDelete');
   private readonly editor = viewChild(PlanTraceEditor);
+  /** Find rooms reads the plan on our server, which the photo notice covers from version 4 (ADR-156). */
+  protected readonly askReadConsent = () => this.consent().ask('read');
 
   /** Route parameters (component input binding). */
   readonly id = input.required<string>();

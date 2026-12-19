@@ -2,7 +2,13 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
-import type { FloorPlanResponse, RoomResponse, UpdateFloorPlanRequest } from '@spacecraft/shared/models';
+import type {
+  FindRoomsResponse,
+  FloorPlanResponse,
+  RoomResponse,
+  TracedRoomDraft,
+  UpdateFloorPlanRequest,
+} from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanTraceEditor } from './plan-trace-editor';
 import { PlanTraceStore, TRACE_AUTOSAVE_MS } from './plan-trace.store';
@@ -49,8 +55,32 @@ const traced = {
         { x: 100, y: 400 },
       ],
       openings: [],
+      suggested: false,
     },
   ],
+};
+
+/** Two rooms our server would suggest: one over the traced kitchen, one beside it with a door. */
+function suggestion(id: string, x: number, doors = 0): TracedRoomDraft {
+  return {
+    id,
+    name: `Room ${id}`,
+    points: [
+      { x, y: 100 },
+      { x: x + 300, y: 100 },
+      { x: x + 300, y: 400 },
+      { x, y: 400 },
+    ],
+    openings: Array.from({ length: doors }, () => ({ wallIndex: 0, type: 'door', from: 0.2, to: 0.5 })),
+    suggested: true,
+  };
+}
+
+const found: FindRoomsResponse = {
+  rooms: [suggestion('s1', 110), suggestion('s2', 500, 1)],
+  doors: 1,
+  windows: 0,
+  passages: 0,
 };
 
 function api(initial: FloorPlanResponse) {
@@ -72,6 +102,7 @@ function api(initial: FloorPlanResponse) {
       },
     ),
     createRoomsBatch: vi.fn(async () => [{ id: 'room1', name: 'Kitchen' } as RoomResponse]),
+    findRooms: vi.fn(async (): Promise<FindRoomsResponse> => found),
     mediaUrl: (p: string) => p,
   };
 }
@@ -136,7 +167,9 @@ describe('PlanTraceStore', () => {
     expect(id).toBe('fp1');
     expect(version).toBe('v1');
     expect(request.scale).toEqual({ ax: 100, ay: 100, bx: 600, by: 100, lengthMm: 5000 });
-    expect(request.draft.rooms).toEqual([{ ...traced.rooms[0], name: 'Kitchen and dining' }]);
+    expect(request.draft.rooms).toEqual([
+      { ...traced.rooms[0], name: 'Kitchen and dining', suggested: false },
+    ]);
     expect(store.saveState()).toBe('saved');
     store.renameRoom('r1', 'Kitchen');
     await store.flush();
@@ -359,7 +392,185 @@ describe('PlanTracer', () => {
   });
 });
 
+describe('Find rooms (PLAN 22.1)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('adds the rooms found as suggestions beside the traced ones, and saves them marked', async () => {
+    const { store, mock } = setup(scaled({ draft: traced }));
+    await store.load('fp1');
+
+    expect(await store.findRooms()).toBe('done');
+
+    expect(mock.findRooms).toHaveBeenCalledWith('fp1');
+    // The first suggestion covers the kitchen, which wins; the second is added as Room 2 with its door.
+    expect(store.draft().rooms.map((r) => [r.id, r.name, r.suggested ?? false])).toEqual([
+      ['r1', 'Kitchen', false],
+      ['s1', 'Room 2', true],
+    ]);
+    expect(store.draft().rooms[1].openings).toHaveLength(1);
+    expect(store.findMessage()).toBe(
+      'Found 1 room, 1 door and 0 windows. 1 room was left out: already traced or too small to use. Check each one: keep it, change it or delete it.',
+    );
+    await store.flush();
+    const saved = mock.updateFloorPlan.mock.calls.at(-1)?.[1].draft.rooms ?? [];
+    expect(saved.map((r) => r.suggested)).toEqual([false, true]);
+  });
+
+  it('holds back Create until every suggestion is kept or deleted', async () => {
+    const { store } = setup(scaled({ draft: traced }));
+    await store.load('fp1');
+    await store.findRooms();
+    expect(store.canCreate()).toBe(false);
+    expect(store.createBlocked()).toBe('Check the suggested room first: keep or delete it.');
+
+    store.keepSuggestion('s1');
+    expect(store.unchecked()).toEqual([]);
+    expect(store.canCreate()).toBe(true);
+    expect(store.createBlocked()).toBeNull();
+  });
+
+  it('keeps a suggestion that is changed, removes the unchecked ones, and keeps all', async () => {
+    const { store, mock } = setup(scaled());
+    mock.findRooms.mockResolvedValue({ ...found, rooms: [suggestion('a', 100), suggestion('b', 500)] });
+    await store.load('fp1');
+    await store.findRooms();
+    expect(store.unchecked().map((r) => r.id)).toEqual(['s1', 's2']);
+
+    store.renameRoom('s1', 'Lounge');
+    expect(store.unchecked().map((r) => r.id)).toEqual(['s2']);
+    store.removeSuggestions();
+    expect(store.draft().rooms.map((r) => r.name)).toEqual(['Lounge']);
+
+    await store.findRooms(); // Lounge is kept now, so only the second room comes back.
+    expect(store.draft().rooms.map((r) => [r.name, r.suggested ?? false])).toEqual([
+      ['Lounge', false],
+      ['Room 2', true],
+    ]);
+    store.keepAllSuggestions();
+    expect(store.unchecked()).toEqual([]);
+  });
+
+  it('undoes a run in one step, until anything else changes the draft', async () => {
+    const { store } = setup(scaled({ draft: traced }));
+    await store.load('fp1');
+    await store.findRooms();
+    expect(store.canUndoFind()).toBe(true);
+    store.undoFind();
+    expect(store.draft().rooms.map((r) => r.id)).toEqual(['r1']);
+    expect(store.canUndoFind()).toBe(false);
+
+    await store.findRooms();
+    store.keepSuggestion('s1');
+    expect(store.canUndoFind()).toBe(false);
+  });
+
+  it('says so when nothing is found, and leaves the draft alone', async () => {
+    const { store, mock } = setup(scaled({ draft: traced }));
+    mock.findRooms.mockResolvedValue({ rooms: [], doors: 0, windows: 0, passages: 0 });
+    await store.load('fp1');
+    await store.findRooms();
+    expect(store.findMessage()).toBe(
+      'No rooms were found on this plan. Plans with solid or double-line walls work best; trace the rooms by hand.',
+    );
+    expect(store.draft().rooms).toHaveLength(1);
+    expect(store.canUndoFind()).toBe(false);
+  });
+
+  it('saves first, and reports consent apart from other errors', async () => {
+    const { store, mock } = setup(scaled());
+    await store.load('fp1');
+    store.addRoom(traced.rooms[0].points, 'Kitchen');
+    mock.findRooms.mockRejectedValueOnce(new ApiError(403, 'photo_consent_required', 'Forbidden', null, {}));
+    expect(await store.findRooms()).toBe('consent');
+    expect(mock.updateFloorPlan).toHaveBeenCalledTimes(1); // the kitchen was saved before the plan was read
+    expect(store.error()).toBeNull();
+
+    mock.findRooms.mockRejectedValueOnce(
+      new ApiError(429, 'too_many_requests', 'Busy', 'The server is busy.', {}),
+    );
+    expect(await store.findRooms()).toBe('done');
+    expect(store.error()).toBe('The server is busy.');
+  });
+
+  it('does not read a plan without a scale', async () => {
+    const { store, mock } = setup(plan());
+    await store.load('fp1');
+    await store.findRooms();
+    expect(mock.findRooms).not.toHaveBeenCalled();
+  });
+});
+
 describe('PlanTraceEditor', () => {
+  it('shows suggestions with a badge and Keep, and asks for consent once before reading the plan', async () => {
+    const mock = api(scaled());
+    mock.findRooms.mockRejectedValueOnce(new ApiError(403, 'photo_consent_required', 'Forbidden', null, {}));
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), { provide: ProjectsApi, useValue: mock }],
+    });
+    const fixture = TestBed.createComponent(PlanTraceEditor);
+    const ask = vi.fn(async () => true);
+    fixture.componentRef.setInput('planId', 'fp1');
+    fixture.componentRef.setInput('askConsent', ask);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const store = fixture.debugElement.injector.get(PlanTraceStore);
+    await store.load('fp1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const button = (text: string) =>
+      [...host.querySelectorAll('button')].find((b) =>
+        b.textContent?.trim().startsWith(text),
+      ) as HTMLButtonElement;
+    expect(host.textContent).toContain("Our own server reads the plan. It isn't sent anywhere else.");
+
+    button('Find rooms').click();
+    await vi.waitFor(() => expect(mock.findRooms).toHaveBeenCalledTimes(2));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll('ol.rooms > li.suggested')).toHaveLength(2);
+    expect(host.querySelectorAll('.badge')).toHaveLength(2);
+    expect(host.querySelectorAll('polygon.room.suggested')).toHaveLength(2);
+    expect(host.textContent).toContain('Check the 2 suggested rooms first: keep or delete them.');
+    expect(button('Create 2 rooms').disabled).toBe(true);
+
+    (host.querySelector('button[aria-label="Keep Room 1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('ol.rooms > li.suggested')).toHaveLength(1);
+    button('Keep all 1').click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.badge')).toHaveLength(0);
+    expect(button('Create 2 rooms').disabled).toBe(false);
+    fixture.destroy();
+  });
+
+  it('says why when consent is not given', async () => {
+    const mock = api(scaled());
+    mock.findRooms.mockRejectedValue(new ApiError(403, 'photo_consent_required', 'Forbidden', null, {}));
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), { provide: ProjectsApi, useValue: mock }],
+    });
+    const fixture = TestBed.createComponent(PlanTraceEditor);
+    fixture.componentRef.setInput('planId', 'fp1');
+    fixture.componentRef.setInput('askConsent', async () => false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const store = fixture.debugElement.injector.get(PlanTraceStore);
+    await store.load('fp1');
+    fixture.detectChanges();
+    const find = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Find rooms',
+    ) as HTMLButtonElement;
+    find.click();
+    await vi.waitFor(() =>
+      expect(store.error()).toBe('Find rooms needs your agreement to the photo privacy notice first.'),
+    );
+    expect(mock.findRooms).toHaveBeenCalledTimes(1);
+    expect(store.draft().rooms).toEqual([]);
+    fixture.destroy();
+  });
+
   it('saves at once and asks the browser to warn when the page is left with unsaved tracing', async () => {
     const mock = api(scaled());
     TestBed.configureTestingModule({

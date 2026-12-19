@@ -463,6 +463,15 @@ describe('mobile Phase 13 pages', () => {
       expect(takePhoto).not.toHaveBeenCalled();
     });
 
+    it('asks for consent to read the plan when Find rooms needs it (ADR-156)', async () => {
+      const { fixture, page } = await create({}, { consent: 3 });
+      const asking = (page as unknown as { askReadConsent: () => Promise<boolean> }).askReadConsent();
+      await settle(fixture);
+      expect(page.consent().purpose()).toBe('read');
+      page.consent().settle(); // "Not now"
+      expect(await asking).toBe(false);
+    });
+
     it('uploads a photographed plan and opens it for tracing', async () => {
       const file = new File(['x'], 'plan.jpg', { type: 'image/jpeg' });
       const uploadFloorPlan = vi.fn().mockResolvedValue({ id: 'fp3' });

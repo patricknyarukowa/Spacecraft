@@ -12,6 +12,7 @@ import type {
   DesignResponse,
   DesignRoomResponse,
   DesignSummary,
+  FindRoomsResponse,
   FloorPlanResponse,
   HouseResponse,
   HouseVersionResponse,
@@ -204,6 +205,11 @@ export class ProjectsApi {
   }
 
   /** Rooms traced from the plan stay, with their positions. */
+  /** Rooms found on the plan by our own server, as suggestions; nothing is saved (PLAN 22.2). */
+  findRooms(id: string): Promise<FindRoomsResponse> {
+    return this.call(this.http.post<FindRoomsResponse>(this.url(`/floor-plans/${enc(id)}/find-rooms`), null));
+  }
+
   deleteFloorPlan(id: string): Promise<void> {
     return this.call(this.http.delete<void>(this.url(`/floor-plans/${enc(id)}`)));
   }

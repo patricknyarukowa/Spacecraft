@@ -87,6 +87,10 @@ let nextId = 0;
       fill: color-mix(in srgb, var(--sc-color-accent) 38%, transparent);
       stroke-width: 3;
     }
+    /* A room Find rooms suggested and nobody has checked yet (PLAN 22.1). */
+    .room.suggested {
+      stroke-dasharray: 8 6;
+    }
     .room.invalid {
       stroke: var(--sc-color-danger, #b3261e);
       stroke-dasharray: 6 4;
@@ -233,6 +237,7 @@ let nextId = 0;
               class="room"
               [class.selected]="r.id === store.selectedRoomId()"
               [class.invalid]="r.invalid"
+              [class.suggested]="r.suggested"
               [attr.points]="r.points"
               vector-effect="non-scaling-stroke"
             />
@@ -524,6 +529,7 @@ export class PlanTracer {
       return {
         id: view.room.id,
         invalid: view.problems.length > 0,
+        suggested: view.room.suggested === true,
         turned: pts,
         points: pts.map((p) => `${p.x},${p.y}`).join(' '),
         openings: view.room.openings.map((o) => {

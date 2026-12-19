@@ -11,13 +11,18 @@ import {
   type TraceRoom,
   draftProblems,
   emptyDraft,
+  keepAllSuggestions,
+  keepSuggestion,
+  mergeSuggestions,
   outlineProblems,
   outlineToRoom,
   outlineWallLengths,
   pixelToPlan,
   planToPixel,
+  removeSuggestions,
   scaleFromLine,
   setOutlineWallLength,
+  uncheckedSuggestions,
 } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
@@ -73,6 +78,13 @@ export class PlanTraceStore {
   readonly error = signal<string | null>(null);
   readonly loading = signal(false);
   readonly creating = signal(false);
+  /** Find rooms is reading the plan on the server. */
+  readonly finding = signal(false);
+  /** What the last Find rooms run found, in words. */
+  readonly findMessage = signal<string | null>(null);
+  /** The draft as it was before the last Find rooms run, until anything else changes it (one step of undo). */
+  private beforeFind: TraceDraft | null = null;
+  readonly canUndoFind = signal(false);
 
   // ---- What the page is doing (shared by the plan and the side panel)
   readonly mode = signal<TraceMode>('scale');
@@ -113,13 +125,25 @@ export class PlanTraceStore {
     });
   });
 
+  /** Suggested rooms not kept or deleted yet; Make the rooms waits for them (PLAN 22.1). */
+  readonly unchecked = computed(() => uncheckedSuggestions(this.draft()));
+
   readonly canCreate = computed(
     () =>
       !!this.frame() &&
       this.rooms().length > 0 &&
       this.rooms().every((r) => r.problems.length === 0) &&
+      this.unchecked().length === 0 &&
       !this.creating(),
   );
+
+  /** Why Make the rooms is waiting, when it is waiting on suggestions. */
+  readonly createBlocked = computed(() => {
+    const n = this.unchecked().length;
+    return n === 0
+      ? null
+      : `Check the ${n === 1 ? 'suggested room' : `${n} suggested rooms`} first: keep or delete ${n === 1 ? 'it' : 'them'}.`;
+  });
 
   async load(planId: string): Promise<void> {
     this.loading.set(true);
@@ -281,6 +305,82 @@ export class PlanTraceStore {
     this.updateRoom(id, (r) => ({ ...r, openings: r.openings.filter((_, i) => i !== index) }));
   }
 
+  /**
+   * Find rooms (PLAN 22.1): our server reads the plan and its rooms come back as suggestions, merged into the draft
+   * (rooms already traced win; unchecked suggestions from an earlier run are replaced). The draft is saved first, so
+   * the server reads the plan with the scale on screen.
+   */
+  async findRooms(): Promise<'done' | 'consent'> {
+    const plan = this.plan();
+    if (!plan || !this.frame() || this.finding()) return 'done';
+    this.finding.set(true);
+    this.error.set(null);
+    this.findMessage.set(null);
+    try {
+      await this.flush();
+      if (this.saveState() !== 'saved') return 'done'; // the save said why
+      const found = await this.api.findRooms(plan.id);
+      const suggestions = found.rooms.map((r) => ({
+        id: r.id,
+        name: r.name,
+        points: r.points.map((p) => ({ x: p.x, y: p.y })),
+        openings: r.openings.map((o) => ({
+          wallIndex: o.wallIndex,
+          type: o.type as OpeningType,
+          from: o.from,
+          to: o.to,
+        })),
+      }));
+      const before = this.draft();
+      const merged = mergeSuggestions(before, suggestions, { widthPx: plan.width, heightPx: plan.height });
+      if (found.rooms.length === 0) {
+        this.findMessage.set(
+          'No rooms were found on this plan. Plans with solid or double-line walls work best; trace the rooms by hand.',
+        );
+        return 'done';
+      }
+      this.draft.set(merged.draft);
+      this.changed();
+      this.beforeFind = before;
+      this.canUndoFind.set(true);
+      this.selectedRoomId.set(null);
+      this.mode.set('select');
+      this.findMessage.set(foundMessage(merged.added, merged.draft, merged.skipped));
+      return 'done';
+    } catch (e) {
+      const error = ApiError.from(e);
+      if (error.code === 'photo_consent_required') return 'consent';
+      this.error.set(error.userMessage);
+      return 'done';
+    } finally {
+      this.finding.set(false);
+    }
+  }
+
+  /** Puts the draft back as it was before the last Find rooms run. */
+  undoFind(): void {
+    const before = this.beforeFind;
+    if (!before) return;
+    if (this.selectedRoomId() && !before.rooms.some((r) => r.id === this.selectedRoomId()))
+      this.selectedRoomId.set(null);
+    this.setDraft(before);
+    this.findMessage.set(null);
+  }
+
+  keepSuggestion(id: string): void {
+    this.setDraft(keepSuggestion(this.draft(), id));
+  }
+
+  keepAllSuggestions(): void {
+    this.setDraft(keepAllSuggestions(this.draft()));
+  }
+
+  removeSuggestions(): void {
+    const id = this.selectedRoomId();
+    if (id && this.unchecked().some((r) => r.id === id)) this.selectedRoomId.set(null);
+    this.setDraft(removeSuggestions(this.draft()));
+  }
+
   /** Saves now if anything is waiting; resolves when it is done. */
   async flush(): Promise<void> {
     clearTimeout(this.saveTimer);
@@ -377,17 +477,35 @@ export class PlanTraceStore {
           from: o.from,
           to: o.to,
         })),
+        ...(r.suggested ? { suggested: true } : {}),
       })),
     });
     this.saveState.set('saved');
   }
 
+  /** Changing a suggested room's corners, openings or name keeps it (PLAN 22.1). */
   private updateRoom(id: string, change: (room: TraceRoom) => TraceRoom): void {
-    this.updateDraft((rooms) => rooms.map((r) => (r.id === id ? change(r) : r)));
+    this.updateDraft((rooms) =>
+      rooms.map((r) => {
+        if (r.id !== id) return r;
+        const next = change(r);
+        if (!next.suggested) return next;
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { suggested, ...kept } = next;
+        return kept;
+      }),
+    );
   }
 
   private updateDraft(change: (rooms: readonly TraceRoom[]) => readonly TraceRoom[]): void {
-    this.draft.update((d) => ({ ...d, rooms: change(d.rooms) }));
+    this.setDraft({ ...this.draft(), rooms: change(this.draft().rooms) });
+  }
+
+  /** Any change but a Find rooms run ends that run's undo. */
+  private setDraft(draft: TraceDraft): void {
+    this.draft.set(draft);
+    this.beforeFind = null;
+    this.canUndoFind.set(false);
     this.changed();
   }
 
@@ -431,6 +549,7 @@ export class PlanTraceStore {
                 name: r.name,
                 points: r.points.map((p) => ({ x: p.x, y: p.y })),
                 openings: r.openings.map((o) => ({ ...o })),
+                suggested: r.suggested === true,
               })),
             },
           },
@@ -455,6 +574,22 @@ export class PlanTraceStore {
     })();
     await this.saving;
   }
+}
+
+function foundMessage(added: number, draft: TraceDraft, skipped: number): string {
+  const rooms = draft.rooms.filter((r) => r.suggested);
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const doors = rooms.reduce((n, r) => n + r.openings.filter((o) => o.type === 'door').length, 0);
+  const windows = rooms.reduce((n, r) => n + r.openings.filter((o) => o.type === 'window').length, 0);
+  if (added === 0) {
+    return 'The rooms found are already traced. Nothing was added.';
+  }
+  const found = `Found ${count(added, 'room', 'rooms')}, ${count(doors, 'door', 'doors')} and ${count(windows, 'window', 'windows')}.`;
+  const left =
+    skipped > 0
+      ? ` ${count(skipped, 'room was', 'rooms were')} left out: already traced or too small to use.`
+      : '';
+  return `${found}${left} Check each one: keep it, change it or delete it.`;
 }
 
 function round(p: Point): Point {

@@ -35,7 +35,9 @@ import { Alert, Button } from '@spacecraft/shared/ui';
               ? 'Before we look at your photos'
               : purpose() === 'plan'
                 ? 'Before you add a floor plan'
-                : 'Before you add photos'
+                : purpose() === 'read'
+                  ? 'Before we read your plan'
+                  : 'Before you add photos'
           }}
         </h2>
         <p>Photos of your rooms show the inside of your home, so we treat them as personal information.</p>
@@ -55,7 +57,9 @@ import { Alert, Button } from '@spacecraft/shared/ui';
           </li>
           <li>We never share your photos or use them to train AI or for advertising.</li>
           <li>
-            Floor plans you upload are handled the same way, because they can show your address or names.
+            Floor plans you upload are handled the same way, because they can show your address or names. If
+            you press Find rooms, our own server reads the plan to suggest rooms. It is never sent to an
+            outside AI service.
           </li>
         </ul>
         <p>
@@ -74,7 +78,9 @@ import { Alert, Button } from '@spacecraft/shared/ui';
                   ? 'I agree, check photos'
                   : purpose() === 'plan'
                     ? 'I agree, add the plan'
-                    : 'I agree, add photos'
+                    : purpose() === 'read'
+                      ? 'I agree, find rooms'
+                      : 'I agree, add photos'
             }}
           </button>
           <button scButton="ghost" type="button" autofocus (click)="dialog.close()">Not now</button>
@@ -92,10 +98,10 @@ export class PhotoConsent {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   /** Same notice either way; only the heading and button say what happens next. */
-  protected readonly purpose = signal<'add' | 'analyse' | 'plan'>('add');
+  protected readonly purpose = signal<'add' | 'analyse' | 'plan' | 'read'>('add');
 
   /** Opens the notice; resolves true once consent has been recorded by the server. */
-  ask(purpose: 'add' | 'analyse' | 'plan' = 'add'): Promise<boolean> {
+  ask(purpose: 'add' | 'analyse' | 'plan' | 'read' = 'add'): Promise<boolean> {
     this.settle();
     this.purpose.set(purpose);
     this.agreed = false;

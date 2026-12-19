@@ -881,6 +881,23 @@ describe('Floor plan page', () => {
     expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p1', 'plans', 'fp9'], { replaceUrl: true });
   });
 
+  it('asks for consent with the plan-reading wording when Find rooms needs it (ADR-156)', async () => {
+    const { fixture } = await create({ listFloorPlans: vi.fn().mockResolvedValue([]) }, 3);
+    const recordPhotoConsent = TestBed.inject(AccountService).recordPhotoConsent;
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const asking = (
+      fixture.componentInstance as unknown as { askReadConsent: () => Promise<boolean> }
+    ).askReadConsent();
+    await settle(fixture);
+    const consent = [...root.querySelectorAll('dialog')].find((d) => d.open) as HTMLDialogElement;
+    expect(consent.textContent).toContain('Before we read your plan');
+    expect(consent.textContent).toContain('our own server reads the plan to suggest rooms');
+    buttonByText(consent, 'I agree, find rooms').click();
+    expect(await asking).toBe(true);
+    expect(recordPhotoConsent).toHaveBeenCalledWith(PHOTO_NOTICE_VERSION);
+  });
+
   it('lists plans uploaded before to carry on tracing, and deletes one after confirmation', async () => {
     const listFloorPlans = vi.fn().mockResolvedValue([
       {
