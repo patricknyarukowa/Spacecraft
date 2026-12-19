@@ -162,6 +162,12 @@ public static partial class HouseJson
             return ["The house layout is from a newer version of Spacecraft."];
         }
 
+        var empty = OutdoorJson.EmptyEntries(("floors", layout.Floors), ("stairs", layout.Stairs), ("roofs", layout.Roofs));
+        if (empty.Count > 0)
+        {
+            return empty;
+        }
+
         var floors = layout.Floors ?? [];
         if (floors.Count is < 1 or > HouseRules.MaxFloors)
         {

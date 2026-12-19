@@ -51,12 +51,30 @@ const within = (v: unknown, min: number, max: number): boolean => isInt(v) && v 
 const coordinate = (v: unknown): boolean =>
   within(v, -GEOMETRY_LIMITS.maxCoordinateMm, GEOMETRY_LIMITS.maxCoordinateMm);
 
+/** An entry that isn't an object (a null in hand-made JSON) would break the checks that read its fields. */
+const hasEmptyEntry = (list: readonly unknown[]): boolean =>
+  list.some((e) => typeof e !== 'object' || e === null || Array.isArray(e));
+
+/** The message for {@link hasEmptyEntry}, the same as the server's. */
+const emptyEntries = (lists: readonly (readonly [string, readonly unknown[]])[]): string[] =>
+  lists.filter(([, list]) => hasEmptyEntry(list)).map(([words]) => `The ${words} list has an empty entry.`);
+
 export function validateHouseLayout(layout: HouseLayout): string[] {
   const errors: string[] = [];
   if (layout.schemaVersion !== L.schemaVersion && layout.schemaVersion !== O.layoutSchemaVersion) {
     return ['The house layout is from a newer version of Spacecraft.'];
   }
   const floors = layout.floors ?? [];
+  const stairs = layout.stairs ?? [];
+  const roofs = layout.roofs ?? [];
+  const empty = emptyEntries([
+    ['floors', floors],
+    ['stairs', stairs],
+    ['roofs', roofs],
+  ]);
+  if (empty.length > 0) {
+    return empty;
+  }
   if (floors.length < 1 || floors.length > L.maxFloors) {
     errors.push(`A house has 1 to ${L.maxFloors} floors.`);
   }
@@ -91,7 +109,6 @@ export function validateHouseLayout(layout: HouseLayout): string[] {
     }
   };
 
-  const stairs = layout.stairs ?? [];
   if (stairs.length > L.maxStairs) {
     errors.push(`A house has at most ${L.maxStairs} stairs.`);
   }
@@ -120,7 +137,6 @@ export function validateHouseLayout(layout: HouseLayout): string[] {
     }
   }
 
-  const roofs = layout.roofs ?? [];
   if (roofs.length > L.maxRoofs) {
     errors.push(`A house has at most ${L.maxRoofs} roof pieces.`);
   }
@@ -171,6 +187,15 @@ function validatePlot(plot: HousePlot, checkId: (id: unknown, what: string) => v
     errors.push('The ground is grass, soil, sand or rock.');
   }
   const points = ground.points ?? [];
+  const areas = ground.areas ?? [];
+  const empty = emptyEntries([
+    ['height points', points],
+    ['ground areas', areas],
+  ]);
+  if (empty.length > 0) {
+    errors.push(...empty);
+    return;
+  }
   if (points.length > O.maxHeightPoints) {
     errors.push(`A plot has at most ${O.maxHeightPoints} height points.`);
   }
@@ -183,7 +208,6 @@ function validatePlot(plot: HousePlot, checkId: (id: unknown, what: string) => v
       errors.push(`Heights are from ${O.minHeightMm} to ${O.maxHeightMm} mm.`);
     }
   }
-  const areas = ground.areas ?? [];
   if (areas.length > O.maxCoverAreas) {
     errors.push(`A plot has at most ${O.maxCoverAreas} ground areas.`);
   }
@@ -220,6 +244,19 @@ export function validateGarden(garden: HouseGarden, catalogue: CatalogueLookup):
   if (items.length > O.maxGardenItems) errors.push(`A garden has at most ${O.maxGardenItems} items.`);
   if (errors.length > 0) {
     return errors;
+  }
+  const empty = emptyEntries([
+    ['surfaces', surfaces],
+    ['paths', paths],
+    ['fences', fences],
+    ['pools', pools],
+  ]);
+  if (empty.length > 0) {
+    return empty;
+  }
+  const emptyGates = emptyEntries(fences.map((f) => ['gates', f.gates ?? []] as const));
+  if (emptyGates.length > 0) {
+    return [emptyGates[0]];
   }
 
   const ids = new Set<string>();

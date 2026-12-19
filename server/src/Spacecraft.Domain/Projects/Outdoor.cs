@@ -138,6 +138,13 @@ public static partial class OutdoorJson
     private static readonly Words PoolWords = new("A drawn pool", "a drawn pool", "A drawn pool's", OutdoorRules.MinDrawnSideMm);
 
     /// <summary>The plot's problems, added after the layout's own (ids are shared with stairs and roofs).</summary>
+    /// <summary>
+    /// The lists that hold a null entry (from hand-made JSON), which the checks that read each entry's fields can't
+    /// take; worded as the engine words them (ADR-080).
+    /// </summary>
+    internal static List<string> EmptyEntries(params (string Words, IEnumerable<object?>? List)[] lists) =>
+        [.. lists.Where(l => l.List?.Any(e => e is null) == true).Select(l => $"The {l.Words} list has an empty entry.")];
+
     internal static void ValidatePlot(HousePlotDocument plot, Action<string?, string> checkId, List<string> errors)
     {
         if ((plot.Outline ?? []).Count > 0)
@@ -155,6 +162,13 @@ public static partial class OutdoorJson
         if (!OutdoorRules.GroundCovers.Contains(ground.Cover ?? string.Empty))
         {
             errors.Add("The ground is grass, soil, sand or rock.");
+        }
+
+        var empty = EmptyEntries(("height points", ground.Points), ("ground areas", ground.Areas));
+        if (empty.Count > 0)
+        {
+            errors.AddRange(empty);
+            return;
         }
 
         var points = ground.Points ?? [];
@@ -238,6 +252,18 @@ public static partial class OutdoorJson
         if (errors.Count > 0)
         {
             return errors;
+        }
+
+        var empty = EmptyEntries(("surfaces", surfaces), ("paths", paths), ("fences", fences), ("pools", pools));
+        if (empty.Count > 0)
+        {
+            return empty;
+        }
+
+        var emptyGates = EmptyEntries([.. fences.Select(f => ("gates", (IEnumerable<object?>?)f.Gates))]);
+        if (emptyGates.Count > 0)
+        {
+            return [emptyGates[0]];
         }
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
