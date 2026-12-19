@@ -3,9 +3,9 @@ import { LegalService } from '@spacecraft/shared/data-access';
 import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
 
 /**
- * Privacy notice (POPIA section 18), notice version 4 (PrivacyNotice.CurrentNoticeVersion, PRIVACY_NOTICE_VERSION):
+ * Privacy notice (POPIA section 18), notice version 5 (PrivacyNotice.CurrentNoticeVersion, PRIVACY_NOTICE_VERSION):
  * changing it means bumping that version, so signed-in users are asked to read it again (ADR-104).
- * The "Room photos and floor plans" section is photo notice version 3 (CurrentPhotoNoticeVersion): changing what it promises also
+ * The "Room photos and floor plans" section is photo notice version 4 (CurrentPhotoNoticeVersion): changing what it promises also
  * means bumping that version, so everyone is asked to consent to photos again.
  * The responsible party and Information Officer come from the API's Legal configuration.
  */
@@ -108,8 +108,10 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         <li>
           <strong>Floor plans:</strong> a plan image you upload to trace your rooms from can show your address
           or names, so it is treated like a photo: everything in this section applies to it too. We show it
-          back only to you, to trace on; nothing reads or analyses it automatically. We accept images only,
-          not PDFs.
+          back only to you, to trace on. Only when you press <em>Find rooms</em>, our own server reads the plan
+          to suggest rooms, doors and windows, with the same open-licence software on our servers; the plan is
+          never sent to an outside AI service or used to train AI, and nothing is saved until you keep the
+          suggestions. We accept images only, not PDFs.
         </li>
         <li>
           <strong>How they are processed:</strong> every photo is decoded and saved again on our server. This

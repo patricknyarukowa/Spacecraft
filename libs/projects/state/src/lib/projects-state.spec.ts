@@ -129,7 +129,8 @@ describe('photo rules', () => {
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(2048)).toBe('2 KB');
     expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB');
-    expect(hasPhotoConsent({ photoConsentVersion: 3 })).toBe(true);
+    expect(hasPhotoConsent({ photoConsentVersion: 4 })).toBe(true);
+    expect(hasPhotoConsent({ photoConsentVersion: 3 })).toBe(false); // agreed before Find rooms was added (ADR-156)
     expect(hasPhotoConsent({ photoConsentVersion: 2 })).toBe(false); // agreed before floor plans were added (ADR-138)
     expect(hasPhotoConsent({ photoConsentVersion: 1 })).toBe(false); // agreed before analysis was added (ADR-116)
     expect(hasPhotoConsent({ photoConsentVersion: null })).toBe(false);

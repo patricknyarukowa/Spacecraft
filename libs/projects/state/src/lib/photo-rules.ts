@@ -14,9 +14,9 @@ export const PHOTO_RULES = {
 
 /**
  * The photo privacy notice version the server currently requires consent to (UserRules.CurrentPhotoNoticeVersion).
- * Version 3 covers floor-plan images too (ADR-138).
+ * Version 3 covers floor-plan images too (ADR-138); version 4, finding rooms on them (ADR-156).
  */
-export const PHOTO_NOTICE_VERSION = 3;
+export const PHOTO_NOTICE_VERSION = 4;
 
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const EXTENSIONS = /\.(jpe?g|png|webp|hei[cf])$/i;
