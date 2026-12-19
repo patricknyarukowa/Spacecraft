@@ -21,6 +21,8 @@ Spacecraft is an Nx monorepo with an Angular web app, an Ionic/Capacitor Android
 - flat or sloped ground with hills, hollows and rocky areas;
 - a garden per version: lawns, paths, fences with gates, pools and ponds, and 77 outdoor items.
 
+Phase 16 (§22, built and waiting for approval) adds **Find rooms** to the floor-plan tracer: once the scale is set, our own server reads the plan and suggests its rooms, doors and windows, which you keep, change or delete before the rooms are made. It works best on plans with solid or hatched walls (PLAN.md §22.8 has the measured results).
+
 ---
 
 ## Prerequisites (Windows + PowerShell)

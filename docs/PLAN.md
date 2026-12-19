@@ -1094,11 +1094,11 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
     - **AppSec review (2026-12-19):** one Low finding, fixed before Phase 16. A null entry in a request list (the garden's surfaces, paths and pools, the layout's floors, and the Phase 14 save's `created`, `rooms`, `scenes` and `deleted`) reached code that read its fields and gave a 500. Every API request now refuses a null list entry as the JSON is read (400), and the layout and garden checks in the engine and the server refuse one with a shared message.
     - **Not checked:** frame rates (including 30 fps on a mid-range Android phone) and the outdoor tools by touch on a real phone.
   - *Exit:* a sloped house's plot traced and shaped; a lawn, a path, a fence with a gate, a pool and trees placed and saved; a chair moved from a room to the garden; Proposal A with a pool compares with the current state; the budget holds; the AppSec review is reported; every Definition of Done item holds.
-- [ ] **Phase 16: Finding rooms on a floor plan** (§22, ADR-152 to ADR-155). The spike is done (`docs/PHASE16-SPIKE.md`): suggestions in the tracer after the scale is set, checked by the user.
+- [ ] **Phase 16: Finding rooms on a floor plan** (§22, ADR-152 to ADR-156). The spike is done (`docs/PHASE16-SPIKE.md`): suggestions in the tracer after the scale is set, checked by the user.
   - [x] Spike (2026-12-19): 99 % of rooms on generated plans with the scale; clean real drawings mostly right, rendered and historic ones partly or not at all.
-  - [ ] Server: the draft's `suggested` field, the recognizer, `POST /floor-plans/{id}/find-rooms`, limits, tests.
-  - [ ] Engine: merging, keeping and removing suggestions.
-  - [ ] Web and Android: Find rooms and the review in the tracer.
+  - [x] Server: the draft's `suggested` field, the recognizer, `POST /floor-plans/{id}/find-rooms`, limits, tests.
+  - [x] Engine: merging, keeping and removing suggestions.
+  - [x] Web and Android: Find rooms and the review in the tracer. As built in §22.8.
   - [ ] Gate, and the AppSec review of the whole application.
   - *Exit:* on a plan we draw, Find rooms suggests both rooms and the door; kept and made into rooms, their sizes are within 50 mm; another user's plan is 404; nothing is stored until the user saves; every Definition of Done item holds.
 - [ ] **Phase 17: Rooms from video.** (owner's choice, 2026-12-16; moved after Phases 12 to 16 the same day) Not designed yet. Planned with a spike, as Phase 9 was.
@@ -2216,3 +2216,23 @@ Nothing new is stored and the image never leaves our server. The photo notice (v
 3. Engine: the merge rules and tests.
 4. Web and Android: the tracer's Find rooms and review.
 5. Docs, the full gate, and the whole-application AppSec review (the owner's request, 2026-12-19).
+
+### 22.8 As built (2026-12-19)
+
+- **Consent (ADR-156).** Photo notice version 3 said nothing reads or analyses a floor plan, so §22.5's assumption was wrong. As with rooms from photos (ADR-116), the notice now describes Find rooms: photo notice 4, privacy notice 5. The endpoint answers 403 `photo_consent_required` without current consent (checked after ownership). The consent dialog and sheet have a plan-reading purpose ("Before we read your plan", "I agree, find rooms"), which the editor asks for once and then tries again. Everyone is asked to agree again before their next upload or Find rooms.
+- **Undo.** The tracer has no general undo, so a run gets its own: **Undo Find rooms** puts the draft back as it was before the run, until anything else changes it.
+- **Merging.** A suggestion is left out when more than a fifth of the smaller outline overlaps a traced or kept room; rooms that only share a wall are fine. A rerun that finds nothing leaves earlier suggestions alone. Renaming, reshaping or adding an opening to a suggestion keeps it.
+- **The flag on the wire.** The API always sends `suggested` (true or false, as the generated TypeScript type says); only the stored draft leaves it out when false, so drafts saved before Phase 16 store byte for byte as before.
+- **The button.** "Create N rooms" kept its Phase 13 label; it waits with "Check the N suggested rooms first: keep or delete them."
+- **Recognizer, measured on 16 generated plans per style** (174 rooms, about 415 openings each; the test project's explicit `Measure` writes these):
+
+  | Style | Rooms found (IoU ≥ 0.9) | Openings found | Plans fully right |
+  |---|---|---|---|
+  | Solid black walls | 174/174 | 410/415 | 16/16 |
+  | Grey-filled walls | 174/174 | 409/415 | 16/16 |
+  | Scanned (turned up to 2°, blurred, noisy, a poor JPEG) | 174/174 | 402/415 | 16/16 |
+  | Hatched walls | 159/174 (91 %) | 404/415 | 11/16 |
+  | Walls drawn as two lines | 111/174 (64 %) | 260/415 | 1/16 |
+
+  Two-line plans are the weak case: furniture against a wall and cupboard lines fill in with the walls and split rooms, and a plan whose outside walls are much thicker than its inside ones can be read at the outside thickness. The user corrects or deletes these suggestions. The thresholds pinned in tests are below the measurements (all rooms on solid, grey and scanned plans; 85 % hatched; 60 % two-line, seeds 1 to 6). Thickness is the fragile step: a few hundred dark pixels of text can move the ink threshold enough to change it. A thinner wall peak now counts as the inside walls when it stands for at least 2 m of wall, which fixed a two-room plan read as one room.
+- **Not built:** recognition of rendered or historic plans beyond what the spike measured; reading dimension text to set the scale; PDFs (still images only).

@@ -1179,3 +1179,10 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** suggestions have to survive a reload and another device until checked, like any traced room (ADR-139).
 - **Decision:** `TracedRoomDraft` gains an optional `suggested` flag (false by default). The draft stays at schema version 1 because the field is additive and old drafts read unchanged. The engine's `mergeSuggestions`, `keepSuggestion`, `keepAllSuggestions`, `removeSuggestions` and `uncheckedSuggestions` hold the rules; the server only validates the flag's type.
 - **Consequences:** the existing autosave, 412 handling and batch room creation work unchanged; the batch endpoint never sees the flag.
+- **As built (2026-12-19):** the API always sends the flag; the stored draft's serializer leaves it out when false, so older drafts store unchanged. The tracer has no general undo, so a run gets its own one-step Undo Find rooms (PLAN 22.8).
+
+### ADR-156: Finding rooms is a change to the photo notice
+**Status:** Accepted (2026-12-19)
+- **Context:** photo notice version 3 covers floor plans and says nothing reads or analyses them. Find rooms reads a stored plan on our server when the user presses it. ADR-116 settled the same question for rooms from photos: analysis is something the photo notice must describe, and changing what it promises means asking again.
+- **Decision:** photo notice 4 and privacy notice 5 describe Find rooms (only when pressed, on our own server, open-licence software, never sent to an outside AI service or used to train AI, nothing saved until the suggestions are kept). `POST /floor-plans/{id}/find-rooms` requires current photo consent after the ownership check (403 `photo_consent_required`), and the apps ask with a plan-reading wording in the existing consent dialog and sheet.
+- **Consequences:** everyone is asked once to agree again before their next upload, photo job or Find rooms, and signed-in users are asked to read the notice again (ADR-104). The new wording joins the lawyer review with the rest of the notice.
