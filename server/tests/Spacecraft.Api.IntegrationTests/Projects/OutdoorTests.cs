@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Spacecraft.Api.IntegrationTests.Admin;
 using Spacecraft.Api.IntegrationTests.Infrastructure;
@@ -172,6 +174,37 @@ public sealed class OutdoorTests(SqlServerFixture db)
             using var response = await user.Send(HttpMethod.Put, $"/api/v1/projects/{house.Id}/house", request);
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await response.ReadProblemAsync()).GetProperty("errors").GetProperty("garden")[0].GetString().Should().Be(message);
+        }
+
+        (await user.GetAsync<HouseResponse>($"/api/v1/projects/{house.Id}/house")).Rooms.Single().Name.Should().NotBe("Renamed");
+        (await user.GetAsync<HouseVersionResponse>($"/api/v1/house-versions/{current.Id}")).Garden.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_save_with_an_empty_entry_in_any_list_is_refused_and_nothing_changes()
+    {
+        var tree = await OutdoorItemAsync();
+        var (user, house, opened, current) = await OpenHouseAsync();
+        var room = opened.Rooms.Single();
+        var valid = Empty(current.Id) with
+        {
+            Garden = Garden(tree.Id),
+            FinishesVersion = current.Version,
+            Layout = new HouseLayoutDocument(2, [new HouseFloorDocument(0, "Ground floor", 2800)], [], []),
+            Rooms = [new HouseRoomChange(room.Id, room.Version, "Renamed", 0, 0, 0, 0, room.Geometry)],
+        };
+
+        // The found-by-review garden case, the Phase 14 save lists and the layout's floors.
+        foreach (var path in new[] { "created", "rooms", "scenes", "deleted", "garden.surfaces", "garden.paths", "garden.pools", "layout.floors" })
+        {
+            var body = JsonSerializer.SerializeToNode(valid, TestAccounts.Json)!.AsObject();
+            var parts = path.Split('.');
+            var list = parts.Length == 1 ? body : body[parts[0]]!.AsObject();
+            list[parts[^1]] = new JsonArray((JsonNode?)null);
+
+            using var response = await user.Send(HttpMethod.Put, $"/api/v1/projects/{house.Id}/house", body);
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, $"a null entry in {path} is refused");
+            (await response.Content.ReadAsStringAsync(_ct)).Should().NotContain("Exception", "no exception details reach the client");
         }
 
         (await user.GetAsync<HouseResponse>($"/api/v1/projects/{house.Id}/house")).Rooms.Single().Name.Should().NotBe("Renamed");

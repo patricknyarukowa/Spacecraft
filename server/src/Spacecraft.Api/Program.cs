@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -82,6 +83,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
     // Numbers must be JSON numbers (the web default also accepts "42"); keeps OpenAPI types exact and input strict.
     options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
+
+    // A null entry in any request list is refused as it is read (400), not left for handlers to trip over.
+    options.SerializerOptions.TypeInfoResolver = (options.SerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
+        .WithAddedModifier(Spacecraft.Api.Common.JsonNullEntries.Refuse);
 });
 
 // ---- Security.
