@@ -1,5 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { LucideChevronDown } from '@lucide/angular';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { LucideArrowLeft } from '@lucide/angular';
 import {
   FENCE_STYLES,
   type FenceStyle,
@@ -20,7 +31,9 @@ import {
 import { LengthField } from '@spacecraft/planner/floorplan';
 import type { CatalogueItemResponse } from '@spacecraft/shared/models';
 import { Button, FormField, Input } from '@spacecraft/shared/ui';
+import { BuildIcon, type BuildIconName } from './build-icon';
 import { CatalogueGrid } from './catalogue-grid';
+import { PLANNER_ASSET_BASE } from './furnish-panel';
 import { OUTDOOR_GROUPS } from './outdoor-groups.generated';
 import { COVER_NAMES, FENCE_NAMES, MATERIAL_COLOURS, PATH_NAMES, SURFACE_NAMES } from './outdoor-names';
 
@@ -55,105 +68,76 @@ const DIRECTIONS: readonly { readonly name: string; readonly deg: number }[] = [
 ];
 const STEEPNESS = [5, 10, 20, 50] as const;
 
-type GroupId = 'plot' | 'ground' | 'surfaces' | 'paths' | 'fences' | 'pools' | string;
+const POOLS: readonly {
+  readonly name: string;
+  readonly icon: BuildIconName;
+  readonly kind: PoolKind;
+  readonly shape: PoolShape;
+}[] = [
+  { name: 'Rectangular pool', icon: 'pool:rectangle', kind: 'pool', shape: 'rectangle' },
+  { name: 'Rounded pool', icon: 'pool:rounded', kind: 'pool', shape: 'rounded' },
+  { name: 'Oval pool', icon: 'pool:oval', kind: 'pool', shape: 'oval' },
+  { name: 'Draw a pool', icon: 'pool:outline', kind: 'pool', shape: 'outline' },
+  { name: 'Pond', icon: 'pond', kind: 'pond', shape: 'oval' },
+];
+
+/** The photo texture each material has in 3D (ADR-151), so its tile shows the real thing. */
+const TEXTURES: Record<SurfaceMaterial | PathMaterial, string> = {
+  lawn: 'ground/grass',
+  soil: 'ground/soil',
+  sand: 'ground/sand',
+  gravel: 'ground/gravel',
+  'paving-sandstone': 'ground/paving-sandstone',
+  'paving-slate': 'ground/paving-slate',
+  'paving-brick': 'ground/paving-brick',
+  'stepping-stones': 'ground/paving-slate',
+  tiles: 'ground/pool-tiles',
+  decking: 'floors/pine',
+  concrete: 'floors/concrete',
+};
+
+interface HomeTile {
+  /** The page it opens: a built group, or one of the catalogue's. */
+  readonly id: string;
+  readonly name: string;
+  readonly icon?: BuildIconName;
+  readonly picture?: string | null;
+  /** A texture that fills the tile. */
+  readonly texture?: string;
+}
 
 /**
  * Outdoor in the house editor (PLAN section 21.1): the plot and its ground, then the garden's surfaces, paths, fences
- * and pools, and the outdoor catalogue by group, each in a folding group as Build has (ADR-134). Tools that need a
- * place go out as `tool`; the editor draws them in the plan.
+ * and pools, and the outdoor catalogue by group: picture tiles, each opening its page, as in Build (ADR-157). Tools
+ * that need a place go out as `tool`; the editor draws them in the plan.
  */
 @Component({
   selector: 'sc-house-outdoor-panel',
-  imports: [Button, CatalogueGrid, FormField, Input, LengthField, LucideChevronDown],
+  imports: [BuildIcon, Button, CatalogueGrid, FormField, Input, LengthField, LucideArrowLeft],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './panel-tiles.scss',
   styles: `
     :host {
       display: flex;
       flex-direction: column;
-      gap: var(--sc-space-2);
+      gap: var(--sc-space-3);
     }
     section {
       display: flex;
       flex-direction: column;
       gap: var(--sc-space-2);
     }
-    .group {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      min-height: 2.75rem;
-      padding: 0 var(--sc-space-1);
-      border: none;
-      border-radius: var(--sc-radius-md);
-      background: none;
-      color: var(--sc-color-text);
-      font: inherit;
+    .title {
+      margin: 0;
+      padding: var(--sc-space-2) var(--sc-space-1) 0;
+      font-family: var(--sc-font-sans, sans-serif);
+      font-size: var(--sc-text-sm, 0.875rem);
       font-weight: 600;
-      cursor: pointer;
-    }
-    .group svg {
-      width: 1.125rem;
-      height: 1.125rem;
-      transition: transform 180ms ease-out;
-    }
-    .group[aria-expanded='false'] svg {
-      transform: rotate(-90deg);
-    }
-    .group:focus-visible,
-    .tile:focus-visible {
-      outline: none;
-      box-shadow: var(--sc-focus-ring);
-    }
-    @media (hover: hover) {
-      .group:hover {
-        background-color: var(--sc-color-surface-sunken);
-      }
-      .tile:hover {
-        border-color: var(--sc-color-text-muted);
-      }
     }
     .body {
       display: flex;
       flex-direction: column;
       gap: var(--sc-space-3);
-      padding: 0 var(--sc-space-1) var(--sc-space-3);
-    }
-    .tiles {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
-      gap: var(--sc-space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .tile {
-      display: flex;
-      flex-direction: column;
-      gap: var(--sc-space-1);
-      width: 100%;
-      height: 100%;
-      padding: var(--sc-space-1);
-      border: var(--sc-border-width) solid var(--sc-color-border);
-      border-radius: var(--sc-radius-md);
-      background: var(--sc-color-surface);
-      color: var(--sc-color-text);
-      font: inherit;
-      font-size: var(--sc-text-sm, 0.875rem);
-      font-weight: 500;
-      text-align: start;
-      cursor: pointer;
-      transition: border-color 150ms ease-out;
-    }
-    .swatch {
-      display: block;
-      aspect-ratio: 4 / 3;
-      border-radius: var(--sc-radius-sm);
-      border: var(--sc-border-width) solid color-mix(in srgb, var(--sc-color-text) 12%, transparent);
-    }
-    .label {
-      padding: 0 var(--sc-space-1) var(--sc-space-1);
-      line-height: 1.3;
     }
     .choices {
       display: flex;
@@ -177,33 +161,27 @@ type GroupId = 'plot' | 'ground' | 'surfaces' | 'paths' | 'fences' | 'pools' | s
       align-items: center;
       gap: var(--sc-space-1);
       min-height: 2.25rem;
-      padding: 0 var(--sc-space-2);
-      border: var(--sc-border-width) solid var(--sc-color-border);
-      border-radius: var(--sc-radius-md);
+      padding: 0 var(--sc-space-3) 0 var(--sc-space-2);
+      border-radius: var(--sc-radius-pill);
+      background: var(--sc-color-surface-sunken);
       font-size: var(--sc-text-sm, 0.875rem);
       cursor: pointer;
     }
     .segmented label:has(input:checked) {
-      border-color: var(--sc-color-accent-strong);
+      background: var(--sc-color-accent-soft);
       box-shadow: inset 0 0 0 1px var(--sc-color-accent-strong);
     }
     .segmented label:has(input:focus-visible) {
       box-shadow: var(--sc-focus-ring);
     }
-    .small {
-      margin: 0;
-      font-size: var(--sc-text-sm, 0.875rem);
+    .segmented input {
+      accent-color: var(--sc-color-accent-strong);
     }
     .row {
       display: grid;
       grid-template-columns: 1fr 1fr;
+      align-items: end;
       gap: var(--sc-space-2);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .group svg,
-      .tile {
-        transition: none;
-      }
     }
   `,
   template: `
@@ -211,513 +189,447 @@ type GroupId = 'plot' | 'ground' | 'surfaces' | 'paths' | 'fences' | 'pools' | s
       <p class="sc-muted small">The garden is edited on the ground floor: a tool here switches to it.</p>
     }
 
-    <!-- Plot -->
-    <section>
-      <button
-        class="group"
-        type="button"
-        id="sc-outdoor-plot"
-        [attr.aria-expanded]="isOpen('plot')"
-        aria-controls="sc-outdoor-plot-body"
-        (click)="toggle('plot')"
-      >
-        Plot <svg lucideChevronDown aria-hidden="true"></svg>
-      </button>
-      @if (isOpen('plot')) {
-        <div class="body" id="sc-outdoor-plot-body" role="group" aria-labelledby="sc-outdoor-plot">
-          @if (plot(); as p) {
-            @if (rectangular()) {
-              <div class="row">
-                <sc-length-field
-                  label="Width (west to east)"
-                  [valueMm]="plotDims().width"
-                  [units]="units()"
-                  [minMm]="1000"
-                  [maxMm]="500000"
-                  (committed)="plotSize.emit({ widthMm: $event, depthMm: plotDims().depth })"
-                />
-                <sc-length-field
-                  label="Depth (south to north)"
-                  [valueMm]="plotDims().depth"
-                  [units]="units()"
-                  [minMm]="1000"
-                  [maxMm]="500000"
-                  (committed)="plotSize.emit({ widthMm: plotDims().width, depthMm: $event })"
-                />
-              </div>
-            } @else {
-              <p class="sc-muted small">A shaped plot: drag its corners and sides in the plan.</p>
-            }
-            <p class="small" data-testid="plot-area">
-              {{ area() }}, {{ p.outline.length }} corners. Rooms and anything past it are outlined in red.
-            </p>
-            <div class="choices">
-              <button scButton="secondary" size="sm" type="button" (click)="editPlot.emit()">
-                Edit corners and sides
-              </button>
-              @if (canTrace()) {
-                <button
-                  scButton="secondary"
-                  size="sm"
-                  type="button"
-                  data-testid="trace-plot"
-                  (click)="tool.emit({ kind: 'trace-plot' })"
-                >
-                  Trace on the floor plan
+    @if (pageTitle(); as title) {
+      <div class="head">
+        <button class="back" type="button" (click)="closePage()">
+          <svg lucideArrowLeft aria-hidden="true"></svg> Outdoor
+        </button>
+        <h3 id="sc-outdoor-page" tabindex="-1">{{ title }}</h3>
+      </div>
+    } @else {
+      @for (h of home(); track h.title) {
+        <section>
+          <h3 class="title">{{ h.title }}</h3>
+          <ul class="tiles">
+            @for (t of h.tiles; track t.id) {
+              <li>
+                <button class="tile" type="button" [attr.data-page]="t.id" (click)="openPage(t.id)">
+                  <span class="picture" [style.background-image]="t.texture ?? null">
+                    @if (t.icon; as icon) {
+                      <sc-build-icon [name]="icon" />
+                    } @else if (t.picture) {
+                      <img [src]="t.picture" alt="" loading="lazy" />
+                    }
+                  </span>
+                  <span class="label">{{ t.name }}</span>
                 </button>
-              }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+
+    <!-- Plot -->
+    @if (page() === 'plot') {
+      <div class="body" id="sc-outdoor-plot-body" role="group" aria-labelledby="sc-outdoor-page">
+        @if (plot(); as p) {
+          @if (rectangular()) {
+            <div class="row">
+              <sc-length-field
+                label="Width (west to east)"
+                [valueMm]="plotDims().width"
+                [units]="units()"
+                [minMm]="1000"
+                [maxMm]="500000"
+                (committed)="plotSize.emit({ widthMm: $event, depthMm: plotDims().depth })"
+              />
+              <sc-length-field
+                label="Depth (south to north)"
+                [valueMm]="plotDims().depth"
+                [units]="units()"
+                [minMm]="1000"
+                [maxMm]="500000"
+                (committed)="plotSize.emit({ widthMm: plotDims().width, depthMm: $event })"
+              />
             </div>
-            <fieldset class="segmented">
-              <legend>Ground</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="sc-ground-mode"
-                  value="flat"
-                  [checked]="p.ground.mode === 'flat'"
-                  (change)="groundMode.emit('flat')"
-                />
-                Flat
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="sc-ground-mode"
-                  value="sloped"
-                  [checked]="p.ground.mode === 'sloped'"
-                  (change)="groundMode.emit('sloped')"
-                  data-testid="ground-sloped"
-                />
-                Sloped
-              </label>
-            </fieldset>
-            <p class="sc-muted small">
-              Sloped is for hills, mountains or rocky ground. Back to flat keeps the heights for later.
-            </p>
-            <sc-form-field label="Natural ground">
-              <select scInput [value]="p.ground.cover" (change)="groundCover.emit($any(text($event)))">
+          } @else {
+            <p class="sc-muted small">A shaped plot: drag its corners and sides in the plan.</p>
+          }
+          <p class="small" data-testid="plot-area">
+            {{ area() }}, {{ p.outline.length }} corners. Rooms and anything past it are outlined in red.
+          </p>
+          <div class="choices">
+            <button scButton="secondary" size="sm" type="button" (click)="editPlot.emit()">
+              Edit corners and sides
+            </button>
+            @if (canTrace()) {
+              <button
+                scButton="secondary"
+                size="sm"
+                type="button"
+                data-testid="trace-plot"
+                (click)="tool.emit({ kind: 'trace-plot' })"
+              >
+                Trace on the floor plan
+              </button>
+            }
+          </div>
+          <fieldset class="segmented">
+            <legend>Ground</legend>
+            <label>
+              <input
+                type="radio"
+                name="sc-ground-mode"
+                value="flat"
+                [checked]="p.ground.mode === 'flat'"
+                (change)="groundMode.emit('flat')"
+              />
+              Flat
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="sc-ground-mode"
+                value="sloped"
+                [checked]="p.ground.mode === 'sloped'"
+                (change)="groundMode.emit('sloped')"
+                data-testid="ground-sloped"
+              />
+              Sloped
+            </label>
+          </fieldset>
+          <p class="sc-muted small">
+            Sloped is for hills, mountains or rocky ground. Back to flat keeps the heights for later.
+          </p>
+          <sc-form-field label="Natural ground">
+            <select scInput [value]="p.ground.cover" (change)="groundCover.emit($any(text($event)))">
+              @for (c of covers; track c) {
+                <option [value]="c" [selected]="c === p.ground.cover">{{ coverNames[c] }}</option>
+              }
+            </select>
+          </sc-form-field>
+          <div class="row">
+            <sc-form-field label="Another ground">
+              <select scInput [value]="areaCover()" (change)="areaCover.set($any(text($event)))">
                 @for (c of covers; track c) {
-                  <option [value]="c" [selected]="c === p.ground.cover">{{ coverNames[c] }}</option>
+                  <option [value]="c" [selected]="c === areaCover()">{{ coverNames[c] }}</option>
                 }
               </select>
             </sc-form-field>
-            <div class="row">
-              <sc-form-field label="Another ground">
-                <select scInput [value]="areaCover()" (change)="areaCover.set($any(text($event)))">
-                  @for (c of covers; track c) {
-                    <option [value]="c" [selected]="c === areaCover()">{{ coverNames[c] }}</option>
-                  }
-                </select>
-              </sc-form-field>
-              <button
-                scButton="secondary"
-                size="sm"
-                type="button"
-                class="align-end"
-                (click)="tool.emit({ kind: 'cover-area', cover: areaCover() })"
-              >
-                Draw an area
-              </button>
-            </div>
-            @if (p.ground.areas.length) {
-              <p class="sc-muted small">
-                {{ p.ground.areas.length }} {{ p.ground.areas.length === 1 ? 'area' : 'areas' }} of other
-                ground: select the plot to remove one.
-              </p>
-            }
-          } @else {
-            <p class="sc-muted small">The plot appears when the house has been opened once.</p>
+            <button
+              scButton="secondary"
+              size="sm"
+              type="button"
+              class="align-end"
+              (click)="tool.emit({ kind: 'cover-area', cover: areaCover() })"
+            >
+              Draw an area
+            </button>
+          </div>
+          @if (p.ground.areas.length) {
+            <p class="sc-muted small">
+              {{ p.ground.areas.length }} {{ p.ground.areas.length === 1 ? 'area' : 'areas' }} of other
+              ground: select the plot to remove one.
+            </p>
           }
-        </div>
-      }
-    </section>
+        } @else {
+          <p class="sc-muted small">The plot appears when the house has been opened once.</p>
+        }
+      </div>
+    }
 
     <!-- Ground (sloped only) -->
-    @if (plot()?.ground?.mode === 'sloped') {
-      <section>
-        <button
-          class="group"
-          type="button"
-          id="sc-outdoor-ground"
-          [attr.aria-expanded]="isOpen('ground')"
-          aria-controls="sc-outdoor-ground-body"
-          (click)="toggle('ground')"
-        >
-          Ground <svg lucideChevronDown aria-hidden="true"></svg>
-        </button>
-        @if (isOpen('ground')) {
-          <div class="body" id="sc-outdoor-ground-body" role="group" aria-labelledby="sc-outdoor-ground">
-            <p class="sc-muted small">
-              Heights are from the ground floor's level. Each tool adds or moves height points, which you can
-              drag or type afterwards.
-            </p>
-            <div class="row">
-              <sc-length-field
-                label="Height"
-                [valueMm]="pointHeight()"
-                [units]="units()"
-                [minMm]="-50000"
-                [maxMm]="50000"
-                (committed)="pointHeight.set($event)"
-              />
-              <button
-                scButton="secondary"
-                size="sm"
-                type="button"
-                (click)="tool.emit({ kind: 'height-point', heightMm: pointHeight() })"
-                data-testid="add-height-point"
-              >
-                Add height points
-              </button>
-            </div>
-            <div class="row">
-              <sc-form-field label="Falls towards the">
-                <select scInput [value]="direction()" (change)="direction.set(+text($event))">
-                  @for (d of directions; track d.deg) {
-                    <option [value]="d.deg" [selected]="d.deg === direction()">{{ d.name }}</option>
-                  }
-                </select>
-              </sc-form-field>
-              <sc-form-field label="Steepness">
-                <select scInput [value]="steepness()" (change)="steepness.set(+text($event))">
-                  @for (n of steepnesses; track n) {
-                    <option [value]="n" [selected]="n === steepness()">1 in {{ n }}</option>
-                  }
-                </select>
-              </sc-form-field>
-            </div>
-            <div class="choices">
-              <button
-                scButton="secondary"
-                size="sm"
-                type="button"
-                (click)="tilt.emit({ towardsDeg: direction(), gradient: 1 / steepness() })"
-              >
-                Tilt the plot
-              </button>
-            </div>
-            <div class="row">
-              <sc-length-field
-                label="Radius"
-                [valueMm]="radius()"
-                [units]="units()"
-                [minMm]="1000"
-                [maxMm]="100000"
-                (committed)="radius.set($event)"
-              />
-              <sc-length-field
-                label="Rise or depth"
-                [valueMm]="hillHeight()"
-                [units]="units()"
-                [minMm]="100"
-                [maxMm]="50000"
-                (committed)="hillHeight.set($event)"
-              />
-            </div>
-            <div class="choices">
-              <button
-                scButton="secondary"
-                size="sm"
-                type="button"
-                (click)="tool.emit({ kind: 'hill', radiusMm: radius(), heightMm: hillHeight() })"
-              >
-                Hill
-              </button>
-              <button
-                scButton="secondary"
-                size="sm"
-                type="button"
-                (click)="tool.emit({ kind: 'hill', radiusMm: radius(), heightMm: -hillHeight() })"
-              >
-                Hollow
-              </button>
-              <button
-                scButton="secondary"
-                size="sm"
-                type="button"
-                (click)="tool.emit({ kind: 'flatten', radiusMm: radius(), heightMm: 0 })"
-              >
-                Flatten an area
-              </button>
-              <button scButton="secondary" size="sm" type="button" (click)="smooth.emit()">Smooth</button>
-            </div>
-          </div>
-        }
-      </section>
+    @if (page() === 'ground' && plot()?.ground?.mode === 'sloped') {
+      <div class="body" id="sc-outdoor-ground-body" role="group" aria-labelledby="sc-outdoor-page">
+        <p class="sc-muted small">
+          Heights are from the ground floor's level. Each tool adds or moves height points, which you can drag
+          or type afterwards.
+        </p>
+        <div class="row">
+          <sc-length-field
+            label="Height"
+            [valueMm]="pointHeight()"
+            [units]="units()"
+            [minMm]="-50000"
+            [maxMm]="50000"
+            (committed)="pointHeight.set($event)"
+          />
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            (click)="tool.emit({ kind: 'height-point', heightMm: pointHeight() })"
+            data-testid="add-height-point"
+          >
+            Add height points
+          </button>
+        </div>
+        <div class="row">
+          <sc-form-field label="Falls towards the">
+            <select scInput [value]="direction()" (change)="direction.set(+text($event))">
+              @for (d of directions; track d.deg) {
+                <option [value]="d.deg" [selected]="d.deg === direction()">{{ d.name }}</option>
+              }
+            </select>
+          </sc-form-field>
+          <sc-form-field label="Steepness">
+            <select scInput [value]="steepness()" (change)="steepness.set(+text($event))">
+              @for (n of steepnesses; track n) {
+                <option [value]="n" [selected]="n === steepness()">1 in {{ n }}</option>
+              }
+            </select>
+          </sc-form-field>
+        </div>
+        <div class="choices">
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            (click)="tilt.emit({ towardsDeg: direction(), gradient: 1 / steepness() })"
+          >
+            Tilt the plot
+          </button>
+        </div>
+        <div class="row">
+          <sc-length-field
+            label="Radius"
+            [valueMm]="radius()"
+            [units]="units()"
+            [minMm]="1000"
+            [maxMm]="100000"
+            (committed)="radius.set($event)"
+          />
+          <sc-length-field
+            label="Rise or depth"
+            [valueMm]="hillHeight()"
+            [units]="units()"
+            [minMm]="100"
+            [maxMm]="50000"
+            (committed)="hillHeight.set($event)"
+          />
+        </div>
+        <div class="choices">
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            (click)="tool.emit({ kind: 'hill', radiusMm: radius(), heightMm: hillHeight() })"
+          >
+            Hill
+          </button>
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            (click)="tool.emit({ kind: 'hill', radiusMm: radius(), heightMm: -hillHeight() })"
+          >
+            Hollow
+          </button>
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            (click)="tool.emit({ kind: 'flatten', radiusMm: radius(), heightMm: 0 })"
+          >
+            Flatten an area
+          </button>
+          <button scButton="secondary" size="sm" type="button" (click)="smooth.emit()">Smooth</button>
+        </div>
+      </div>
     }
 
     <!-- Surfaces -->
-    <section>
-      <button
-        class="group"
-        type="button"
-        id="sc-outdoor-surfaces"
-        [attr.aria-expanded]="isOpen('surfaces')"
-        aria-controls="sc-outdoor-surfaces-body"
-        (click)="toggle('surfaces')"
-      >
-        Surfaces <svg lucideChevronDown aria-hidden="true"></svg>
-      </button>
-      @if (isOpen('surfaces')) {
-        <div class="body" id="sc-outdoor-surfaces-body" role="group" aria-labelledby="sc-outdoor-surfaces">
-          <fieldset class="segmented">
-            <legend>Shape</legend>
-            <label>
-              <input
-                type="radio"
-                name="sc-surface-shape"
-                [checked]="surfaceShape() === 'rectangle'"
-                (change)="surfaceShape.set('rectangle')"
-              />
-              Rectangle
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="sc-surface-shape"
-                [checked]="surfaceShape() === 'outline'"
-                (change)="surfaceShape.set('outline')"
-              />
-              Draw outline
-            </label>
-          </fieldset>
-          <ul class="tiles" aria-label="Surfaces to add">
-            @for (m of surfaceMaterials; track m) {
-              <li>
-                <button
-                  class="tile"
-                  type="button"
-                  [attr.data-surface]="m"
-                  (click)="tool.emit({ kind: 'surface', material: m, shape: surfaceShape() })"
-                >
-                  <span class="swatch" [style.background]="colours[m]" aria-hidden="true"></span>
-                  <span class="label">{{ surfaceNames[m] }}</span>
-                </button>
-              </li>
-            }
-          </ul>
-        </div>
-      }
-    </section>
+    @if (page() === 'surfaces') {
+      <div class="body" id="sc-outdoor-surfaces-body" role="group" aria-labelledby="sc-outdoor-page">
+        <fieldset class="segmented">
+          <legend>Shape</legend>
+          <label>
+            <input
+              type="radio"
+              name="sc-surface-shape"
+              [checked]="surfaceShape() === 'rectangle'"
+              (change)="surfaceShape.set('rectangle')"
+            />
+            Rectangle
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="sc-surface-shape"
+              [checked]="surfaceShape() === 'outline'"
+              (change)="surfaceShape.set('outline')"
+            />
+            Draw outline
+          </label>
+        </fieldset>
+        <ul class="tiles" aria-label="Surfaces to add">
+          @for (m of surfaceMaterials; track m) {
+            <li>
+              <button
+                class="tile"
+                type="button"
+                [attr.data-surface]="m"
+                (click)="tool.emit({ kind: 'surface', material: m, shape: surfaceShape() })"
+              >
+                <span
+                  class="picture"
+                  [style.background-color]="colours[m]"
+                  [style.background-image]="texture(m)"
+                  aria-hidden="true"
+                ></span>
+                <span class="label">{{ surfaceNames[m] }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
 
     <!-- Paths -->
-    <section>
-      <button
-        class="group"
-        type="button"
-        id="sc-outdoor-paths"
-        [attr.aria-expanded]="isOpen('paths')"
-        aria-controls="sc-outdoor-paths-body"
-        (click)="toggle('paths')"
-      >
-        Paths and driveways <svg lucideChevronDown aria-hidden="true"></svg>
-      </button>
-      @if (isOpen('paths')) {
-        <div class="body" id="sc-outdoor-paths-body" role="group" aria-labelledby="sc-outdoor-paths">
-          <sc-length-field
-            label="Width"
-            [valueMm]="pathWidth()"
-            [units]="units()"
-            [minMm]="300"
-            [maxMm]="6000"
-            (committed)="pathWidth.set($event)"
-          />
-          <ul class="tiles" aria-label="Paths to draw">
-            @for (m of pathMaterials; track m) {
-              <li>
-                <button
-                  class="tile"
-                  type="button"
-                  [attr.data-path]="m"
-                  (click)="tool.emit({ kind: 'path', material: m, widthMm: pathWidth() })"
-                >
-                  <span class="swatch" [style.background]="colours[m]" aria-hidden="true"></span>
-                  <span class="label">{{ pathNames[m] }}</span>
-                </button>
-              </li>
-            }
-          </ul>
-        </div>
-      }
-    </section>
+    @if (page() === 'paths') {
+      <div class="body" id="sc-outdoor-paths-body" role="group" aria-labelledby="sc-outdoor-page">
+        <sc-length-field
+          label="Width"
+          [valueMm]="pathWidth()"
+          [units]="units()"
+          [minMm]="300"
+          [maxMm]="6000"
+          (committed)="pathWidth.set($event)"
+        />
+        <ul class="tiles" aria-label="Paths to draw">
+          @for (m of pathMaterials; track m) {
+            <li>
+              <button
+                class="tile"
+                type="button"
+                [attr.data-path]="m"
+                (click)="tool.emit({ kind: 'path', material: m, widthMm: pathWidth() })"
+              >
+                <span
+                  class="picture"
+                  [style.background-color]="colours[m]"
+                  [style.background-image]="texture(m)"
+                  aria-hidden="true"
+                ></span>
+                <span class="label">{{ pathNames[m] }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
 
     <!-- Fences -->
-    <section>
-      <button
-        class="group"
-        type="button"
-        id="sc-outdoor-fences"
-        [attr.aria-expanded]="isOpen('fences')"
-        aria-controls="sc-outdoor-fences-body"
-        (click)="toggle('fences')"
-      >
-        Fences, walls and hedges <svg lucideChevronDown aria-hidden="true"></svg>
-      </button>
-      @if (isOpen('fences')) {
-        <div class="body" id="sc-outdoor-fences-body" role="group" aria-labelledby="sc-outdoor-fences">
-          <div class="row">
-            <sc-form-field label="Style">
-              <select scInput [value]="fenceStyle()" (change)="fenceStyle.set($any(text($event)))">
-                @for (f of fenceStyles; track f) {
-                  <option [value]="f" [selected]="f === fenceStyle()">{{ fenceNames[f] }}</option>
-                }
-              </select>
-            </sc-form-field>
-            <sc-length-field
-              label="Height"
-              [valueMm]="fenceHeight()"
-              [units]="units()"
-              [minMm]="300"
-              [maxMm]="3000"
-              (committed)="fenceHeight.set($event)"
-            />
-          </div>
-          <div class="choices">
-            <button
-              scButton="secondary"
-              size="sm"
-              type="button"
-              data-testid="draw-fence"
-              (click)="
-                tool.emit({ kind: 'fence', style: fenceStyle(), heightMm: fenceHeight(), roundPlot: false })
-              "
-            >
-              Draw a line
-            </button>
-            <button
-              scButton="secondary"
-              size="sm"
-              type="button"
-              (click)="
-                tool.emit({ kind: 'fence', style: fenceStyle(), heightMm: fenceHeight(), roundPlot: true })
-              "
-            >
-              Round the plot
-            </button>
-          </div>
-          <p class="sc-muted small">Select a fence to add a gate to it.</p>
+    @if (page() === 'fences') {
+      <div class="body" id="sc-outdoor-fences-body" role="group" aria-labelledby="sc-outdoor-page">
+        <ul class="tiles" aria-label="Styles">
+          @for (f of fenceStyles; track f) {
+            <li>
+              <button
+                class="tile"
+                type="button"
+                [attr.data-fence]="f"
+                [attr.aria-pressed]="f === fenceStyle()"
+                (click)="fenceStyle.set(f)"
+              >
+                <span class="picture"><sc-build-icon [name]="$any('fence:' + f)" /></span>
+                <span class="label">{{ fenceNames[f] }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+        <sc-length-field
+          label="Height"
+          [valueMm]="fenceHeight()"
+          [units]="units()"
+          [minMm]="300"
+          [maxMm]="3000"
+          (committed)="fenceHeight.set($event)"
+        />
+        <div class="choices">
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            data-testid="draw-fence"
+            (click)="
+              tool.emit({ kind: 'fence', style: fenceStyle(), heightMm: fenceHeight(), roundPlot: false })
+            "
+          >
+            Draw a line
+          </button>
+          <button
+            scButton="secondary"
+            size="sm"
+            type="button"
+            (click)="
+              tool.emit({ kind: 'fence', style: fenceStyle(), heightMm: fenceHeight(), roundPlot: true })
+            "
+          >
+            Round the plot
+          </button>
         </div>
-      }
-    </section>
+        <p class="sc-muted small">Select a fence to add a gate to it.</p>
+      </div>
+    }
 
     <!-- Pools and water -->
-    <section>
-      <button
-        class="group"
-        type="button"
-        id="sc-outdoor-pools"
-        [attr.aria-expanded]="isOpen('pools')"
-        aria-controls="sc-outdoor-pools-body"
-        (click)="toggle('pools')"
-      >
-        Pools and water <svg lucideChevronDown aria-hidden="true"></svg>
-      </button>
-      @if (isOpen('pools')) {
-        <div class="body" id="sc-outdoor-pools-body" role="group" aria-labelledby="sc-outdoor-pools">
-          <div class="choices">
-            <button
-              scButton="secondary"
-              size="sm"
-              type="button"
-              data-testid="add-pool"
-              (click)="tool.emit({ kind: 'pool', poolKind: 'pool', shape: 'rectangle' })"
-            >
-              Rectangular pool
-            </button>
-            <button
-              scButton="secondary"
-              size="sm"
-              type="button"
-              (click)="tool.emit({ kind: 'pool', poolKind: 'pool', shape: 'rounded' })"
-            >
-              Rounded pool
-            </button>
-            <button
-              scButton="secondary"
-              size="sm"
-              type="button"
-              (click)="tool.emit({ kind: 'pool', poolKind: 'pool', shape: 'oval' })"
-            >
-              Oval pool
-            </button>
-            <button
-              scButton="secondary"
-              size="sm"
-              type="button"
-              (click)="tool.emit({ kind: 'pool', poolKind: 'pool', shape: 'outline' })"
-            >
-              Draw a pool
-            </button>
-            <button
-              scButton="secondary"
-              size="sm"
-              type="button"
-              (click)="tool.emit({ kind: 'pool', poolKind: 'pond', shape: 'oval' })"
-            >
-              Pond
-            </button>
-          </div>
-          @if (groupItems().get('water'); as water) {
-            <sc-catalogue-grid
-              [items]="water"
-              [units]="units()"
-              [resolveUrl]="resolveUrl()"
-              [favourites]="favourites()"
-              label="Pool and water items"
-              (added)="added.emit($event)"
-              (favourite)="favourite.emit($event)"
-            />
+    @if (page() === 'pools') {
+      <div class="body" id="sc-outdoor-pools-body" role="group" aria-labelledby="sc-outdoor-page">
+        <ul class="tiles" aria-label="Pools and ponds to add">
+          @for (p of pools; track p.name) {
+            <li>
+              <button
+                class="tile"
+                type="button"
+                [attr.data-testid]="p.icon === 'pool:rectangle' ? 'add-pool' : null"
+                (click)="tool.emit({ kind: 'pool', poolKind: p.kind, shape: p.shape })"
+              >
+                <span class="picture"><sc-build-icon [name]="p.icon" /></span>
+                <span class="label">{{ p.name }}</span>
+              </button>
+            </li>
           }
-        </div>
-      }
-    </section>
+        </ul>
+        @if (groupItems().get('water'); as water) {
+          <sc-catalogue-grid
+            [items]="water"
+            [units]="units()"
+            [resolveUrl]="resolveUrl()"
+            [favourites]="favourites()"
+            label="Pool and water items"
+            (added)="added.emit($event)"
+            (favourite)="favourite.emit($event)"
+          />
+        }
+      </div>
+    }
 
     <!-- Outdoor catalogue groups -->
     @for (g of itemGroups(); track g.id) {
-      <section>
-        <button
-          class="group"
-          type="button"
-          [id]="'sc-outdoor-' + g.id"
-          [attr.aria-expanded]="isOpen(g.id)"
-          [attr.aria-controls]="'sc-outdoor-' + g.id + '-body'"
-          (click)="toggle(g.id)"
+      @if (page() === g.id) {
+        <div
+          class="body"
+          [id]="'sc-outdoor-' + g.id + '-body'"
+          role="group"
+          aria-labelledby="sc-outdoor-page"
         >
-          {{ g.name }} <svg lucideChevronDown aria-hidden="true"></svg>
-        </button>
-        @if (isOpen(g.id)) {
-          <div
-            class="body"
-            [id]="'sc-outdoor-' + g.id + '-body'"
-            role="group"
-            [attr.aria-labelledby]="'sc-outdoor-' + g.id"
-          >
-            @if (g.id === 'rocks') {
-              <div class="choices">
-                <button
-                  scButton="secondary"
-                  size="sm"
-                  type="button"
-                  (click)="tool.emit({ kind: 'rocky-area' })"
-                >
-                  Rocky area
-                </button>
-              </div>
-              <p class="sc-muted small">Draw an outline and it fills with rocks of varied sizes.</p>
-            }
-            <sc-catalogue-grid
-              [items]="g.items"
-              [units]="units()"
-              [resolveUrl]="resolveUrl()"
-              [favourites]="favourites()"
-              [label]="g.name"
-              emptyText="Nothing in this group yet."
-              (added)="added.emit($event)"
-              (favourite)="favourite.emit($event)"
-            />
-          </div>
-        }
-      </section>
+          @if (g.id === 'rocks') {
+            <div class="choices">
+              <button
+                scButton="secondary"
+                size="sm"
+                type="button"
+                (click)="tool.emit({ kind: 'rocky-area' })"
+              >
+                Rocky area
+              </button>
+            </div>
+            <p class="sc-muted small">Draw an outline and it fills with rocks of varied sizes.</p>
+          }
+          <sc-catalogue-grid
+            [items]="g.items"
+            [units]="units()"
+            [resolveUrl]="resolveUrl()"
+            [favourites]="favourites()"
+            [label]="g.name"
+            emptyText="Nothing in this group yet."
+            (added)="added.emit($event)"
+            (favourite)="favourite.emit($event)"
+          />
+        </div>
+      }
     }
   `,
 })
@@ -753,8 +665,16 @@ export class HouseOutdoorPanel {
   protected readonly directions = DIRECTIONS;
   protected readonly steepnesses = STEEPNESS;
 
-  /** Plot is open at first; the rest fold until asked for. */
-  private readonly open = signal<ReadonlySet<GroupId>>(new Set(['plot']));
+  protected readonly pools = POOLS;
+
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly openedPage = signal<string | null>(null);
+  /** The page behind a tile; null shows the tiles. Ground closes with the ground made flat. */
+  protected readonly page = computed(() => {
+    const id = this.openedPage();
+    return id === 'ground' && this.plot()?.ground.mode !== 'sloped' ? null : id;
+  });
   protected readonly areaCover = signal<GroundCover>('rock');
   protected readonly pointHeight = signal(1000);
   protected readonly direction = signal(90);
@@ -809,15 +729,62 @@ export class HouseOutdoorPanel {
     })),
   );
 
-  protected isOpen(id: GroupId): boolean {
-    return this.open().has(id);
+  /** The tiles, by what they are for. */
+  protected readonly home = computed((): { title: string; tiles: HomeTile[] }[] => [
+    {
+      title: 'Plot and ground',
+      tiles: [
+        { id: 'plot', name: 'Plot', icon: 'plot' },
+        ...(this.plot()?.ground.mode === 'sloped'
+          ? [{ id: 'ground', name: 'Ground', icon: 'ground' } as const]
+          : []),
+      ],
+    },
+    {
+      title: 'Garden',
+      tiles: [
+        { id: 'surfaces', name: 'Surfaces', texture: this.texture('lawn') },
+        { id: 'paths', name: 'Paths and driveways', icon: 'path' },
+        { id: 'fences', name: 'Fences, walls and hedges', icon: 'fence' },
+        { id: 'pools', name: 'Pools and water', icon: 'pool:rounded' },
+      ],
+    },
+    {
+      title: 'Plants and objects',
+      tiles: this.itemGroups().map((g) => {
+        const thumbnail = g.items.find((i) => i.thumbnailUrl)?.thumbnailUrl;
+        return { id: g.id, name: g.name, picture: thumbnail ? this.resolveUrl()(thumbnail) : null };
+      }),
+    },
+  ]);
+
+  protected readonly pageTitle = computed(
+    () =>
+      this.home()
+        .flatMap((h) => h.tiles)
+        .find((t) => t.id === this.page())?.name ?? null,
+  );
+
+  protected openPage(id: string): void {
+    this.openedPage.set(id);
+    // Focus follows into the page, and back to its tile, for keyboard and screen reader users.
+    this.focusNext('#sc-outdoor-page');
   }
 
-  protected toggle(id: GroupId): void {
-    const next = new Set(this.open());
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    this.open.set(next);
+  protected closePage(): void {
+    const id = this.page();
+    this.openedPage.set(null);
+    this.focusNext(`.tile[data-page="${id}"]`);
+  }
+
+  private focusNext(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected texture(material: SurfaceMaterial | PathMaterial): string {
+    return `url("${PLANNER_ASSET_BASE}${TEXTURES[material]}/color.webp")`;
   }
 
   protected text(event: Event): string {

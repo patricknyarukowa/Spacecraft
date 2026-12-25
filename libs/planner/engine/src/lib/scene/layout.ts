@@ -1,5 +1,6 @@
 import type { RoomGeometry, SceneDocument, SceneItem } from '@spacecraft/shared/models';
 import { type Point, pointInPolygon, segmentsIntersect, signedArea2 } from '../geometry/math';
+import { openWallOf } from '../geometry/open-wall';
 import { normaliseDegrees } from './edit';
 
 /**
@@ -12,6 +13,12 @@ import { normaliseDegrees } from './edit';
 export const FLOOR_COVERING_MAX_HEIGHT_MM = 30;
 export const WALL_SNAP_DISTANCE_MM = 150;
 export const WALL_SNAP_ANGLE_DEG = 10;
+/**
+ * While dragging, a wall takes hold of an item this close to it from inside the room, and lets go as soon: most
+ * furniture stands against a wall, and at {@link WALL_SNAP_DISTANCE_MM} it stuck there and then jumped. Pushed past the
+ * wall it is still held for the full distance, so shoving an item at a wall leaves it flat against it.
+ */
+export const WALL_DRAG_SNAP_MM = 60;
 
 /** An item's footprint: centre, half sizes and unit axes (u along its width, v from front to back). */
 export interface Footprint {
@@ -30,6 +37,9 @@ export interface RoomWall {
   readonly outward: Point;
   readonly length: number;
 }
+
+/** Where a room's walls are open because a neighbour's side was removed: by wall, in mm from its `from` corner. */
+export type OpenStretches = ReadonlyMap<string, readonly { readonly from: number; readonly to: number }[]>;
 
 export type LayoutWarning =
   | { readonly kind: 'outside'; readonly itemId: string }
@@ -91,6 +101,34 @@ export function roomWalls(geometry: RoomGeometry): RoomWall[] {
   });
 }
 
+/** The walls that are there: without those removed from this room, and only the rest of those a neighbour opened. */
+function standingWalls(geometry: RoomGeometry, open?: OpenStretches): RoomWall[] {
+  const walls = roomWalls(geometry);
+  if (!open?.size && geometry.openings.length === 0) return walls;
+  return walls.flatMap((w): RoomWall[] => {
+    if (openWallOf(geometry, w.id)) return [];
+    const stretches = open?.get(w.id);
+    if (!stretches?.length) return [w];
+    const from = geometry.corners.find((c) => c.id === geometry.walls.find((x) => x.id === w.id)?.from);
+    const reversed = from?.x !== w.a.x || from.y !== w.a.y;
+    const gaps = stretches
+      .map((s) => (reversed ? { from: w.length - s.to, to: w.length - s.from } : s))
+      .sort((p, q) => p.from - q.from);
+    const at = (s: number): Point => ({
+      x: w.a.x + ((w.b.x - w.a.x) * s) / w.length,
+      y: w.a.y + ((w.b.y - w.a.y) * s) / w.length,
+    });
+    const parts: RoomWall[] = [];
+    let cursor = 0;
+    for (const gap of [...gaps, { from: w.length, to: w.length }]) {
+      if (gap.from - cursor >= 1)
+        parts.push({ ...w, a: at(cursor), b: at(gap.from), length: gap.from - cursor });
+      cursor = Math.max(cursor, gap.to);
+    }
+    return parts;
+  });
+}
+
 export function roomPolygon(geometry: RoomGeometry): Point[] {
   return roomWalls(geometry).map((w) => w.a);
 }
@@ -148,13 +186,30 @@ export function footprintsOverlap(a: Footprint, b: Footprint): boolean {
   return true;
 }
 
-/** Items outside the walls, and pairs that overlap in plan and in height. Rugs under furniture are fine. */
-export function layoutWarnings(scene: SceneDocument, geometry: RoomGeometry): LayoutWarning[] {
+/**
+ * Items outside the walls, and pairs that overlap in plan and in height. Rugs under furniture are fine, and so is an
+ * item in the room that reaches out where a wall was removed.
+ */
+export function layoutWarnings(
+  scene: SceneDocument,
+  geometry: RoomGeometry,
+  open?: OpenStretches,
+): LayoutWarning[] {
   const polygon = roomPolygon(geometry);
+  const standing = standingWalls(geometry, open);
+  const throughGap = (f: Footprint): boolean => {
+    const corners = footprintCorners(f, 2);
+    return (
+      pointInPolygon(f.centre, polygon) &&
+      !standing.some((w) =>
+        corners.some((p, i) => segmentsIntersect(p, corners[(i + 1) % corners.length], w.a, w.b)),
+      )
+    );
+  };
   const prints = scene.items.map((item) => ({ item, f: itemFootprint(item), box: box(itemFootprint(item)) }));
   const warnings: LayoutWarning[] = [];
   for (const { item, f } of prints) {
-    if (polygon.length >= 3 && !insideRoom(f, polygon)) {
+    if (polygon.length >= 3 && !insideRoom(f, polygon) && !throughGap(f)) {
       warnings.push({ kind: 'outside', itemId: item.id });
     }
   }
@@ -250,8 +305,9 @@ export function freeSpot(
 
 /**
  * Snaps a footprint flat against the nearest wall when one of its faces is nearly parallel to that wall
- * (within {@link WALL_SNAP_ANGLE_DEG}) and close to it (within `distanceMm`, on either side). Then, keeping that
- * rotation, it snaps against a second wall too, so items settle into corners. Null when no wall is close.
+ * (within {@link WALL_SNAP_ANGLE_DEG}) and close to it (within `distanceMm` past the wall, and within `insideMm` short
+ * of it: the same unless given, less while dragging). Then, keeping that rotation, it snaps against a second wall
+ * too, so items settle into corners. Null when no wall is close; one that was removed isn't there to snap to.
  */
 export function snapToWalls(
   position: Point,
@@ -260,8 +316,10 @@ export function snapToWalls(
   depthMm: number,
   geometry: RoomGeometry,
   distanceMm = WALL_SNAP_DISTANCE_MM,
+  insideMm = distanceMm,
+  open?: OpenStretches,
 ): WallSnap | null {
-  const walls = roomWalls(geometry);
+  const walls = standingWalls(geometry, open);
   const first = bestSnap(
     position,
     rotationDeg,
@@ -269,6 +327,7 @@ export function snapToWalls(
     depthMm,
     walls,
     distanceMm,
+    insideMm,
     WALL_SNAP_ANGLE_DEG,
     null,
   );
@@ -282,6 +341,7 @@ export function snapToWalls(
     depthMm,
     walls,
     distanceMm,
+    insideMm,
     0.5,
     first.wall.id,
   );
@@ -379,6 +439,7 @@ function bestSnap(
   depthMm: number,
   walls: readonly RoomWall[],
   distanceMm: number,
+  insideMm: number,
   angleDeg: number,
   skipWallId: string | null,
 ): SnapCandidate | null {
@@ -410,7 +471,7 @@ function bestSnap(
       // Signed distance of the centre from the wall line (negative inside the room), then of the face.
       const s = (position.x - wall.a.x) * wall.outward.x + (position.y - wall.a.y) * wall.outward.y;
       const gap = -(s + face.half);
-      if (Math.abs(gap) > distanceMm) {
+      if (gap > insideMm || gap < -distanceMm) {
         continue;
       }
       if (

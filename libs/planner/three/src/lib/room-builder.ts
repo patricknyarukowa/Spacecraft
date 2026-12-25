@@ -18,8 +18,8 @@ import {
   type Material,
   type Texture,
 } from 'three';
-import { type Point, wallFrames, type WallFrame } from '@spacecraft/planner/engine';
-import { buildOpening, openingHole, openingMaterials, OPENING_PART } from './openings';
+import { openWallOf, type Point, wallFrames, type WallFrame } from '@spacecraft/planner/engine';
+import { buildOpening, buildThreshold, openingHole, openingMaterials, OPENING_PART } from './openings';
 
 /** Scene units are metres; plan (x, y) in mm maps to (x, height, -y) so north is -z and the plan reads north-up. */
 export const MM = 0.001;
@@ -44,6 +44,8 @@ export interface RoomBuildOptions {
   readonly faceInsetMm?: ReadonlyMap<string, number>;
   /** More holes in wall faces: a neighbour's door or window on a shared wall, in this room's wall coordinates. */
   readonly extraOpenings?: readonly GeometryOpening[];
+  /** Stretches of a wall with no face, in mm along it: a neighbour's side of a shared wall was removed there. */
+  readonly openStretches?: ReadonlyMap<string, readonly { readonly from: number; readonly to: number }[]>;
   /** Holes in the floor and the ceiling (stairs), on the room's own plan in mm. */
   readonly floorHoles?: readonly (readonly Point[])[];
   readonly ceilingHoles?: readonly (readonly Point[])[];
@@ -112,6 +114,20 @@ export function buildRoom(
     const borrowed = (options.extraOpenings ?? []).filter((o) => o.wallId === frame.wall.id);
     const toWorld = wallMatrix(frame);
 
+    // A removed wall has no slab and no face, only the strip along its line.
+    const removed = openWallOf(geometry, frame.wall.id);
+    if (removed) {
+      if (options.openings === false) return;
+      const strip = buildThreshold(
+        removed.id,
+        { lengthMm: frame.length, innerMm: 0, outerMm: frame.wall.thicknessMm },
+        openingLook,
+      );
+      strip.applyMatrix4(toWorld);
+      room.add(strip);
+      return;
+    }
+
     // Extend into the corner only where the corner is convex; reflex corners already overlap on the outside.
     const startExtension = isConvex(previous, frame) ? previous.wall.thicknessMm * MM : 0;
     const endExtension = isConvex(frame, next) ? next.wall.thicknessMm * MM : 0;
@@ -130,12 +146,22 @@ export function buildRoom(
     }
 
     // The interior face: same outline without the corner extensions, a hair inside the slab to avoid z-fighting.
-    const faceShape = rectangle(0, 0, length, height);
-    faceShape.holes.push(
-      ...holes.map(copyPath),
-      ...borrowed.map((o) => openingHole(o, geometry.ceilingHeightMm)),
-    );
-    const faceGeometry = new ShapeGeometry(faceShape);
+    // In one piece, or the pieces left between the stretches a neighbour opened; paint and photos treat them as one.
+    const solid = solidStretches(frame.length, options.openStretches?.get(frame.wall.id) ?? []);
+    if (solid.length === 0) return;
+    const inFace = [...openings, ...borrowed];
+    const faceShapes = solid.map(({ from, to }) => {
+      const shape = rectangle(from * MM, 0, to * MM, height);
+      const mine = inFace.filter((o) => {
+        const centre = o.offsetMm + o.widthMm / 2;
+        return centre >= from && centre <= to;
+      });
+      shape.holes.push(...mine.map((o) => openingHole(o, geometry.ceilingHeightMm)));
+      return shape;
+    });
+    const faceGeometry = new ShapeGeometry(faceShapes);
+    // One group per shape would ask for one material each.
+    faceGeometry.clearGroups();
     normaliseUvs(faceGeometry, length, height);
     faceGeometry.translate(0, 0, -0.0015 - (options.faceInsetMm?.get(frame.wall.id) ?? 0) * MM);
     faceGeometry.applyMatrix4(toWorld);
@@ -250,8 +276,19 @@ function withHoles(outline: Shape, holes: readonly (readonly Point[])[] | undefi
   return shape;
 }
 
-function copyPath(path: Path): Path {
-  return new Path(path.getPoints());
+/** What is left of a wall of this length (mm) outside its open stretches. */
+function solidStretches(
+  lengthMm: number,
+  open: readonly { readonly from: number; readonly to: number }[],
+): { from: number; to: number }[] {
+  const solid: { from: number; to: number }[] = [];
+  let cursor = 0;
+  for (const s of [...open].sort((a, b) => a.from - b.from)) {
+    if (s.from - cursor >= 1) solid.push({ from: cursor, to: s.from });
+    cursor = Math.max(cursor, s.to);
+  }
+  if (lengthMm - cursor >= 1) solid.push({ from: cursor, to: lengthMm });
+  return solid;
 }
 
 /** Shape UVs are in metres; textures should span the whole wall, so scale them to 0..1. */

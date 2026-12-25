@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { provideIcons } from '../icons';
 import { unsavedDesignGuard } from '@spacecraft/planner/feature';
 import { unsavedPlanGuard } from '@spacecraft/planner/floorplan';
+import { unlessSignedOut } from '../shared/forced-leave';
 
 /** Lazy `/app/*` routes; the parent route applies `authGuard`. */
 export const workspaceRoutes: Route[] = [
@@ -28,7 +29,7 @@ export const workspaceRoutes: Route[] = [
       {
         path: 'projects/:id/house',
         loadComponent: () => import('./house-page').then((m) => m.HousePage),
-        canDeactivate: [unsavedDesignGuard],
+        canDeactivate: [unlessSignedOut(unsavedDesignGuard)],
         title: 'House editor · Spacecraft',
       },
       {
@@ -44,13 +45,20 @@ export const workspaceRoutes: Route[] = [
       {
         path: 'projects/:id/plans/:planId',
         loadComponent: () => import('./plan-trace-page').then((m) => m.PlanTracePage),
-        canDeactivate: [(page: { canLeave?: () => Promise<boolean> }) => page.canLeave?.() ?? true],
+        canDeactivate: [
+          unlessSignedOut((page: { canLeave?: () => Promise<boolean> }) => page.canLeave?.() ?? true),
+        ],
         title: 'Trace a floor plan · Spacecraft',
       },
       {
         path: 'rooms/:id',
         loadComponent: () => import('./room').then((m) => m.Room),
         title: 'Room · Spacecraft',
+      },
+      {
+        path: 'rooms/:id/photos',
+        loadComponent: () => import('./room-photos').then((m) => m.RoomPhotos),
+        title: 'Room photos · Spacecraft',
       },
       {
         path: 'rooms/:id/from-photos',
@@ -60,13 +68,13 @@ export const workspaceRoutes: Route[] = [
       {
         path: 'rooms/:id/plan',
         loadComponent: () => import('./room-plan').then((m) => m.RoomPlan),
-        canDeactivate: [unsavedPlanGuard],
+        canDeactivate: [unlessSignedOut(unsavedPlanGuard)],
         title: 'Floor plan · Spacecraft',
       },
       {
         path: 'designs/:id',
         loadComponent: () => import('./design-plan').then((m) => m.DesignPlan),
-        canDeactivate: [unsavedDesignGuard],
+        canDeactivate: [unlessSignedOut(unsavedDesignGuard)],
         title: 'Planner · Spacecraft',
       },
       {

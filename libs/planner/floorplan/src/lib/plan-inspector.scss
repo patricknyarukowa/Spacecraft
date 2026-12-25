@@ -6,6 +6,8 @@
 
 h3 {
   margin: 0;
+  // Clear of the side bar's close button.
+  padding-inline-end: var(--sc-space-8);
   font-size: var(--sc-text-lg, 1.125rem);
 }
 

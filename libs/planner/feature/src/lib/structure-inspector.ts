@@ -4,13 +4,16 @@ import {
   area,
   formatArea,
   GEOMETRY_LIMITS,
+  isOpenWall,
   type LengthUnits,
+  openingName,
   wallFrame,
   wallOutsideLength,
 } from '@spacecraft/planner/engine';
 import { LengthField } from '@spacecraft/planner/floorplan';
 import type { RoomGeometry } from '@spacecraft/shared/models';
 import { Button } from '@spacecraft/shared/ui';
+import { OpeningList, type OpeningRow } from './opening-list';
 
 /** What the wall, opening or room bar shows (ADR-132): a wall (room or interior), a door or window, or the room. */
 export type StructureSelection =
@@ -19,12 +22,12 @@ export type StructureSelection =
   | { readonly kind: 'room' };
 
 /**
- * The selected wall or room (PLAN 18.4, ADR-132). A wall: its inside and outside length, thickness, Paint, Hide in
- * 3D, and Delete for an interior wall. The room: its area, ceiling height, Floor and Paint all walls.
+ * The selected wall or room (PLAN 18.4, ADR-132). A wall: Remove, its inside and outside length, thickness, Paint and
+ * Hide in 3D. The room: its area, ceiling height, Floor, Paint all walls, and its doors and windows.
  */
 @Component({
   selector: 'sc-structure-inspector',
-  imports: [Button, LengthField, LucideEye, LucideEyeOff, LucidePaintRoller, LucideTrash2],
+  imports: [Button, LengthField, LucideEye, LucideEyeOff, LucidePaintRoller, LucideTrash2, OpeningList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -73,6 +76,16 @@ export type StructureSelection =
           3D with Build open.
         </p>
       </div>
+      <div class="row">
+        <button scButton="danger" size="sm" type="button" (click)="removed.emit(w.id)">
+          <svg lucideTrash2 aria-hidden="true"></svg> {{ w.interior ? 'Delete wall' : 'Remove wall' }}
+        </button>
+      </div>
+      @if (!w.interior) {
+        <p class="meta sc-muted">
+          Removing it opens the room on this side. The floor keeps its shape, and you can put the wall back.
+        </p>
+      }
       <div class="sizes">
         <sc-length-field
           [label]="w.interior ? 'Length' : 'Inside length'"
@@ -118,11 +131,6 @@ export type StructureSelection =
             <svg lucideEyeOff aria-hidden="true"></svg> Hide in 3D
           }
         </button>
-        @if (w.interior) {
-          <button scButton="danger" size="sm" type="button" (click)="removed.emit(w.id)">
-            <svg lucideTrash2 aria-hidden="true"></svg> Delete wall
-          </button>
-        }
       </div>
     } @else if (selection()?.kind === 'room') {
       <div>
@@ -150,6 +158,14 @@ export type StructureSelection =
         </button>
         <button scButton="ghost" size="sm" type="button" (click)="build.emit()">Shape and size</button>
       </div>
+      <sc-opening-list
+        [rows]="openings()"
+        (picked)="openingPicked.emit($event)"
+        (removed)="openingRemoved.emit($event)"
+      />
+      <p class="meta sc-muted">
+        This room is the whole project, so it can't be deleted here: delete the project on its own page.
+      </p>
     }
   `,
 })
@@ -167,6 +183,9 @@ export class StructureInspector {
   readonly painting = output<string | null>();
   readonly hide = output<{ wallId: string; hidden: boolean }>();
   readonly removed = output<string>();
+  /** A door or window chosen, or removed, in the room's list. */
+  readonly openingPicked = output<string>();
+  readonly openingRemoved = output<string>();
   readonly ceiling = output<number>();
   readonly floor = output<void>();
   readonly build = output<void>();
@@ -200,6 +219,15 @@ export class StructureInspector {
       outsideMm: null,
       thicknessMm: w.thicknessMm,
     };
+  });
+
+  protected readonly openings = computed((): OpeningRow[] => {
+    const g = this.geometry();
+    return g.openings.map((o) => {
+      const wall = `wall ${g.walls.findIndex((w) => w.id === o.wallId) + 1}`;
+      const removed = isOpenWall(g, o);
+      return { key: o.id, name: removed ? `Removed ${wall}` : `${openingName(o)} in ${wall}`, removed };
+    });
   });
 
   protected readonly wallCount = computed(

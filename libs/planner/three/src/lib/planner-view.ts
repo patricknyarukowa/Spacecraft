@@ -15,7 +15,17 @@ import { AssetCache } from './assets';
 import { DesignStage } from './design-stage';
 import { FURNITURE_PART, FurnitureLayer, type FurnitureLookup } from './furniture';
 import { MM } from './room-builder';
-import { canvasToBlob, createRenderer, exportPixelRatio, frameCamera, frameRoomView } from './view-helpers';
+import {
+  buttonLost,
+  canvasToBlob,
+  capturePointer,
+  createRenderer,
+  dragPlaneHeight,
+  exportPixelRatio,
+  frameCamera,
+  frameRoomView,
+  tapSlop,
+} from './view-helpers';
 import { WalkControls } from './walkthrough';
 
 export type CameraMode = 'orbit' | 'walk';
@@ -58,9 +68,6 @@ export interface PlannerViewOptions {
 /** Thumbnail renders: a fixed framed view, whatever the user is looking at. The server scales them to 512 px. */
 export const THUMBNAIL_SIZE = { width: 960, height: 600 } as const;
 
-/** How far a pointer may travel before a tap becomes a drag, in CSS pixels. */
-const TAP_SLOP = 6;
-
 interface Gesture {
   readonly pointerId: number;
   readonly start: Vector2;
@@ -75,7 +82,7 @@ interface Gesture {
   readonly wall?: { readonly id: string; readonly nx: number; readonly ny: number; readonly from: Point };
   moved: boolean;
   lastOffset?: number;
-  /** Interior wall drag: how far it has moved, in plan mm. */
+  /** Interior wall drag: how far it has moved, in plan mm. Item drag: the centre last sent. */
   lastMove?: Point;
 }
 
@@ -98,6 +105,7 @@ export class PlannerView {
   private roomShown = false;
   private mode: CameraMode = 'orbit';
   private gesture: Gesture | null = null;
+  private lookOnly = false;
   private roomEditing = false;
   /** The selected wall: it drags even with Build closed (ADR-132). */
   private selectedWall: string | null = null;
@@ -184,6 +192,24 @@ export class PlannerView {
     this.cancelGesture();
     if (!this.geometry) return;
     this.enterMode();
+    this.updateWallVisibility();
+    this.requestRender();
+  }
+
+  /** Nothing is picked or dragged: pressing anywhere, furniture included, turns the view (the wizard's preview). */
+  setLookOnly(lookOnly: boolean): void {
+    this.lookOnly = lookOnly;
+    this.cancelGesture();
+  }
+
+  /** Turns the room under the orbit camera, clockwise seen from above. */
+  turnBy(degrees: number): void {
+    if (this.mode !== 'orbit' || !this.geometry) return;
+    const { target } = this.controls;
+    const offset = this.camera.position.clone().sub(target);
+    offset.applyAxisAngle(new Vector3(0, 1, 0), (degrees * Math.PI) / 180);
+    this.camera.position.copy(target).add(offset);
+    this.controls.update();
     this.updateWallVisibility();
     this.requestRender();
   }
@@ -405,6 +431,7 @@ export class PlannerView {
       this.beginGesture(event, { kind: 'look', itemId: this.itemAt(event), start });
       return;
     }
+    if (this.lookOnly) return; // The orbit controls have it.
 
     const handle = this.hit(event, (o) => o.name === FURNITURE_PART.rotateHandle && o.visible);
     const rotateId = handle?.object.userData['rotateItemId'] as string | undefined;
@@ -425,7 +452,8 @@ export class PlannerView {
       return;
     }
 
-    const itemId = this.itemAt(event);
+    const itemHit = this.itemHit(event);
+    const itemId = itemHit?.id ?? null;
     if (!itemId && (this.roomEditing || this.selectedWall)) {
       const hit = this.stage.wallAt(this.raycaster);
       // With Build open any wall drags; otherwise only the selected one.
@@ -463,7 +491,9 @@ export class PlannerView {
     }
     const picked = this.design?.items.find((i) => i.id === itemId);
     if (picked && !picked.locked) {
-      const plane = new Plane(new Vector3(0, 1, 0), -picked.position.elevationMm * MM);
+      const base = picked.position.elevationMm * MM;
+      const height = itemHit ? dragPlaneHeight(this.raycaster.ray, itemHit.point.y, base) : base;
+      const plane = new Plane(new Vector3(0, 1, 0), -height);
       const p = this.planPointOnPlane(event, plane);
       this.controls.enabled = false;
       this.beginGesture(event, {
@@ -481,10 +511,15 @@ export class PlannerView {
   private readonly onPointerMove = (event: PointerEvent): void => {
     const g = this.gesture;
     if (!g || g.pointerId !== event.pointerId) return;
+    if (buttonLost(event)) {
+      this.activePointers.delete(event.pointerId);
+      this.cancelGesture();
+      return;
+    }
     const dx = event.clientX - g.last.x;
     const dy = event.clientY - g.last.y;
     g.last.set(event.clientX, event.clientY);
-    if (!g.moved && g.start.distanceTo(g.last) > TAP_SLOP) g.moved = true;
+    if (!g.moved && g.start.distanceTo(g.last) > tapSlop(event)) g.moved = true;
     if (!g.moved) return;
 
     if (g.kind === 'look') {
@@ -517,17 +552,26 @@ export class PlannerView {
     } else if (g.itemId && !this.controls.enabled) {
       g.kind = 'drag';
       const p = this.planPointOnPlane(event, g.plane);
-      if (p) this.options.events.drag(g.itemId, { x: p.x + g.offset.x, y: p.y + g.offset.y }, 'move');
+      if (p) {
+        g.lastMove = { x: p.x + g.offset.x, y: p.y + g.offset.y };
+        this.options.events.drag(g.itemId, g.lastMove, 'move');
+      }
     }
+    // Asked for here, after the edit has queued the editor's own update for this frame, it is drawn in the same frame
+    // rather than the next.
+    if (!this.controls.enabled) this.requestRender();
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
     this.activePointers.delete(event.pointerId);
     const g = this.gesture;
     if (!g || g.pointerId !== event.pointerId) return;
+    if (event.type === 'pointercancel') {
+      this.cancelGesture();
+      return;
+    }
     this.gesture = null;
     this.controls.enabled = this.mode === 'orbit';
-    if (event.type === 'pointercancel') return;
     if (g.kind === 'interior' && g.wall) {
       const m = g.lastMove;
       if (g.moved && m) this.options.events.interiorWall?.(g.wall.id, m.x, m.y, 'end');
@@ -590,6 +634,8 @@ export class PlannerView {
     init: Partial<Pick<Gesture, 'plane' | 'offset' | 'angleOffset' | 'wall'>> &
       Pick<Gesture, 'kind' | 'itemId' | 'start'>,
   ): void {
+    // Orbiting is OrbitControls' drag, which captures its own.
+    if (!this.controls.enabled) capturePointer(this.canvas, event.pointerId);
     this.gesture = {
       pointerId: event.pointerId,
       last: init.start.clone(),
@@ -611,15 +657,20 @@ export class PlannerView {
       this.options.events.interiorWall?.(g.wall.id, g.lastMove.x, g.lastMove.y, 'end');
     if (g?.moved && g.itemId) {
       const item = this.design?.items.find((i) => i.id === g.itemId);
-      if (item && g.kind === 'drag')
-        this.options.events.drag(g.itemId, { x: item.position.x, y: item.position.y }, 'end');
+      if (g.kind === 'drag' && g.lastMove) this.options.events.drag(g.itemId, g.lastMove, 'end');
       if (item && g.kind === 'rotate') this.options.events.rotate(g.itemId, item.rotationDeg, 'end', false);
     }
   }
 
   private itemAt(event: PointerEvent): string | null {
+    return this.itemHit(event)?.id ?? null;
+  }
+
+  /** The item under the pointer, and the spot on it. */
+  private itemHit(event: PointerEvent): { id: string; point: Vector3 } | null {
     const hit = this.hit(event, (o) => o instanceof Mesh && o.name !== FURNITURE_PART.rotateHandle);
-    return hit ? FurnitureLayer.itemIdOf(hit.object) : null;
+    const id = hit ? FurnitureLayer.itemIdOf(hit.object) : null;
+    return hit && id ? { id, point: hit.point } : null;
   }
 
   private hit(event: PointerEvent, accept: (object: Object3D) => boolean) {

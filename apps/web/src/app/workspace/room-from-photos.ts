@@ -41,6 +41,7 @@ import type { PhotoResponse, ProposedItem, RoomGeometry } from '@spacecraft/shar
 import { Alert, Button, ConfirmDialog, Input } from '@spacecraft/shared/ui';
 import { PhotoConsent } from './photo-consent';
 import { PhotoTutorial } from './photo-tutorial';
+import { PROJECTS_STEP, PathBar, type PathStep } from './path-bar';
 
 /** `walls`: typed wall by wall from a rectangle or an L, with recesses and box-outs (ADR-120); `current`: the saved plan. */
 type Shape = 'walls' | 'current';
@@ -52,6 +53,7 @@ type Shape = 'walls' | 'current';
 @Component({
   selector: 'sc-room-from-photos',
   imports: [
+    PathBar,
     RouterLink,
     Alert,
     Button,
@@ -66,24 +68,10 @@ type Shape = 'walls' | 'current';
   ],
   providers: [RoomPhotosStore, ReconstructionStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrls: ['./projects-page.scss', './room.scss', './room-from-photos.scss'],
+  styleUrls: ['./projects-page.scss', './room-photos.scss', './room-from-photos.scss'],
   template: `
+    <sc-path-bar [steps]="path()" />
     <div class="sc-container page">
-      <nav aria-label="Breadcrumb">
-        <ol class="crumbs">
-          <li><a routerLink="/app/projects">Projects</a></li>
-          @if (photos.room(); as room) {
-            <li>
-              <a [routerLink]="['/app/projects', room.projectId]">{{ photos.projectName() ?? 'Project' }}</a>
-            </li>
-            <li>
-              <a [routerLink]="['/app/rooms', room.id]">{{ room.name }}</a>
-            </li>
-          }
-          <li aria-current="page">3D room from photos</li>
-        </ol>
-      </nav>
-
       <header class="page__header">
         <div class="page__title">
           <p class="sc-eyebrow">Rooms from photos</p>
@@ -411,7 +399,7 @@ type Shape = 'walls' | 'current';
             <p class="sc-muted" role="status">{{ problem }}</p>
           }
           <div class="step-actions">
-            <a scButton="secondary" [routerLink]="['/app/rooms', room.id]">Cancel</a>
+            <a scButton="secondary" [routerLink]="['/app/projects', room.projectId]">Cancel</a>
             <button scButton type="button" [disabled]="!!startProblem() || jobs.busy()" (click)="start()">
               Check photos
             </button>
@@ -430,7 +418,7 @@ type Shape = 'walls' | 'current';
               <progress max="1" [value]="progress()" aria-labelledby="progress-text"></progress>
               <p id="progress-text" role="status" aria-live="polite">{{ progressLine() }}</p>
               <p class="sc-muted small">
-                You can leave this page. The room page shows when the result is ready.
+                You can leave this page. The room's Photos page shows when the result is ready.
               </p>
               <div class="step-actions">
                 <button scButton="secondary" type="button" [disabled]="jobs.busy()" (click)="jobs.cancel()">
@@ -750,6 +738,20 @@ export class RoomFromPhotos {
   readonly id = input.required<string>();
 
   protected readonly photos = inject(RoomPhotosStore);
+  protected readonly path = computed<PathStep[]>(() => {
+    const room = this.photos.room();
+    if (!room) return [PROJECTS_STEP, { kind: 'from-photos', label: '3D room from photos' }];
+    return [
+      PROJECTS_STEP,
+      {
+        kind: 'project',
+        label: this.photos.projectName() ?? 'Project',
+        link: ['/app/projects', room.projectId],
+      },
+      { kind: 'room', label: room.name },
+      { kind: 'from-photos', label: '3D room from photos' },
+    ];
+  });
   protected readonly jobs = inject(ReconstructionStore);
   private readonly projects = inject(ProjectsApi);
   private readonly reconstructions = inject(ReconstructionApi);
@@ -865,6 +867,11 @@ export class RoomFromPhotos {
         if (next.size !== this.chosen().size) this.chosen.set(next);
       });
     });
+  }
+
+  /** Uploads stop when the page goes, which the idle warning has to say. */
+  hasUnsavedChanges(): boolean {
+    return this.photos.pending().length > 0;
   }
 
   protected media(path: string | null | undefined): string | null {

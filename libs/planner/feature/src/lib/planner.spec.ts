@@ -1,4 +1,5 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import {
   addInteriorWall,
@@ -21,6 +22,7 @@ import type {
 } from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CataloguePanel } from './catalogue-panel';
+import { DesignView3d } from './design-view-3d';
 import { DesignPlanView } from './design-plan-view';
 import { DesignPlanner } from './design-planner';
 import { AUTOSAVE_DELAY_MS, DesignPlannerStore } from './design-planner.store';
@@ -280,6 +282,27 @@ describe('DesignPlannerStore', () => {
     expect(findItem(store.scene() as SceneDocument, 'i1')?.position).toMatchObject({ x: 1000, y: 1000 });
     store.redo();
     expect(findItem(store.scene() as SceneDocument, 'i1')?.position).toMatchObject({ x: 1500, y: 1200 });
+  });
+
+  it('gives an item its own angle back once a drag has passed a wall that squared it up', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', LAMP, 1000, 1500, { rotationDeg: 4 })] });
+    const store = await loadedStore();
+    const now = () => findItem(store.scene() as SceneDocument, 'i1');
+    store.dragTo('i1', { x: 1000, y: 2790 }, 'move');
+    expect(now()?.rotationDeg).toBe(0);
+    store.dragTo('i1', { x: 1000, y: 1500 }, 'move');
+    expect(now()?.rotationDeg).toBe(4);
+    store.dragTo('i1', { x: 1200, y: 1500 }, 'end');
+    expect(now()).toMatchObject({ rotationDeg: 4, position: { x: 1200, y: 1500 } });
+  });
+
+  it('keeps a dragged item at the room, however far out the pointer points', async () => {
+    initial = design({ ...emptyScene(), items: [placed('i1', LAMP, 1000, 1500)] });
+    const store = await loadedStore();
+    store.dragTo('i1', { x: -19728, y: 25569 }, 'end');
+    const at = findItem(store.scene() as SceneDocument, 'i1')?.position;
+    expect(at?.x).toBeGreaterThanOrEqual(0);
+    expect(at?.y).toBeLessThanOrEqual(3000);
   });
 
   it('turns with the handle in 15 degree steps, or freely', async () => {
@@ -886,6 +909,30 @@ describe('DesignPlanView', () => {
     return { fixture, el, svg, at };
   }
 
+  it('drags an item from where it was grabbed, and not when a click wavers by a pixel', async () => {
+    const { fixture, el, svg, at } = await planView({
+      ...emptyScene(),
+      items: [placed('lamp', LAMP, 1000, 1000)],
+    });
+    const drags: unknown[] = [];
+    fixture.componentInstance.dragged.subscribe((d) => drags.push(d));
+    const item = el.querySelector('.item');
+    item?.dispatchEvent(at('pointerdown', 1100, 950));
+    // The plan re-framed under the pointer: the same pixel is now somewhere else on it.
+    const moved = { a: 1, b: 0, c: 0, d: 1, e: 900, f: 0 };
+    svg.getScreenCTM = () => ({ inverse: () => moved }) as unknown as DOMMatrix;
+    svg.dispatchEvent(at('pointermove', 1101, 950));
+    svg.dispatchEvent(at('pointerup', 1101, 950));
+    expect(drags).toEqual([]);
+
+    const same = { ...moved, e: 0 };
+    svg.getScreenCTM = () => ({ inverse: () => same }) as unknown as DOMMatrix;
+    item?.dispatchEvent(at('pointerdown', 1100, 950));
+    svg.dispatchEvent(at('pointermove', 1104, 950));
+    expect(drags).toHaveLength(1);
+    expect(drags[0]).toMatchObject({ id: 'lamp', centre: { x: 1004, y: 1000 }, phase: 'move' });
+  });
+
   it('selects a wall, an inside wall or the room by click or Enter; walls move only in Build (ADR-132)', async () => {
     const withWall = addInteriorWall(geometry(), { x: 1000, y: 0 }, { x: 1000, y: 1500 })?.geometry;
     const { fixture, el, svg, at } = await planView(emptyScene(), { geometry: withWall });
@@ -1135,6 +1182,33 @@ describe('DesignPlanner', () => {
     expect(el().textContent).toContain("can't show the 3D view");
   });
 
+  it.each([
+    ['a wide screen', false],
+    ['a phone', true],
+  ])(
+    'selects what a drag moves but leaves the side bar closed until a click on %s (3D)',
+    async (_, phone) => {
+      const planner = fixture.debugElement.query(By.directive(DesignPlanner))
+        .componentInstance as DesignPlanner;
+      planner['narrow'].set(phone);
+      const view = fixture.debugElement.query(By.directive(DesignView3d)).componentInstance as DesignView3d;
+      view.dragged.emit({ id: 'i1', centre: { x: 1300, y: 1000 }, phase: 'move' });
+      await fixture.whenStable();
+      expect(store().selectedId()).toBe('i1');
+      view.dragged.emit({ id: 'i1', centre: { x: 1500, y: 1000 }, phase: 'end' });
+      await fixture.whenStable();
+      expect(el().querySelector('aside.inspector')).toBeNull();
+      // One undo step.
+      store().undo();
+      expect(store().scene()?.items[0].position.x).toBe(1000);
+      expect(store().canUndo()).toBe(false);
+
+      view.selected.emit('i1');
+      await fixture.whenStable();
+      expect(el().querySelector('aside.inspector')).not.toBeNull();
+    },
+  );
+
   it('adds from the catalogue and edits the selection with the keyboard', async () => {
     await categories();
     (el().querySelector('.card') as HTMLButtonElement).click();
@@ -1284,7 +1358,7 @@ describe('DesignPlanner', () => {
     planView().wallSelected.emit(wallId);
     await settleRing();
     expect(ring()?.getAttribute('aria-label')).toBe('Actions for wall 2');
-    expect(labels()).toEqual(['Paint', 'Add a door', 'Add a window', 'Hide in 3D', 'Close']);
+    expect(labels()).toEqual(['Paint', 'Add a door', 'Add a window', 'Hide in 3D', 'Remove wall', 'Close']);
     action('Add a door')?.click();
     await settleRing();
     expect(
@@ -1292,6 +1366,10 @@ describe('DesignPlanner', () => {
         .geometry()
         ?.openings.map((o) => o.wallId),
     ).toEqual([wallId]);
+    // The new door is what is selected now; the wall again, to hide it.
+    expect(labels()).toContain('Delete door');
+    planView().wallSelected.emit(wallId);
+    await settleRing();
     action('Hide in 3D')?.click();
     await settleRing();
     expect(action('Show in 3D')?.getAttribute('aria-pressed')).toBe('true');
@@ -1565,6 +1643,80 @@ describe('DesignPlanner', () => {
     expect(roomSize(store().geometry() as RoomGeometry).widthMm).toBe(width + 100);
     key('ArrowUp');
     expect(roomSize(store().geometry() as RoomGeometry).widthMm).toBe(width + 100);
+  });
+
+  it('removes doors, windows and walls with Delete, the ring and the side bar, and says why a room stays', async () => {
+    const planView = () =>
+      fixture.debugElement.query((d) => d.componentInstance instanceof DesignPlanView)
+        ?.componentInstance as DesignPlanView;
+    const openings = () => store().geometry()?.openings ?? [];
+    rail('Build').click();
+    await fixture.whenStable();
+    await buildPage('doors');
+    button('sc-opening-gallery button', 'Door')?.click();
+    await fixture.whenStable();
+    [...el().querySelectorAll<HTMLButtonElement>('[role=radio]')]
+      .find((b) => b.textContent?.includes('Plan'))
+      ?.click();
+    await fixture.whenStable();
+    expect(openings()).toHaveLength(1);
+
+    planView().openingSelected.emit(openings()[0].id);
+    await fixture.whenStable();
+    key('Delete');
+    await fixture.whenStable();
+    expect(openings()).toHaveLength(0);
+    expect(el().querySelector('aside.inspector')).toBeNull();
+    store().undo();
+    expect(openings()).toHaveLength(1);
+
+    // One just added is what is selected: the key takes it back, not the wall it went on.
+    const wallTwo = store().geometry()?.walls[1].id ?? '';
+    planView().wallSelected.emit(wallTwo);
+    await fixture.whenStable();
+    button('sc-opening-gallery button', 'Sliding door')?.click();
+    await fixture.whenStable();
+    expect(openings()).toHaveLength(2);
+    expect(el().querySelector('aside.inspector')?.textContent).toMatch(/door in wall 2/i);
+    key('Delete');
+    await fixture.whenStable();
+    expect(openings()).toHaveLength(1);
+    expect(openings()[0].wallId).not.toBe(wallTwo);
+
+    // A room's own wall opens up; its place is selected like a doorway and gives the wall back.
+    const wallId = openings()[0].wallId;
+    const count = store().geometry()?.walls.length;
+    planView().wallSelected.emit(wallId);
+    await fixture.whenStable();
+    button('aside.inspector button', 'Remove wall')?.click();
+    await fixture.whenStable();
+    expect(store().geometry()?.walls).toHaveLength(count ?? 0);
+    expect(openings()).toMatchObject([{ type: 'passage', wallId, offsetMm: 0, heightMm: 2500 }]);
+    expect(store().notice()).toContain('removed');
+    planView().wallSelected.emit(wallId);
+    await fixture.whenStable();
+    expect(el().querySelector('aside.inspector')?.getAttribute('aria-label')).toBe('Selected opening');
+    button('aside.inspector button', 'Put the wall back')?.click();
+    await fixture.whenStable();
+    expect(openings()).toHaveLength(0);
+    planView().wallSelected.emit(wallId);
+    await fixture.whenStable();
+    key('Backspace');
+    await fixture.whenStable();
+    expect(openings()).toHaveLength(1);
+
+    planView().roomClicked.emit();
+    await fixture.whenStable();
+    key('Delete');
+    await fixture.whenStable();
+    expect(store().notice()).toContain('project');
+    const item = store().scene()?.items[0].id ?? '';
+    store().select(item);
+    store().toggleLock(item);
+    await fixture.whenStable();
+    key('Delete');
+    expect(store().scene()?.items).toHaveLength(1);
+    expect(store().notice()).toContain('locked');
   });
 
   it('finds Build entries in Search and acts on them', async () => {

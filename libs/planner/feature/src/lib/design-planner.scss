@@ -229,7 +229,7 @@
 }
 
 .stage {
-  height: calc(100dvh - 15rem);
+  height: calc(100dvh - var(--sc-editor-offset, 15rem));
   min-height: 480px;
   border: var(--sc-border-width) solid var(--sc-color-border);
   border-radius: var(--sc-radius-lg);
@@ -238,24 +238,6 @@
   .workspace--narrow & {
     height: calc(100dvh - 16rem);
     min-height: 400px;
-  }
-}
-
-.notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sc-space-2);
-  padding: var(--sc-space-2) var(--sc-space-2) var(--sc-space-2) var(--sc-space-3);
-  border-radius: var(--sc-radius-md);
-  border: 1px solid var(--sc-color-border);
-  background: var(--sc-color-surface);
-  box-shadow: var(--sc-shadow-sm, none);
-  font-size: var(--sc-text-sm, 0.875rem);
-
-  p {
-    flex: 1;
-    margin: 0;
-    padding-block: var(--sc-space-1);
   }
 }
 
@@ -290,7 +272,7 @@
   flex-direction: column;
   gap: var(--sc-space-3);
   min-height: 0;
-  max-height: calc(100dvh - 15rem);
+  max-height: calc(100dvh - var(--sc-editor-offset, 15rem));
   padding: var(--sc-space-4);
   border: var(--sc-border-width) solid var(--sc-color-border);
   border-radius: var(--sc-radius-lg);

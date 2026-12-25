@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  computed,
   Component,
   DestroyRef,
   ElementRef,
@@ -206,6 +207,21 @@ export class HouseView3d {
       ? '3D walkthrough of the house. Drag to look around; walk with the arrow keys, WASD or the on-screen pad, through doors and up stairs.'
       : '3D view of the house. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it into any room.');
 
+  /** The same function until the catalogue changes, so a drag step doesn't make every room look its models up again. */
+  private readonly lookup = computed<FurnitureLookup>(() => {
+    const catalogue = this.catalogue();
+    const resolve = this.resolveUrl();
+    return (id) => {
+      const item = catalogue.get(id);
+      return item
+        ? {
+            modelUrl: item.modelUrl ? resolve(item.modelUrl) : null,
+            variants: new Map(item.variants.map((v) => [v.name, v.colourHex])),
+          }
+        : undefined;
+    };
+  });
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     let destroyed = false;
@@ -269,17 +285,6 @@ export class HouseView3d {
     effect(() => {
       const view = this.view();
       if (!view) return;
-      const catalogue = this.catalogue();
-      const resolve = this.resolveUrl();
-      const lookup: FurnitureLookup = (id) => {
-        const item = catalogue.get(id);
-        return item
-          ? {
-              modelUrl: item.modelUrl ? resolve(item.modelUrl) : null,
-              variants: new Map(item.variants.map((v) => [v.name, v.colourHex])),
-            }
-          : undefined;
-      };
       const s = this.selection();
       const house = this.house();
       const scenes = new Map(Object.entries(house.scenes));
@@ -287,7 +292,7 @@ export class HouseView3d {
       view.setGarden(house.layout.plot ? house.garden : null);
       view.setScenes(
         scenes,
-        lookup,
+        this.lookup(),
         s?.kind === 'item' ? { roomId: s.roomId, itemId: s.itemId } : null,
         this.warned(),
       );

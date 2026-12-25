@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   type ComparePair,
@@ -7,6 +7,7 @@ import {
   HouseEditorStore,
 } from '@spacecraft/planner/feature';
 import { Button } from '@spacecraft/shared/ui';
+import { PROJECTS_STEP, PathBar, type PathStep } from './path-bar';
 
 /**
  * `/app/projects/:id/house`: the whole house in one editor (Phase 14, PLAN section 20.1). `?version=` opens a
@@ -14,22 +15,13 @@ import { Button } from '@spacecraft/shared/ui';
  */
 @Component({
   selector: 'sc-house-page',
-  imports: [RouterLink, Button, HouseEditor],
+  imports: [PathBar, RouterLink, Button, HouseEditor],
   providers: [HouseEditorStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./projects-page.scss', './design-plan.scss'],
   template: `
+    <sc-path-bar [steps]="path()" />
     <div class="design-page">
-      <nav aria-label="Breadcrumb">
-        <ol class="crumbs">
-          <li><a routerLink="/app/projects">Projects</a></li>
-          <li>
-            <a [routerLink]="['/app/projects', id()]">{{ store.projectName() ?? 'Project' }}</a>
-          </li>
-          <li aria-current="page">{{ store.versionName() ?? 'House' }}</li>
-        </ol>
-      </nav>
-
       @if (store.notFound()) {
         <section class="empty" aria-labelledby="missing-title">
           <h1 id="missing-title">House not found</h1>
@@ -54,6 +46,11 @@ export class HousePage implements FlushesChanges {
   readonly version = input<string | undefined>();
   readonly room = input<string | undefined>();
   protected readonly store = inject(HouseEditorStore);
+  protected readonly path = computed<PathStep[]>(() => [
+    PROJECTS_STEP,
+    { kind: 'project', label: this.store.projectName() ?? 'Project', link: ['/app/projects', this.id()] },
+    { kind: 'version', label: this.store.versionName() ?? 'House' },
+  ]);
   private readonly router = inject(Router);
   private readonly editor = viewChild(HouseEditor);
 

@@ -3,6 +3,7 @@ import {
   addOpening,
   buildGeometry,
   emptyScene,
+  openWall,
   wallFrames,
 } from '@spacecraft/planner/engine';
 import type { SceneItem } from '@spacecraft/shared/models';
@@ -196,5 +197,20 @@ describe('DesignStage walls (ADR-130, ADR-132)', () => {
     expect(stage.openingAt(door)).toBe(withDoor?.openingId);
     const southWall = new Raycaster(new Vector3(1, 1, -1.5), new Vector3(0, 0, 1));
     expect(stage.openingAt(southWall)).toBeNull();
+  });
+
+  it('builds no wall where one was removed, only a strip that is found, outlined and never hidden', async () => {
+    const stage = await stageWithRoom();
+    const open = openWall(geometry, 'w1');
+    await stage.setRoom(open?.geometry ?? geometry);
+    const id = open?.openingId ?? '';
+    expect(stage.scene.getObjectByName(PART.wall('w1'))).toBeUndefined();
+    expect(stage.scene.getObjectByName(PART.wallFace('w1'))).toBeUndefined();
+    // Seen from the south, where the wall would be hidden to see in.
+    stage.showFrom(new Vector3(2, 8, 12), true);
+    stage.scene.updateMatrixWorld(true);
+    expect(stage.openingAt(new Raycaster(new Vector3(2, 5, 0.05), new Vector3(0, -1, 0)))).toBe(id);
+    stage.setSelectedWall(id);
+    expect(stage.scene.getObjectByName('wall-outline')).toBeDefined();
   });
 });

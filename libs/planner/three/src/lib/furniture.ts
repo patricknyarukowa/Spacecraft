@@ -96,6 +96,13 @@ export class FurnitureLayer {
   private pending = 0;
   private batches: InstancedMesh[] = [];
   private batchQueued = false;
+  /** What the last {@link sync} showed: the same again changes nothing. */
+  private shown: {
+    items: readonly SceneItem[];
+    lookup: FurnitureLookup;
+    selectedId: string | null;
+    warned: ReadonlySet<string>;
+  } | null = null;
 
   constructor(
     private readonly assets: AssetCache,
@@ -112,9 +119,24 @@ export class FurnitureLayer {
     selectedId: string | null,
     warned: ReadonlySet<string>,
   ): void {
+    // Every step of a drag syncs every room: only the one it changed has work to do.
+    const before = this.shown;
+    if (
+      before &&
+      before.items === items &&
+      before.lookup === lookup &&
+      before.selectedId === selectedId &&
+      sameIds(before.warned, warned)
+    )
+      return;
+    this.shown = { items, lookup, selectedId, warned };
+    /** A plain item came, went or changed, so the instanced copies are out of date. */
+    let regroup = false;
+
     const keep = new Set(items.map((i) => i.id));
     for (const [id, placed] of this.placed) {
       if (!keep.has(id)) {
+        regroup ||= placed.plain;
         this.group.remove(placed.holder);
         this.setLabel(placed, null, 0);
         this.placed.delete(id);
@@ -127,18 +149,28 @@ export class FurnitureLayer {
         const holder = new Group();
         holder.name = FURNITURE_PART.item(item.id);
         holder.userData['itemId'] = item.id;
+        holder.matrixAutoUpdate = false; // Worked out below, only when the item moves.
         this.group.add(holder);
         placed = { holder, modelKey: null, body: null, outline: null, label: null, plain: false };
         this.placed.set(item.id, placed);
       }
       const { holder } = placed;
-      holder.position.set(item.position.x * MM, item.position.elevationMm * MM, -item.position.y * MM);
-      holder.rotation.set(0, (item.rotationDeg * Math.PI) / 180, 0);
+      const [x, y, z] = [item.position.x * MM, item.position.elevationMm * MM, -item.position.y * MM];
+      const turn = (item.rotationDeg * Math.PI) / 180;
+      const p = holder.position;
+      const wasPlain = placed.plain;
+      let changed = p.x !== x || p.y !== y || p.z !== z || holder.rotation.y !== turn;
+      if (changed) {
+        p.set(x, y, z);
+        holder.rotation.set(0, turn, 0);
+        holder.updateMatrix();
+      }
 
       const model = lookup(item.catalogueItemId);
       const key = `${model?.modelUrl ?? 'box'}|${item.variant ?? ''}|${item.dimensionsMm.w}x${item.dimensionsMm.d}x${item.dimensionsMm.h}`;
       if (placed.modelKey !== key) {
         placed.modelKey = key;
+        changed = true;
         this.setBody(placed, this.box(item));
         if (model?.modelUrl) {
           const target = placed;
@@ -163,6 +195,7 @@ export class FurnitureLayer {
 
       const outlined = item.id === selectedId || warned.has(item.id);
       placed.plain = !outlined && !item.label;
+      regroup ||= placed.plain !== wasPlain || (placed.plain && changed);
       if (outlined) {
         placed.outline ??= new LineSegments(this.edges, this.selectedLine);
         placed.outline.material = warned.has(item.id) ? this.warningLine : this.selectedLine;
@@ -180,7 +213,7 @@ export class FurnitureLayer {
     }
 
     this.syncHandle(items.find((i) => i.id === selectedId && !i.locked) ?? null);
-    if (this.options.instancing) this.batch();
+    if (this.options.instancing && regroup) this.batch();
     // Also when nothing is loading (an empty design): the view can tell its models are all shown.
     this.onPending(this.pending);
     this.onChange();
@@ -236,8 +269,9 @@ export class FurnitureLayer {
 
   /**
    * Plain copies of a loaded model (any size, one variant), {@link MIN_INSTANCED} or more, become one instanced mesh
-   * per part of the model; their own bodies are hidden (so neither drawn nor picked). Rebuilt on every sync: only the
-   * matrices are new, the geometries and materials stay shared with the cached model.
+   * per part of the model; their own bodies are hidden (so neither drawn nor picked). Rebuilt when a plain item
+   * changes, not for the selected one being dragged: only the matrices are new, the geometries and materials stay
+   * shared with the cached model.
    */
   private batch(): void {
     this.clearBatches();
@@ -291,6 +325,11 @@ export class FurnitureLayer {
   private setBody(placed: Placed, body: Object3D): void {
     if (placed.body) placed.holder.remove(placed.body);
     placed.body = body;
+    // Nothing inside a body moves on its own: without this three works out every part's matrix on every frame.
+    body.traverse((o) => {
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+    });
     placed.holder.add(body);
   }
 
@@ -425,6 +464,10 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
   } catch {
     return null;
   }
+}
+
+function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a === b || (a.size === b.size && [...a].every((id) => b.has(id)));
 }
 
 function meshesOf(body: Object3D | null): Mesh[] {

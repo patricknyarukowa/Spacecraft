@@ -1,82 +1,70 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import {
-  openingSymbol,
-  svgArcPath,
-  type OpeningStyle,
-  type OpeningType,
-  type WallFrame,
-} from '@spacecraft/planner/engine';
-import type { RoomGeometry } from '@spacecraft/shared/models';
+import type { OpeningStyle, OpeningType } from '@spacecraft/planner/engine';
 
 export interface OpeningChoice {
   readonly type: OpeningType;
   readonly style?: OpeningStyle;
 }
 
-interface Tile extends OpeningChoice {
+interface Kind extends OpeningChoice {
   readonly name: string;
-  readonly gap: string;
-  readonly lines: readonly (readonly [number, number, number, number])[];
-  readonly arcs: readonly string[];
-  readonly dashed: readonly (readonly [number, number, number, number])[];
 }
 
-/** A 1.8 m stretch of 100 mm wall running east, the room to the north, for drawing each tile's plan symbol. */
-const WALL: WallFrame = {
-  wall: { id: 'w', from: 'a', to: 'b', thicknessMm: 100 },
-  index: 0,
-  from: { id: 'a', x: 0, y: 0 },
-  to: { id: 'b', x: 1800, y: 0 },
-  length: 1800,
-  ux: 1,
-  uy: 0,
-  nx: 0,
-  ny: -1,
-};
-
-const CHOICES: readonly (OpeningChoice & { name: string; widthMm: number })[] = [
-  { name: 'Door', type: 'door', style: 'single', widthMm: 820 },
-  { name: 'Double door', type: 'door', style: 'double', widthMm: 1400 },
-  { name: 'Sliding door', type: 'door', style: 'sliding', widthMm: 820 },
-  { name: 'Entry door', type: 'door', style: 'entry', widthMm: 1000 },
-  { name: 'Garage door', type: 'door', style: 'garage', widthMm: 1600 },
-  { name: 'Doorway', type: 'passage', widthMm: 900 },
-  { name: 'Arched doorway', type: 'passage', style: 'arch', widthMm: 900 },
-  { name: 'Window', type: 'window', style: 'casement', widthMm: 1200 },
-  { name: 'Sliding window', type: 'window', style: 'sliding', widthMm: 1500 },
-  { name: 'Fixed window', type: 'window', style: 'fixed', widthMm: 1200 },
+/** Every door, archway and window there is to add, in the order the menus show them. */
+export const OPENING_CHOICES: readonly Kind[] = [
+  { name: 'Door', type: 'door', style: 'single' },
+  { name: 'Double door', type: 'door', style: 'double' },
+  { name: 'Sliding door', type: 'door', style: 'sliding' },
+  { name: 'Entry door', type: 'door', style: 'entry' },
+  { name: 'Garage door', type: 'door', style: 'garage' },
+  { name: 'Doorway', type: 'passage' },
+  { name: 'Arched doorway', type: 'passage', style: 'arch' },
+  { name: 'Window', type: 'window', style: 'casement' },
+  { name: 'Sliding window', type: 'window', style: 'sliding' },
+  { name: 'Fixed window', type: 'window', style: 'fixed' },
 ];
 
-/** One opening's plan symbol on a stretch of wall, for gallery tiles and Build's group tiles (ADR-134). */
-function openingTile(c: OpeningChoice & { name: string; widthMm: number }): Tile {
-  const opening: RoomGeometry['openings'][number] = {
-    id: 'o',
-    wallId: 'w',
-    type: c.type,
-    offsetMm: (WALL.length - c.widthMm) / 2,
-    widthMm: c.widthMm,
-    heightMm: 2000,
-    sillMm: 0,
-    ...(c.type === 'door' ? { door: { hinge: 'left', swing: 'in' } } : {}),
-    ...(c.style ? { style: c.style } : {}),
-  };
-  const symbol = openingSymbol(opening, WALL);
-  return {
-    type: c.type,
-    ...(c.style ? { style: c.style } : {}),
-    name: c.name,
-    gap: symbol.gap.map((p) => `${p.x},${-p.y}`).join(' '),
-    lines: symbol.lines.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
-    arcs: symbol.arcs.map(svgArcPath),
-    dashed: symbol.dashed.map(([a, b]) => [a.x, -a.y, b.x, -b.y] as const),
-  };
-}
+/**
+ * Each kind from the front on a 48 x 48 square: the outline, then its panels, glazing and handles. On the plan the
+ * windows are all the same thin bar, so a menu of plan symbols didn't tell them apart (ADR-157).
+ */
+const DRAWINGS: Record<string, { readonly solid: string; readonly lines: string }> = {
+  Door: { solid: 'M15 7h18v34H15z', lines: 'M10 41h28M19 11h10v10H19zM19 25h10v12H19zM30.500 23v2' },
+  'Double door': {
+    solid: 'M9 7h30v34H9z',
+    lines: 'M5 41h38M24 7v34M13 11h7v26h-7zM28 11h7v26h-7zM22 23v3M26 23v3',
+  },
+  'Sliding door': {
+    solid: 'M7 8h34v32H7z',
+    lines: 'M4 40h40M25 8v32M22 8v32M11 24h7M15.500 21.500 18 24l-2.500 2.500M28 21v6',
+  },
+  'Entry door': {
+    solid: 'M12 7h24v34H12z',
+    lines: 'M8 41h32M17 7v34M20.500 12h12v6h-12zM20.500 22h12M20.500 28h12M20.500 34h12M33.500 24v3',
+  },
+  'Garage door': {
+    solid: 'M5 12h38v28H5z',
+    lines: 'M5 19h38M5 26h38M5 33h38M14.500 12v7M24 12v7M33.500 12v7',
+  },
+  Doorway: { solid: 'M15 8h18v33H15z', lines: 'M8 41h7M33 41h7M11 41V4h26v37' },
+  'Arched doorway': {
+    solid: 'M15 41V17a9 9 0 0 1 18 0v24z',
+    lines: 'M8 41h32M11 41V17a13 13 0 0 1 26 0v24',
+  },
+  Window: {
+    solid: 'M9 11h30v25H9z',
+    lines: 'M6 39.500h36M24 11v25M12.500 14.500h8v18h-8zM27.500 14.500h8v18h-8zM22 23v3M26 23v3',
+  },
+  'Sliding window': {
+    solid: 'M6 14h36v20H6z',
+    lines: 'M4 37.500h40M23 14v20M26 14v20M11 24h7M15.500 21.500 18 24l-2.500 2.500',
+  },
+  'Fixed window': { solid: 'M8 10h32v27H8z', lines: 'M12 14h24v19H12zM17 27l8-9M22 29l9-10' },
+};
 
-const TILES: readonly Tile[] = CHOICES.map(openingTile);
-
-/** The plan symbol of a door, window or doorway (a door, a casement window or an arch by default). */
+/** A door, window or archway seen from the front. Decorative: the label beside it names it. */
 @Component({
-  selector: 'sc-opening-symbol',
+  selector: 'sc-opening-picture',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -86,59 +74,43 @@ const TILES: readonly Tile[] = CHOICES.map(openingTile);
       display: block;
       width: 100%;
       height: 100%;
-    }
-    .wall {
-      fill: var(--sc-color-text);
-    }
-    .gap {
-      fill: var(--sc-color-surface);
-    }
-    .line,
-    .arc {
       fill: none;
       stroke: var(--sc-color-text);
-      stroke-width: 1.25;
-      vector-effect: non-scaling-stroke;
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+      stroke-linecap: round;
     }
-    .arc {
-      stroke-dasharray: 3 2;
+    .solid {
+      fill: var(--sc-color-surface);
     }
   `,
   template: `
-    @let tile = drawing();
-    <svg viewBox="-100 -1050 2000 1250" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-      <rect class="wall" x="0" y="0" width="1800" height="100" />
-      <polygon class="gap" [attr.points]="tile.gap" />
-      @for (line of tile.lines; track $index) {
-        <line class="line" [attr.x1]="line[0]" [attr.y1]="line[1]" [attr.x2]="line[2]" [attr.y2]="line[3]" />
-      }
-      @for (arc of tile.arcs; track $index) {
-        <path class="arc" [attr.d]="arc" />
-      }
-      @for (line of tile.dashed; track $index) {
-        <line class="arc" [attr.x1]="line[0]" [attr.y1]="line[1]" [attr.x2]="line[2]" [attr.y2]="line[3]" />
-      }
+    @let d = drawing();
+    <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path class="solid" [attr.d]="d.solid" />
+      <path [attr.d]="d.lines" />
     </svg>
   `,
 })
-export class OpeningSymbol {
+export class OpeningPicture {
   readonly choice = input.required<OpeningChoice>();
   protected readonly drawing = computed(() => {
     const c = this.choice();
-    return (
-      TILES.find((t) => t.type === c.type && (t.style ?? null) === (c.style ?? null)) ??
-      TILES.find((t) => t.type === c.type) ??
-      TILES[0]
-    );
+    const kind =
+      OPENING_CHOICES.find((k) => k.type === c.type && k.style === c.style) ??
+      OPENING_CHOICES.find((k) => k.type === c.type) ??
+      OPENING_CHOICES[0];
+    return DRAWINGS[kind.name];
   });
 }
 
 /**
- * The kinds of door and window to add to a wall (ADR-123), each drawn with the symbol it has on the plan. Picking
- * one adds it at the middle of the wall's widest free stretch.
+ * The kinds of door and window to add to a wall (ADR-123), each pictured from the front. Picking one adds it at the
+ * middle of the wall's widest free stretch.
  */
 @Component({
   selector: 'sc-opening-gallery',
+  imports: [OpeningPicture],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -146,8 +118,8 @@ export class OpeningSymbol {
     }
     .gallery {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-      gap: var(--sc-space-2, 0.5rem);
+      grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+      gap: var(--sc-space-3, 0.75rem) var(--sc-space-2, 0.5rem);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -155,45 +127,43 @@ export class OpeningSymbol {
     button {
       display: flex;
       flex-direction: column;
-      align-items: center;
       gap: 0.25rem;
       width: 100%;
-      padding: 0.5rem 0.25rem;
-      border: 1px solid var(--sc-color-border);
-      border-radius: var(--sc-radius-md, 8px);
-      background: var(--sc-color-surface);
+      height: 100%;
+      padding: 0;
+      border: none;
+      border-radius: var(--sc-radius-md, 12px);
+      background: none;
       color: var(--sc-color-text);
       font: inherit;
-      font-size: 0.8125rem;
+      font-size: var(--sc-text-xs, 0.75rem);
+      font-weight: 500;
+      line-height: 1.3;
+      text-align: center;
       cursor: pointer;
-      transition: border-color 150ms ease-out;
-    }
-    button:hover {
-      border-color: var(--sc-color-accent-strong);
     }
     button:focus-visible {
-      outline: 2px solid var(--sc-color-accent-strong);
-      outline-offset: 2px;
+      outline: none;
+      box-shadow: var(--sc-focus-ring);
     }
-    svg {
+    sc-opening-picture {
+      box-sizing: border-box;
       width: 100%;
-      height: 2.75rem;
+      aspect-ratio: 1;
+      padding: var(--sc-space-2, 0.5rem);
+      border-radius: var(--sc-radius-md, 12px);
+      background: var(--sc-color-surface-sunken);
+      transition: background-color 150ms ease-out;
     }
-    .wall {
-      fill: var(--sc-color-text);
+    @media (hover: hover) {
+      button:hover sc-opening-picture {
+        background: var(--sc-color-accent-soft);
+      }
     }
-    .gap {
-      fill: var(--sc-color-surface);
-    }
-    .line,
-    .arc {
-      fill: none;
-      stroke: var(--sc-color-text);
-      stroke-width: 1.25;
-      vector-effect: non-scaling-stroke;
-    }
-    .arc {
-      stroke-dasharray: 3 2;
+    @media (prefers-reduced-motion: reduce) {
+      sc-opening-picture {
+        transition: none;
+      }
     }
   `,
   template: `
@@ -201,31 +171,7 @@ export class OpeningSymbol {
       @for (tile of tiles(); track tile.name) {
         <li>
           <button type="button" (click)="chosen.emit(choice(tile))">
-            <svg viewBox="-100 -1050 2000 1250" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-              <rect class="wall" x="0" y="0" width="1800" height="100" />
-              <polygon class="gap" [attr.points]="tile.gap" />
-              @for (line of tile.lines; track $index) {
-                <line
-                  class="line"
-                  [attr.x1]="line[0]"
-                  [attr.y1]="line[1]"
-                  [attr.x2]="line[2]"
-                  [attr.y2]="line[3]"
-                />
-              }
-              @for (arc of tile.arcs; track $index) {
-                <path class="arc" [attr.d]="arc" />
-              }
-              @for (line of tile.dashed; track $index) {
-                <line
-                  class="arc"
-                  [attr.x1]="line[0]"
-                  [attr.y1]="line[1]"
-                  [attr.x2]="line[2]"
-                  [attr.y2]="line[3]"
-                />
-              }
-            </svg>
+            <sc-opening-picture [choice]="tile" />
             {{ tile.name }}
           </button>
         </li>
@@ -240,10 +186,10 @@ export class OpeningGallery {
   readonly chosen = output<OpeningChoice>();
   protected readonly tiles = computed(() => {
     const types = this.types();
-    return types ? TILES.filter((t) => types.includes(t.type)) : TILES;
+    return types ? OPENING_CHOICES.filter((t) => types.includes(t.type)) : OPENING_CHOICES;
   });
 
-  protected choice(tile: Tile): OpeningChoice {
+  protected choice(tile: Kind): OpeningChoice {
     return tile.style ? { type: tile.type, style: tile.style } : { type: tile.type };
   }
 }

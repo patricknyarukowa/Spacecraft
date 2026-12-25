@@ -12,7 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { PlanTraceEditor } from '@spacecraft/planner/floorplan';
 import { PLAN_RULES, ProjectsApi, hasPhotoConsent, planFileProblem } from '@spacecraft/projects/state';
-import { ApiError, AuthService } from '@spacecraft/shared/data-access';
+import { ApiError, AuthService, UploadsInProgress } from '@spacecraft/shared/data-access';
 import type { FloorPlanResponse, RoomResponse } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog } from '@spacecraft/shared/ui';
 import { PhotoConsent } from './photo-consent';
@@ -137,6 +137,7 @@ import { PhotoConsent } from './photo-consent';
 export class PlanTracePage {
   protected readonly api = inject(ProjectsApi);
   private readonly auth = inject(AuthService);
+  private readonly uploads = inject(UploadsInProgress);
   private readonly router = inject(Router);
   private readonly consent = viewChild.required<PhotoConsent>('consent');
   private readonly confirmDelete = viewChild.required<ConfirmDialog>('confirmDelete');
@@ -165,6 +166,10 @@ export class PlanTracePage {
   async canLeave(): Promise<boolean> {
     await this.editor()?.flush();
     return true;
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.uploading() || (this.editor()?.hasUnsavedChanges() ?? false);
   }
 
   protected picked(picker: HTMLInputElement): void {
@@ -225,6 +230,7 @@ export class PlanTracePage {
     }
     if (!hasPhotoConsent(this.auth.user()) && !(await this.consent().ask('plan'))) return;
     this.uploading.set(true);
+    const uploaded = this.uploads.begin();
     try {
       const plan = await this.api.uploadFloorPlan(this.id(), file, file.name);
       await this.router.navigate(['/app/projects', this.id(), 'plans', plan.id], { replaceUrl: true });
@@ -236,6 +242,7 @@ export class PlanTracePage {
       }
       this.error.set(error.userMessage);
     } finally {
+      uploaded();
       this.uploading.set(false);
     }
   }

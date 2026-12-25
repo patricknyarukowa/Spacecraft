@@ -2,12 +2,18 @@
 
 :host {
   display: block;
-  padding-block: var(--sc-space-10) var(--sc-space-20);
+  padding-block-end: var(--sc-space-20);
 }
 
+// The path bar, when a page has one, sits directly under the site header; the air is below it.
 .page {
   display: grid;
   gap: var(--sc-space-8);
+  padding-block-start: var(--sc-space-10);
+}
+
+sc-path-bar + .page {
+  padding-block-start: var(--sc-space-8);
 }
 
 .page__header {
@@ -37,26 +43,6 @@
   display: grid;
   gap: var(--sc-space-2);
   min-width: 0;
-}
-
-.crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sc-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--sc-text-sm);
-  color: var(--sc-color-text-muted);
-
-  li + li::before {
-    content: '/';
-    margin-inline-end: var(--sc-space-2);
-  }
-
-  a {
-    color: inherit;
-  }
 }
 
 .toolbar {

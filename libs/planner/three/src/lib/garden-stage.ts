@@ -57,6 +57,13 @@ export class GardenStage {
   private model: HouseModel | null = null;
   private garden: HouseGarden | null = null;
   private pools: HouseGarden['pools'] | null = null;
+  /** The items as {@link standing} put them, kept while the garden and the ground under it are the same. */
+  private stood: {
+    from: HouseGarden['items'];
+    surfaces: HouseGarden['surfaces'];
+    surface: GroundSurface;
+    items: readonly SceneItem[];
+  } | null = null;
   private readonly loading = new Set<string>();
   private readonly clones: Texture[] = [];
   private disposed = false;
@@ -100,20 +107,23 @@ export class GardenStage {
     selected: string | null = null,
     warned: ReadonlySet<string> = new Set(),
   ): void {
-    const gardenChanged = garden !== this.garden;
+    const before = this.garden;
     this.garden = garden;
-    if (gardenChanged) {
-      if ((garden?.pools ?? null) !== this.pools) this.rebuildGround();
-      this.rebuildElements();
-    }
+    if ((garden?.pools ?? null) !== this.pools) this.rebuildGround();
+    // An item moved is only that: the lawns, paths, fences and pools stand as they were.
+    if (!sameShapes(before, garden)) this.rebuildElements();
     this.syncItems(lookup, selected, warned);
   }
 
   /** Shows the items as a picture (no outlines), for exports and thumbnails. */
   syncItems(lookup: FurnitureLookup, selected: string | null, warned: ReadonlySet<string>): void {
     const surface = this.surface;
-    const items = surface && this.garden ? this.garden.items.map((i) => this.standing(i, surface)) : [];
-    this.items.sync(items, lookup, selected, warned);
+    this.items.sync(
+      surface && this.garden ? this.standingItems(this.garden, surface) : [],
+      lookup,
+      selected,
+      warned,
+    );
   }
 
   /** The nearest garden thing under a ray, if nothing in the house is nearer (the caller compares distances). */
@@ -122,7 +132,7 @@ export class GardenStage {
     this.group.updateMatrixWorld();
     for (const hit of raycaster.intersectObject(this.group, true)) {
       if (!visibleUpTo(hit.object, this.group) || hit.object.name === FURNITURE_PART.rotateHandle) continue;
-      if ((hit.object as { isSprite?: boolean }).isSprite) continue;
+      if (!isSolid(hit.object)) continue;
       const point = { x: hit.point.x / MM, y: -hit.point.z / MM };
       const pick = classify(hit, point);
       if (pick) return { pick, distance: hit.distance };
@@ -224,6 +234,15 @@ export class GardenStage {
     return mesh;
   }
 
+  private standingItems(garden: HouseGarden, surface: GroundSurface): readonly SceneItem[] {
+    const s = this.stood;
+    if (s && s.from === garden.items && s.surfaces === garden.surfaces && s.surface === surface)
+      return s.items;
+    const items = garden.items.map((i) => this.standing(i, surface));
+    this.stood = { from: garden.items, surfaces: garden.surfaces, surface, items };
+    return items;
+  }
+
   /** An item as the layer draws it: on the ground, a raised deck or the pad, plus its own elevation. */
   private standing(item: SceneItem, surface: GroundSurface): SceneItem {
     const p = { x: item.position.x, y: item.position.y };
@@ -285,6 +304,21 @@ export class GardenStage {
     disposeGarden(group);
     this[part] = null;
   }
+}
+
+/** Whether two gardens have the same lawns, paths, fences and pools: only their items, if anything, differ. */
+export function sameShapes(a: HouseGarden | null, b: HouseGarden | null): boolean {
+  if (!a || !b) return a === b;
+  return a.surfaces === b.surfaces && a.paths === b.paths && a.fences === b.fences && a.pools === b.pools;
+}
+
+/**
+ * Whether a ray hit can be pressed. Labels can't, nor can outlines: three counts a line as hit from a metre away, so
+ * the outline of a selected or warned item took presses meant for the floor or the furniture round it.
+ */
+export function isSolid(object: Object3D): boolean {
+  const o = object as { isSprite?: boolean; isLine?: boolean };
+  return !o.isSprite && !o.isLine;
 }
 
 function classify(hit: Intersection, point: Point): GardenPick | null {

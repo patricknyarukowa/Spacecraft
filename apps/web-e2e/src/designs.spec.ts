@@ -7,8 +7,13 @@ import { openTool } from './support/planner';
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** A signed-in user with a one-room project ("Lounge", the default 3 m x 4 m), on the room page. */
-async function roomPage(page: Page): Promise<void> {
+/** From the room or planner to the project page, which lists a single room's designs. */
+async function toProject(page: Page): Promise<void> {
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Lounge' }).click();
+}
+
+/** A signed-in user with a one-room project ("Lounge", the default 3 m x 4 m), on the project page. */
+async function projectPage(page: Page): Promise<void> {
   const email = await newAccount(page);
   await signIn(page, email);
   await expect(page).toHaveURL(/\/app\/projects$/);
@@ -23,7 +28,8 @@ async function roomPage(page: Page): Promise<void> {
   await create.getByLabel('Name').fill('Lounge');
   await create.getByLabel('A single room').check();
   await create.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('link', { name: 'Lounge' }).click();
+  await expect(page).toHaveURL(/\/app\/rooms\/[^/]+$/); // How to start on the new room (ADR-159)
+  await toProject(page);
   await expect(page.getByRole('heading', { name: 'Designs' })).toBeVisible();
 }
 
@@ -52,13 +58,14 @@ test.describe('Phase 7 designs', () => {
   test.describe.configure({ mode: 'default', timeout: 90_000 });
 
   test('copy a design, change it, compare it with the current state and export images', async ({ page }) => {
-    await roomPage(page);
-    await page.getByRole('link', { name: 'Furnish and decorate' }).click();
+    await projectPage(page);
+    // An existing project's room opens straight in the planner.
+    await page.getByRole('link', { name: 'Lounge', exact: true }).click();
     await expect(page.locator('sc-design-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
       timeout: 20_000,
     });
 
-    // Furnish the current state; after the save the planner uploads a render for the room page.
+    // Furnish the current state; after the save the planner uploads a render for the project page.
     await openTool(page, 'Furniture');
     await page.getByLabel('Search furniture').fill('sofa');
     const thumbnail = page.waitForResponse((r) => isThumbnailUpload(r.url(), r.request().method()), {
@@ -80,12 +87,8 @@ test.describe('Phase 7 designs', () => {
     await page.getByRole('button', { name: 'Export image' }).click();
     await expectPng(await plan, /^lounge-current-state-plan\.png$/);
 
-    // The room page shows the render, and a copy opens in the planner.
-    await page
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .getByRole('link', { name: 'Lounge' })
-      .last()
-      .click(); // The room, after its project
+    // The project page shows the render, and a copy opens in the planner.
+    await toProject(page);
     await expect(designs(page).locator('img')).toHaveAttribute('src', /\/media\//);
     await page.locator('.designs__actions').getByRole('button', { name: 'New design' }).click();
     const dialog = page.getByRole('dialog', { name: 'New design' });
@@ -102,11 +105,7 @@ test.describe('Phase 7 designs', () => {
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
 
     // Compare: walls differ, the furniture does not.
-    await page
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .getByRole('link', { name: 'Lounge' })
-      .last()
-      .click(); // The room, after its project
+    await toProject(page);
     await expect(designs(page).getByRole('heading', { level: 3 })).toHaveText([
       'Current state',
       'Proposal A',
@@ -140,7 +139,7 @@ test.describe('Phase 7 designs', () => {
   });
 
   test('rename and delete a proposal; the current state cannot be deleted', async ({ page }) => {
-    await roomPage(page);
+    await projectPage(page);
     await page.locator('.designs__actions').getByRole('button', { name: 'New design' }).click();
     const dialog = page.getByRole('dialog', { name: 'New design' });
     await dialog
@@ -148,11 +147,7 @@ test.describe('Phase 7 designs', () => {
       .selectOption({ label: 'The empty room (no furniture, default finishes)' });
     await dialog.getByRole('button', { name: 'Create design' }).click();
     await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: PLANNER_OPENS });
-    await page
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .getByRole('link', { name: 'Lounge' })
-      .last()
-      .click(); // The room, after its project
+    await toProject(page);
 
     await expect(page.getByRole('button', { name: 'Delete Current state' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Rename Proposal A' }).click();
@@ -181,18 +176,14 @@ test.describe('Phase 7 designs', () => {
   });
 
   test('the room designs and compare pages have no accessibility violations', async ({ page }) => {
-    await roomPage(page);
+    await projectPage(page);
     await page.locator('.designs__actions').getByRole('button', { name: 'New design' }).click();
     await page
       .getByRole('dialog', { name: 'New design' })
       .getByRole('button', { name: 'Create design' })
       .click();
     await expect(page).toHaveURL(/\/app\/designs\/[^/]+$/, { timeout: PLANNER_OPENS });
-    await page
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .getByRole('link', { name: 'Lounge' })
-      .last()
-      .click(); // The room, after its project
+    await toProject(page);
     await expect(designs(page).getByRole('heading', { level: 3 })).toHaveCount(2);
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);

@@ -35,7 +35,16 @@ async function addRoom(page: Page, name: string): Promise<void> {
   const dialog = page.getByRole('dialog', { name: 'Add room' });
   await dialog.getByLabel('Name').fill(name);
   await dialog.getByRole('button', { name: 'Add room' }).click();
-  await expect(page.getByRole('link', { name })).toBeVisible();
+  // The first room goes on to the step that asks how to start on it (ADR-159).
+  await expect(page).toHaveURL(/\/app\/rooms\/[^/]+$/);
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+/** Back on the project page, a room's photos are behind its camera button. */
+async function openPhotos(page: Page, project: string, room: string): Promise<void> {
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: project }).click();
+  await page.getByRole('link', { name: `Photos of ${room}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Photos of ${room}` })).toBeVisible();
 }
 
 async function expectImageLoaded(page: Page, selector: string): Promise<void> {
@@ -58,8 +67,9 @@ test.describe('Phase 4 projects, rooms and photos', () => {
 
     await createHouse(page, 'E2E house');
     await addRoom(page, 'Kitchen');
-    await page.getByRole('link', { name: 'Kitchen' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Kitchen' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Designs' })).toHaveCount(0);
+    await expect(page.locator('input[type="file"]')).toHaveCount(0);
+    await openPhotos(page, 'E2E house', 'Kitchen');
 
     // Choosing a photo first asks for consent; nothing is uploaded until it is given.
     await page
@@ -106,6 +116,11 @@ test.describe('Phase 4 projects, rooms and photos', () => {
       .getByRole('navigation', { name: 'Breadcrumb' })
       .getByRole('link', { name: 'E2E house' })
       .click();
+    // An existing room opens straight in the house editor.
+    await expect(page.getByRole('link', { name: 'Kitchen', exact: true })).toHaveAttribute(
+      'href',
+      /\/app\/projects\/[^/]+\/house\?room=/,
+    );
     await page.locator('.page__header').getByRole('button', { name: 'Delete' }).click();
     await page
       .getByRole('dialog', { name: 'Delete this project?' })
@@ -126,7 +141,6 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     await signedInUser(page);
     const projectId = await createHouse(page, 'Private house');
     await addRoom(page, 'Bedroom');
-    await page.getByRole('link', { name: 'Bedroom' }).click();
     const roomId = page.url().split('/').pop() as string;
 
     const other = await browser.newContext({ ignoreHTTPSErrors: true });
@@ -137,6 +151,8 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     await expect(intruder.getByText('Private house')).toHaveCount(0);
     await open(intruder, `/app/rooms/${roomId}`);
     await expect(intruder.getByRole('heading', { name: 'Room not found' })).toBeVisible();
+    await open(intruder, `/app/rooms/${roomId}/photos`);
+    await expect(intruder.getByRole('heading', { name: 'Room not found' })).toBeVisible();
     await other.close();
   });
 
@@ -144,7 +160,7 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     await signedInUser(page);
     await createHouse(page, 'Files house');
     await addRoom(page, 'Hall');
-    await page.getByRole('link', { name: 'Hall' }).click();
+    await openPhotos(page, 'Files house', 'Hall');
     await page
       .locator('input[type="file"]')
       .setInputFiles({ name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
@@ -176,8 +192,10 @@ test.describe('Phase 4 projects, rooms and photos', () => {
     await createHouse(page, 'A house with a really quite long name that keeps going on and on');
     await addRoom(page, 'Living room');
     await scan();
-    await page.getByRole('link', { name: 'Living room' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Living room' })).toBeVisible();
+    await openPhotos(page, 'A house with', 'Living room');
+    await scan();
+    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'A house' }).click();
+    await expect(page.getByRole('link', { name: 'Living room', exact: true })).toBeVisible();
     await scan();
   });
 });

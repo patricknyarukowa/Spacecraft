@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   effect,
   Injector,
@@ -16,6 +17,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowDown,
   LucideArrowUp,
+  LucideCamera,
   LucideHouse,
   LucidePencil,
   LucidePlus,
@@ -27,7 +29,9 @@ import type { ProjectType, RoomResponse } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog, FormField, Input, controlError } from '@spacecraft/shared/ui';
 import { PlanPreview } from '../shared/plan-preview';
 import { readNotice } from './projects';
+import { RoomDesigns } from './room-designs';
 import { StartChoices, type StartChoice } from './start-choices';
+import { PROJECTS_STEP, PathBar, type PathStep } from './path-bar';
 
 const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label: floorLabel(level) }));
 
@@ -35,6 +39,7 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
 @Component({
   selector: 'sc-project',
   imports: [
+    PathBar,
     ReactiveFormsModule,
     RouterLink,
     Alert,
@@ -44,8 +49,10 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
     Input,
     StartChoices,
     PlanPreview,
+    RoomDesigns,
     LucideArrowDown,
     LucideArrowUp,
+    LucideCamera,
     LucideHouse,
     LucidePencil,
     LucidePlus,
@@ -55,16 +62,8 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './projects-page.scss',
   template: `
+    <sc-path-bar [steps]="path()" />
     <div class="sc-container page">
-      <nav aria-label="Breadcrumb">
-        <ol class="crumbs">
-          <li><a routerLink="/app/projects">Projects</a></li>
-          @if (store.project(); as project) {
-            <li aria-current="page">{{ project.name }}</li>
-          }
-        </ol>
-      </nav>
-
       @if (store.notFound()) {
         <section class="empty" aria-labelledby="missing-title">
           <h1 id="missing-title">Project not found</h1>
@@ -132,7 +131,12 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
                   </div>
                   <div class="tile__body">
                     <h3>
-                      <a class="tile__link" [routerLink]="['/app/rooms', room.id]">{{ room.name }}</a>
+                      <a
+                        class="tile__link"
+                        [routerLink]="editorLink(room)"
+                        [queryParams]="project.type === 'house' ? { room: room.id } : null"
+                        >{{ room.name }}</a
+                      >
                     </h3>
                     <p class="meta">
                       <span>{{ size(room) }}</span>
@@ -160,6 +164,14 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
                           <svg lucideArrowDown aria-hidden="true"></svg>
                         </button>
                       }
+                      <a
+                        class="icon-button"
+                        [attr.aria-label]="'Photos of ' + room.name"
+                        title="Photos"
+                        [routerLink]="['/app/rooms', room.id, 'photos']"
+                      >
+                        <svg lucideCamera aria-hidden="true"></svg>
+                      </a>
                       <button
                         class="icon-button"
                         type="button"
@@ -192,6 +204,10 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
               <svg lucidePlus aria-hidden="true"></svg> Add room
             </button>
           </section>
+        }
+        <!-- A single room's designs; a house's versions are in its editor. -->
+        @if (project.type === 'room' && store.rooms()[0]; as only) {
+          <sc-room-designs [room]="only" />
         }
       } @else if (store.error(); as error) {
         <sc-alert tone="danger">
@@ -304,6 +320,10 @@ export class Project {
   readonly id = input.required<string>();
 
   protected readonly store = inject(ProjectDetailStore);
+  protected readonly path = computed<PathStep[]>(() => {
+    const project = this.store.project();
+    return project ? [PROJECTS_STEP, { kind: 'project', label: project.name }] : [PROJECTS_STEP];
+  });
   private readonly api = inject(ProjectsApi);
   private readonly router = inject(Router);
   private readonly editDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editDialog');
@@ -356,6 +376,12 @@ export class Project {
       const id = this.id();
       untracked(() => void this.store.load(id));
     });
+  }
+
+  /** An existing room opens in its editor: the house, or the single room's current design (ADR-159). */
+  protected editorLink(room: RoomResponse): string[] {
+    if (this.store.project()?.type === 'house') return ['/app/projects', room.projectId, 'house'];
+    return room.currentDesignId ? ['/app/designs', room.currentDesignId] : ['/app/rooms', room.id];
   }
 
   protected thumbnail(room: RoomResponse): string | null {
@@ -432,7 +458,18 @@ export class Project {
       if (editing) {
         await this.store.updateRoom(editing.id, { name: name.trim(), floorLevel });
       } else {
-        await this.store.createRoom({ name: name.trim(), floorLevel, templateId: templateId || null });
+        // The first room is still part of making the project: next, how to start on it (ADR-159).
+        const first = this.store.rooms().length === 0;
+        const room = await this.store.createRoom({
+          name: name.trim(),
+          floorLevel,
+          templateId: templateId || null,
+        });
+        if (first) {
+          this.roomDialog().nativeElement.close();
+          await this.router.navigate(['/app/rooms', room.id]);
+          return;
+        }
       }
       this.roomDialog().nativeElement.close();
     }, this.roomForm.controls.name);

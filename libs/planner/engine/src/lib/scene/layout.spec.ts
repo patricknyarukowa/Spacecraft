@@ -12,6 +12,7 @@ import {
   roomPolygon,
   roomWalls,
   snapToWalls,
+  WALL_DRAG_SNAP_MM,
   itemClearances,
   wallClearances,
   warnedItemIds,
@@ -126,6 +127,15 @@ describe('snapping against walls', () => {
 
   it('pulls an item back in that went slightly through a wall', () => {
     expect(snapToWalls({ x: 2000, y: 2600 }, 0, 1000, 1000, room)?.position).toEqual({ x: 2000, y: 2500 });
+  });
+
+  it('can hold less from inside the room than from the far side of a wall (dragging)', () => {
+    const dragged = (y: number) => snapToWalls({ x: 2000, y }, 0, 1000, 500, room, 150, WALL_DRAG_SNAP_MM);
+    // 100 mm clear of the north wall: follows the pointer. 50 mm clear: flush.
+    expect(dragged(2650)).toBeNull();
+    expect(dragged(2700)?.position.y).toBe(2750);
+    // Pushed into the wall it still comes back.
+    expect(dragged(2880)?.position.y).toBe(2750);
   });
 
   it('leaves items alone that are far from walls or at an angle to them', () => {

@@ -26,8 +26,15 @@ main {
 .site-header__inner {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-6);
+  gap: var(--sc-space-2);
   height: var(--sc-header-height);
+  // Full width on every page, so the wordmark lines up with the path below it and with the editors.
+  max-width: none;
+  padding-inline: var(--sc-space-4);
+
+  @include bp.up('md') {
+    gap: var(--sc-space-6);
+  }
 }
 
 .wordmark {
@@ -43,9 +50,17 @@ main {
   &:hover {
     color: var(--sc-color-text);
   }
+
+  // Below the narrowest phones (or at a high zoom) the mark alone stands for the name; the link keeps its label.
+  @media (max-width: 21.99rem) {
+    span {
+      display: none;
+    }
+  }
 }
 
 .wordmark__mark {
+  flex: none;
   width: 1.5rem;
   height: 1.5rem;
   color: var(--sc-color-accent-strong);
@@ -53,9 +68,13 @@ main {
 
 .site-nav {
   display: none;
+  align-self: stretch;
   gap: var(--sc-space-6);
 
   a {
+    position: relative;
+    display: flex;
+    align-items: center;
     color: var(--sc-color-text-muted);
     font-size: var(--sc-text-sm);
     text-decoration: none;
@@ -63,6 +82,26 @@ main {
     &:hover,
     &.is-active {
       color: var(--sc-color-text);
+    }
+
+    // The threshold: a sage line on the header's lower edge, as under the current place in the path bar.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 2px;
+      background: var(--sc-color-accent-strong);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform var(--sc-duration-base) var(--sc-ease-out);
+    }
+
+    &:hover::after {
+      transform: scaleX(0.35);
+    }
+
+    &.is-active::after {
+      transform: scaleX(1);
     }
   }
 
@@ -73,8 +112,12 @@ main {
 
 .site-header__actions {
   display: flex;
-  gap: var(--sc-space-2);
+  gap: var(--sc-space-1);
   margin-inline-start: auto;
+
+  @include bp.up('md') {
+    gap: var(--sc-space-2);
+  }
 }
 
 // On small screens the primary nav is hidden, so the header keeps a direct Account link.

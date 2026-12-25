@@ -10,7 +10,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { LucideArrowLeft, LucideArrowRight, LucideShuffle } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideArrowRight,
+  LucideRotateCcw,
+  LucideRotateCw,
+  LucideShuffle,
+} from '@lucide/angular';
 import {
   DOOR_POSITIONS,
   type DoorPosition,
@@ -94,6 +100,8 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
     LengthField,
     LucideArrowLeft,
     LucideArrowRight,
+    LucideRotateCcw,
+    LucideRotateCw,
     LucideShuffle,
   ],
   styles: `
@@ -274,6 +282,50 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
     .preview sc-design-view-3d {
       height: clamp(16rem, 55vh, 36rem);
       border-radius: var(--sc-radius-lg);
+    }
+    .view {
+      position: relative;
+    }
+    .turn {
+      position: absolute;
+      inset-block-end: var(--sc-space-3);
+      inset-inline-start: 50%;
+      display: flex;
+      align-items: center;
+      gap: var(--sc-space-1);
+      padding: 0.1875rem;
+      border-radius: var(--sc-radius-pill);
+      background: var(--sc-color-surface);
+      box-shadow: var(--sc-shadow-md);
+      color: var(--sc-color-text-muted);
+      font-size: var(--sc-text-sm, 0.875rem);
+      white-space: nowrap;
+      transform: translateX(-50%);
+    }
+    .turn button {
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: none;
+      color: var(--sc-color-text);
+      cursor: pointer;
+    }
+    .turn svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+    .turn button:focus-visible {
+      outline: none;
+      box-shadow: var(--sc-focus-ring);
+    }
+    @media (hover: hover) {
+      .turn button:hover {
+        background: var(--sc-color-surface-sunken);
+      }
     }
     .preview p {
       margin: 0;
@@ -517,13 +569,26 @@ const DOOR_TEXT: Readonly<Record<DoorPosition, string>> = {
 
     <div class="preview">
       @if (catalogueMap(); as items) {
-        <sc-design-view-3d
-          [geometry]="result().geometry"
-          [scene]="design().scene"
-          [catalogue]="items"
-          [resolveUrl]="resolveMedia"
-          mode="orbit"
-        />
+        <div class="view">
+          <sc-design-view-3d
+            #view
+            [geometry]="result().geometry"
+            [scene]="design().scene"
+            [catalogue]="items"
+            [resolveUrl]="resolveMedia"
+            [lookOnly]="true"
+            mode="orbit"
+          />
+          <div class="turn" role="group" aria-label="Turn the room">
+            <button type="button" aria-label="Turn left" title="Turn left" (click)="view.turnBy(-45)">
+              <svg lucideRotateCcw aria-hidden="true"></svg>
+            </button>
+            <span>Drag to turn</span>
+            <button type="button" aria-label="Turn right" title="Turn right" (click)="view.turnBy(45)">
+              <svg lucideRotateCw aria-hidden="true"></svg>
+            </button>
+          </div>
+        </div>
       } @else {
         <p class="sc-muted" role="status">Loading the furniture…</p>
       }

@@ -140,10 +140,10 @@ export function roomItems(
       align-items: center;
       gap: var(--sc-space-1);
       min-height: 2.25rem;
-      padding: 0 var(--sc-space-2);
-      border: var(--sc-border-width) solid var(--sc-color-border);
-      border-radius: var(--sc-radius-md);
-      background: var(--sc-color-surface);
+      padding: 0 var(--sc-space-3) 0 var(--sc-space-2);
+      border: none;
+      border-radius: var(--sc-radius-pill);
+      background: var(--sc-color-surface-sunken);
       color: var(--sc-color-text);
       font: inherit;
       font-size: var(--sc-text-sm, 0.875rem);

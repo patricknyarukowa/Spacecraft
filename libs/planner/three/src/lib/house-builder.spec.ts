@@ -2,6 +2,7 @@ import { Box3, type BufferGeometry, Mesh, MeshStandardMaterial, type Object3D, V
 import type { GeometryOpening } from '@spacecraft/shared/models';
 import {
   buildGeometry,
+  openWall,
   DEFAULT_HOUSE_FINISHES,
   DEFAULT_STAIR,
   type HouseLayout,
@@ -298,5 +299,40 @@ describe('buildHouse', () => {
     expect((gables[0].material as MeshStandardMaterial).color.getHexString()).toBe(
       DEFAULT_HOUSE_FINISHES.outsideWalls.colour.slice(1).toLowerCase(),
     );
+  });
+});
+
+describe('a removed wall in the house', () => {
+  const opened = (r: HouseRoom, wallId: string): HouseRoom => ({
+    ...r,
+    geometry: openWall(r.geometry, wallId)?.geometry ?? r.geometry,
+  });
+  const names = (root: Object3D, prefix: string) => {
+    const found: string[] = [];
+    root.traverse((o) => {
+      if (o.name.startsWith(prefix)) found.push(o.name);
+    });
+    return found;
+  };
+
+  it('builds nothing between the two rooms but a strip on the floor, and cuts the longer room only where they meet', () => {
+    const house = buildHouse(model([room('a', 4000, 5000), opened(room('b', 4000, 3000, 4100), 'w4')]));
+    // The shared stretch is gone; the longer room's other 2 m stands, with its face.
+    expect(names(house.group, 'house-wall:a:w2')).toEqual([HOUSE_PART.piece('a', 'w2', 3000)]);
+    const strip = house.group.getObjectByName(HOUSE_PART.opening('b', 'o1'));
+    expect(strip?.userData).toMatchObject({ roomId: 'b', openingId: 'o1' });
+    expect(house.rooms.get('b')?.getObjectByName(PART.wallFace('w4'))).toBeUndefined();
+    const face = house.rooms.get('a')?.getObjectByName(PART.wallFace('w2')) as Mesh<BufferGeometry>;
+    face.geometry.computeBoundingBox();
+    const box = face.geometry.boundingBox as Box3;
+    expect(box.min.z).toBeCloseTo(-5, 3);
+    expect(box.max.z).toBeCloseTo(-3, 3);
+    house.group.updateMatrixWorld(true);
+    // The strip fills the 100 mm between the floors.
+    const size = new Box3().setFromObject((strip as Object3D).children[0]);
+    expect(size.min.x).toBeCloseTo(4, 3);
+    expect(size.max.x).toBeCloseTo(4.1, 3);
+    expect(size.max.z).toBeCloseTo(0, 3);
+    expect(size.min.z).toBeCloseTo(-3, 3);
   });
 });

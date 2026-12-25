@@ -18,8 +18,11 @@ import {
   type GardenKind,
   type HouseDocument,
   type HouseRoom,
+  interiorWallLength,
+  interiorWallOutline,
   type LengthUnits,
   lineLength,
+  openingName,
   placedPolygon,
   type Point,
   pointAlong,
@@ -33,12 +36,22 @@ import type { CatalogueItemResponse, SceneItem } from '@spacecraft/shared/models
 import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
 import type { HouseEditorSelection } from './house-editor.store';
 import type { HouseGesture3d } from './house-view-3d';
+import { snapWallPoint } from './house-wall-draw';
 import { rasteriseSvg } from './image-export';
 import { FENCE_NAMES, MATERIAL_COLOURS, PATH_NAMES, SURFACE_NAMES } from './outdoor-names';
 
 /** A drag step from the plan: the 3D view's gestures, plus moving a stair. */
 export type HousePlanGesture =
   | HouseGesture3d
+  | {
+      /** A wall drawn inside a room, moved by house mm. */
+      readonly kind: 'inside-wall';
+      readonly roomId: string;
+      readonly wallId: string;
+      readonly dx: number;
+      readonly dy: number;
+      readonly phase: 'move' | 'end';
+    }
   | {
       readonly kind: 'stair';
       readonly stairId: string;
@@ -70,10 +83,11 @@ export type HousePlanGesture =
 
 /**
  * A drawing tool running in the plan (PLAN section 21): each click adds a point (snapped to 100 mm and, on a line or
- * outline, squared up with the point before); a point tool takes one click. The editor holds the points (`draft`).
+ * outline, squared up with the point before); a point tool takes one click. A wall snaps to its room instead (corners,
+ * walls, 15 degree steps, 10 mm) and is made at its second click. The editor holds the points (`draft`).
  */
 export interface PlanDrawing {
-  readonly mode: 'line' | 'outline' | 'point';
+  readonly mode: 'line' | 'outline' | 'point' | 'wall';
   /** What the user is drawing, spoken with the plan's label. */
   readonly prompt: string;
 }
@@ -132,11 +146,13 @@ const FENCE_LOOK: Record<string, { width: number; dashes: string | null; colour:
 };
 
 const MARGIN_MM = 1200;
-const TAP_SLOP_PX = 5;
+/** How far a press travels before it drags, in CSS pixels: a finger never lands quite still. */
+const TAP_SLOP_PX = { touch: 6, other: 3 } as const;
 
 interface Drag {
   readonly pointerId: number;
-  readonly kind: 'item' | 'room' | 'wall' | 'stair' | 'plot-corner' | 'plot-side' | 'height' | 'garden';
+  readonly kind:
+    'item' | 'room' | 'wall' | 'inside-wall' | 'stair' | 'plot-corner' | 'plot-side' | 'height' | 'garden';
   readonly gardenKind?: GardenKind;
   readonly startClient: Point;
   readonly start: Point;
@@ -235,15 +251,46 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
       fill: var(--sc-color-accent-strong);
       cursor: move;
     }
+    .opening-target:focus-visible .wall--inside {
+      fill: var(--sc-color-accent-strong);
+    }
     .opening {
       fill: var(--sc-color-surface);
       stroke: var(--sc-color-text);
       stroke-width: 1;
       vector-effect: non-scaling-stroke;
-      pointer-events: none;
     }
     .opening--window {
       fill: color-mix(in srgb, var(--sc-color-accent) 25%, var(--sc-color-surface));
+    }
+    /* Where a wall was removed: only its outline, dashed. */
+    .opening--removed {
+      fill: transparent;
+      stroke-dasharray: 6 4;
+    }
+    .wall:focus-visible {
+      outline: none;
+      fill: var(--sc-color-accent-strong);
+    }
+    .opening-target {
+      cursor: pointer;
+    }
+    .opening-target:focus-visible {
+      outline: none;
+    }
+    /* A wall is a few pixels thick on screen: the target reaches past it, so a door can be clicked or tapped. */
+    .opening-hit {
+      fill: transparent;
+      stroke: transparent;
+      stroke-width: 16;
+      vector-effect: non-scaling-stroke;
+      pointer-events: all;
+    }
+    .opening-target--selected .opening,
+    .opening-target:focus-visible .opening {
+      fill: var(--sc-color-accent-soft);
+      stroke: var(--sc-color-accent-strong);
+      stroke-width: 3;
     }
     .room-label {
       font-family: var(--sc-font-sans, sans-serif);
@@ -526,6 +573,16 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
     .draft--line {
       fill: none;
     }
+    .draft-length {
+      font-family: var(--sc-font-sans, sans-serif);
+      font-weight: 600;
+      fill: var(--sc-color-text);
+      stroke: var(--sc-color-surface);
+      stroke-width: 4;
+      vector-effect: non-scaling-stroke;
+      paint-order: stroke;
+      pointer-events: none;
+    }
     .draft-point {
       fill: var(--sc-color-accent-strong);
       pointer-events: none;
@@ -698,16 +755,64 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
       </g>
 
       @for (w of walls(); track w.key) {
-        <polygon
-          class="wall"
-          [class.wall--shared]="w.piece.kind === 'shared'"
-          [class.wall--selected]="w.selected"
-          [attr.points]="w.points"
-          [attr.data-wall]="w.piece.roomId + '/' + w.piece.wallId"
-          (pointerdown)="onWallDown($event, w.piece)"
-        />
+        @if (!w.piece.open) {
+          <polygon
+            class="wall"
+            [class.wall--shared]="w.piece.kind === 'shared'"
+            [class.wall--selected]="w.selected"
+            [attr.role]="interactive() ? 'button' : null"
+            [attr.tabindex]="interactive() ? 0 : null"
+            [attr.aria-label]="w.label"
+            [attr.aria-pressed]="interactive() ? w.selected : null"
+            [attr.points]="w.points"
+            [attr.data-wall]="w.piece.roomId + '/' + w.piece.wallId"
+            (pointerdown)="onWallDown($event, w.piece)"
+            (keydown.enter)="selectWall(w.piece)"
+            (keydown.space)="$event.preventDefault(); selectWall(w.piece)"
+          />
+        }
+      }
+      @for (w of insideWalls(); track w.key) {
+        <g
+          class="opening-target"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [attr.aria-label]="w.label"
+          [attr.aria-pressed]="w.selected"
+          [attr.data-inside-wall]="w.wallId"
+          (pointerdown)="onInsideWallDown($event, w.roomId, w.wallId)"
+          (keydown.enter)="selectInsideWall(w.roomId, w.wallId)"
+          (keydown.space)="$event.preventDefault(); selectInsideWall(w.roomId, w.wallId)"
+        >
+          <polygon class="opening-hit" [attr.points]="w.points" />
+          <polygon class="wall wall--inside" [class.wall--selected]="w.selected" [attr.points]="w.points" />
+        </g>
+      }
+      <!-- After every wall, so no wall lies over a door's target. -->
+      @for (w of walls(); track w.key) {
         @for (o of w.openings; track $index) {
-          <polygon class="opening" [class.opening--window]="o.window" [attr.points]="o.points" />
+          <g
+            class="opening-target"
+            [class.opening-target--selected]="o.selected"
+            [attr.role]="interactive() ? 'button' : null"
+            [attr.tabindex]="interactive() ? 0 : null"
+            [attr.aria-label]="o.label"
+            [attr.aria-pressed]="o.selected"
+            [attr.data-opening]="o.openingId"
+            (pointerdown)="onOpeningDown($event, o.roomId, o.openingId)"
+            (keydown.enter)="select({ kind: 'opening', roomId: o.roomId, openingId: o.openingId })"
+            (keydown.space)="
+              $event.preventDefault(); select({ kind: 'opening', roomId: o.roomId, openingId: o.openingId })
+            "
+          >
+            <polygon class="opening-hit" [attr.points]="o.points" />
+            <polygon
+              class="opening"
+              [class.opening--window]="o.window"
+              [class.opening--removed]="o.removed"
+              [attr.points]="o.points"
+            />
+          </g>
         }
       }
 
@@ -903,6 +1008,17 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
             <polyline class="draft draft--line" [attr.points]="dp" />
           }
         }
+        @if (draftLength(); as l) {
+          <text
+            class="draft-length"
+            text-anchor="middle"
+            [attr.x]="l.x"
+            [attr.y]="l.y"
+            [attr.font-size]="fontSize()"
+          >
+            {{ l.text }}
+          </text>
+        }
         @for (p of draft(); track $index) {
           <circle class="draft-point" [attr.cx]="p.x" [attr.cy]="-p.y" [attr.r]="handleR() * 0.6" />
         }
@@ -1055,6 +1171,7 @@ export class HousePlanView {
 
   protected readonly walls = computed(() => {
     const s = this.shownSelection();
+    const rooms = new Map(this.onLevel().map((r) => [r.id, r]));
     return wallPieces(this.onLevel()).map((piece) => {
       const { a, b, n } = piece;
       const quad = [
@@ -1065,11 +1182,44 @@ export class HousePlanView {
       ];
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+      const nameOf = (roomId: string, wallId: string) => {
+        const room = rooms.get(roomId);
+        const index = room?.geometry.walls.findIndex((x) => x.id === wallId) ?? -1;
+        return `wall ${index + 1} of ${room?.name ?? 'the room'}`;
+      };
+      const neighbour = piece.other ? rooms.get(piece.other.roomId)?.name : undefined;
+      const label =
+        `W${nameOf(piece.roomId, piece.wallId).slice(1)}` + (neighbour ? `, shared with ${neighbour}` : '');
+      const removed = piece.open;
+      const removedWall = removed
+        ? rooms.get(removed.roomId)?.geometry.openings.find((x) => x.id === removed.openingId)?.wallId
+        : undefined;
+      const gone = removed
+        ? [
+            {
+              ...removed,
+              selected:
+                s?.kind === 'opening' && s.roomId === removed.roomId && s.openingId === removed.openingId,
+              label: `Removed ${nameOf(removed.roomId, removedWall ?? '')}`,
+              window: false,
+              removed: true,
+              points: pts(quad),
+            },
+          ]
+        : [];
       const openings = piece.openings.map((o) => {
         const s0 = { x: a.x + u.x * o.offsetMm, y: a.y + u.y * o.offsetMm };
         const s1 = { x: s0.x + u.x * o.widthMm, y: s0.y + u.y * o.widthMm };
+        const room = rooms.get(o.roomId);
+        const own = room?.geometry.openings.find((x) => x.id === o.openingId);
+        const picked = s?.kind === 'opening' && s.roomId === o.roomId && s.openingId === o.openingId;
         return {
+          roomId: o.roomId,
+          openingId: o.openingId,
+          selected: picked,
+          label: `${own ? openingName(own) : 'Opening'} of ${room?.name ?? 'the room'}`,
           window: o.type === 'window',
+          removed: false,
           points: pts([
             along(s0, n, piece.inner),
             along(s1, n, piece.inner),
@@ -1086,10 +1236,26 @@ export class HousePlanView {
         key: `${piece.roomId}:${piece.wallId}:${piece.from}`,
         piece,
         points: pts(quad),
-        openings,
+        label,
+        openings: [...gone, ...openings],
         selected,
       };
     });
+  });
+
+  /** The walls drawn inside the floor's rooms (ADR-158). */
+  protected readonly insideWalls = computed(() => {
+    const s = this.shownSelection();
+    return this.onLevel().flatMap((room) =>
+      (room.geometry.interiorWalls ?? []).map((w, i) => ({
+        key: `${room.id}/${w.id}`,
+        roomId: room.id,
+        wallId: w.id,
+        points: pts(interiorWallOutline(w).map((p) => toHouse(room, p))),
+        selected: s?.kind === 'wall' && s.roomId === room.id && s.wallId === w.id,
+        label: `Inside wall ${i + 1} of ${room.name}, ${formatLength(interiorWallLength(w), this.units())}`,
+      })),
+    );
   });
 
   protected readonly items = computed(() => {
@@ -1320,6 +1486,29 @@ export class HousePlanView {
     return all.length >= 2 ? pts(all) : null;
   });
 
+  /** How long the wall being drawn is. */
+  protected readonly draftLength = computed(() => {
+    const from = this.draft().at(-1);
+    const to = this.hover();
+    if (this.drawing()?.mode !== 'wall' || !from || !to) return null;
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    return length < 50
+      ? null
+      : {
+          x: (from.x + to.x) / 2,
+          y: -(from.y + to.y) / 2 - this.fontSize() * 0.6,
+          text: formatLength(Math.round(length), this.units()),
+        };
+  });
+
+  /** Where a drawing click at `p` lands. */
+  private snapped(p: Point, event: PointerEvent): Point {
+    const from = this.draft().at(-1) ?? null;
+    return this.drawing()?.mode === 'wall'
+      ? snapWallPoint(this.onLevel(), from, p, this.fontSize() * 0.8, event.shiftKey)
+      : snapDrawPoint(p, from);
+  }
+
   /** The drawing layer covers the whole view box. */
   protected readonly drawArea = computed(() => {
     const [x, y, width, height] = this.viewBox().split(' ').map(Number);
@@ -1378,15 +1567,13 @@ export class HousePlanView {
     event.stopPropagation();
     const p = this.planPoint(event);
     if (!p) return;
-    const draft = this.draft();
-    this.drawPoint.emit(snapDrawPoint(p, draft.length ? draft[draft.length - 1] : null));
+    this.drawPoint.emit(this.snapped(p, event));
   }
 
   protected onDrawMove(event: PointerEvent): void {
     const p = this.planPoint(event);
     if (!p) return;
-    const draft = this.draft();
-    this.hover.set(snapDrawPoint(p, draft.length ? draft[draft.length - 1] : null));
+    this.hover.set(this.snapped(p, event));
   }
 
   protected select(selection: HouseEditorSelection | null): void {
@@ -1431,15 +1618,44 @@ export class HousePlanView {
     }
   }
 
+  /** Enter or Space on a wall: the side that draws it. */
+  protected selectWall(piece: WallPiece): void {
+    const { roomId, wallId } = piece;
+    this.select({ kind: 'wall', roomId, wallId, interior: piece.kind === 'shared' });
+  }
+
+  protected onOpeningDown(event: PointerEvent, roomId: string, openingId: string): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    this.select({ kind: 'opening', roomId, openingId });
+  }
+
+  protected selectInsideWall(roomId: string, wallId: string): void {
+    this.select({ kind: 'wall', roomId, wallId, interior: true });
+  }
+
+  /** The first press selects it; once selected, it drags. */
+  protected onInsideWallDown(event: PointerEvent, roomId: string, wallId: string): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    const s = this.selection();
+    if (s?.kind === 'wall' && s.roomId === roomId && s.wallId === wallId) {
+      this.begin(event, 'inside-wall', roomId, wallId);
+    } else {
+      this.selectInsideWall(roomId, wallId);
+    }
+  }
+
   protected onItemDown(event: PointerEvent, roomId: string, item: SceneItem): void {
     if (event.button !== 0) return;
     event.stopPropagation();
     this.selected.emit({ kind: 'item', roomId, itemId: item.id });
     if (item.locked) return;
+    // The garden's items stand in house coordinates; looking for their room left them unable to be dragged here.
     const room = this.house().rooms.find((r) => r.id === roomId);
     const p = this.planPoint(event);
-    if (!room || !p) return;
-    const centre = toHouse(room, item.position);
+    if (!p || (!room && roomId !== GARDEN)) return;
+    const centre = room ? toHouse(room, item.position) : item.position;
     this.begin(event, 'item', roomId, item.id, { offset: { x: centre.x - p.x, y: centre.y - p.y } });
   }
 
@@ -1488,7 +1704,8 @@ export class HousePlanView {
     if (!d || d.pointerId !== event.pointerId) return;
     if (
       !d.moved &&
-      Math.hypot(event.clientX - d.startClient.x, event.clientY - d.startClient.y) < TAP_SLOP_PX
+      Math.hypot(event.clientX - d.startClient.x, event.clientY - d.startClient.y) <=
+        (event.pointerType === 'touch' ? TAP_SLOP_PX.touch : TAP_SLOP_PX.other)
     )
       return;
     d.moved = true;
@@ -1535,6 +1752,16 @@ export class HousePlanView {
           roomId: d.roomId,
           wallId: d.id,
           offsetMm: round10((p.x - d.start.x) * d.normal.x + (p.y - d.start.y) * d.normal.y),
+          phase,
+        });
+        break;
+      case 'inside-wall':
+        this.gesture.emit({
+          kind: 'inside-wall',
+          roomId: d.roomId,
+          wallId: d.id,
+          dx: round10(p.x - d.start.x),
+          dy: round10(p.y - d.start.y),
           phase,
         });
         break;

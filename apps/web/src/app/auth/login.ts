@@ -27,6 +27,9 @@ const NOTICES: Record<string, string> = {
   confirmed: 'Your email address is confirmed. You can sign in now.',
   deleted: 'Your account and all its data have been deleted.',
   'signed-out': 'You have been signed out.',
+  idle: 'You were signed out after 10 minutes without activity. Sign in to go back to where you were.',
+  'idle-unsaved':
+    "You were signed out after 10 minutes without activity. Some of your latest changes couldn't be saved.",
 };
 
 @Component({
@@ -43,7 +46,7 @@ const NOTICES: Record<string, string> = {
 
       <form class="auth__card sc-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         @if (notice()) {
-          <sc-alert tone="success">{{ notice() }}</sc-alert>
+          <sc-alert [tone]="noticeTone()">{{ notice() }}</sc-alert>
         }
         @if (unconfirmed()) {
           <sc-alert tone="danger">
@@ -97,6 +100,8 @@ export class Login {
   protected readonly error = signal<string | null>(null);
   protected readonly unconfirmed = signal(false);
   protected readonly notice = computed(() => (this.error() ? null : (NOTICES[this.reason() ?? ''] ?? null)));
+
+  protected readonly noticeTone = computed(() => (this.reason()?.startsWith('idle') ? 'info' : 'success'));
 
   protected err(name: keyof typeof this.form.controls): string | null {
     return controlError(this.form.controls[name], this.submitted());

@@ -1,6 +1,14 @@
+:host {
+  padding-block-end: 0;
+}
+
 .design-page {
+  // What stands above and below the canvas on the web, with the path bar right under the header.
+  --sc-editor-offset: 13.25rem;
+
   // The canvas is the hero: use the whole width with a small gutter.
   display: grid;
+  grid-template-columns: minmax(0, 1fr); // not wider than a phone, whatever the toolbar holds
   gap: var(--sc-space-3);
-  padding: var(--sc-space-4) var(--sc-space-4) var(--sc-space-6);
+  padding: var(--sc-space-3) var(--sc-space-4) var(--sc-space-4);
 }

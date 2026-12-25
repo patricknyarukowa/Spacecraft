@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { newAccount, signIn } from './support/accounts';
-import { expect, test } from './support/fixtures';
+import { expect, open, test } from './support/fixtures';
 import { png } from './support/test-files';
 
 /** A signed-in user with a house, one room ("Lounge", the default 3 m x 4 m) and the room page open. */
@@ -26,11 +26,13 @@ async function roomPage(page: Page): Promise<void> {
   const add = page.getByRole('dialog', { name: 'Add room' });
   await add.getByLabel('Name').fill('Lounge');
   await add.getByRole('button', { name: 'Add room' }).click();
-  await page.getByRole('link', { name: 'Lounge' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Lounge' })).toBeVisible();
 }
 
+/** Adds a photo on the room's Photos page, then comes back to the room page. */
 async function uploadPhoto(page: Page): Promise<void> {
+  const room = new URL(page.url()).pathname;
+  await open(page, `${room}/photos`);
   await page
     .locator('input[type="file"]')
     .setInputFiles({ name: 'lounge.png', mimeType: 'image/png', buffer: png(640, 480) });
@@ -39,6 +41,7 @@ async function uploadPhoto(page: Page): Promise<void> {
     .getByRole('button', { name: 'I agree, add photos' })
     .click();
   await expect(page.locator('.upload')).toContainText('Uploaded');
+  await open(page, room);
 }
 
 async function openPlan(page: Page): Promise<void> {

@@ -20,7 +20,7 @@ import {
   itemClearances,
   type LengthUnits,
   type Point,
-  openingName,
+  openingLabel,
   openingSymbol,
   roomWalls,
   snapDrawPoint,
@@ -68,7 +68,7 @@ interface Gesture {
   lastMove?: Point;
   /** Opening drag: where it started along its wall. */
   readonly baseOffset?: number;
-  /** Wall drag: where the pointer went down, in screen pixels. */
+  /** Where the pointer went down, in screen pixels. */
   readonly client?: Point;
 }
 
@@ -904,7 +904,7 @@ export class DesignPlanView {
       return [
         {
           id: o.id,
-          name: `${openingName(o)} in wall ${frame.index + 1}`,
+          name: `${openingLabel(this.geometry(), o)} in wall ${frame.index + 1}`,
           along: { x: frame.ux, y: frame.uy },
           offsetMm: o.offsetMm,
           window: o.type === 'window',
@@ -1033,6 +1033,7 @@ export class DesignPlanView {
       kind: 'drag',
       id: item.id,
       offset: { x: item.position.x - p.x, y: item.position.y - p.y },
+      client: { x: event.clientX, y: event.clientY },
       start: p,
       moved: false,
     };
@@ -1305,7 +1306,7 @@ export class DesignPlanView {
     if (!g || g.pointerId !== event.pointerId) return;
     const p = this.planPoint(event);
     if (!p) return;
-    if (!g.moved && Math.hypot(p.x - g.start.x, p.y - g.start.y) < this.fontSize() * 0.4) return;
+    if (!g.moved && !this.pastSlop(event, g, p)) return;
     // Walls and openings move with Build open or once selected; otherwise a press just selects.
     if ((g.kind === 'wall' || g.kind === 'interior' || g.kind === 'opening') && !this.canMove(g.id)) return;
     g.moved = true;
@@ -1343,6 +1344,19 @@ export class DesignPlanView {
       const angle = (Math.atan2(p.y - item.position.y, p.x - item.position.x) * 180) / Math.PI - 90;
       this.rotated.emit({ id: g.id, degrees: angle, phase: 'move', free: event.shiftKey });
     }
+  }
+
+  /**
+   * Whether a press has moved far enough to drag. Furniture is measured on the screen, little for a mouse, so it starts
+   * with the pointer; the rest by the plan's scale.
+   */
+  private pastSlop(event: PointerEvent, g: Gesture, p: Point): boolean {
+    if (g.kind === 'drag' && g.client)
+      return (
+        Math.hypot(event.clientX - g.client.x, event.clientY - g.client.y) >
+        (event.pointerType === 'touch' ? 6 : 3)
+      );
+    return Math.hypot(p.x - g.start.x, p.y - g.start.y) >= this.fontSize() * 0.4;
   }
 
   protected onPointerUp(event: PointerEvent): void {

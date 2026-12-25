@@ -4,6 +4,7 @@ import {
   emptyScene,
   type HouseLayout,
   type HouseRoom,
+  openWall,
 } from '@spacecraft/planner/engine';
 import type { SceneDocument, SceneItem } from '@spacecraft/shared/models';
 import {
@@ -234,6 +235,40 @@ describe('HouseStage', () => {
     s.showFrom(new Vector3(6, 1.6, -1.5), false);
     s.setView({ ...DEFAULT_HOUSE_VIEW, showAbove: false });
     expect(s.pick(ray([6, 2.7, -1.5], [6, 0, -1.5]))).toMatchObject({ kind: 'room', roomId: 'b' });
+  });
+
+  it('picks what shows over a lowered wall, not the part of the wall that is cut off', async () => {
+    const s = await stage();
+    // Through the top of the wall a and b share, down to b's floor.
+    const over = () => s.pick(ray([3, 2.2, -1.5], [6, 0, -1.5]));
+    s.setView({ ...DEFAULT_HOUSE_VIEW, walls: 'full' });
+    s.showFrom(new Vector3(-6, 8, -1.5), true);
+    expect(over()).toMatchObject({ kind: 'wall' });
+    s.setView({ ...DEFAULT_HOUSE_VIEW, walls: 'low' });
+    expect(over()).toMatchObject({ kind: 'room', roomId: 'b' });
+    expect(s.pick(ray([3, 1, -1.5], [6, 0.9, -1.5]))).toMatchObject({ kind: 'wall' });
+  });
+
+  it('finds a removed wall by its strip on the floor, from every side, and outlines it', async () => {
+    const s = await stage();
+    const open = model.rooms.map((r) =>
+      r.id === 'a' ? { ...r, geometry: openWall(r.geometry, 'w1')?.geometry ?? r.geometry } : r,
+    );
+    await s.setHouse({ ...model, rooms: open });
+    // From the south, where the wall would be cut away.
+    s.showFrom(new Vector3(2, 8, 12), true);
+    expect(s.pick(ray([2, 5, 0.05], [2, 0, 0.05]))).toMatchObject({
+      kind: 'opening',
+      roomId: 'a',
+      openingId: 'o1',
+    });
+    s.setOutline({ kind: 'opening', roomId: 'a', openingId: 'o1' });
+    expect(s.scene.getObjectByName('house-outline')).toBeDefined();
+    // The floor's edge above it shows only with the floor that stands on it.
+    const band = named(s.scene, HOUSE_PART.band);
+    expect(band.visible).toBe(false);
+    s.setView({ ...DEFAULT_HOUSE_VIEW, showAbove: true });
+    expect(band.visible).toBe(true);
   });
 
   it('hides the ground when looking down into a basement', async () => {

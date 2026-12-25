@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { LucideScissors, LucideTrash2 } from '@lucide/angular';
+import { LucideScissors, LucideTrash2, LucideUndo2 } from '@lucide/angular';
 import {
   styleOptions,
   GEOMETRY_LIMITS,
@@ -8,6 +8,8 @@ import {
   defaultStyle,
   formatArea,
   formatLength,
+  isOpenWall,
+  openWallOf,
   removeCorner,
   openingName,
   removeOpening,
@@ -39,7 +41,7 @@ const L = GEOMETRY_LIMITS;
  */
 @Component({
   selector: 'sc-plan-inspector',
-  imports: [Button, FormField, Input, LengthField, LucideScissors, LucideTrash2, OpeningGallery],
+  imports: [Button, FormField, Input, LengthField, LucideScissors, LucideTrash2, LucideUndo2, OpeningGallery],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './plan-inspector.scss',
   template: `
@@ -47,6 +49,12 @@ const L = GEOMETRY_LIMITS;
       @case ('wall') {
         @if (wall(); as w) {
           <h3>{{ wallLabel() }}</h3>
+          <button scButton="danger" size="sm" type="button" (click)="wallRemoved.emit(w.id)">
+            <svg lucideTrash2 aria-hidden="true"></svg> Remove wall
+          </button>
+          <p class="sc-muted small">
+            Opens the room on this side. The floor keeps its shape, and you can put the wall back.
+          </p>
           <sc-length-field
             label="Length"
             [valueMm]="w.lengthMm"
@@ -101,8 +109,21 @@ const L = GEOMETRY_LIMITS;
         }
       }
       @case ('opening') {
-        @if (opening(); as o) {
+        @if (removedWall(); as o) {
+          <h3>Removed {{ wallLabels().get(o.wallId) ?? 'wall' }}</h3>
+          <button scButton size="sm" type="button" (click)="removeOpening(o.id)">
+            <svg lucideUndo2 aria-hidden="true"></svg> Put the wall back
+          </button>
+          <p class="sc-muted small">
+            There is no wall here, so the room is open on this side. The dashed line on the plan is where the
+            floor ends.
+          </p>
+        } @else if (opening(); as o) {
           <h3>{{ openingName() }}</h3>
+          <!-- First, not under the sizes, where it was easy to miss. -->
+          <button scButton="danger" size="sm" type="button" (click)="removeOpening(o.id)">
+            <svg lucideTrash2 aria-hidden="true"></svg> Remove {{ o.type === 'passage' ? 'opening' : o.type }}
+          </button>
           <sc-form-field label="Style">
             <select
               scInput
@@ -178,9 +199,6 @@ const L = GEOMETRY_LIMITS;
           @if (message(); as m) {
             <p class="sc-muted small" role="status">{{ m }}</p>
           }
-          <button scButton="danger" size="sm" type="button" (click)="removeOpening(o.id)">
-            <svg lucideTrash2 aria-hidden="true"></svg> Remove {{ o.type === 'passage' ? 'opening' : o.type }}
-          </button>
         }
       }
       @default {
@@ -247,6 +265,8 @@ export class PlanInspector {
   readonly edited = output<GeometryEdit>();
   readonly selected = output<PlanSelection>();
   readonly said = output<string | null>();
+  /** Remove wall was pressed: the editor opens it (in a house the room next to it changes too). */
+  readonly wallRemoved = output<string>();
 
   protected readonly setWallLength = setWallLength;
   protected readonly setWallThickness = setWallThickness;
@@ -261,9 +281,16 @@ export class PlanInspector {
   protected readonly minOpening = L.minOpeningSizeMm;
   protected readonly minCorners = L.minCorners;
 
+  /** The selection; a wall that was removed shows as the opening it left. */
+  private readonly shown = computed((): PlanSelection => {
+    const s = this.selection();
+    const open = s?.kind === 'wall' ? openWallOf(this.geometry(), s.id) : null;
+    return open ? { kind: 'opening', id: open.id } : s;
+  });
+
   /** Falls back to the room view when the selection no longer exists (after undo, say). */
   protected readonly view = computed((): { kind: 'room' | 'wall' | 'corner' | 'opening' } => {
-    const s = this.selection();
+    const s = this.shown();
     const g = this.geometry();
     if (s?.kind === 'wall' && g.walls.some((w) => w.id === s.id)) return { kind: 'wall' };
     if (s?.kind === 'corner' && g.corners.some((c) => c.id === s.id)) return { kind: 'corner' };
@@ -294,8 +321,13 @@ export class PlanInspector {
     return `Corner ${this.geometry().corners.findIndex((c) => c.id === id) + 1}`;
   });
 
+  protected readonly removedWall = computed(() => {
+    const o = this.opening();
+    return o && isOpenWall(this.geometry(), o) ? o : null;
+  });
+
   protected readonly opening = computed(() => {
-    const s = this.selection();
+    const s = this.shown();
     return s?.kind === 'opening' ? (this.geometry().openings.find((o) => o.id === s.id) ?? null) : null;
   });
 
@@ -377,8 +409,13 @@ export class PlanInspector {
   }
 
   protected removeOpening(id: string): void {
+    const removed = this.removedWall();
     this.emit(removeOpening(this.geometry(), id));
     this.selected.emit(null);
+    if (removed) {
+      const name = this.wallLabels().get(removed.wallId) ?? 'wall';
+      this.said.emit(`${name.charAt(0).toUpperCase()}${name.slice(1)} is back.`);
+    }
   }
 
   protected patch(id: string, patch: Parameters<typeof updateOpening>[2]): void {

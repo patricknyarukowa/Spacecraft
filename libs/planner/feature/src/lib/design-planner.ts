@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  DOCUMENT,
   ElementRef,
   Injector,
   afterNextRender,
@@ -9,6 +10,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   input,
   signal,
   untracked,
@@ -41,7 +43,11 @@ import {
   applyRoomShape,
   formatLength,
   type LengthUnits,
+  isOpenWall,
+  openingLabel,
   openingName,
+  openWall,
+  openWallOf,
   type OpeningStyle,
   type OpeningType,
   type Point,
@@ -68,6 +74,7 @@ import { BUILD_ENTRIES, type BuildPage, BuildPanel } from './build-panel';
 import { StructureInspector, type StructureSelection } from './structure-inspector';
 import { DesignPlanView } from './design-plan-view';
 import { DesignPlannerStore } from './design-planner.store';
+import { isDeleteKey, keyBelongsToControl } from './delete-key';
 import { type MeasureEvent } from './design-plan-view';
 import { DesignView3d, type DragEvent3d, type RotateEvent3d, type WallMoveEvent } from './design-view-3d';
 import { FinishesPanel } from './finishes-panel';
@@ -158,7 +165,7 @@ const NUDGE_FAR_MM = 100;
   ],
   providers: [MyItemsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './design-planner.scss',
+  styleUrls: ['./design-planner.scss', './view-notice.scss'],
   host: {
     '(document:keydown)': 'onKey($event)',
     '(document:pointerdown)': 'onPagePointer($event)',
@@ -489,6 +496,22 @@ const NUDGE_FAR_MM = 100;
           }
 
           <div class="canvas">
+            @if (store.notice(); as notice) {
+              <div class="notice-place">
+                <div class="notice" role="status">
+                  <p>{{ notice }}</p>
+                  <button
+                    scButton="ghost"
+                    size="sm"
+                    type="button"
+                    aria-label="Dismiss this message"
+                    (click)="store.dismissNotice()"
+                  >
+                    <svg lucideX aria-hidden="true"></svg>
+                  </button>
+                </div>
+              </div>
+            }
             @if (view() === 'plan') {
               <sc-design-plan-view
                 class="stage"
@@ -518,7 +541,7 @@ const NUDGE_FAR_MM = 100;
                 (interiorWallMoved)="onInteriorWall($event)"
                 (openingSelected)="selectOpening($event)"
                 (openingMoved)="onOpeningMoved($event)"
-                (viewChanged)="viewTick.set(viewTick() + 1)"
+                (viewChanged)="onViewChanged()"
               />
             } @else {
               <sc-design-view-3d
@@ -532,7 +555,7 @@ const NUDGE_FAR_MM = 100;
                 [textureUrls]="textureUrls()"
                 [mode]="view() === 'walk' ? 'walk' : 'orbit'"
                 [resolveUrl]="resolveMedia"
-                [selectedWallId]="selectedWallId()"
+                [selectedWallId]="selectedWallId() ?? selectedOpeningId()"
                 [hiddenWalls]="hiddenWalls()"
                 (selected)="selectItem($event)"
                 (wallSelected)="selectWall($event)"
@@ -543,7 +566,7 @@ const NUDGE_FAR_MM = 100;
                 (rotated)="onRotate($event)"
                 (dropped)="onDrop($event)"
                 (wallMoved)="onWall($event)"
-                (viewChanged)="viewTick.set(viewTick() + 1)"
+                (viewChanged)="onViewChanged()"
               />
             }
             @if (ring(); as r) {
@@ -555,20 +578,6 @@ const NUDGE_FAR_MM = 100;
                 (action)="onRingAction($event)"
                 (dismissed)="deselect()"
               />
-            }
-            @if (store.notice(); as notice) {
-              <div class="notice" role="status">
-                <p>{{ notice }}</p>
-                <button
-                  scButton="ghost"
-                  size="sm"
-                  type="button"
-                  aria-label="Dismiss this message"
-                  (click)="store.dismissNotice()"
-                >
-                  <svg lucideX aria-hidden="true"></svg>
-                </button>
-              </div>
             }
             @if (store.warnings().length > 0) {
               <p class="badge" role="status">
@@ -589,7 +598,7 @@ const NUDGE_FAR_MM = 100;
             }
           </div>
 
-          @if (store.selectedItem(); as item) {
+          @if (inspectorOpen() && store.selectedItem(); as item) {
             <aside class="inspector" aria-label="Selected item">
               <button
                 class="inspector__close"
@@ -621,7 +630,7 @@ const NUDGE_FAR_MM = 100;
                 (removed)="remove(item.id)"
               />
             </aside>
-          } @else if (structureView(); as structure) {
+          } @else if (inspectorOpen() && structureView(); as structure) {
             <aside
               class="inspector"
               [attr.aria-label]="
@@ -670,7 +679,9 @@ const NUDGE_FAR_MM = 100;
                   (thicknessChanged)="setThickness($event.wallId, $event.thicknessMm)"
                   (painting)="paintFromBar($event)"
                   (hide)="hideWall($event.wallId, $event.hidden)"
-                  (removed)="deleteInteriorWall($event)"
+                  (removed)="removeWall($event)"
+                  (openingPicked)="selectOpening($event)"
+                  (openingRemoved)="deleteOpening($event)"
                   (ceiling)="setCeiling($event)"
                   (floor)="openFinishes('floor')"
                   (build)="openPanel('build')"
@@ -751,7 +762,25 @@ export class DesignPlanner implements FlushesChanges {
     return exists ? s : null;
   });
   /** The item, wall or room bar is showing: the workspace makes room for it, and on phones it covers the panel. */
-  protected readonly inspectorOpen = computed(() => !!this.store.selectedItem() || !!this.structureView());
+  private readonly inspectorWanted = computed(() => !!this.store.selectedItem() || !!this.structureView());
+  /**
+   * The bar, held as it is while a finger or button is down in the view: opening it narrows the view, which re-frames
+   * the plan under the pointer, and a click that wavered by a pixel then carried the item metres away. Nor does it open
+   * for an item just dragged, which would slide off from where it was put (or, on a phone, be covered); a click on the
+   * item opens it.
+   */
+  protected readonly inspectorOpen = linkedSignal<{ wanted: boolean; pressing: boolean }, boolean>({
+    source: () => ({
+      wanted:
+        this.inspectorWanted() && (this.draggedId() === null || this.draggedId() !== this.store.selectedId()),
+      pressing: this.pressing(),
+    }),
+    computation: (now, before) => (now.pressing && before ? before.value : now.wanted),
+  });
+  /** A pointer is down in the plan or 3D view. */
+  private readonly pressing = signal(false);
+  /** The item last dragged with the bar closed; null once anything is selected again. */
+  private readonly draggedId = signal<string | null>(null);
   protected readonly selectedOpeningId = computed(() => {
     const s = this.structureView();
     return s?.kind === 'opening' ? s.id : null;
@@ -794,6 +823,11 @@ export class DesignPlanner implements FlushesChanges {
   });
   /** Bumped whenever the plan or 3D view draws: the ring follows the selection on screen. */
   protected readonly viewTick = signal(0);
+
+  /** The view was redrawn. The ring follows it, except in a drag, when there is none to place. */
+  protected onViewChanged(): void {
+    if (!this.store.gesture()) this.viewTick.update((n) => n + 1);
+  }
 
   /** The selection as the ring knows it: "item:<id>", "wall:<id>", "opening:<id>" or "room". */
   private readonly selectionKey = computed(() => {
@@ -954,6 +988,20 @@ export class DesignPlanner implements FlushesChanges {
       this.store.lastSavedAt();
       const ready = this.view3d()?.modelsReady() ?? false;
       if (ready) untracked(() => void this.captureThumbnail(false));
+    });
+
+    // In the capture phase: the views stop their own pointer events from bubbling.
+    const press = (event: Event) =>
+      this.pressing.set(
+        event.type === 'pointerdown' &&
+          event.target instanceof Element &&
+          !!event.target.closest('.canvas .stage'),
+      );
+    const presses = ['pointerdown', 'pointerup', 'pointercancel'];
+    const document = inject(DOCUMENT);
+    for (const type of presses) document.addEventListener(type, press, true);
+    inject(DestroyRef).onDestroy(() => {
+      for (const type of presses) document.removeEventListener(type, press, true);
     });
 
     const query = globalThis.matchMedia?.(NARROW_QUERY);
@@ -1118,11 +1166,18 @@ export class DesignPlanner implements FlushesChanges {
   /** An item clicked in the plan or 3D, or the empty space round the room (null). Opens its ring again if closed. */
   protected selectItem(id: string | null): void {
     this.ringClosed.set(null);
+    this.draggedId.set(null);
     this.store.select(id);
   }
 
   /** A wall clicked in the plan or 3D: its bar replaces the item's (ADR-132). */
   protected selectWall(id: string): void {
+    const g = this.store.geometry();
+    const removed = g ? openWallOf(g, id) : null;
+    if (removed) {
+      this.selectOpening(removed.id);
+      return;
+    }
     this.ringClosed.set(null);
     this.store.select(null);
     this.structure$.set({ kind: 'wall', id });
@@ -1134,7 +1189,8 @@ export class DesignPlanner implements FlushesChanges {
     this.store.select(null);
     this.structure$.set({ kind: 'opening', id });
     const o = this.store.geometry()?.openings.find((x) => x.id === id);
-    if (o) this.announce(`${openingName(o)} selected.`);
+    const g = this.store.geometry();
+    if (g && o) this.announce(`${openingLabel(g, o)} selected.`);
   }
 
   /** A change from the opening bar: style, size, sill, hinge, swing or removal. Refused if the room isn't valid. */
@@ -1240,7 +1296,7 @@ export class DesignPlanner implements FlushesChanges {
       else if (action === 'add-door') this.addOpening({ type: 'door', style: 'single' }, target.id);
       else if (action === 'add-window') this.addOpening({ type: 'window', style: 'casement' }, target.id);
       else if (action === 'hide') this.hideWall(target.id, !this.hiddenWalls().has(target.id));
-      else if (action === 'delete') this.deleteInteriorWall(target.id);
+      else if (action === 'delete') this.removeWall(target.id);
       return;
     }
     if (target.kind === 'opening') {
@@ -1252,12 +1308,7 @@ export class DesignPlanner implements FlushesChanges {
         if (this.store.editRoom((g) => updateOpening(g, o.id, { door: { ...door, hinge } }))) {
           this.announce(`Hinged on the ${hinge}.`);
         }
-      } else if (action === 'delete') {
-        if (this.store.editRoom((g) => removeOpening(g, o.id))) {
-          this.structure$.set(null);
-          this.announce(`${openingName(o)} deleted. Press Ctrl+Z to undo.`);
-        }
-      }
+      } else if (action === 'delete') this.deleteOpening(o.id);
       return;
     }
     if (action === 'floor') this.openFinishes('floor');
@@ -1328,7 +1379,46 @@ export class DesignPlanner implements FlushesChanges {
     this.announce(`${this.wallName(wallId)} ${hidden ? 'hidden' : 'shown'} in 3D.`);
   }
 
-  protected deleteInteriorWall(wallId: string): void {
+  /** Deletes a door or window, or puts a removed wall back. */
+  protected deleteOpening(id: string): void {
+    const g = this.store.geometry();
+    const o = g?.openings.find((x) => x.id === id);
+    if (!g || !o) return;
+    const wall = isOpenWall(g, o) ? this.wallName(o.wallId) : null;
+    if (!this.store.editRoom((room) => removeOpening(room, id))) {
+      this.store.say(`${openingLabel(g, o)} can't be removed while the room's shape has a problem.`);
+      return;
+    }
+    if (this.structure$()?.kind === 'opening') this.structure$.set(null);
+    if (wall) this.store.say(`${wall} is back.`);
+    else this.announce(`${openingName(o)} deleted. Press Ctrl+Z to undo.`);
+  }
+
+  /**
+   * An inside wall goes. One of the room's own walls opens the room on that side: the outline stays, as the floor and
+   * furniture need it, and its place can be selected to put the wall back.
+   */
+  protected removeWall(wallId: string): void {
+    if (this.isInterior(wallId)) {
+      this.deleteInteriorWall(wallId);
+      return;
+    }
+    const g = this.store.geometry();
+    const lost = g?.openings.filter((o) => o.wallId === wallId).length ?? 0;
+    const name = this.wallName(wallId);
+    if (!this.store.editRoom((room) => openWall(room, wallId)?.geometry ?? null)) {
+      this.store.say(`${name} can't be removed: it is already open, or the room's shape has a problem.`);
+      return;
+    }
+    this.structure$.set(null);
+    const text =
+      `${name} is removed${lost ? ', with the doors and windows in it' : ''}. The room is open there. ` +
+      'Undo brings it back, or select its line on the floor and press Put the wall back.';
+    // Not over what the store says about the room's other designs.
+    this.store.say([text, this.store.notice()].filter(Boolean).join(' '));
+  }
+
+  private deleteInteriorWall(wallId: string): void {
     const name = this.wallName(wallId);
     if (this.store.editRoom((g) => removeInteriorWall(g, wallId))) {
       this.structure$.set(null);
@@ -1461,19 +1551,19 @@ export class DesignPlanner implements FlushesChanges {
 
   /** A door, window or archway on the selected wall, or the one with most space. */
   protected addOpening(choice: OpeningChoice, wallId: string | null = null): void {
-    let added: { wallId: string; name: string } | null = null;
+    let added: { id: string; wallId: string; name: string } | null = null;
     const done = this.store.editRoom((g) => {
       const result = addOpeningAnywhere(g, choice.type, choice.style, wallId);
       const o = result?.geometry.openings.find((x) => x.id === result.openingId);
-      if (o) added = { wallId: o.wallId, name: openingName(o) };
+      if (o) added = { id: o.id, wallId: o.wallId, name: openingName(o) };
       return result?.geometry ?? null;
     });
-    const what = added as { wallId: string; name: string } | null;
+    const what = added as { id: string; wallId: string; name: string } | null;
     if (done && what) {
       const index = (this.store.geometry()?.walls ?? []).findIndex((w) => w.id === what.wallId);
-      this.announce(
-        `Added a ${what.name.toLowerCase()} to wall ${index + 1}. Select it in the plan to change it.`,
-      );
+      // Selected, as in the house editor: with the wall still selected, Delete took the wall and not the window.
+      this.selectOpening(what.id);
+      this.announce(`Added a ${what.name.toLowerCase()} to wall ${index + 1}.`);
     } else {
       this.store.say('No wall has space for that. Make room on a wall, or make a wall longer.');
     }
@@ -1551,7 +1641,11 @@ export class DesignPlanner implements FlushesChanges {
   }
 
   protected onDrag(event: DragEvent3d): void {
+    const closed = !this.inspectorOpen();
+    // As in the house: what is dragged is selected, so its outline and distances show as it moves.
+    if (this.store.selectedId() !== event.id) this.selectItem(event.id);
     this.store.dragTo(event.id, event.centre, event.phase);
+    if (closed) this.draggedId.set(event.id);
   }
 
   protected onRotate(event: RotateEvent3d): void {
@@ -1579,7 +1673,10 @@ export class DesignPlanner implements FlushesChanges {
 
   protected remove(id: string): void {
     const item = this.store.selectedItem();
-    if (item?.locked) return;
+    if (item?.locked) {
+      this.store.say('It is locked in place. Unlock it first, then delete it.');
+      return;
+    }
     const name = item ? (item.label ?? this.store.catalogueById().get(item.catalogueItemId)?.name) : null;
     this.store.remove(id);
     this.announce(`Deleted ${name ?? 'the item'}. Press Ctrl+Z to undo.`);
@@ -1603,14 +1700,9 @@ export class DesignPlanner implements FlushesChanges {
     // A wall or dimension line in the plan already handled it.
     if (event.defaultPrevented) return;
     const target = event.target;
-    if (
-      target instanceof Element &&
-      (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.closest('dialog, [contenteditable]'))
-    ) {
-      return;
-    }
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
+    if (keyBelongsToControl(target, key)) return;
     const selected = this.store.selectedItem();
     if (key === 'escape' && this.drawingWalls()) {
       this.setDrawing(false);
@@ -1646,13 +1738,15 @@ export class DesignPlanner implements FlushesChanges {
         this.structure$.set(null);
         return;
       }
-      if (
-        (key === 'delete' || key === 'backspace') &&
-        structure.kind === 'wall' &&
-        this.isInterior(structure.id)
-      ) {
+      if (isDeleteKey(key)) {
         event.preventDefault();
-        this.deleteInteriorWall(structure.id);
+        if (this.view() === 'walk') this.store.say('Go to 3D or Plan to delete things.');
+        else if (structure.kind === 'wall') this.removeWall(structure.id);
+        else if (structure.kind === 'opening') this.deleteOpening(structure.id);
+        else
+          this.store.say(
+            "This room is the whole project, so it can't be deleted here. Delete the project on its own page.",
+          );
         return;
       }
       if (key.startsWith('arrow') && structure.kind !== 'room' && this.view() !== 'walk') {
@@ -1663,12 +1757,16 @@ export class DesignPlanner implements FlushesChanges {
       }
     }
     // The walkthrough uses arrows and WASD to walk.
-    if (!selected || this.view() === 'walk') return;
+    if (!selected) return;
+    if (this.view() === 'walk') {
+      if (isDeleteKey(key)) this.store.say('Go to 3D or Plan to delete things.');
+      return;
+    }
     // Single-letter shortcuts act only while focus is in the plan or 3D view (WCAG 2.1.4), so speech input or stray
     // typing elsewhere on the page can't turn or lock the selection. Delete, arrows and Ctrl/⌘ shortcuts are not
     // character keys and work anywhere outside text fields.
     const inCanvas = target instanceof Element && target.closest('.canvas') !== null;
-    if (key === 'delete' || key === 'backspace') {
+    if (isDeleteKey(key)) {
       event.preventDefault();
       this.remove(selected.id);
     } else if ((key === 'q' || key === 'e') && inCanvas) {

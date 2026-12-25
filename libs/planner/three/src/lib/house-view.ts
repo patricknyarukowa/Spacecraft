@@ -33,7 +33,16 @@ import {
 } from './house-stage';
 import type { LightingMode } from './lighting';
 import { MM } from './room-builder';
-import { canvasToBlob, createRenderer, exportPixelRatio, FRAME_DIRECTION } from './view-helpers';
+import {
+  buttonLost,
+  canvasToBlob,
+  capturePointer,
+  createRenderer,
+  dragPlaneHeight,
+  exportPixelRatio,
+  FRAME_DIRECTION,
+  tapSlop,
+} from './view-helpers';
 import { WalkControls } from './walkthrough';
 import { type CameraMode, type GesturePhase, THUMBNAIL_SIZE } from './planner-view';
 
@@ -82,8 +91,6 @@ export interface HouseViewOptions {
   readonly lowPower?: boolean;
 }
 
-const TAP_SLOP = 6;
-
 interface Gesture {
   readonly pointerId: number;
   readonly start: Vector2;
@@ -96,7 +103,10 @@ interface Gesture {
   readonly angleOffset: number;
   /** Wall drag: the wall's outward normal in the house. */
   readonly normal: Point;
+  /** Item drag: how far above the ground it was grabbed (mm), to follow a slope outdoors. */
+  readonly above: number;
   moved: boolean;
+  /** The last step sent: an item's centre, or how far a room or wall has moved. */
   last2?: { x: number; y: number };
 }
 
@@ -228,11 +238,13 @@ export class HouseView {
         ? { kind: 'room', roomId: selection.roomId }
         : selection?.kind === 'wall'
           ? { kind: 'wall', roomId: selection.roomId, wallId: selection.wallId }
-          : selection?.kind === 'stair'
-            ? { kind: 'stair', stairId: selection.stairId }
-            : selection?.kind === 'roof'
-              ? { kind: 'roof', roofId: selection.roofId }
-              : null;
+          : selection?.kind === 'opening'
+            ? { kind: 'opening', roomId: selection.roomId, openingId: selection.openingId }
+            : selection?.kind === 'stair'
+              ? { kind: 'stair', stairId: selection.stairId }
+              : selection?.kind === 'roof'
+                ? { kind: 'roof', roofId: selection.roofId }
+                : null;
     this.stage.setOutline(outline);
   }
 
@@ -552,7 +564,11 @@ export class HouseView {
     if (pick?.kind === 'item') {
       const found = this.itemInHouse(pick.roomId, pick.itemId);
       if (found && !found.item.locked) {
-        const plane = this.itemPlane(found);
+        const base = this.itemPlane(found);
+        const plane = new Plane(
+          new Vector3(0, 1, 0),
+          -dragPlaneHeight(this.raycaster.ray, pick.point.y, -base.constant),
+        );
         const p = this.planPointOnPlane(event, plane);
         this.controls.enabled = false;
         this.beginGesture(event, {
@@ -561,6 +577,7 @@ export class HouseView {
           start,
           plane,
           offset: p ? { x: found.centre.x - p.x, y: found.centre.y - p.y } : { x: 0, y: 0 },
+          above: -plane.constant / MM - this.stage.groundHeight(found.centre),
         });
         return;
       }
@@ -613,10 +630,15 @@ export class HouseView {
   private readonly onPointerMove = (event: PointerEvent): void => {
     const g = this.gesture;
     if (!g || g.pointerId !== event.pointerId) return;
+    if (buttonLost(event)) {
+      this.activePointers.delete(event.pointerId);
+      this.cancelGesture();
+      return;
+    }
     const dx = event.clientX - g.last.x;
     const dy = event.clientY - g.last.y;
     g.last.set(event.clientX, event.clientY);
-    if (!g.moved && g.start.distanceTo(g.last) > TAP_SLOP) g.moved = true;
+    if (!g.moved && g.start.distanceTo(g.last) > tapSlop(event)) g.moved = true;
     if (!g.moved) return;
     const events = this.options.events;
 
@@ -644,27 +666,34 @@ export class HouseView {
       }
     } else if (g.target && !this.controls.enabled) {
       g.kind = 'drag';
-      const p = this.planPointOnPlane(event, g.plane);
-      if (p) events.drag(g.target.roomId, g.target.id, { x: p.x + g.offset.x, y: p.y + g.offset.y }, 'move');
+      const centre = this.draggedCentre(event, g);
+      if (centre) {
+        g.last2 = centre;
+        events.drag(g.target.roomId, g.target.id, centre, 'move');
+      }
     }
+    // Asked for here, after the edit has queued the editor's own update for this frame, it is drawn in the same frame
+    // rather than the next.
+    if (g.target) this.requestRender();
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
     this.activePointers.delete(event.pointerId);
     const g = this.gesture;
     if (!g || g.pointerId !== event.pointerId) return;
+    if (event.type === 'pointercancel') {
+      this.cancelGesture();
+      return;
+    }
     this.gesture = null;
     this.controls.enabled = this.mode === 'orbit';
-    if (event.type === 'pointercancel') return;
     const events = this.options.events;
     if (!g.moved) {
       if (g.kind !== 'look') this.tap(event);
       return;
     }
     if (g.kind === 'drag' && g.target) {
-      const p = this.planPointOnPlane(event, g.plane);
-      const found = this.itemInHouse(g.target.roomId, g.target.id);
-      const centre = p ? { x: p.x + g.offset.x, y: p.y + g.offset.y } : found?.centre;
+      const centre = this.draggedCentre(event, g) ?? g.last2;
       if (centre) events.drag(g.target.roomId, g.target.id, centre, 'end');
     } else if (g.kind === 'rotate' && g.target) {
       const found = this.itemInHouse(g.target.roomId, g.target.id);
@@ -699,9 +728,11 @@ export class HouseView {
 
   private beginGesture(
     event: PointerEvent,
-    init: Partial<Pick<Gesture, 'plane' | 'offset' | 'angleOffset' | 'normal'>> &
+    init: Partial<Pick<Gesture, 'plane' | 'offset' | 'angleOffset' | 'normal' | 'above'>> &
       Pick<Gesture, 'kind' | 'target' | 'start'>,
   ): void {
+    // Orbiting is OrbitControls' drag, which captures its own.
+    if (init.target || init.kind === 'look') capturePointer(this.canvas, event.pointerId);
     this.gesture = {
       pointerId: event.pointerId,
       last: init.start.clone(),
@@ -710,6 +741,7 @@ export class HouseView {
       offset: { x: 0, y: 0 },
       angleOffset: 0,
       normal: { x: 0, y: 0 },
+      above: 0,
       ...init,
     };
   }
@@ -720,9 +752,9 @@ export class HouseView {
     this.controls.enabled = this.mode === 'orbit';
     if (!g?.moved || !g.target) return;
     const events = this.options.events;
-    const found =
-      g.kind === 'drag' || g.kind === 'rotate' ? this.itemInHouse(g.target.roomId, g.target.id) : null;
-    if (g.kind === 'drag' && found) events.drag(g.target.roomId, g.target.id, found.centre, 'end');
+    const found = g.kind === 'rotate' ? this.itemInHouse(g.target.roomId, g.target.id) : null;
+    // From the last step, not from the item: it may be in another room, under another id, by now.
+    if (g.kind === 'drag' && g.last2) events.drag(g.target.roomId, g.target.id, g.last2, 'end');
     if (g.kind === 'rotate' && found)
       events.rotate(g.target.roomId, g.target.id, found.item.rotationDeg, 'end', false);
     if (g.kind === 'room') events.room?.(g.target.roomId, 0, 0, 'end');
@@ -745,7 +777,30 @@ export class HouseView {
     };
   }
 
-  /** The plane an item is dragged on: at its elevation above its floor, or above the ground under it outdoors. */
+  /**
+   * Where a dragged item's centre goes, keeping the grabbed spot under the pointer. Outdoors the item rides up and down
+   * with the ground, so the height it is dragged at follows the ground where it stands.
+   */
+  private draggedCentre(event: PointerEvent, g: Gesture): Point | null {
+    const at = (plane: Plane): Point | null => {
+      const p = this.planPointOnPlane(event, plane);
+      return p ? { x: p.x + g.offset.x, y: p.y + g.offset.y } : null;
+    };
+    let centre = at(g.plane);
+    if (g.target?.roomId !== GARDEN) return centre;
+    for (let i = 0; centre && i < 4; i++) {
+      const height = this.stage.groundHeight(centre) + g.above;
+      if (Math.abs(height * MM + g.plane.constant) < 1e-6) break;
+      const next = at(new Plane(new Vector3(0, 1, 0), -height * MM));
+      if (!next) break;
+      const settled = Math.hypot(next.x - centre.x, next.y - centre.y) < 1;
+      centre = next;
+      if (settled) break;
+    }
+    return centre;
+  }
+
+  /** The plane an item is turned on, and dragged on when seen from too low to use the grabbed spot's height: at its elevation above its floor, or above the ground under it outdoors. */
   private itemPlane(found: {
     room: HouseRoom | null;
     item: { position: { elevationMm: number } };

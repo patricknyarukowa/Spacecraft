@@ -1,5 +1,6 @@
 import type { DoorProperties, GeometryOpening } from '@spacecraft/shared/models';
 import type { Point } from '../geometry/math';
+import { opensWholeWall } from '../geometry/open-wall';
 import { along, facing, gapBetween, overlapAlong, type PlacedWall, placedWalls } from './place';
 import { HOUSE_LIMITS, type HouseRoom } from './types';
 
@@ -107,6 +108,16 @@ export interface WallPiece {
   readonly outer: number;
   readonly heightMm: number;
   readonly openings: readonly PieceOpening[];
+  /**
+   * The wall was removed here ({@link openWall}), by this room or the one beyond: nothing is built, and the opening named
+   * is the one to remove to put the wall back.
+   */
+  readonly open: { readonly roomId: string; readonly openingId: string } | null;
+}
+
+/** The opening that takes a whole placed wall out, if one does. */
+function openingOfWall(wall: PlacedWall): GeometryOpening | undefined {
+  return wall.openings.find((o) => opensWholeWall(o, wall.length, wall.ceilingMm));
 }
 
 /** The pieces of every wall on a floor: outside stretches by their room, shared stretches once. */
@@ -177,14 +188,21 @@ function piece(
   heightMm = wall.ceilingMm,
 ): WallPiece {
   const at = (s: number): Point => ({ x: wall.a.x + wall.u.x * s, y: wall.a.y + wall.u.y * s });
+  const own = openingOfWall(wall);
+  const beyond = own || !other ? undefined : openingOfWall(other);
+  const open = own
+    ? { roomId: wall.roomId, openingId: own.id }
+    : beyond && other
+      ? { roomId: other.roomId, openingId: beyond.id }
+      : null;
   const openings: PieceOpening[] = [];
-  for (const o of wall.openings) {
+  for (const o of open ? [] : wall.openings) {
     const centre = o.offsetMm + o.widthMm / 2;
     if (centre >= from && centre < to) {
       openings.push(asPieceOpening(wall.roomId, o, o.offsetMm - from, false));
     }
   }
-  if (other) {
+  if (other && !open) {
     // The other room's openings on its side, mapped onto this wall: the walls run opposite ways.
     for (const o of other.openings) {
       const start = along(wall, {
@@ -211,6 +229,7 @@ function piece(
     outer,
     heightMm,
     openings: openings.sort((p, q) => p.offsetMm - q.offsetMm),
+    open,
   };
 }
 
@@ -283,6 +302,10 @@ export function borrowedOpenings(rooms: readonly HouseRoom[]): BorrowedOpening[]
     if (!owner || !target) {
       return;
     }
+    // A removed wall opens the whole stretch: openStretchesOf() has it, not a doorway cut in the face.
+    if (openingOfWall(owner)) {
+      return;
+    }
     for (const o of owner.openings) {
       const centre = o.offsetMm + o.widthMm / 2;
       if (centre < from.from || centre > from.to) {
@@ -302,6 +325,36 @@ export function borrowedOpenings(rooms: readonly HouseRoom[]): BorrowedOpening[]
   for (const s of sharedStretches(rooms)) {
     lend(s.a, s.b);
     lend(s.b, s.a);
+  }
+  return result;
+}
+
+/**
+ * Where a room's wall faces are open because a neighbour's side of a shared wall was removed: by room, then wall, as
+ * distances along the wall from its `from` corner. A room's own removed walls aren't listed; its geometry says so.
+ */
+export function openStretchesOf(
+  rooms: readonly HouseRoom[],
+): Map<string, Map<string, { readonly from: number; readonly to: number }[]>> {
+  const open = new Set<string>();
+  for (const room of rooms) {
+    for (const w of placedWalls(room)) {
+      if (openingOfWall(w)) open.add(`${w.roomId}/${w.wallId}`);
+    }
+  }
+  const result = new Map<string, Map<string, { from: number; to: number }[]>>();
+  if (open.size === 0) {
+    return result;
+  }
+  const put = (from: SharedStretch['a'], to: SharedStretch['a']) => {
+    if (!open.has(`${from.roomId}/${from.wallId}`)) return;
+    const walls = result.get(to.roomId) ?? new Map<string, { from: number; to: number }[]>();
+    walls.set(to.wallId, [...(walls.get(to.wallId) ?? []), { from: to.from, to: to.to }]);
+    result.set(to.roomId, walls);
+  };
+  for (const s of sharedStretches(rooms)) {
+    put(s.a, s.b);
+    put(s.b, s.a);
   }
   return result;
 }

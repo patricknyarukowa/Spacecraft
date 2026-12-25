@@ -19,7 +19,8 @@ export interface PlanArc {
  *   arrow for a sliding door, and for a garage door its closed panel with the overhead tracks dashed;
  * - windows: the two wall faces and the glass between them, a centre mullion on a wide casement, and two staggered
  *   sashes for a sliding window;
- * - passages: the gap alone, with the head of an arched one dashed across the wall faces (it is overhead).
+ * - passages: the gap alone, with the head of an arched one dashed across the wall faces (it is overhead). One as wide
+ *   as its wall (a wall that was removed) is dashed too, so the plan still shows where the room ends.
  * `dashed` lines are things above the cut plane, drawn dashed as architects do.
  */
 export interface PlanSymbol {
@@ -70,7 +71,7 @@ export function openingSymbol(opening: Opening, frame: WallFrame): PlanSymbol {
 
   if (opening.type === 'passage') {
     const dashed: [Point, Point][] =
-      opening.style === 'arch'
+      opening.style === 'arch' || (start <= 1 && end >= Math.floor(frame.length) - 1)
         ? [
             [at(start, 0), at(end, 0)],
             [at(start, t), at(end, t)],

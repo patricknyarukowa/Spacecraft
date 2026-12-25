@@ -13,14 +13,15 @@ import { FormField, Input } from '@spacecraft/shared/ui';
 
 /**
  * A length typed in the user's units ("3.6", "360 cm", "12' 4\""). The value is committed on Enter or blur, and
- * only when it parses and lies within `min`..`max`; otherwise the field explains what it accepts.
+ * only when it parses and lies within `min`..`max`; otherwise the field explains what it accepts. The unit shows in
+ * the field; what else can be typed is described to screen readers only, so a panel of lengths stays short.
  */
 @Component({
   selector: 'sc-length-field',
   imports: [FormField, Input],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <sc-form-field [label]="label()" [hint]="hint()" [error]="error()">
+    <sc-form-field [label]="label()" [hint]="hint()" [hintHidden]="true" [error]="error()">
       <input
         scInput
         type="text"
@@ -32,7 +33,22 @@ import { FormField, Input } from '@spacecraft/shared/ui';
         (keydown.enter)="commit()"
         (blur)="commit()"
       />
+      @if (units() === 'metric') {
+        <span class="unit" aria-hidden="true">m</span>
+      }
     </sc-form-field>
+  `,
+  styles: `
+    input {
+      padding-inline-end: 2.25rem;
+    }
+    .unit {
+      position: absolute;
+      inset-inline-end: var(--sc-space-3);
+      color: var(--sc-color-text-muted);
+      font-size: var(--sc-text-sm, 0.875rem);
+      pointer-events: none;
+    }
   `,
 })
 export class LengthField {

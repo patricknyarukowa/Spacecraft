@@ -12,6 +12,7 @@ import { createImageShare, isCancelled, toBase64 } from './image-share';
 import { PhotoCapture, extensionFor, isLocalWebPath } from './photo-capture';
 import { ProjectPage } from './project.page';
 import { RoomDesignsSection } from './room-designs.section';
+import { RoomPhotosPage } from './room-photos.page';
 import { RoomPage } from './room.page';
 
 const design = (id: string, name: string): DesignSummary => ({
@@ -184,12 +185,14 @@ describe('mobile ProjectPage', () => {
       'Room b',
     ]);
     expect(root.querySelector('[data-testid="open-house"]')?.getAttribute('href')).toBe('/projects/p1/house');
+    // An existing room opens straight in the editor (ADR-159).
+    expect(root.querySelector('.room-link')?.getAttribute('href')).toBe('/projects/p1/house?room=a');
     // Ionic moves aria-label from the ion-button host to its inner button, so call the handler directly.
     await (fixture.componentInstance as Handle).roomActions(room('b', 1), false, true);
     await settle(fixture);
 
     const buttons = actionSheets.create.mock.calls[0][0].buttons.map((b: { text: string }) => b.text);
-    expect(buttons).toEqual(['Open photos', 'Rename', 'Move up', 'Delete room', 'Cancel']);
+    expect(buttons).toEqual(['Photos', 'Rename', 'Move up', 'Delete room', 'Cancel']);
     expect(reorderRooms).toHaveBeenCalledWith('p1', ['b', 'a']);
   });
 
@@ -305,37 +308,83 @@ describe('mobile image sharing', () => {
 });
 
 describe('mobile RoomPage', () => {
+  it('is only the ways to start on the room: no designs and no photos', async () => {
+    const listDesigns = vi.fn();
+    setup({
+      getRoom: vi.fn().mockResolvedValue(room('r1')),
+      listPhotos: vi.fn().mockResolvedValue([]),
+      getProject: vi.fn().mockResolvedValue(project()),
+      listDesigns,
+    });
+    const fixture = TestBed.createComponent(RoomPage);
+    fixture.componentRef.setInput('id', 'r1');
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    const links = [...root.querySelectorAll('ion-button')].map((b) => [
+      b.textContent?.trim(),
+      b.getAttribute('href'),
+    ]);
+    expect(links).toEqual([
+      ['Create 3D room from photos', '/rooms/r1/from-photos'],
+      ['Model the room', '/rooms/r1/plan'],
+      ['Furnish and decorate', '/projects/p1/house?room=r1'],
+    ]);
+    expect(root.querySelector('h2, .gallery, .capture')).toBeNull();
+    expect(listDesigns).not.toHaveBeenCalled();
+  });
+});
+
+describe('mobile ProjectPage for a single room', () => {
+  it('opens the room in the planner and lists its designs', async () => {
+    setup({
+      getProject: vi.fn().mockResolvedValue({ ...project(), type: 'room' }),
+      listRooms: vi.fn().mockResolvedValue([room('r1')]),
+      listDesigns: vi.fn().mockResolvedValue([design('d1', 'Current state')]),
+    });
+    const fixture = TestBed.createComponent(ProjectPage);
+    fixture.componentRef.setInput('id', 'p1');
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.room-link')?.getAttribute('href')).toBe('/designs/d1');
+    expect(root.querySelector('sc-room-designs')?.textContent).toContain('Current state');
+  });
+
+  it('goes to the first room of a new house once it is added, but not after later ones', async () => {
+    const { navigate } = setup({
+      getProject: vi.fn().mockResolvedValue(project()),
+      listRooms: vi.fn().mockResolvedValue([]),
+      createRoom: vi.fn().mockResolvedValue(room('n')),
+    });
+    const fixture = TestBed.createComponent(ProjectPage);
+    fixture.componentRef.setInput('id', 'p1');
+    await settle(fixture);
+    const page = fixture.componentInstance as Handle;
+    page.roomForm.patchValue({ name: 'Study' });
+    await page.saveRoom();
+    expect(navigate).toHaveBeenCalledWith(['/rooms', 'n']);
+    navigate.mockClear();
+    page.roomForm.patchValue({ name: 'Hall' });
+    await page.saveRoom();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('mobile RoomPhotosPage', () => {
   function create(api: ApiStub, options: Parameters<typeof setup>[1] = {}) {
     setup(
       {
         getRoom: vi.fn().mockResolvedValue(room('r1')),
         listPhotos: vi.fn().mockResolvedValue([]),
         getProject: vi.fn().mockResolvedValue(project()),
-        listDesigns: vi.fn().mockResolvedValue([design('d1', 'Current state')]),
         ...api,
       },
       options,
     );
-    const fixture = TestBed.createComponent(RoomPage);
+    const fixture = TestBed.createComponent(RoomPhotosPage);
     fixture.componentRef.setInput('id', 'r1');
     return fixture;
   }
-
-  it("sends a house room's Furnish and decorate and designs to the house editor", async () => {
-    const listDesigns = vi.fn().mockResolvedValue([]);
-    const fixture = create({ listDesigns });
-    await settle(fixture);
-    const root = fixture.nativeElement as HTMLElement;
-
-    expect(root.querySelector('sc-room-designs')).toBeNull();
-    expect(listDesigns).not.toHaveBeenCalled();
-    const links = [...root.querySelectorAll('ion-button')].map((b) => [
-      b.textContent?.trim(),
-      b.getAttribute('href'),
-    ]);
-    expect(links).toContainEqual(['Furnish and decorate', '/projects/p1/house?room=r1']);
-    expect(links).toContainEqual(["Open the house's versions", '/projects/p1/house?room=r1']);
-  });
 
   it('takes a photo with the camera and uploads it', async () => {
     const file = new File(['x'], 'photo-1.jpg', { type: 'image/jpeg' });

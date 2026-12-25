@@ -17,7 +17,13 @@ import {
   LucideSave,
   LucideUndo2,
 } from '@lucide/angular';
-import { geometryFromPoints, withFreshIds, type LengthUnits, type Point } from '@spacecraft/planner/engine';
+import {
+  geometryFromPoints,
+  openWall,
+  withFreshIds,
+  type LengthUnits,
+  type Point,
+} from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { PhotoResponse, RoomTemplateResponse } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog } from '@spacecraft/shared/ui';
@@ -252,6 +258,7 @@ type View = 'plan' | '3d';
                 [message]="message()"
                 (edited)="onEdit($event)"
                 (selected)="store.select($event)"
+                (wallRemoved)="removeWall($event)"
                 (said)="message.set($event)"
               />
             </div>
@@ -398,6 +405,17 @@ export class RoomPlanner {
 
   protected onUnits(event: Event): void {
     this.store.setUnits((event.target as HTMLSelectElement).value as LengthUnits);
+  }
+
+  /** The room opens on that side; its place on the plan stays, dashed, to put the wall back. */
+  protected removeWall(wallId: string): void {
+    const geometry = this.store.geometry();
+    const next = geometry ? openWall(geometry, wallId) : null;
+    if (!next) return;
+    const name = this.store.wallLabels().get(wallId) ?? 'The wall';
+    this.onEdit({ geometry: next.geometry, mergeKey: null });
+    this.store.select(null);
+    this.message.set(`${name} is removed. Undo, or the dashed line on the plan, brings it back.`);
   }
 
   protected show3d(): void {

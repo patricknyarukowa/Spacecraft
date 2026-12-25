@@ -19,7 +19,6 @@ async function plannerPage(page: Page): Promise<void> {
   await create.getByLabel('Name').fill('Bedroom');
   await create.getByLabel('A single room').check();
   await create.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('link', { name: 'Bedroom' }).click();
   await page.getByRole('link', { name: 'Furnish and decorate' }).click();
   // Drawing the first 3D frames in software can freeze the page for several seconds just after the planner shows,
   // longer than the default wait (seen in a trace: no frames painted for 4.7 s), and the address bar waits with it.
@@ -408,6 +407,46 @@ test.describe('Phase 12 planner tools', () => {
     await expect(page.getByRole('complementary', { name: 'Room' }).getByLabel('Ceiling height')).toHaveValue(
       '2.7',
     );
+  });
+
+  test('a window and a wall of the room are removed, stay removed after a reload, and the wall goes back', async ({
+    page,
+  }) => {
+    await plannerPage(page);
+    const plan = page.locator('sc-design-plan-view');
+    const close = page.getByRole('button', { name: 'Close the panel' });
+    const wall = page.getByRole('complementary', { name: 'Selected wall' });
+    const opening = page.getByRole('complementary', { name: 'Selected opening' });
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    if (await close.isVisible()) await close.click();
+    const select = async (index: number) => {
+      await plan.locator('.wall-hit').nth(index).focus();
+      await page.keyboard.press('Enter');
+    };
+
+    // Added from the ring, removed with the key.
+    await select(0);
+    await page.locator('sc-action-ring').getByRole('button', { name: 'Add a window' }).click();
+    await expect(opening).toContainText('Window in wall 1');
+    await page.keyboard.press('Delete');
+    await expect(opening).toHaveCount(0);
+
+    await select(0);
+    await wall.getByRole('button', { name: 'Remove wall' }).click();
+    await expect(page.getByText('Wall 1 is removed.')).toBeVisible();
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+
+    await page.reload();
+    await expect(page.getByRole('toolbar', { name: 'Planner tools' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('radio', { name: 'Plan', exact: true }).click();
+    if (await close.isVisible()) await close.click();
+    await select(0);
+    await expect(opening.getByRole('heading')).toHaveText('Removed wall 1');
+    const back = roomSaved(page);
+    await opening.getByRole('button', { name: 'Put the wall back' }).click();
+    expect((await back).status()).toBe(200);
+    await select(0);
+    await expect(wall.getByRole('button', { name: 'Remove wall' })).toBeVisible();
   });
 
   test('every panel, the wall bar and the room bar have no accessibility violations, down to 360 px', async ({

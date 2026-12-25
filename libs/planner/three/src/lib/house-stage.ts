@@ -22,7 +22,7 @@ import { materials } from './assets';
 import { applyFinishes } from './finishes';
 import { FURNITURE_PART, FurnitureLayer, type FurnitureLookup } from './furniture';
 import type { GardenOwner } from './garden-builder';
-import { GardenStage } from './garden-stage';
+import { GardenStage, isSolid, sameShapes } from './garden-stage';
 import {
   buildHouse,
   type BuiltHouse,
@@ -79,6 +79,7 @@ export type HousePick =
 export type HouseOutline =
   | { readonly kind: 'room'; readonly roomId: string }
   | { readonly kind: 'wall'; readonly roomId: string; readonly wallId: string }
+  | { readonly kind: 'opening'; readonly roomId: string; readonly openingId: string }
   | { readonly kind: 'stair'; readonly stairId: string }
   | { readonly kind: 'roof'; readonly roofId: string };
 
@@ -217,14 +218,15 @@ export class HouseStage {
 
   /**
    * The open version's garden (PLAN section 21): drawn on the plot, walked round and picked. Null shows the plot's
-   * ground alone. The walkthrough's map is worked out again, as fences and pools change where it can go.
+   * ground alone. The walkthrough's map is worked out again when fences, pools or decks change where it can go.
    */
   setGarden(garden: HouseGarden | null): void {
     if (garden === this.garden) return;
+    const reshaped = !sameShapes(this.garden, garden);
     this.garden = garden;
-    if (this.model) this.map = walkMap(this.model, garden);
+    if (reshaped && this.model) this.map = walkMap(this.model, garden);
     this.outdoors.setGarden(garden, this.lookup, ...this.gardenMarks(this.selected, this.warned));
-    this.fitLighting();
+    if (reshaped) this.fitLighting();
     this.options.requestRender();
   }
 
@@ -300,7 +302,9 @@ export class HouseStage {
     let house: { pick: HousePick; distance: number } | null = null;
     for (const hit of raycaster.intersectObject(built.group, true)) {
       if (!visibleUpTo(hit.object, this.scene) || hit.object.name === FURNITURE_PART.rotateHandle) continue;
-      if ((hit.object as { isSprite?: boolean }).isSprite) continue;
+      if (!isSolid(hit.object)) continue;
+      // Low walls are cut off by their material, not their shape: the ray still meets the part that isn't drawn.
+      if (cutAway(hit.object, hit.point)) continue;
       const pick = this.classify(hit.object, hit.point);
       if (pick) {
         house = { pick, distance: hit.distance };
@@ -442,6 +446,7 @@ export class HouseStage {
       if (o.name.startsWith('house-wall:') || o.name.startsWith('house-opening:')) o.visible = true;
       if (o.name.startsWith(PART.wallFace(''))) o.visible = true;
       if (o.name === PART.ceiling) o.visible = false;
+      if (o.name === HOUSE_PART.band) o.visible = true;
     });
     this.sky.ground.visible = true;
   }
@@ -465,6 +470,7 @@ export class HouseStage {
     if (!built || !model) return;
     const first = [...this.scenes.values()][0];
     if (first) this.setLighting(first.lighting.mode === 'evening' ? 'evening' : 'day');
+    let repainted = false;
     for (const room of model.rooms) {
       const group = built.rooms.get(room.id);
       const scene = this.scenes.get(room.id);
@@ -480,6 +486,7 @@ export class HouseStage {
       }
       if (this.painted.get(room.id) !== scene.finishes) {
         this.painted.set(room.id, scene.finishes);
+        repainted = true;
         this.paint(room.id, scene.finishes);
       }
     }
@@ -487,7 +494,8 @@ export class HouseStage {
       if (!this.scenes.has(roomId) || !built.rooms.has(roomId)) this.dropLayer(roomId);
     }
     this.syncLayers(this.selected, this.warned);
-    this.applyClippingToFloor();
+    // Low walls are cut in their materials, which only painting replaces.
+    if (repainted) this.applyClippingToFloor();
     this.options.requestRender();
   }
 
@@ -572,6 +580,12 @@ export class HouseStage {
     built.group.traverse((o) => {
       if (o.name === PART.ceiling) o.visible = all;
     });
+    // Over the edited floor's removed walls the floor's edge would hang in the air: only with what stands on it.
+    for (const [l, floor] of built.floors) {
+      floor.traverse((o) => {
+        if (o.name === HOUSE_PART.band) o.visible = all || showAbove || l !== level;
+      });
+    }
     // Looking down into a basement, the ground (and the garden on it) would be in the way.
     this.sky.ground.visible = all || level >= 0;
     this.outdoors.group.visible = all || level >= 0;
@@ -660,6 +674,9 @@ export class HouseStage {
         );
         break;
       }
+      case 'opening':
+        box(built.group.getObjectByName(HOUSE_PART.opening(outline.roomId, outline.openingId)));
+        break;
       case 'stair':
         box(built.group.getObjectByName(HOUSE_PART.stair(outline.stairId)));
         break;
@@ -735,6 +752,12 @@ function isUnder(object: Object3D, ancestor: Object3D): boolean {
     if (o === ancestor) return true;
   }
   return false;
+}
+
+/** Whether this point of an object is clipped off by its material (low walls), so it isn't on screen. */
+function cutAway(object: Object3D, point: Vector3): boolean {
+  if (!(object instanceof Mesh)) return false;
+  return materials(object).every((m) => m.clippingPlanes?.some((p) => p.distanceToPoint(point) < 0) ?? false);
 }
 
 function visibleUpTo(object: Object3D, root: Object3D): boolean {

@@ -14,6 +14,7 @@ import {
 const stylesFor = (type: OpeningType): readonly string[] =>
   type === 'door' ? DOOR_STYLES : type === 'window' ? WINDOW_STYLES : PASSAGE_STYLES;
 import { distance, signedArea2, type Point } from './math';
+import { keepWallsOpen, openWall, openWallOf } from './open-wall';
 
 // Pure editing operations for the floor-plan editor. Each returns a new geometry (inputs are never mutated) and
 // keeps ids stable where it can, so photo wall tags and wall textures stay attached. They don't validate: the
@@ -80,12 +81,12 @@ const clampCoordinate = (v: number): number =>
   Math.max(-L.maxCoordinateMm, Math.min(L.maxCoordinateMm, Math.round(v)));
 
 export function moveCorner(geometry: RoomGeometry, cornerId: string, to: Point): RoomGeometry {
-  return {
+  return keepWallsOpen(geometry, {
     ...geometry,
     corners: geometry.corners.map((c) =>
       c.id === cornerId ? { ...c, x: clampCoordinate(to.x), y: clampCoordinate(to.y) } : c,
     ),
-  };
+  });
 }
 
 /** Moves every corner and interior wall by (dx, dy). */
@@ -122,7 +123,7 @@ export function setWallLength(geometry: RoomGeometry, wallId: string, lengthMm: 
 }
 
 export function setCeilingHeight(geometry: RoomGeometry, ceilingHeightMm: number): RoomGeometry {
-  return { ...geometry, ceilingHeightMm: Math.round(ceilingHeightMm) };
+  return keepWallsOpen(geometry, { ...geometry, ceilingHeightMm: Math.round(ceilingHeightMm) });
 }
 
 /** Sets one wall's thickness, or every wall's when `wallId` is null. */
@@ -189,7 +190,13 @@ export function splitWall(
     }
     return { ...o, wallId: newWallId, offsetMm: Math.max(0, o.offsetMm - split) };
   });
-  return { geometry: { ...geometry, corners, walls, openings }, cornerId, wallId: newWallId };
+  const next: RoomGeometry = { ...geometry, corners, walls, openings };
+  // A removed wall is open in both parts, so either can be put back alone.
+  const open = openWallOf(geometry, wallId);
+  if (!open) return { geometry: next, cornerId, wallId: newWallId };
+  const closed = { ...next, openings: openings.filter((o) => o.id !== open.id) };
+  const first = openWall(closed, wallId)?.geometry ?? closed;
+  return { geometry: openWall(first, newWallId)?.geometry ?? first, cornerId, wallId: newWallId };
 }
 
 /**
@@ -224,7 +231,7 @@ export function removeCorner(geometry: RoomGeometry, cornerId: string): RoomGeom
     const along = (p.x - start.x) * ux + (p.y - start.y) * uy;
     return { ...o, wallId: incoming.id, offsetMm: Math.max(0, Math.round(along)) };
   });
-  return {
+  const next: RoomGeometry = {
     ...geometry,
     corners: geometry.corners.filter((c) => c.id !== cornerId),
     walls: geometry.walls
@@ -232,6 +239,9 @@ export function removeCorner(geometry: RoomGeometry, cornerId: string): RoomGeom
       .map((w) => (w.id === incoming.id ? { ...w, to: outgoing.to } : w)),
     openings,
   };
+  // Two removed walls join into one.
+  const open = openWallOf(geometry, incoming.id) && openWallOf(geometry, outgoing.id);
+  return open ? (openWall(next, incoming.id)?.geometry ?? next) : next;
 }
 
 /** Free stretches along a wall (offset and width), between existing openings. */

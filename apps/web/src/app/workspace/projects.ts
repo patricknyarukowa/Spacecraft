@@ -426,6 +426,20 @@ export class Projects implements OnInit {
     this.createError.set(null);
   }
 
+  /** Where a new project goes next: tracing, its one room's first step, or its list of rooms (ADR-159). */
+  private async afterCreate(project: ProjectResponse, tracing: boolean): Promise<string[]> {
+    if (tracing) return ['/app/projects', project.id, 'plans', 'new'];
+    if (project.type === 'room') {
+      try {
+        const [room] = await this.api.listRooms(project.id);
+        if (room) return ['/app/rooms', room.id];
+      } catch {
+        // The project page lists it, and can be tried again.
+      }
+    }
+    return ['/app/projects', project.id];
+  }
+
   protected async create(): Promise<void> {
     this.submitted.set(true);
     this.createError.set(null);
@@ -445,9 +459,7 @@ export class Projects implements OnInit {
         ground: type === 'house' ? ground : null,
       });
       this.createDialog().nativeElement.close();
-      await this.router.navigate(
-        tracing ? ['/app/projects', project.id, 'plans', 'new'] : ['/app/projects', project.id],
-      );
+      await this.router.navigate(await this.afterCreate(project, tracing));
     } catch (e) {
       const apiError = ApiError.from(e);
       const nameError = apiError.fieldError('name');

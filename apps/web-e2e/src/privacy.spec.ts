@@ -40,8 +40,8 @@ test.describe('Phase 8 privacy', () => {
     await create.getByLabel('Name').fill('Consent flat');
     await create.getByLabel('A single room').check();
     await create.getByRole('button', { name: 'Create project' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.locator('a.tile__link').first().click();
+    await expect(page).toHaveURL(/\/app\/rooms\/[^/]+$/);
+    await open(page, `${new URL(page.url()).pathname}/photos`);
     const choose = () =>
       page
         .locator('input[type="file"]')

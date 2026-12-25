@@ -20,6 +20,7 @@ import {
 } from '@spacecraft/planner/engine';
 import { LengthField } from '@spacecraft/planner/floorplan';
 import { Button, FormField, Input } from '@spacecraft/shared/ui';
+import { OpeningList, type OpeningRow } from './opening-list';
 
 export const STAIR_NAMES: Record<StairType, string> = {
   straight: 'Straight',
@@ -50,7 +51,7 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
  */
 @Component({
   selector: 'sc-house-inspector',
-  imports: [Button, FormField, Input, LengthField, LucideRotateCw, LucideTrash2],
+  imports: [Button, FormField, Input, LengthField, LucideRotateCw, LucideTrash2, OpeningList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -59,6 +60,8 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
     }
     h3 {
       margin: 0;
+      /* Clear of the side bar's close button. */
+      padding-inline-end: var(--sc-space-8);
       font-size: var(--sc-text-lg, 1.125rem);
     }
     .row {
@@ -72,8 +75,44 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
     }
   `,
   template: `
-    @if (room(); as r) {
+    @if (insideWall(); as w) {
+      <h3>{{ w.name }}</h3>
+      <button scButton="danger" size="sm" type="button" (click)="removed.emit()">
+        <svg lucideTrash2 aria-hidden="true"></svg> Remove wall
+      </button>
+      <sc-length-field
+        label="Length"
+        [valueMm]="w.lengthMm"
+        [units]="units()"
+        [minMm]="wallLimits.minWallLengthMm"
+        [maxMm]="maxSide"
+        (committed)="wallLength.emit($event)"
+      />
+      <sc-length-field
+        label="Thickness"
+        [valueMm]="w.thicknessMm"
+        [units]="units()"
+        [minMm]="wallLimits.minWallThicknessMm"
+        [maxMm]="wallLimits.maxWallThicknessMm"
+        (committed)="wallThickness.emit($event)"
+      />
+      <p class="sc-muted small">Drag the wall on the plan to move it.</p>
+    } @else if (room(); as r) {
       <h3>{{ r.name }}</h3>
+      <!-- First, not under the sizes, where it was easy to miss. -->
+      <div class="row">
+        <button scButton="secondary" size="sm" type="button" (click)="turned.emit()">
+          <svg lucideRotateCw aria-hidden="true"></svg> Turn 90°
+        </button>
+        <button scButton="danger" size="sm" type="button" (click)="removed.emit()">
+          <svg lucideTrash2 aria-hidden="true"></svg> Delete room
+        </button>
+      </div>
+      <sc-opening-list
+        [rows]="openings()"
+        (picked)="openingPicked.emit($event)"
+        (removed)="openingRemoved.emit($event)"
+      />
       <sc-form-field label="Name">
         <input
           scInput
@@ -121,16 +160,21 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
         Drag the room on the plan or in 3D to move it; it snaps against the walls of the rooms next to it, so
         they share the wall.
       </p>
+    } @else if (stair(); as st) {
+      <h3>Stair up to {{ floorName(st.level + 1) }}</h3>
       <div class="row">
-        <button scButton="secondary" size="sm" type="button" (click)="turned.emit()">
+        <button
+          scButton="secondary"
+          size="sm"
+          type="button"
+          (click)="stairChanged.emit({ ...st, rotationDeg: (st.rotationDeg + 90) % 360 })"
+        >
           <svg lucideRotateCw aria-hidden="true"></svg> Turn 90°
         </button>
         <button scButton="danger" size="sm" type="button" (click)="removed.emit()">
-          <svg lucideTrash2 aria-hidden="true"></svg> Delete room
+          <svg lucideTrash2 aria-hidden="true"></svg> Delete stair
         </button>
       </div>
-    } @else if (stair(); as st) {
-      <h3>Stair up to {{ floorName(st.level + 1) }}</h3>
       <sc-form-field label="Type">
         <select scInput [value]="st.type" (change)="stairChanged.emit({ ...st, type: $any(text($event)) })">
           @for (t of stairTypes; track t) {
@@ -180,21 +224,21 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
       <p class="sc-muted small">
         Drag the stair on the plan to move it. It must stand inside a room, with room above.
       </p>
+    } @else if (roof(); as rf) {
+      <h3>Roof over {{ floorName(rf.level) }}</h3>
       <div class="row">
         <button
           scButton="secondary"
           size="sm"
           type="button"
-          (click)="stairChanged.emit({ ...st, rotationDeg: (st.rotationDeg + 90) % 360 })"
+          (click)="roofChanged.emit({ ...rf, rotationDeg: $any((rf.rotationDeg + 90) % 360) })"
         >
           <svg lucideRotateCw aria-hidden="true"></svg> Turn 90°
         </button>
         <button scButton="danger" size="sm" type="button" (click)="removed.emit()">
-          <svg lucideTrash2 aria-hidden="true"></svg> Delete stair
+          <svg lucideTrash2 aria-hidden="true"></svg> Delete roof
         </button>
       </div>
-    } @else if (roof(); as rf) {
-      <h3>Roof over {{ floorName(rf.level) }}</h3>
       <sc-form-field label="Type">
         <select scInput [value]="rf.type" (change)="roofChanged.emit({ ...rf, type: $any(text($event)) })">
           @for (t of roofTypes; track t) {
@@ -239,39 +283,39 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
         [maxMm]="limits.maxRoofOverhangMm"
         (committed)="roofChanged.emit({ ...rf, overhangMm: $event })"
       />
-      <div class="row">
-        <button
-          scButton="secondary"
-          size="sm"
-          type="button"
-          (click)="roofChanged.emit({ ...rf, rotationDeg: $any((rf.rotationDeg + 90) % 360) })"
-        >
-          <svg lucideRotateCw aria-hidden="true"></svg> Turn 90°
-        </button>
-        <button scButton="danger" size="sm" type="button" (click)="removed.emit()">
-          <svg lucideTrash2 aria-hidden="true"></svg> Delete roof
-        </button>
-      </div>
     }
   `,
 })
 export class HouseInspector {
+  /** A wall drawn inside a room. */
+  readonly insideWall = input<{
+    readonly name: string;
+    readonly lengthMm: number;
+    readonly thicknessMm: number;
+  } | null>(null);
   readonly room = input<HouseRoom | null>(null);
+  /** The room's doors, windows and removed walls, its neighbours' on shared walls too. */
+  readonly openings = input<readonly OpeningRow[]>([]);
   readonly stair = input<HouseStair | null>(null);
   readonly roof = input<HouseRoof | null>(null);
   readonly floors = input<readonly HouseFloor[]>([]);
   readonly units = input<LengthUnits>('metric');
 
+  readonly wallLength = output<number>();
+  readonly wallThickness = output<number>();
   readonly renamed = output<string>();
   readonly movedToFloor = output<number>();
   readonly resized = output<{ axis: 'width' | 'length'; sizeMm: number }>();
   readonly ceiling = output<number>();
   readonly turned = output<void>();
   readonly removed = output<void>();
+  readonly openingPicked = output<string>();
+  readonly openingRemoved = output<string>();
   readonly stairChanged = output<HouseStair>();
   readonly roofChanged = output<HouseRoof>();
 
   protected readonly limits = HOUSE_LIMITS;
+  protected readonly wallLimits = GEOMETRY_LIMITS;
   protected readonly minSide = 500;
   protected readonly maxSide = 30_000;
   protected readonly minCeiling = GEOMETRY_LIMITS.minCeilingHeightMm;

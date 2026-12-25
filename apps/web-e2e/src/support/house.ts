@@ -30,11 +30,10 @@ export async function view(page: Page, name: '3D' | 'Walk' | 'Plan'): Promise<vo
   await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name, exact: true }).click();
 }
 
-/** The floor tabs on a wide screen, the floor menu on a phone. */
+/** Picks a floor in the toolbar's Floors menu, which closes on it. */
 export async function floor(page: Page, name: string): Promise<void> {
-  const menu = page.getByTestId('floor-menu');
-  if (await menu.isVisible()) await menu.selectOption({ label: name });
-  else await page.getByRole('tablist', { name: 'Floor' }).getByRole('tab', { name, exact: true }).click();
+  await openMenu(page, 'floors');
+  await page.getByRole('tablist', { name: 'Floor' }).getByRole('tab', { name, exact: true }).click();
 }
 
 /** Presses the middle of an SVG shape, with a tap on the phone projects. */
@@ -59,11 +58,22 @@ export async function drag(page: Page, from: Locator, to: Locator): Promise<void
   await page.mouse.up();
 }
 
-/** On a phone the toolbar's version, units and export controls, and the floor's options, are folded away. */
-export async function unfold(page: Page, name: 'Versions and more' | 'Floor options'): Promise<void> {
-  const toggle = page.getByRole('button', { name, exact: true });
-  if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) !== 'true')
-    await toggle.click();
+/** Opens one of the house editor's toolbar menus (ADR-157), leaving it open if it already is. */
+export async function openMenu(page: Page, menu: 'floors' | 'view' | 'version' | 'more'): Promise<void> {
+  const button = page.locator(`#sc-menu-${menu}`);
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+}
+
+/** Build's "Exact size" page: its name, shape and lengths (ADR-157). */
+export async function openRoomBySize(page: Page): Promise<void> {
+  if ((await page.getByTestId('new-room-name').count()) === 0)
+    await page.locator('sc-house-build-panel').getByRole('button', { name: 'Exact size' }).click();
+}
+
+/** Back to Build's groups from a page. */
+export async function buildGroups(page: Page): Promise<void> {
+  const back = page.locator('sc-house-build-panel').getByRole('button', { name: 'Build', exact: true });
+  if (await back.isVisible()) await back.click();
 }
 
 /** Closes the side bar (a bottom sheet on the phone) so the panels and plan are reachable again. */

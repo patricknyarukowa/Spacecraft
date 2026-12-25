@@ -1,6 +1,8 @@
 import type { RoomGeometry, SceneDocument, SceneFinishes } from '@spacecraft/shared/models';
-import { roomPolygon, type Point } from '@spacecraft/planner/engine';
+import { isOpenWall, roomPolygon, type Point } from '@spacecraft/planner/engine';
 import {
+  Box3,
+  BoxGeometry,
   EdgesGeometry,
   LineBasicMaterial,
   LineSegments,
@@ -10,7 +12,7 @@ import {
   type Group,
   type Raycaster,
   type Texture,
-  type Vector3,
+  Vector3,
   type WebGLRenderer,
 } from 'three';
 import type { AssetCache, FloorTextures } from './assets';
@@ -59,7 +61,7 @@ export class DesignStage {
   /** Walls the user hid for this visit (ADR-132); never saved. */
   private userHidden: ReadonlySet<string> = new Set();
   private lastView: { camera: Vector3; orbit: boolean } | null = null;
-  /** The selected wall (room or interior), outlined (ADR-132). */
+  /** The selected wall (room or interior), door or window, outlined (ADR-132). */
   private selectedWallId: string | null = null;
   private wallOutline: LineSegments | null = null;
 
@@ -183,7 +185,8 @@ export class DesignStage {
     }
     for (const opening of geometry.openings) {
       const parts = room.getObjectByName(PART.opening(opening.id));
-      if (parts) parts.visible = !hidden.has(opening.wallId);
+      // The strip where a wall was removed lies on the floor: it hides nothing, so it always shows.
+      if (parts) parts.visible = !hidden.has(opening.wallId) || isOpenWall(geometry, opening);
     }
     const ceiling = room.getObjectByName(PART.ceiling);
     if (ceiling) ceiling.visible = !orbit;
@@ -241,7 +244,7 @@ export class DesignStage {
     return raycaster.intersectObjects(targets, false)[0]?.object === floor;
   }
 
-  /** Outlines the selected wall (room or interior); null for none. */
+  /** Outlines the selected wall (room or interior), door or window; null for none. */
   setSelectedWall(wallId: string | null): void {
     if (wallId === this.selectedWallId) return;
     this.selectedWallId = wallId;
@@ -261,17 +264,32 @@ export class DesignStage {
     const mesh = id
       ? (this.room?.getObjectByName(PART.wallFace(id)) ?? this.room?.getObjectByName(PART.interiorWall(id)))
       : undefined;
-    if (!(mesh instanceof Mesh) || !this.room) return;
+    const opening = id && !mesh ? this.room?.getObjectByName(PART.opening(id)) : undefined;
+    if (!(mesh instanceof Mesh || opening) || !this.room) return;
+    let edges: EdgesGeometry;
+    if (mesh instanceof Mesh) {
+      edges = new EdgesGeometry(mesh.geometry, 20);
+    } else {
+      this.room.updateMatrixWorld(true);
+      const box = new Box3().setFromObject(opening as Object3D);
+      const size = box.getSize(new Vector3());
+      const centre = box.getCenter(new Vector3());
+      const solid = new BoxGeometry(size.x, size.y, size.z).translate(centre.x, centre.y, centre.z);
+      edges = new EdgesGeometry(solid);
+      solid.dispose();
+    }
     const outline = new LineSegments(
-      new EdgesGeometry(mesh.geometry, 20),
+      edges,
       new LineBasicMaterial({ color: 0x4f6b55, depthTest: false, transparent: true, opacity: 0.95 }),
     );
     outline.name = 'wall-outline';
     outline.renderOrder = 10;
     // On the room, not the wall: orbit view hides the walls nearest the camera, and the outline still shows where
     // the selected one is.
-    mesh.updateMatrix();
-    outline.applyMatrix4(mesh.matrix);
+    if (mesh instanceof Mesh) {
+      mesh.updateMatrix();
+      outline.applyMatrix4(mesh.matrix);
+    }
     this.room.add(outline);
     this.wallOutline = outline;
   }

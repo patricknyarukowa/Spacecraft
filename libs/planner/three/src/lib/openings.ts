@@ -6,6 +6,7 @@ import {
   ExtrudeGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Path,
   PlaneGeometry,
@@ -46,6 +47,9 @@ export const OPENING_SIZES = {
   garageSetBack: 60,
   /** An arch rises at most this share of the opening's height. */
   archMaxRise: 0.4,
+  /** The strip on the floor where a wall was removed, and how far round it a click or tap still finds it. */
+  threshold: 6,
+  thresholdReach: 150,
 } as const;
 
 /**
@@ -164,6 +168,46 @@ export function buildOpening(opening: Opening, wall: OpeningWall, materials: Ope
       }
     }
   }
+  return group;
+}
+
+/**
+ * Where a wall was removed (its opening takes the whole wall out): no frame, just a flat strip on the floor along the
+ * wall's line, so the two floors meet and the place can still be found, selected and given its wall back. A wider unseen
+ * pad round the strip takes clicks and taps. Wall-local metres, as {@link buildOpening}, between `innerMm` and
+ * `outerMm` outward from the room-side face.
+ */
+export function buildThreshold(
+  openingId: string,
+  size: { readonly lengthMm: number; readonly innerMm: number; readonly outerMm: number },
+  materials: OpeningMaterials,
+): Group {
+  const group = new Group();
+  group.name = OPENING_PART.group(openingId);
+  const { lengthMm, innerMm, outerMm } = size;
+  const strip = box(
+    0,
+    0,
+    innerMm,
+    lengthMm,
+    OPENING_SIZES.threshold,
+    outerMm,
+    materials.frame,
+    OPENING_PART.frame(openingId),
+  );
+  if (strip) strip.castShadow = false;
+  const reach = OPENING_SIZES.thresholdReach;
+  const pad = box(
+    0,
+    0,
+    innerMm - reach,
+    lengthMm,
+    OPENING_SIZES.threshold,
+    outerMm + reach,
+    new MeshBasicMaterial({ visible: false }),
+  );
+  if (pad) pad.castShadow = false;
+  add(group, strip, pad);
   return group;
 }
 

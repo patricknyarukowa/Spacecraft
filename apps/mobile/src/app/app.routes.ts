@@ -52,6 +52,11 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./projects/room.page').then((m) => m.RoomPage),
   },
   {
+    path: 'rooms/:id/photos',
+    canActivate: [authGuard],
+    loadComponent: () => import('./projects/room-photos.page').then((m) => m.RoomPhotosPage),
+  },
+  {
     path: 'rooms/:id/from-photos',
     canActivate: [authGuard],
     loadComponent: () => import('./projects/room-from-photos.page').then((m) => m.RoomFromPhotosPage),

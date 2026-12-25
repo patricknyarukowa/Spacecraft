@@ -34,7 +34,7 @@ let nextId = 0;
       }
     </label>
     @if (hint()) {
-      <p class="sc-field__hint" [id]="hintId">{{ hint() }}</p>
+      <p class="sc-field__hint" [class.sc-visually-hidden]="hintHidden()" [id]="hintId">{{ hint() }}</p>
     }
     <div class="sc-field__control"><ng-content /></div>
     @if (error()) {
@@ -51,6 +51,8 @@ let nextId = 0;
 export class FormField {
   readonly label = input.required<string>();
   readonly hint = input<string | null>(null);
+  /** Keep the hint for screen readers only, where the field itself shows enough (a unit, say). */
+  readonly hintHidden = input(false);
   readonly error = input<string | null>(null);
   readonly optional = input(false);
   /** Ids of more descriptions for the control, such as password guidance's rules (space-separated). */

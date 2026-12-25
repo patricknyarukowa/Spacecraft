@@ -25,7 +25,7 @@ import { createImageShare } from './image-share';
     <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button [defaultHref]="store.room() ? '/rooms/' + store.room()?.id : '/'" />
+          <ion-back-button [defaultHref]="store.room() ? '/projects/' + store.room()?.projectId : '/'" />
         </ion-buttons>
         <ion-title>{{ store.room()?.name ?? 'Planner' }}</ion-title>
       </ion-toolbar>

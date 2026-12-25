@@ -31,6 +31,7 @@ const MIN_REFRESH_DELAY_MS = 5_000;
 
 interface ActiveSession {
   readonly accessToken: string;
+  readonly issuedAt: number;
   readonly expiresAt: number;
   readonly user: AccountResponse;
 }
@@ -44,7 +45,8 @@ interface Challenge {
 /**
  * Session state for both apps (PLAN 4.3, 7.2). The access token lives only in a signal; the refresh token is
  * owned by the platform {@link TokenStore}. Refreshes are single-flight within the page and exclusive across
- * tabs, and run shortly before expiry as well as on a 401.
+ * tabs. Both apps refresh on a 401. Android also refreshes shortly before expiry; the web app refreshes on the
+ * person's activity instead ({@link IdleSession}), so an unattended page doesn't keep its session alive.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -61,6 +63,9 @@ export class AuthService {
   private refreshInFlight: Promise<boolean> | null = null;
   private restoring: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private mayRefresh: () => boolean = () => true;
+  /** Counts ended sessions, so a refresh answered after its session ended can't bring it back. */
+  private endings = 0;
 
   readonly status = this.state.asReadonly();
   readonly user = computed(() => this.session()?.user ?? null);
@@ -78,6 +83,17 @@ export class AuthService {
 
   accessToken(): string | null {
     return this.session()?.accessToken ?? null;
+  }
+
+  /** How long ago this page's session was issued or refreshed; `null` when signed out. */
+  sessionAgeMs(): number | null {
+    const session = this.session();
+    return session && Date.now() - session.issuedAt;
+  }
+
+  /** Installs a check that can refuse refreshes: past the idle limit nothing may extend the session. */
+  guardRefresh(allowed: () => boolean): void {
+    this.mayRefresh = allowed;
   }
 
   /** Restores a previous session silently. Idempotent; guards await it. */
@@ -189,7 +205,7 @@ export class AuthService {
   /** Single-flight refresh. Resolves `true` when a new session was obtained. */
   refresh(): Promise<boolean> {
     this.refreshInFlight ??= this.store
-      .exclusive(() => this.doRefresh())
+      .exclusive(() => (this.mayRefresh() ? this.doRefresh() : Promise.resolve(false)))
       .finally(() => (this.refreshInFlight = null));
     return this.refreshInFlight;
   }
@@ -205,9 +221,29 @@ export class AuthService {
     await this.endSession('signed-out');
   }
 
+  /**
+   * Signs out like {@link logout}, but never takes longer than `limitMs`, whatever the network does. It waits its turn
+   * behind a running refresh, so the server sees the current token, and it won't start revoking after giving up:
+   * someone may have signed in again by then.
+   */
+  async logoutWithin(limitMs: number): Promise<void> {
+    let gaveUp = false;
+    const revoke = this.store.exclusive(async () => {
+      if (gaveUp) return;
+      await this.store.prepare();
+      const refreshToken = await this.store.read();
+      if (gaveUp) return;
+      await this.post<void>('/api/v1/auth/logout', this.refreshBody(refreshToken));
+    });
+    await withTimeLimit(revoke, limitMs, undefined).catch(() => undefined);
+    gaveUp = true;
+    await this.endSession('signed-out');
+  }
+
   /** Clears local state after the server has ended the session (sign-out everywhere, account deletion). */
   async endSession(reason: SessionEndReason): Promise<void> {
     const wasAuthenticated = this.state() === 'authenticated';
+    this.endings++;
     this.clearTimer();
     this.session.set(null);
     this.challenge.set(null);
@@ -228,6 +264,7 @@ export class AuthService {
   }
 
   private async doRefresh(): Promise<boolean> {
+    const endings = this.endings;
     try {
       await this.store.prepare();
       const refreshToken = await this.store.read();
@@ -236,10 +273,17 @@ export class AuthService {
         return false;
       }
       const session = await this.post<AuthSession>('/api/v1/auth/refresh', this.refreshBody(refreshToken));
+      if (endings !== this.endings) {
+        await this.revokeLate(session);
+        return false;
+      }
       await this.applySession(session);
       return true;
     } catch (error) {
       const apiError = ApiError.from(error);
+      if (endings !== this.endings) {
+        return false;
+      }
       if (apiError.status === 401 || apiError.status === 403) {
         await this.endSession('expired');
       } else if (this.state() === 'unknown') {
@@ -247,6 +291,18 @@ export class AuthService {
         this.state.set('anonymous');
       }
       return false;
+    }
+  }
+
+  /**
+   * A refresh answered after its session ended has still given the browser a live token (on the web, a new cookie).
+   * Left alone it would sign the next person at this computer in, so it is revoked, before the refresh lock is let go.
+   */
+  private async revokeLate(session: AuthSession): Promise<void> {
+    try {
+      await this.post<void>('/api/v1/auth/logout', this.refreshBody(session.refreshToken ?? null));
+    } catch {
+      // Unreachable: the token expires by itself.
     }
   }
 
@@ -276,12 +332,16 @@ export class AuthService {
     const expiresInMs = session.expiresIn * 1000;
     this.session.set({
       accessToken: session.accessToken,
+      issuedAt: Date.now(),
       expiresAt: Date.now() + expiresInMs,
       user: session.user,
     });
     this.state.set('authenticated');
     await this.store.write(session.refreshToken);
     this.clearTimer();
+    if (this.store.client === 'web') {
+      return; // IdleSession refreshes on activity; anything else refreshes on a 401.
+    }
     this.timer = setTimeout(
       () => void this.refresh(),
       Math.max(expiresInMs - REFRESH_LEAD_MS, MIN_REFRESH_DELAY_MS),
@@ -303,6 +363,15 @@ export class AuthService {
       throw ApiError.from(error);
     }
   }
+}
+
+/** Resolves with `fallback` when `work` takes longer than `limitMs`; the work itself is not cancelled. */
+export function withTimeLimit<T>(work: Promise<T>, limitMs: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), limitMs);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 function toChallenge(token: string, expiresIn: number): Challenge {

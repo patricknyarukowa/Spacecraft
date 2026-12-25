@@ -1,5 +1,6 @@
 import {
   LucideAppWindow,
+  LucideBrickWall,
   LucideArrowLeftRight,
   LucideCopy,
   LucideDoorOpen,
@@ -19,6 +20,8 @@ import {
 import {
   footprintCorners,
   itemFootprint,
+  isOpenWall,
+  openingLabel,
   openingName,
   roomPolygon,
   wallFrame,
@@ -132,7 +135,8 @@ export function ringPoints(target: RingTarget, ctx: RingContext): RingPoint[] | 
       {
         x: frame.from.x + frame.ux * along,
         y: frame.from.y + frame.uy * along,
-        h: (o.sillMm ?? 0) + o.heightMm / 2,
+        // A removed wall is a line on the floor.
+        h: isOpenWall(g, o) ? 0 : (o.sillMm ?? 0) + o.heightMm / 2,
       },
     ];
   }
@@ -208,12 +212,13 @@ function selectionActions(target: RingTarget, ctx: RingContext): RingAction[] {
         icon: hidden ? LucideEye : LucideEyeOff,
         pressed: hidden,
       },
-      ...(inside ? [{ id: 'delete', label: 'Delete wall', icon: LucideTrash2, danger: true } as const] : []),
+      { id: 'delete', label: inside ? 'Delete wall' : 'Remove wall', icon: LucideTrash2, danger: true },
     ];
   }
   if (target.kind === 'opening') {
     const o = g.openings.find((x) => x.id === target.id);
     if (!o) return [];
+    if (isOpenWall(g, o)) return [{ id: 'delete', label: 'Put the wall back', icon: LucideBrickWall }];
     const hinged = o.type === 'door' && (o.style ?? 'single') !== 'garage' && o.style !== 'double';
     return [
       ...(hinged
@@ -305,7 +310,7 @@ export function ringName(target: RingTarget, ctx: RingContext): string {
   }
   if (target.kind === 'opening') {
     const o = g.openings.find((x) => x.id === target.id);
-    return o ? openingName(o).toLowerCase() : 'the opening';
+    return o ? openingLabel(g, o).toLowerCase() : 'the opening';
   }
   return 'the room';
 }

@@ -1,6 +1,6 @@
 import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withHooks, withMethods, withState } from '@ngrx/signals';
-import { ApiError } from '@spacecraft/shared/data-access';
+import { ApiError, UploadsInProgress } from '@spacecraft/shared/data-access';
 import type { PhotoResponse, ProjectType, RoomResponse } from '@spacecraft/shared/models';
 import type { Subscription } from 'rxjs';
 import { PHOTO_RULES, photoProblem } from './photo-rules';
@@ -63,8 +63,18 @@ export const RoomPhotosStore = signalStore(
       () => PHOTO_RULES.maxPhotosPerRoom - store.photos().length - store.pending().length,
     ),
   })),
-  withMethods((store, api = inject(ProjectsApi)) => {
+  withMethods((store, api = inject(ProjectsApi), uploading = inject(UploadsInProgress)) => {
     const files = new Map<number, File>();
+    // The queue counts as one upload from its first file to its last, so the idle sign-out waits for all of it.
+    let endUpload: (() => void) | null = null;
+    const noteQueue = (): void => {
+      if (store.pending().length > 0) {
+        endUpload ??= uploading.begin();
+      } else {
+        endUpload?.();
+        endUpload = null;
+      }
+    };
     const running = new Map<number, Subscription>();
     let nextId = 1;
 
@@ -72,6 +82,7 @@ export const RoomPhotosStore = signalStore(
       patchState(store, { uploads: store.uploads().map((u) => (u.id === id ? { ...u, ...changes } : u)) });
 
     const pump = (): void => {
+      noteQueue();
       const roomId = store.room()?.id;
       if (!roomId) return;
       for (const item of store.uploads()) {
@@ -114,6 +125,8 @@ export const RoomPhotosStore = signalStore(
       running.forEach((s) => s.unsubscribe());
       running.clear();
       files.clear();
+      endUpload?.();
+      endUpload = null;
     };
 
     return {

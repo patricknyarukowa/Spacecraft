@@ -1,6 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { addOpening, buildGeometry, setWallLength } from '@spacecraft/planner/engine';
+import { addOpening, buildGeometry, openWall, setWallLength } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
 import type {
@@ -283,6 +283,15 @@ describe('GeometryEditor', () => {
     expect(host.selected.at(-1)).toBeNull();
   });
 
+  it('removes a focused wall with Delete, leaving it to put back', async () => {
+    const wall = el().querySelectorAll('polygon.wall')[1];
+    wall.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    const { geometry } = host.edits[0];
+    expect(geometry.walls).toHaveLength(4);
+    expect(geometry.openings).toMatchObject([{ wallId: 'w2', type: 'passage', offsetMm: 0, widthMm: 3000 }]);
+    expect(host.selected.at(-1)).toBeNull();
+  });
+
   it('selects a wall when it is pressed', () => {
     el()
       .querySelectorAll('polygon.wall')[1]
@@ -383,13 +392,19 @@ describe('GeometryEditor', () => {
 @Component({
   imports: [PlanInspector],
   template: `
-    <sc-plan-inspector [geometry]="geometry()" [selection]="selection()" (edited)="edits.push($event)" />
+    <sc-plan-inspector
+      [geometry]="geometry()"
+      [selection]="selection()"
+      (edited)="edits.push($event)"
+      (wallRemoved)="removed.push($event)"
+    />
   `,
 })
 class InspectorHost {
   readonly geometry = signal(rectangle());
   readonly selection = signal<PlanSelection>({ kind: 'wall', id: 'w1' });
   readonly edits: GeometryEdit[] = [];
+  readonly removed: string[] = [];
 }
 
 describe('PlanInspector', () => {
@@ -402,6 +417,25 @@ describe('PlanInspector', () => {
     const select = (fixture.nativeElement as HTMLElement).querySelector('select') as HTMLSelectElement;
     expect(select.value).toBe('entry');
     expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Entry door');
+  });
+
+  it('removes a wall, and offers only to put a removed one back', async () => {
+    const fixture = TestBed.createComponent(InspectorHost);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const press = (label: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)?.click();
+    press('Remove wall');
+    expect(fixture.componentInstance.removed).toEqual(['w1']);
+
+    const open = openWall(rectangle(), 'w1');
+    fixture.componentInstance.geometry.set(open?.geometry ?? rectangle());
+    await fixture.whenStable();
+    // Still selected as the wall: shown as the place it left, with nothing to size.
+    expect(el.querySelector('h3')?.textContent).toBe('Removed wall');
+    expect(el.querySelector('input')).toBeNull();
+    press('Put the wall back');
+    expect(fixture.componentInstance.edits[0].geometry.openings).toHaveLength(0);
   });
 
   it('sets a wall length from typed text and explains bad input', async () => {

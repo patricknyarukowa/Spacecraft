@@ -2,6 +2,7 @@ import type { GeometryCorner, RoomGeometry } from '@spacecraft/shared/models';
 import { wallFrames, type WallFrame } from './edit';
 import { GEOMETRY_LIMITS } from './limits';
 import type { Point } from './math';
+import { keepWallsOpen } from './open-wall';
 import { validateGeometry } from './validate';
 
 // Resizing a room (PLAN section 17.1, ADR-121): drag a whole wall, or type the room's width or length. Both keep
@@ -136,7 +137,7 @@ function withCorners(geometry: RoomGeometry, moved: ReadonlyMap<string, Point>):
     return to ? { ...c, x: clamp(to.x), y: clamp(to.y) } : c;
   });
   const next: RoomGeometry = { ...geometry, corners };
-  return { ...next, openings: reanchorOpenings(geometry, next) };
+  return keepWallsOpen(geometry, { ...next, openings: reanchorOpenings(geometry, next) });
 }
 
 /**

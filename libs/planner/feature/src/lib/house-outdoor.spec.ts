@@ -259,6 +259,20 @@ describe('HousePlanView outdoors', () => {
     ]);
   });
 
+  it('drags a tree in the garden by the spot it was grabbed at', async () => {
+    flatScreen();
+    const tree = el().querySelector('[aria-label^="Oak tree in the garden"]');
+    const item = house('flat').garden?.items[0];
+    if (!item) throw new Error('no tree');
+    const { x, y } = item.position;
+    pointer(tree, 'pointerdown', x + 200, y - 100);
+    pointer(null, 'pointermove', x + 700, y + 300);
+    pointer(null, 'pointerup', x + 700, y + 300);
+    expect(gestures.map((g) => g.phase)).toEqual(['move', 'end']);
+    for (const g of gestures)
+      expect(g).toMatchObject({ kind: 'item', itemId: item.id, centre: { x: x + 500, y: y + 400 } });
+  });
+
   it('selects the plot by a side, drags a side outwards and a corner, and offers a corner on each side', async () => {
     flatScreen();
     // Side 1 runs east along y -5000 (the south side).

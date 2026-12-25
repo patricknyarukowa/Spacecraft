@@ -17,11 +17,13 @@
 
   &__group {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: var(--sc-space-1);
   }
 
   &__select {
+    min-width: 0; // A long template name must not push the toolbar past a phone's edge.
     min-height: 2.75rem;
     padding: 0 var(--sc-space-2);
     border: var(--sc-border-width) solid var(--sc-color-border);
@@ -46,6 +48,7 @@
 
 .select-label {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: var(--sc-space-1);
 }

@@ -170,6 +170,42 @@ import { Button } from '@spacecraft/shared/ui';
       <p class="warning" role="status">{{ w }}</p>
     }
 
+    <!-- First, not under the sizes, where Delete was below the edge of the side bar. -->
+    <div class="actions">
+      <button
+        scButton="secondary"
+        size="sm"
+        type="button"
+        [attr.aria-pressed]="i.locked"
+        (click)="lockToggled.emit()"
+      >
+        @if (i.locked) {
+          <svg lucideLock aria-hidden="true"></svg> Unlock
+        } @else {
+          <svg lucideLockOpen aria-hidden="true"></svg> Lock in place
+        }
+      </button>
+      <button
+        scButton="secondary"
+        size="sm"
+        type="button"
+        title="Duplicate (Ctrl+D)"
+        (click)="duplicated.emit()"
+      >
+        <svg lucideCopy aria-hidden="true"></svg> Duplicate
+      </button>
+      <button
+        scButton="danger"
+        size="sm"
+        type="button"
+        title="Delete (Delete)"
+        [disabled]="i.locked"
+        (click)="removed.emit()"
+      >
+        <svg lucideTrash2 aria-hidden="true"></svg> Delete
+      </button>
+    </div>
+
     <div>
       <h3><label for="sc-item-name">Name</label></h3>
       <input
@@ -341,41 +377,6 @@ import { Button } from '@spacecraft/shared/ui';
         </div>
       </div>
     }
-
-    <div class="actions">
-      <button
-        scButton="secondary"
-        size="sm"
-        type="button"
-        [attr.aria-pressed]="i.locked"
-        (click)="lockToggled.emit()"
-      >
-        @if (i.locked) {
-          <svg lucideLock aria-hidden="true"></svg> Unlock
-        } @else {
-          <svg lucideLockOpen aria-hidden="true"></svg> Lock in place
-        }
-      </button>
-      <button
-        scButton="secondary"
-        size="sm"
-        type="button"
-        title="Duplicate (Ctrl+D)"
-        (click)="duplicated.emit()"
-      >
-        <svg lucideCopy aria-hidden="true"></svg> Duplicate
-      </button>
-      <button
-        scButton="danger"
-        size="sm"
-        type="button"
-        title="Delete (Delete)"
-        [disabled]="i.locked"
-        (click)="removed.emit()"
-      >
-        <svg lucideTrash2 aria-hidden="true"></svg> Delete
-      </button>
-    </div>
 
     @if (c) {
       <p class="attribution sc-muted">

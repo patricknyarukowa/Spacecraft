@@ -21,7 +21,7 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
       display: grid;
       /* Two across in the side panel, three on a phone (more when widened), at least two rows in view (ADR-134). */
       grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
-      gap: var(--sc-space-2);
+      gap: var(--sc-space-3) var(--sc-space-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -35,19 +35,19 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
       gap: 0.125rem;
       width: 100%;
       height: 100%;
-      padding: var(--sc-space-1);
-      border: var(--sc-border-width) solid var(--sc-color-border);
+      padding: 0 0 var(--sc-space-1);
+      border: none;
       border-radius: var(--sc-radius-md);
-      background: var(--sc-color-surface);
+      background: none;
       color: var(--sc-color-text);
       font: inherit;
       text-align: start;
       cursor: grab;
-      transition: border-color 150ms ease-out;
     }
     @media (hover: hover) {
-      .card:hover {
-        border-color: var(--sc-color-text-muted);
+      .card:hover img,
+      .card:hover .placeholder {
+        background: var(--sc-color-accent-soft);
       }
     }
     .card:focus-visible,
@@ -58,10 +58,12 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
     .card img,
     .card .placeholder {
       width: 100%;
-      aspect-ratio: 4 / 3;
+      aspect-ratio: 1;
+      padding: var(--sc-space-2);
       object-fit: contain;
-      border-radius: var(--sc-radius-sm);
+      border-radius: var(--sc-radius-md);
       background: var(--sc-color-surface-sunken);
+      transition: background-color 150ms ease-out;
     }
     .name {
       display: -webkit-box;
@@ -113,7 +115,8 @@ import { CATALOGUE_DRAG_TYPE } from './design-view-3d';
       font-size: var(--sc-text-sm, 0.875rem);
     }
     @media (prefers-reduced-motion: reduce) {
-      .card {
+      .card img,
+      .card .placeholder {
         transition: none;
       }
     }
@@ -169,6 +172,10 @@ export class CatalogueGrid {
 
   protected dimensions(item: CatalogueItemResponse): string {
     const u = this.units();
+    // One unit at the end in metres: with three, the card cut the height off.
+    if (u === 'metric') {
+      return `${[item.widthMm, item.depthMm, item.heightMm].map((mm) => (mm / 1000).toFixed(2)).join(' × ')} m`;
+    }
     return `${formatLength(item.widthMm, u)} × ${formatLength(item.depthMm, u)} × ${formatLength(item.heightMm, u)}`;
   }
 

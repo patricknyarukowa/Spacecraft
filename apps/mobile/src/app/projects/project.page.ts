@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -28,6 +37,7 @@ import type { RoomResponse } from '@spacecraft/shared/models';
 import { Alert, controlError } from '@spacecraft/shared/ui';
 import { addIcons } from 'ionicons';
 import { add, ellipsisVertical, homeOutline } from 'ionicons/icons';
+import { RoomDesignsSection } from './room-designs.section';
 
 const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label: floorLabel(level) }));
 
@@ -48,6 +58,7 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
     IonInput,
     IonItem,
     IonLabel,
+    RoomDesignsSection,
     IonList,
     IonListHeader,
     IonModal,
@@ -128,7 +139,12 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
                 </ion-thumbnail>
                 <ion-label>
                   <h2>
-                    <a class="room-link" [routerLink]="['/rooms', room.id]">{{ room.name }}</a>
+                    <a
+                      class="room-link"
+                      [routerLink]="editorLink(room)"
+                      [queryParams]="project.type === 'house' ? { room: room.id } : null"
+                      >{{ room.name }}</a
+                    >
                   </h2>
                   <p>
                     {{ room.photoCount }} {{ room.photoCount === 1 ? 'photo' : 'photos' }} ·
@@ -151,6 +167,11 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
             <h2>Add your first room</h2>
             <p>Add each room of the house, then photograph it.</p>
           </div>
+        }
+
+        <!-- A single room's designs; a house's versions are in its editor. -->
+        @if (project.type === 'room' && store.rooms()[0]; as only) {
+          <sc-room-designs [room]="only" />
         }
 
         @if (store.canAddRoom()) {
@@ -230,6 +251,7 @@ export class ProjectPage {
   protected readonly store = inject(ProjectDetailStore);
   private readonly api = inject(ProjectsApi);
   private readonly router = inject(Router);
+  private readonly designs = viewChild(RoomDesignsSection);
   private readonly brokenThumbnails = signal<ReadonlySet<string>>(new Set());
   private readonly actionSheets = inject(ActionSheetController);
   private readonly alerts = inject(AlertController);
@@ -263,6 +285,8 @@ export class ProjectPage {
 
   /** Room counts and photos change on the room page; refresh when coming back to this one. */
   ionViewWillEnter(): void {
+    // Back from the planner: a new design or its image.
+    void this.designs()?.reload();
     const state = (this.router.currentNavigation()?.extras.state ?? history.state) as {
       notice?: unknown;
     } | null;
@@ -287,6 +311,12 @@ export class ProjectPage {
     if (data === 'delete') await this.deleteProject();
   }
 
+  /** An existing room opens in its editor: the house, or the single room's current design (ADR-159). */
+  protected editorLink(room: RoomResponse): string[] {
+    if (this.store.project()?.type === 'house') return ['/projects', room.projectId, 'house'];
+    return room.currentDesignId ? ['/designs', room.currentDesignId] : ['/rooms', room.id];
+  }
+
   /** The room's latest design render, else its latest photo. */
   protected thumbnail(room: RoomResponse): string | null {
     return this.brokenThumbnails().has(room.id) ? null : this.api.mediaUrl(room.coverThumbnailUrl);
@@ -299,7 +329,7 @@ export class ProjectPage {
   protected async roomActions(room: RoomResponse, first: boolean, last: boolean): Promise<void> {
     const house = this.store.project()?.type === 'house';
     const buttons = [
-      { text: 'Open photos', data: 'open' },
+      { text: 'Photos', data: 'open' },
       { text: 'Rename', data: 'rename' },
       ...(house && !first ? [{ text: 'Move up', data: 'up' }] : []),
       ...(house && !last ? [{ text: 'Move down', data: 'down' }] : []),
@@ -311,7 +341,7 @@ export class ProjectPage {
     const { data } = await sheet.onDidDismiss<string>();
     switch (data) {
       case 'open':
-        await this.router.navigate(['/rooms', room.id]);
+        await this.router.navigate(['/rooms', room.id, 'photos']);
         break;
       case 'rename':
         this.openRoom(room);
@@ -374,7 +404,18 @@ export class ProjectPage {
       if (editing) {
         await this.store.updateRoom(editing.id, { name: name.trim(), floorLevel });
       } else {
-        await this.store.createRoom({ name: name.trim(), floorLevel, templateId: templateId || null });
+        // The first room is still part of making the project: next, how to start on it (ADR-159).
+        const first = this.store.rooms().length === 0;
+        const room = await this.store.createRoom({
+          name: name.trim(),
+          floorLevel,
+          templateId: templateId || null,
+        });
+        if (first) {
+          this.closeRoom();
+          await this.router.navigate(['/rooms', room.id]);
+          return;
+        }
       }
       this.closeRoom();
     } catch (e) {

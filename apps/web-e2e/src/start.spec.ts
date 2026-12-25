@@ -40,6 +40,24 @@ test.describe('Phase 13 ways to start', () => {
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeFocused();
     }
     await scan(page);
+    // Another angle of the room: the picture changes, by the button and by dragging anywhere on it (ADR-158).
+    const preview = page.locator('sc-design-view-3d .stage');
+    await expect(preview).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
+    for (const turn of [
+      () => page.getByRole('button', { name: 'Turn right' }).click(),
+      async () => {
+        const box = await preview.boundingBox();
+        if (!box) throw new Error('No preview');
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2, { steps: 6 });
+        await page.mouse.up();
+      },
+    ]) {
+      const before = await preview.screenshot();
+      await turn();
+      await expect.poll(async () => before.equals(await preview.screenshot())).toBe(false);
+    }
     await page.getByLabel('Project name').fill('Wizard bedroom');
     await page.getByRole('button', { name: 'Create project' }).click();
 

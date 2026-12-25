@@ -76,10 +76,11 @@ describe('ringActions', () => {
     expect(ringActions({ kind: 'item', id: 'gone' }, context())).toEqual([]);
   });
 
-  it('offers a room wall paint, a door, a window and hiding; an inside wall paint, hiding and delete', () => {
+  it('offers a room wall paint, a door, a window, hiding and removing; an inside wall paint, hiding and delete', () => {
     const g = room();
     const outer = ringActions({ kind: 'wall', id: g.walls[0].id }, context());
-    expect(outer.map((a) => a.id)).toEqual(['paint', 'add-door', 'add-window', 'hide', 'close']);
+    expect(outer.map((a) => a.id)).toEqual(['paint', 'add-door', 'add-window', 'hide', 'delete', 'close']);
+    expect(outer.find((a) => a.id === 'delete')?.label).toBe('Remove wall');
     const hidden = ringActions(
       { kind: 'wall', id: g.walls[0].id },
       context({ hiddenWalls: new Set([g.walls[0].id]) }),

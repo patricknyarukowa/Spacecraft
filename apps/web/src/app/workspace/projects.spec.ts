@@ -9,6 +9,7 @@ import { Project } from './project';
 import { Projects } from './projects';
 import { Room } from './room';
 import { RoomFromPhotos } from './room-from-photos';
+import { RoomPhotos } from './room-photos';
 
 type ApiStub = Partial<Record<keyof ProjectsApi, ReturnType<typeof vi.fn>>>;
 
@@ -192,6 +193,7 @@ describe('Projects dashboard', () => {
       listProjects: vi.fn().mockResolvedValue(paged([])),
       listTemplates: vi.fn().mockResolvedValue([{ id: 't1', name: 'Galley kitchen' }]),
       createProject,
+      listRooms: vi.fn().mockResolvedValue([room('r9', { projectId: 'p9' })]),
     });
     const fixture = TestBed.createComponent(Projects);
     await settle(fixture);
@@ -227,7 +229,8 @@ describe('Projects dashboard', () => {
       templateId: 't1',
       ground: null,
     });
-    expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p9']);
+    // How to start on its room comes next (ADR-159).
+    expect(navigate).toHaveBeenCalledWith(['/app/rooms', 'r9']);
   });
 
   it('opens the room wizard from New project, without creating anything yet', async () => {
@@ -358,11 +361,28 @@ describe('Project page', () => {
     expect(reorderRooms).toHaveBeenCalledWith('p1', ['b', 'a', 'c']);
   });
 
-  it('adds a room on a chosen floor', async () => {
-    const createRoom = vi.fn().mockResolvedValue(room('n', { name: 'Study', floorLevel: 1 }));
+  it('opens a house room straight in the house editor, and its photos from the camera button', async () => {
     const { fixture } = create({
+      getProject: vi.fn().mockResolvedValue(project()),
+      listRooms: vi.fn().mockResolvedValue([room('a')]),
+    });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.tile__link')?.getAttribute('href')).toBe('/app/projects/p1/house?room=a');
+    expect(root.querySelector('[aria-label="Photos of Room a"]')?.getAttribute('href')).toBe(
+      '/app/rooms/a/photos',
+    );
+    expect(root.querySelector('sc-room-designs')).toBeNull();
+  });
+
+  it.each([
+    { existing: [], next: [['/app/rooms', 'n']] },
+    { existing: [room('a')], next: [] },
+  ])('adds a room on a chosen floor; only the first goes on to its own step', async ({ existing, next }) => {
+    const createRoom = vi.fn().mockResolvedValue(room('n', { name: 'Study', floorLevel: 1 }));
+    const { fixture, navigate } = create({
       getProject: vi.fn().mockResolvedValue(project({ roomCount: 0 })),
-      listRooms: vi.fn().mockResolvedValue([]),
+      listRooms: vi.fn().mockResolvedValue(existing),
       listTemplates: vi.fn().mockResolvedValue([]),
       createRoom,
     });
@@ -383,6 +403,7 @@ describe('Project page', () => {
 
     expect(createRoom).toHaveBeenCalledWith('p1', { name: 'Study', floorLevel: 1, templateId: null });
     expect(root.textContent).toContain('Study');
+    expect(navigate.mock.calls.map((c) => c[0])).toEqual(next);
   });
 
   it("offers a house's Add room through the wizard or a floor plan too", async () => {
@@ -442,122 +463,24 @@ describe('Project page', () => {
   });
 });
 
-describe('Room page', () => {
-  function create(
-    api: ApiStub,
-    consent: number | null = PHOTO_NOTICE_VERSION,
-    account: Partial<AccountService> = {},
-  ) {
-    setup(
-      {
-        getRoom: vi.fn().mockResolvedValue(room('r1')),
-        listPhotos: vi.fn().mockResolvedValue([photo('a')]),
-        // A single room: a house room's designs are the house's versions (below).
-        getProject: vi.fn().mockResolvedValue(project({ type: 'room' })),
-        listDesigns: vi.fn().mockResolvedValue([designSummary('d1', 'Current state')]),
-        ...api,
-      },
-      consent,
-      account,
-    );
-    const fixture = TestBed.createComponent(Room);
-    fixture.componentRef.setInput('id', 'r1');
+describe('Single-room project page', () => {
+  function create(api: ApiStub) {
+    setup({
+      getProject: vi.fn().mockResolvedValue(project({ type: 'room' })),
+      listRooms: vi.fn().mockResolvedValue([room('r1')]),
+      listDesigns: vi.fn().mockResolvedValue([designSummary('d1', 'Current state')]),
+      ...api,
+    });
+    const fixture = TestBed.createComponent(Project);
+    fixture.componentRef.setInput('id', 'p1');
     return fixture;
   }
 
-  function drop(target: Element, files: File[]) {
-    const event = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer: unknown };
-    Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } });
-    target.dispatchEvent(event);
-  }
-
-  it('shows photos with labelled wall choices and tags them', async () => {
-    const tagPhoto = vi.fn().mockResolvedValue({ ...photo('a'), wallTag: 'w2' });
-    const fixture = create({ tagPhoto });
+  it('opens the room straight in the planner', async () => {
+    const fixture = create({});
     await settle(fixture);
     const root = fixture.nativeElement as HTMLElement;
-
-    expect(root.querySelector('nav[aria-label="Breadcrumb"]')?.textContent).toContain('Beach house');
-    const img = root.querySelector('.gallery img') as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe('/media/a-t?sig=1');
-    expect(img.alt).toBe('Photo a.jpg');
-    const select = root.querySelector('.photo__tag select') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
-      'Which wall?',
-      'Wall 1',
-      'Wall 2',
-      'Wall 3',
-      'Wall 4',
-    ]);
-    type(select, 'w2', 'change');
-    await settle(fixture);
-    expect(tagPhoto).toHaveBeenCalledWith('a', 'w2');
-  });
-
-  it("points a house room's designs and Furnish and decorate to the house editor", async () => {
-    const listDesigns = vi.fn().mockResolvedValue([]);
-    const fixture = create({ getProject: vi.fn().mockResolvedValue(project()), listDesigns });
-    await settle(fixture);
-    const root = fixture.nativeElement as HTMLElement;
-
-    expect(root.querySelector('sc-room-designs')).toBeNull();
-    expect(listDesigns).not.toHaveBeenCalled();
-    const links = [...root.querySelectorAll('a')];
-    const furnish = links.find((a) => a.textContent?.trim() === 'Furnish and decorate');
-    expect(furnish?.getAttribute('href')).toBe('/app/projects/p1/house?room=r1');
-    const versions = links.find((a) => a.textContent?.trim() === "Open the house's versions");
-    expect(versions?.getAttribute('href')).toBe('/app/projects/p1/house?room=r1');
-  });
-
-  it('asks for consent before the first upload and sends nothing if declined', async () => {
-    const uploadPhoto = vi.fn();
-    const fixture = create({ uploadPhoto }, null, { recordPhotoConsent: vi.fn() });
-    await settle(fixture);
-    const root = fixture.nativeElement as HTMLElement;
-
-    drop(root.querySelector('.dropzone') as HTMLElement, [new File(['x'], 'a.jpg', { type: 'image/jpeg' })]);
-    await settle(fixture);
-    const consent = [...root.querySelectorAll('dialog')].find((d) => d.open) as HTMLDialogElement;
-    expect(consent.textContent).toContain('Before you add photos');
-    expect(consent.querySelector('a')?.getAttribute('href')).toBe('/privacy#photos');
-    buttonByText(consent, 'Not now').click();
-    await settle(fixture);
-
-    expect(uploadPhoto).not.toHaveBeenCalled();
-    expect(root.querySelector('.uploads')).toBeNull();
-  });
-
-  it('records consent, then uploads the dropped photos', async () => {
-    const { of } = await import('rxjs');
-    const uploadPhoto = vi.fn().mockReturnValue(of({ kind: 'done', photo: photo('new') }));
-    const recordPhotoConsent = vi.fn().mockResolvedValue({});
-    const fixture = create({ uploadPhoto }, null, { recordPhotoConsent });
-    await settle(fixture);
-    const root = fixture.nativeElement as HTMLElement;
-
-    drop(root.querySelector('.dropzone') as HTMLElement, [new File(['x'], 'b.jpg', { type: 'image/jpeg' })]);
-    await settle(fixture);
-    buttonByText(root, 'I agree, add photos').click();
-    await settle(fixture);
-
-    expect(recordPhotoConsent).toHaveBeenCalledWith(PHOTO_NOTICE_VERSION);
-    expect(uploadPhoto).toHaveBeenCalledWith('r1', expect.any(File), 'b.jpg');
-    expect(root.querySelectorAll('.gallery li')).toHaveLength(2);
-  });
-
-  it('refuses unsupported files without uploading them', async () => {
-    const uploadPhoto = vi.fn();
-    const fixture = create({ uploadPhoto });
-    await settle(fixture);
-    const root = fixture.nativeElement as HTMLElement;
-
-    drop(root.querySelector('.dropzone') as HTMLElement, [
-      new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }),
-    ]);
-    await settle(fixture);
-
-    expect(uploadPhoto).not.toHaveBeenCalled();
-    expect(root.querySelector('.upload--failed')?.textContent).toContain('Only JPEG, PNG, WebP and HEIC');
+    expect(root.querySelector('.tile__link')?.getAttribute('href')).toBe('/app/designs/d1');
   });
 
   it('lists designs with their render, and makes a copy that opens in the planner', async () => {
@@ -616,6 +539,164 @@ describe('Room page', () => {
     await settle(fixture);
     expect(deleteDesign).toHaveBeenCalledWith('d22');
     expect(root.querySelector('ul[aria-label="Designs"]')?.textContent).not.toContain('Sage walls');
+  });
+});
+
+describe('Room page', () => {
+  function create(type: 'house' | 'room') {
+    const api = {
+      getRoom: vi.fn().mockResolvedValue(room('r1')),
+      listPhotos: vi.fn().mockResolvedValue([photo('a')]),
+      getProject: vi.fn().mockResolvedValue(project({ type })),
+      listDesigns: vi.fn().mockResolvedValue([]),
+    };
+    setup(api);
+    const fixture = TestBed.createComponent(Room);
+    fixture.componentRef.setInput('id', 'r1');
+    return { fixture, api };
+  }
+
+  it.each([
+    { type: 'house' as const, furnish: '/app/projects/p1/house?room=r1' },
+    { type: 'room' as const, furnish: '/app/designs/d1' },
+  ])('is only the ways to start on a $type room: no designs and no photos', async ({ type, furnish }) => {
+    const { fixture, api } = create(type);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.sc-eyebrow')?.textContent).toContain('Ground floor');
+    const links = [...root.querySelectorAll('.page__actions a')].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute('href'),
+    ]);
+    expect(links).toEqual([
+      ['Create 3D room from photos', '/app/rooms/r1/from-photos'],
+      ['Model the room', '/app/rooms/r1/plan'],
+      ['Furnish and decorate', furnish],
+    ]);
+    expect(root.querySelector('h2, .dropzone, .gallery, input[type="file"]')).toBeNull();
+    expect(api.listDesigns).not.toHaveBeenCalled();
+  });
+});
+
+describe('Room photos page', () => {
+  function create(
+    api: ApiStub,
+    consent: number | null = PHOTO_NOTICE_VERSION,
+    account: Partial<AccountService> = {},
+  ) {
+    setup(
+      {
+        getRoom: vi.fn().mockResolvedValue(room('r1')),
+        listPhotos: vi.fn().mockResolvedValue([photo('a')]),
+        getProject: vi.fn().mockResolvedValue(project({ type: 'room' })),
+        ...api,
+      },
+      consent,
+      account,
+    );
+    const fixture = TestBed.createComponent(RoomPhotos);
+    fixture.componentRef.setInput('id', 'r1');
+    return fixture;
+  }
+
+  function drop(target: Element, files: File[]) {
+    const event = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer: unknown };
+    Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } });
+    target.dispatchEvent(event);
+  }
+
+  it('shows photos with labelled wall choices and tags them', async () => {
+    const tagPhoto = vi.fn().mockResolvedValue({ ...photo('a'), wallTag: 'w2' });
+    const fixture = create({ tagPhoto });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    const path = [...root.querySelectorAll('nav[aria-label="Breadcrumb"] li')];
+    expect(path.map((li) => li.textContent?.trim())).toEqual([
+      'Projects',
+      'Beach house',
+      'Photos of Room r1',
+    ]);
+    expect(path.at(-1)?.getAttribute('aria-current')).toBe('page');
+    const img = root.querySelector('.gallery img') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('/media/a-t?sig=1');
+    expect(img.alt).toBe('Photo a.jpg');
+    const select = root.querySelector('.photo__tag select') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
+      'Which wall?',
+      'Wall 1',
+      'Wall 2',
+      'Wall 3',
+      'Wall 4',
+    ]);
+    type(select, 'w2', 'change');
+    await settle(fixture);
+    expect(tagPhoto).toHaveBeenCalledWith('a', 'w2');
+  });
+
+  it('asks for consent before the first upload and sends nothing if declined', async () => {
+    const uploadPhoto = vi.fn();
+    const fixture = create({ uploadPhoto }, null, { recordPhotoConsent: vi.fn() });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    drop(root.querySelector('.dropzone') as HTMLElement, [new File(['x'], 'a.jpg', { type: 'image/jpeg' })]);
+    await settle(fixture);
+    const consent = [...root.querySelectorAll('dialog')].find((d) => d.open) as HTMLDialogElement;
+    expect(consent.textContent).toContain('Before you add photos');
+    expect(consent.querySelector('a')?.getAttribute('href')).toBe('/privacy#photos');
+    buttonByText(consent, 'Not now').click();
+    await settle(fixture);
+
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    expect(root.querySelector('.uploads')).toBeNull();
+  });
+
+  it('records consent, then uploads the dropped photos', async () => {
+    const { of } = await import('rxjs');
+    const uploadPhoto = vi.fn().mockReturnValue(of({ kind: 'done', photo: photo('new') }));
+    const recordPhotoConsent = vi.fn().mockResolvedValue({});
+    const fixture = create({ uploadPhoto }, null, { recordPhotoConsent });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    drop(root.querySelector('.dropzone') as HTMLElement, [new File(['x'], 'b.jpg', { type: 'image/jpeg' })]);
+    await settle(fixture);
+    buttonByText(root, 'I agree, add photos').click();
+    await settle(fixture);
+
+    expect(recordPhotoConsent).toHaveBeenCalledWith(PHOTO_NOTICE_VERSION);
+    expect(uploadPhoto).toHaveBeenCalledWith('r1', expect.any(File), 'b.jpg');
+    expect(root.querySelectorAll('.gallery li')).toHaveLength(2);
+  });
+
+  it('counts a running upload as unsaved work, for the idle sign-out', async () => {
+    const { NEVER } = await import('rxjs');
+    const fixture = create({ uploadPhoto: vi.fn().mockReturnValue(NEVER) });
+    await settle(fixture);
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+
+    drop((fixture.nativeElement as HTMLElement).querySelector('.dropzone') as HTMLElement, [
+      new File(['x'], 'b.jpg', { type: 'image/jpeg' }),
+    ]);
+    await settle(fixture);
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('refuses unsupported files without uploading them', async () => {
+    const uploadPhoto = vi.fn();
+    const fixture = create({ uploadPhoto });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+
+    drop(root.querySelector('.dropzone') as HTMLElement, [
+      new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }),
+    ]);
+    await settle(fixture);
+
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    expect(root.querySelector('.upload--failed')?.textContent).toContain('Only JPEG, PNG, WebP and HEIC');
   });
 
   it('deletes a photo only after confirmation', async () => {

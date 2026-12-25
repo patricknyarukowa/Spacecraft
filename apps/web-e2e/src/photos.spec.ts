@@ -29,8 +29,8 @@ async function roomWithPhotos(page: Page, suitcase = false): Promise<void> {
   const add = page.getByRole('dialog', { name: 'Add room' });
   await add.getByLabel('Name').fill('Bedroom');
   await add.getByRole('button', { name: 'Add room' }).click();
-  await page.getByRole('link', { name: 'Bedroom' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bedroom' })).toBeVisible();
+  await page.goto(`${page.url()}/photos`);
 
   const files = [
     { name: 'bed-wall.png', mimeType: 'image/png', buffer: roomPhoto(200, 40, 40) },

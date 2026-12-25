@@ -7,13 +7,13 @@ import {
   drag,
   generatedHouse,
   openHouse,
+  openMenu,
   phone,
   plan,
   PNG_SIGNATURE,
   press,
   saveState,
   signedInUser,
-  unfold,
   view,
 } from './support/house';
 import { openPanel } from './support/planner';
@@ -55,13 +55,14 @@ async function clickAt(page: Page, frame: Frame, x: number, y: number): Promise<
 
 const outdoorPanel = (page: Page) => page.locator('sc-house-outdoor-panel');
 
-/** Opens Outdoor and one of its folding groups, leaving both open if they already are; returns the group's body. */
+/** Opens Outdoor and one of its pages by the tile's name, going back to the tiles first; returns the page's body. */
 async function outdoorGroup(page: Page, name: RegExp): Promise<Locator> {
   await openPanel(page, 'Outdoor');
   const panel = outdoorPanel(page);
-  const toggle = panel.locator('button.group').filter({ hasText: name });
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  return panel.locator(`#${await toggle.getAttribute('aria-controls')}`);
+  const back = panel.getByRole('button', { name: 'Outdoor', exact: true });
+  if (await back.isVisible()) await back.click();
+  await panel.locator('button.tile').filter({ hasText: name }).click();
+  return panel.locator('.body');
 }
 
 const drawingBar = (page: Page) => page.getByTestId('drawing-bar');
@@ -269,7 +270,7 @@ test.describe('Phase 15 outdoors', () => {
     await expect(plot.getByTestId('plot-area')).toContainText('900');
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
 
-    await unfold(page, 'Versions and more');
+    await openMenu(page, 'version');
     await page.getByRole('button', { name: 'New version' }).click();
     const dialog = page.getByRole('dialog', { name: 'New version of the house' });
     await dialog.getByRole('button', { name: 'Make version' }).click();
@@ -290,6 +291,7 @@ test.describe('Phase 15 outdoors', () => {
     await expect(page.getByText(/needs? attention: outlined in red/)).toHaveCount(0);
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
 
+    await openMenu(page, 'version');
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
     await expect(page).toHaveURL(/\/house\/compare\?a=[0-9a-f-]{36}&b=[0-9a-f-]{36}$/, { timeout: 20_000 });
     await expect(page.locator('sc-house-view-3d .stage').first()).toHaveAttribute('data-state', 'ready', {

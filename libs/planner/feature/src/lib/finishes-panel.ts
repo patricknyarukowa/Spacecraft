@@ -71,16 +71,17 @@ const SHEEN_LABELS: Readonly<Record<Sheen, string>> = { matte: 'Matte', satin: '
       cursor: pointer;
     }
     .swatches {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--sc-space-1);
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+      gap: var(--sc-space-2);
       margin: 0;
       padding: 0;
       list-style: none;
     }
     .swatch {
-      width: 2.25rem;
-      height: 2.25rem;
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
       border: var(--sc-border-width) solid rgb(0 0 0 / 0.12);
       border-radius: var(--sc-radius-sm);
       cursor: pointer;
@@ -139,7 +140,7 @@ const SHEEN_LABELS: Readonly<Record<Sheen, string>> = { matte: 'Matte', satin: '
     }
     .materials {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
       gap: var(--sc-space-2);
       margin: 0;
       padding: 0;
@@ -150,25 +151,28 @@ const SHEEN_LABELS: Readonly<Record<Sheen, string>> = { matte: 'Matte', satin: '
       flex-direction: column;
       gap: var(--sc-space-1);
       width: 100%;
-      padding: var(--sc-space-1);
-      border: var(--sc-border-width) solid var(--sc-color-border);
+      padding: 0;
+      border: none;
       border-radius: var(--sc-radius-md);
-      background: var(--sc-color-surface);
+      background: none;
       color: var(--sc-color-text);
       font: inherit;
-      font-size: var(--sc-text-sm, 0.875rem);
-      text-align: start;
+      font-size: var(--sc-text-xs, 0.75rem);
+      font-weight: 500;
+      line-height: 1.3;
+      text-align: center;
       cursor: pointer;
     }
-    .material[aria-pressed='true'] {
-      border-color: var(--sc-color-text);
-      box-shadow: inset 0 0 0 1px var(--sc-color-text);
+    .material[aria-pressed='true'] img {
+      box-shadow:
+        0 0 0 2px var(--sc-color-surface),
+        0 0 0 4px var(--sc-color-accent-strong);
     }
     .material img {
       width: 100%;
       aspect-ratio: 1;
       object-fit: cover;
-      border-radius: var(--sc-radius-sm);
+      border-radius: var(--sc-radius-md);
     }
     .error {
       margin: 0;

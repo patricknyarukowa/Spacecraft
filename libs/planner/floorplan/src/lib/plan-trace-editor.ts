@@ -551,6 +551,11 @@ export class PlanTraceEditor implements OnDestroy {
     return this.store.flush();
   }
 
+  /** Something in the tracing isn't on the server: not saved yet, or a save that failed. */
+  hasUnsavedChanges(): boolean {
+    return this.store.saveState() !== 'saved';
+  }
+
   protected length(mm: number): string {
     return formatLength(mm, this.units());
   }

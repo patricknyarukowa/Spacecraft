@@ -1,5 +1,7 @@
 import type { RoomGeometry, SceneDocument, SceneItem, WallFinish } from '@spacecraft/shared/models';
+import { removeOpening } from '../geometry/edit';
 import { pointInPolygon } from '../geometry/math';
+import { isOpenWall, openWall } from '../geometry/open-wall';
 import { nextItemId, normaliseDegrees } from '../scene/edit';
 import {
   boundsOf,
@@ -20,6 +22,8 @@ import {
 import { emptyPlot, onPlot } from './plot';
 import { addFloor, canRemoveFloor, ceilingProblems, ensureFloors } from './floors';
 import { placeItemInHouse } from './items';
+import { sharedStretches } from './join';
+import { mergeRooms, type RoomMerge, roomToKeep } from './merge-rooms';
 import { coverFloor } from './roofs';
 import { stairProblem } from './stairs';
 import { setWallFinish } from '../scene/edit';
@@ -55,6 +59,8 @@ export interface HouseDocument {
   readonly finishes: HouseFinishes;
   /** The open version's garden (ADR-149). */
   readonly garden: HouseGarden;
+  /** Rooms that went into others, oldest first (ADR-165). A save sends those whose room it deletes; nothing stores them. */
+  readonly merges?: readonly RoomMerge[];
 }
 
 /** The garden's place in item moves: an item there has this as its room id. */
@@ -203,6 +209,106 @@ export function reshapeRoom(
     return refuse(overlap);
   }
   return settle({ ...withRoom(doc, reshaped), scenes: { ...doc.scenes, [id]: scene } });
+}
+
+/**
+ * Removes a room's own wall. Rooms on the other side of it become one room with it ({@link mergeRooms}); an outside wall,
+ * or one between rooms that can't be made one, is opened instead ({@link openHouseWall}). One step either way.
+ */
+export function removeHouseWall(
+  doc: HouseDocument,
+  roomId: string,
+  wallId: string,
+): HouseEdit & {
+  /** The room that stayed, and the names of those that went into it. */
+  readonly merged?: { readonly roomId: string; readonly names: readonly string[] };
+  /** Why rooms that share the wall stayed separate. */
+  readonly apart?: string;
+} {
+  const facing = sharedStretches(doc.rooms).flatMap(({ a, b }) =>
+    a.roomId === roomId && a.wallId === wallId ? [b] : b.roomId === roomId && b.wallId === wallId ? [a] : [],
+  );
+  if (facing.length === 0) return openHouseWall(doc, roomId, wallId);
+
+  let next = doc;
+  let current = roomId;
+  const names: string[] = [];
+  const done = new Set<string>();
+  for (const other of facing) {
+    if (done.has(other.roomId)) continue;
+    done.add(other.roomId);
+    // The first merge splits a wall that two rooms share, so it is found again by the other room's side of it.
+    const between = sharedStretches(next.rooms)
+      .map(({ a, b }) => (a.roomId === current ? { mine: a, theirs: b } : { mine: b, theirs: a }))
+      .filter((s) => s.mine.roomId === current && s.theirs.roomId === other.roomId)
+      .filter(
+        (s) =>
+          s.theirs.wallId === other.wallId &&
+          (current !== roomId || s.mine.wallId === wallId || next !== doc),
+      )
+      .sort((p, q) => q.mine.to - q.mine.from - (p.mine.to - p.mine.from))[0];
+    const a = next.rooms.find((r) => r.id === current);
+    const b = next.rooms.find((r) => r.id === other.roomId);
+    if (!between || !a || !b) return apart(doc, roomId, wallId, 'they no longer share that wall');
+    const keep = roomToKeep(a, b, isNewRoom);
+    const result = mergeRooms(
+      { room: a, scene: next.scenes[a.id] },
+      { room: b, scene: next.scenes[b.id] },
+      { aWall: between.mine.wallId, bWall: between.theirs.wallId },
+      keep,
+    );
+    if (!result.ok) return apart(doc, roomId, wallId, result.reason);
+    const { from, into } = result.merge;
+    const scenes = { ...next.scenes, [into]: result.scene };
+    delete scenes[from];
+    const went = keep === 'a' ? b : a;
+    names.push(went.name);
+    next = {
+      ...next,
+      rooms: next.rooms.filter((r) => r.id !== from).map((r) => (r.id === into ? result.room : r)),
+      scenes,
+      merges: [...(next.merges ?? []), result.merge],
+    };
+    current = into;
+  }
+  const settled = settle(next);
+  if (!settled.ok) return apart(doc, roomId, wallId, settled.reason.replace(/\.$/, ''));
+  const kept = next.rooms.find((r) => r.id === current);
+  // A room that stayed for one merge can go in the next: never listed as gone into itself.
+  return { ...settled, merged: { roomId: current, names: names.filter((n) => n !== kept?.name) } };
+}
+
+const apart = (doc: HouseDocument, roomId: string, wallId: string, reason: string) => ({
+  ...openHouseWall(doc, roomId, wallId),
+  apart: reason,
+});
+
+/**
+ * Removes a room's own wall ({@link openWall}). Where another room shares it the two rooms join up, so the neighbour's
+ * doors and windows in that stretch go too: they would be left standing in the open. One step for both rooms.
+ */
+export function openHouseWall(doc: HouseDocument, roomId: string, wallId: string): HouseEdit {
+  const room = doc.rooms.find((r) => r.id === roomId);
+  const opened = room ? openWall(room.geometry, wallId) : null;
+  if (!room || !opened) {
+    return refuse('That wall is already open, or no longer there.');
+  }
+  let next = withRoom(doc, { ...room, geometry: opened.geometry });
+  for (const { a, b } of sharedStretches(doc.rooms)) {
+    const [mine, theirs] = a.roomId === roomId && a.wallId === wallId ? [a, b] : [b, a];
+    if (mine.roomId !== roomId || mine.wallId !== wallId) continue;
+    const neighbour = next.rooms.find((r) => r.id === theirs.roomId);
+    if (!neighbour) continue;
+    let geometry = neighbour.geometry;
+    for (const o of geometry.openings) {
+      const centre = o.offsetMm + o.widthMm / 2;
+      if (o.wallId !== theirs.wallId || centre < theirs.from || centre > theirs.to) continue;
+      // A wall the neighbour removed stays removed: it may reach past this one.
+      if (!isOpenWall(neighbour.geometry, o)) geometry = removeOpening(geometry, o.id);
+    }
+    if (geometry !== neighbour.geometry) next = withRoom(next, { ...neighbour, geometry });
+  }
+  return settle(next);
 }
 
 /** Removes the room and its furniture, and any stair standing in it. */

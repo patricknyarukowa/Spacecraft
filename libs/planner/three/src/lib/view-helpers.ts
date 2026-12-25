@@ -77,6 +77,45 @@ export function wallsFacingCamera(geometry: RoomGeometry, cameraPosition: Vector
   return hidden;
 }
 
+/**
+ * How far a pointer travels before a press becomes a drag, in CSS pixels: little for a mouse, so the item starts with
+ * the pointer rather than sticking and then jumping to it; more for a finger, which never lands quite still.
+ */
+export function tapSlop(event: { readonly pointerType?: string }): number {
+  return event.pointerType === 'touch' ? 6 : 3;
+}
+
+/** The least a view ray must fall (its direction's y) for the grabbed height to be a steady plane to drag across. */
+const MIN_RAY_FALL = 0.15;
+
+/**
+ * The height (scene units) of the horizontal plane an item is dragged across: where it was grabbed, so that spot stays
+ * under the pointer. Across the floor instead, an item grabbed near its top outran the pointer, the more so the taller
+ * it was. A ray that is nearly level, or looks up at the spot, has no steady crossing there: `base`, the item's own
+ * height, is used.
+ */
+export function dragPlaneHeight(ray: { readonly direction: Vector3 }, grabbed: number, base: number): number {
+  return ray.direction.y < -MIN_RAY_FALL ? grabbed : base;
+}
+
+/**
+ * Keeps a drag's events coming to the canvas when the pointer passes over the action ring or side bar, or leaves the
+ * window: without it a release out there was never heard, and the item went on following the pointer with no button
+ * down (and nothing saved). OrbitControls does the same for its own drags.
+ */
+export function capturePointer(canvas: HTMLElement, pointerId: number): void {
+  try {
+    canvas.setPointerCapture?.(pointerId);
+  } catch {
+    // The pointer has gone already.
+  }
+}
+
+/** A mouse moving with no button down: the release was missed, so the drag is over. */
+export function buttonLost(event: PointerEvent): boolean {
+  return event.pointerType === 'mouse' && event.buttons === 0;
+}
+
 /** A viewport in CSS pixels from the top-left of the canvas. */
 export interface Viewport {
   readonly x: number;

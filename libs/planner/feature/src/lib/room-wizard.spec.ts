@@ -7,9 +7,11 @@ import {
   validateScene,
   wizardDesign,
 } from '@spacecraft/planner/engine';
+import { By } from '@angular/platform-browser';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import type { CatalogueItemResponse } from '@spacecraft/shared/models';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DesignView3d } from './design-view-3d';
 import { RoomWizard, type WizardResult } from './room-wizard';
 
 // jsdom has no WebGL: the preview must fall back without taking the wizard down.
@@ -80,6 +82,19 @@ describe('RoomWizard (PLAN 19.2, ADR-137)', () => {
     const title = () => el.querySelector('h2')?.textContent?.trim();
     return { fixture, el, c, results, button, click, title };
   }
+
+  it('turns the preview with its buttons and the arrow keys, and never drags the furniture (ADR-158)', async () => {
+    const { fixture, el } = await wizard();
+    const view = fixture.debugElement.query(By.directive(DesignView3d)).componentInstance as DesignView3d;
+    expect(view.lookOnly()).toBe(true);
+    const turn = vi.spyOn(view, 'turnBy');
+    el.querySelector<HTMLButtonElement>('[aria-label="Turn left"]')?.click();
+    el.querySelector<HTMLButtonElement>('[aria-label="Turn right"]')?.click();
+    el.querySelector('sc-design-view-3d [tabindex="0"]')?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    expect(turn.mock.calls).toEqual([[-45], [45], [15]]);
+  });
 
   it('walks through the five steps and can go back to any it has seen', async () => {
     const { el, click, title } = await wizard();

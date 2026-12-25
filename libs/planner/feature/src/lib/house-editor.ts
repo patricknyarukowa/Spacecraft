@@ -19,49 +19,74 @@ import {
 } from '@angular/core';
 import {
   LucideBox,
+  LucideChevronDown,
+  LucideColumns2,
+  LucideCopy,
   LucideDownload,
+  LucideEye,
   LucideFootprints,
   LucideHammer,
   LucideEllipsis,
   LucideHeart,
   LucideLayers,
   LucideMap,
-  LucideMoon,
+  LucideMaximize2,
+  LucideMinimize2,
   LucidePaintRoller,
+  LucidePencil,
   LucidePlus,
   LucideRedo2,
   LucideSave,
   LucideSearch,
   LucideSofa,
-  LucideSun,
+  LucideTrash2,
   LucideTrees,
   LucideUndo2,
   LucideX,
 } from '@lucide/angular';
 import {
+  addInteriorWall,
+  addInteriorWallInMiddle,
   addOpeningAnywhere,
   applyRoomShape,
   buildGeometry,
+  distance,
   findGardenElement,
   formatLength,
   type GardenFence,
   type GardenPool,
   GARDEN,
+  GEOMETRY_LIMITS,
   HOUSE_LIMITS,
+  type HouseRoom,
+  interiorWall,
+  interiorWallLength,
+  isOpenWall,
   type LengthUnits,
   moveGardenElement,
+  moveInteriorWall,
   OUTDOOR_LIMITS,
+  openingLabel,
   openingName,
+  openWallOf,
   placedPolygon,
   type Point,
   rectangle,
+  removeInteriorWall,
   removeOpening,
   ROOF_MATERIALS,
   type RoofType,
   roomSize,
+  rotatePoint,
   setCeilingHeight,
+  setInteriorWallLength,
+  setInteriorWallThickness,
+  stairStartLevel,
   type StairType,
+  toHouse,
+  toRoom,
   trySetRoomSize,
+  wallPieces,
 } from '@spacecraft/planner/engine';
 import {
   type GeometryEdit,
@@ -70,21 +95,24 @@ import {
   PlanInspector,
 } from '@spacecraft/planner/floorplan';
 import { ProjectsApi } from '@spacecraft/projects/state';
-import type { FloorPlanResponse, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
+import type { FloorPlanResponse, RoomGeometry, SceneDimensions, WallFinish } from '@spacecraft/shared/models';
 import { Alert, Button, ConfirmDialog, FormField, Input } from '@spacecraft/shared/ui';
 import { ActionRing } from './action-ring';
+import { isDeleteKey, keyBelongsToControl } from './delete-key';
 import { FinishesPanel } from './finishes-panel';
 import { FurnishPanel } from './furnish-panel';
 import { HouseBuildPanel, type NewRoomChoice } from './house-build-panel';
 import { type HouseEditorSelection, HouseEditorStore } from './house-editor.store';
 import { HouseInspector } from './house-inspector';
 import { HousePlanView, type HousePlanGesture, type PlanBackdrop, type PlanDrawing } from './house-plan-view';
+import { lineInRoom, roomForWall } from './house-wall-draw';
 import { houseRingActions, houseRingName, houseRingPoints, houseRingShape } from './house-ring';
 import { HouseView3d } from './house-view-3d';
 import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
 import { ItemInspector } from './item-inspector';
 import { MyItemsPanel } from './my-items-panel';
 import { MyItemsStore } from './my-items.store';
+import type { OpeningRow } from './opening-list';
 import { RoomWizard, type WizardResult } from './room-wizard';
 import { SearchPanel } from './search-panel';
 import { type RingActionId, ringLayout } from './selection-ring';
@@ -106,6 +134,14 @@ function centroidOf(points: readonly Point[]): Point {
     y: Math.round((Math.min(...ys) + Math.max(...ys)) / 2),
   };
 }
+
+type ToolbarMenu = 'floors' | 'view' | 'version' | 'more';
+
+const WALL_VIEWS = [
+  { id: 'full', label: 'Full' },
+  { id: 'cut', label: 'Cut away' },
+  { id: 'low', label: 'Low' },
+] as const;
 
 /** The room planner's panels, and Outdoor (PLAN section 21.1). */
 type HousePanel = PlannerPanel | 'outdoor';
@@ -137,6 +173,13 @@ const NARROW_QUERY = '(max-width: 1099px)';
 const NUDGE_MM = 10;
 const NUDGE_FAR_MM = 100;
 
+const A_STAIR: Record<StairType, string> = {
+  straight: 'a straight stair',
+  l: 'an L-shaped stair',
+  u: 'a U-shaped stair',
+  spiral: 'a spiral stair',
+};
+
 /**
  * The house editor (PLAN section 20.1, ADR-140): every room of a house on its floors, in 3D (orbit and walkthrough)
  * or as a plan of one floor, with the planner's rail of panels, the action ring and a side bar for what is selected.
@@ -167,28 +210,34 @@ const NUDGE_FAR_MM = 100;
     RoomWizard,
     SearchPanel,
     LucideBox,
+    LucideChevronDown,
+    LucideColumns2,
+    LucideCopy,
     LucideDownload,
+    LucideEye,
     LucideFootprints,
     LucideHammer,
     LucideEllipsis,
     LucideHeart,
     LucideLayers,
     LucideMap,
-    LucideMoon,
+    LucideMaximize2,
+    LucideMinimize2,
     LucidePaintRoller,
+    LucidePencil,
     LucidePlus,
     LucideRedo2,
     LucideSave,
     LucideSearch,
     LucideSofa,
-    LucideSun,
+    LucideTrash2,
     LucideTrees,
     LucideUndo2,
     LucideX,
   ],
   providers: [MyItemsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './design-planner.scss',
+  styleUrls: ['./design-planner.scss', './view-notice.scss'],
   styles: `
     /* An Outdoor tool drawing in the plan (PLAN section 21), with Undo point, Cancel and Done. */
     /*
@@ -217,38 +266,239 @@ const NUDGE_FAR_MM = 100;
       display: flex;
       gap: var(--sc-space-1);
     }
-    .floors {
-      display: flex;
-      flex-wrap: wrap;
+    .toolbar {
+      position: relative;
+      gap: var(--sc-space-2);
+    }
+    /* A button with a small panel under it: the floors, what shows, the versions and the rest (ADR-157). */
+    .menu {
+      position: relative;
+    }
+    .menu__button {
+      display: inline-flex;
       align-items: center;
       gap: var(--sc-space-2);
-      margin-block-end: var(--sc-space-3);
+      min-height: 2.75rem;
+      padding: 0 var(--sc-space-3);
+      border: none;
+      border-radius: var(--sc-radius-md);
+      background: none;
+      color: var(--sc-color-text);
+      font: inherit;
+      font-size: var(--sc-text-sm, 0.875rem);
+      font-weight: 500;
+      cursor: pointer;
     }
-    .floors__tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--sc-space-1);
+    .menu__button--icon {
+      justify-content: center;
+      width: 2.75rem;
+      padding: 0;
     }
-    .floors__menu {
-      max-width: 12rem;
+    .menu__text {
+      max-width: 10rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .floors__height {
-      width: 9rem;
+    .menu__button .menu__caret {
+      width: 0.875rem;
+      height: 0.875rem;
+      color: var(--sc-color-text-muted);
     }
-    .toolbar__more,
-    .floors__more {
-      display: contents;
+    .menu__button[aria-expanded='true'] {
+      background: var(--sc-color-surface-sunken);
     }
-    .toolbar__more[hidden],
-    .floors__more[hidden] {
+    .menu__body {
+      position: absolute;
+      inset-block-start: calc(100% + var(--sc-space-2));
+      inset-inline-start: 0;
+      z-index: var(--sc-z-panel);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--sc-space-3);
+      box-sizing: border-box;
+      width: 18.5rem;
+      padding: var(--sc-space-3);
+      border: var(--sc-border-width) solid var(--sc-color-border);
+      border-radius: var(--sc-radius-md);
+      background: var(--sc-color-surface);
+      box-shadow: var(--sc-shadow-md);
+    }
+    .menu__body[hidden] {
       display: none;
     }
-    .floors__options {
+    .menu--end .menu__body {
+      inset-inline: auto 0;
+    }
+    .menu__title {
+      margin: 0 0 calc(-1 * var(--sc-space-1));
+      color: var(--sc-color-text-muted);
+      font-size: var(--sc-text-xs, 0.75rem);
+      font-weight: 600;
+    }
+    .menu__row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sc-space-2);
+    }
+    .menu__field {
+      display: grid;
+      gap: var(--sc-space-1);
+      color: var(--sc-color-text-muted);
+      font-size: var(--sc-text-xs, 0.75rem);
+      font-weight: 600;
+    }
+    .menu__field select {
+      font-size: var(--sc-text-sm, 0.875rem);
+      font-weight: 400;
+    }
+    .menu__item,
+    .floor-list__item {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: var(--sc-space-2);
-      margin-inline-start: auto;
+      width: 100%;
+      min-height: 2.5rem;
+      padding: 0 var(--sc-space-3);
+      border: none;
+      border-radius: var(--sc-radius-sm);
+      background: none;
+      color: var(--sc-color-text);
+      font: inherit;
+      font-size: var(--sc-text-sm, 0.875rem);
+      text-align: start;
+      cursor: pointer;
+    }
+    .menu__item + .menu__item {
+      margin-block-start: calc(-1 * var(--sc-space-2));
+    }
+    .menu__item--danger {
+      color: var(--sc-color-danger);
+    }
+    .menu__item:disabled {
+      color: var(--sc-color-text-muted);
+      cursor: default;
+    }
+    .floor-list {
+      display: grid;
+      gap: 0.125rem;
+      max-height: 14rem;
+      overflow-y: auto;
+    }
+    .floor-list__item[aria-selected='true'] {
+      background: var(--sc-color-accent-soft);
+      font-weight: 600;
+    }
+    .choice {
+      display: flex;
+      padding: 0.1875rem;
+      border-radius: var(--sc-radius-md);
+      background: var(--sc-color-surface-sunken);
+    }
+    .choice button {
+      flex: 1;
+      min-height: 2.25rem;
+      padding: 0 var(--sc-space-1);
+      border: none;
+      border-radius: calc(var(--sc-radius-md) - 0.1875rem);
+      background: none;
+      color: var(--sc-color-text);
+      font: inherit;
+      font-size: var(--sc-text-sm, 0.875rem);
+      cursor: pointer;
+    }
+    .choice button[aria-checked='true'] {
+      background: var(--sc-color-surface);
+      box-shadow: var(--sc-shadow-sm);
+      font-weight: 600;
+    }
+    .switch {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 2rem;
+      font-size: var(--sc-text-sm, 0.875rem);
+      cursor: pointer;
+    }
+    .switch input {
+      appearance: none;
+      position: relative;
+      flex: none;
+      width: 2.5rem;
+      height: 1.5rem;
+      margin: 0;
+      border-radius: var(--sc-radius-pill);
+      background: var(--sc-color-text-muted);
+      cursor: pointer;
+      transition: background-color 150ms ease-out;
+    }
+    .switch input::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0.1875rem;
+      inset-inline-start: 0.1875rem;
+      width: 1.125rem;
+      height: 1.125rem;
+      border-radius: 50%;
+      background: var(--sc-color-surface);
+      transition: transform 150ms ease-out;
+    }
+    .switch input:checked {
+      background: var(--sc-color-accent-strong);
+    }
+    .switch input:checked::before {
+      transform: translateX(1rem);
+    }
+    .menu__button:focus-visible,
+    .menu__item:focus-visible,
+    .floor-list__item:focus-visible,
+    .choice button:focus-visible,
+    .switch input:focus-visible {
+      outline: none;
+      box-shadow: var(--sc-focus-ring);
+    }
+    @media (hover: hover) {
+      .menu__button:hover,
+      .menu__item:not(:disabled):hover,
+      .floor-list__item:not([aria-selected='true']):hover {
+        background: var(--sc-color-surface-sunken);
+      }
+    }
+    /* On a phone a menu spans the toolbar, whichever button opened it. */
+    @media (max-width: 699px) {
+      .menu {
+        position: static;
+      }
+      .menu__body,
+      .menu--end .menu__body {
+        inset-inline: 0;
+        width: auto;
+      }
+      .toolbar__save {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+      .save-state {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        padding-inline-start: var(--sc-space-3);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* The version's name is in its button's label and in its menu: here it would push Save off the row. */
+      .toolbar__save .menu__text {
+        display: none;
+      }
+      .menu__text {
+        max-width: 7rem;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .switch input,
+      .switch input::before {
+        transition: none;
+      }
     }
     .check {
       display: inline-flex;
@@ -337,84 +587,257 @@ const NUDGE_FAR_MM = 100;
           </button>
         </div>
 
-        <button
-          scButton="ghost"
-          size="sm"
-          type="button"
-          [attr.aria-pressed]="evening()"
-          [title]="evening() ? 'Switch to daylight' : 'Switch to evening light'"
-          (click)="store.setLighting(evening() ? 'day' : 'evening')"
-        >
-          @if (evening()) {
-            <svg lucideMoon aria-hidden="true"></svg> Evening
-          } @else {
-            <svg lucideSun aria-hidden="true"></svg> Day
-          }
-        </button>
-
-        @if (narrow()) {
+        <!-- Each menu's contents stay in the page, hidden, so its button's aria-controls always points at them. -->
+        <div class="menu">
           <button
-            scButton="ghost"
-            size="sm"
+            class="menu__button"
             type="button"
-            aria-controls="sc-house-more"
-            [attr.aria-expanded]="moreOpen()"
-            (click)="moreOpen.set(!moreOpen())"
+            id="sc-menu-floors"
+            aria-controls="sc-menu-floors-body"
+            [attr.aria-expanded]="menu() === 'floors'"
+            [attr.aria-label]="'Floors: ' + (floor()?.name ?? '')"
+            (click)="toggleMenu('floors')"
           >
-            <svg lucideEllipsis aria-hidden="true"></svg> Versions and more
+            <svg lucideLayers aria-hidden="true"></svg>
+            <span class="menu__text">{{ floor()?.name }}</span>
+            <svg class="menu__caret" lucideChevronDown aria-hidden="true"></svg>
           </button>
-        }
-        <div id="sc-house-more" class="toolbar__more" [hidden]="narrow() && !moreOpen()">
-          <button
-            scButton="ghost"
-            size="sm"
-            type="button"
-            title="Save the current view as an image"
-            [disabled]="exporting()"
-            (click)="exportView()"
+          <div
+            id="sc-menu-floors-body"
+            class="menu__body"
+            role="group"
+            aria-label="Floors"
+            [hidden]="menu() !== 'floors'"
           >
-            <svg lucideDownload aria-hidden="true"></svg> Export image
-          </button>
-
-          <label class="select-label">
-            <span class="sc-visually-hidden">Units</span>
-            <select class="toolbar__select" [value]="units()" (change)="units.set($any(text($event)))">
-              <option value="metric">Metric (m)</option>
-              <option value="imperial">Imperial (ft, in)</option>
-            </select>
-          </label>
-
-          <label class="select-label">
-            <span class="sc-visually-hidden">Version</span>
-            <select
-              class="toolbar__select"
-              data-testid="house-version"
-              [value]="store.versionId()"
-              (change)="openVersion(text($event))"
-            >
-              @for (v of store.versions(); track v.id) {
-                <option [value]="v.id" [selected]="v.id === store.versionId()">{{ v.name }}</option>
+            <div class="floor-list" role="tablist" aria-label="Floor" aria-orientation="vertical">
+              @for (f of floorsTopDown(); track f.level) {
+                <button
+                  class="floor-list__item"
+                  type="button"
+                  role="tab"
+                  [id]="'sc-floor-' + f.level"
+                  [attr.aria-selected]="f.level === store.level()"
+                  [attr.tabindex]="f.level === store.level() ? 0 : -1"
+                  (click)="setLevel(f.level); closeMenu()"
+                  (keydown)="onFloorKey($event)"
+                >
+                  {{ f.name }}
+                </button>
               }
-            </select>
-          </label>
-          <button scButton="ghost" size="sm" type="button" (click)="openVersionDialog('new')">
-            <svg lucidePlus aria-hidden="true"></svg> New version
-          </button>
-          @if (!store.isCurrentState()) {
-            <button scButton="ghost" size="sm" type="button" (click)="openVersionDialog('rename')">
-              Rename
-            </button>
-            <button scButton="ghost" size="sm" type="button" (click)="deleteVersion()">Delete version</button>
-          }
-          @if (store.versions().length > 1) {
-            <button scButton="ghost" size="sm" type="button" (click)="openCompare()">Compare</button>
-          }
+            </div>
+            <div class="menu__row">
+              <button
+                scButton="secondary"
+                size="sm"
+                type="button"
+                [disabled]="store.floors().length >= maxFloors"
+                (click)="addFloor('above')"
+              >
+                <svg lucidePlus aria-hidden="true"></svg> Floor above
+              </button>
+              <button
+                scButton="secondary"
+                size="sm"
+                type="button"
+                [disabled]="store.floors().length >= maxFloors"
+                (click)="addFloor('below')"
+              >
+                <svg lucidePlus aria-hidden="true"></svg> Floor below
+              </button>
+            </div>
+            @if (floor(); as f) {
+              <sc-length-field
+                label="Floor height"
+                [valueMm]="f.heightMm"
+                [units]="units()"
+                [minMm]="limits.minFloorHeightMm"
+                [maxMm]="limits.maxFloorHeightMm"
+                (committed)="store.updateFloor(f.level, { heightMm: $event })"
+              />
+              @if (f.level !== 0 && store.roomsOnLevel().length === 0) {
+                <button scButton="ghost" size="sm" type="button" (click)="store.removeFloor(f.level)">
+                  Remove this floor
+                </button>
+              }
+            }
+          </div>
         </div>
+
+        @if (view() !== 'plan') {
+          <div class="menu">
+            <button
+              class="menu__button"
+              type="button"
+              id="sc-menu-view"
+              aria-controls="sc-menu-view-body"
+              [attr.aria-expanded]="menu() === 'view'"
+              (click)="toggleMenu('view')"
+            >
+              <svg lucideEye aria-hidden="true"></svg>
+              <span class="menu__text">Show</span>
+              <svg class="menu__caret" lucideChevronDown aria-hidden="true"></svg>
+            </button>
+            <div
+              id="sc-menu-view-body"
+              class="menu__body"
+              role="group"
+              aria-label="What the 3D view shows"
+              [hidden]="menu() !== 'view'"
+            >
+              <p class="menu__title" id="sc-show-walls">Walls</p>
+              <div class="choice" role="radiogroup" aria-labelledby="sc-show-walls">
+                @for (w of wallViews; track w.id) {
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="store.show().walls === w.id"
+                    (click)="store.setShow({ walls: w.id })"
+                  >
+                    {{ w.label }}
+                  </button>
+                }
+              </div>
+              <label class="switch">
+                Roofs
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [checked]="store.show().showRoofs"
+                  (change)="store.setShow({ showRoofs: checked($event) })"
+                />
+              </label>
+              <label class="switch">
+                Floors above
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [checked]="store.show().showAbove"
+                  (change)="store.setShow({ showAbove: checked($event) })"
+                />
+              </label>
+              <label class="switch">
+                Evening light
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [checked]="evening()"
+                  (change)="store.setLighting(checked($event) ? 'evening' : 'day')"
+                />
+              </label>
+            </div>
+          </div>
+        }
 
         <div class="toolbar__save">
           <span class="save-state sc-muted" aria-live="polite" data-testid="save-state">{{
             saveState()
           }}</span>
+          <div class="menu menu--end">
+            <button
+              class="menu__button"
+              type="button"
+              id="sc-menu-version"
+              aria-controls="sc-menu-version-body"
+              [attr.aria-expanded]="menu() === 'version'"
+              [attr.aria-label]="'Versions: ' + (store.versionName() ?? '')"
+              (click)="toggleMenu('version')"
+            >
+              <svg lucideCopy aria-hidden="true"></svg>
+              <span class="menu__text">{{ store.versionName() }}</span>
+              <svg class="menu__caret" lucideChevronDown aria-hidden="true"></svg>
+            </button>
+            <div
+              id="sc-menu-version-body"
+              class="menu__body"
+              role="group"
+              aria-label="Versions"
+              [hidden]="menu() !== 'version'"
+            >
+              <label class="menu__field">
+                Open version
+                <select
+                  class="toolbar__select"
+                  data-testid="house-version"
+                  [value]="store.versionId()"
+                  (change)="openVersion(text($event))"
+                >
+                  @for (v of store.versions(); track v.id) {
+                    <option [value]="v.id" [selected]="v.id === store.versionId()">{{ v.name }}</option>
+                  }
+                </select>
+              </label>
+              <button class="menu__item" type="button" (click)="closeMenu(); openVersionDialog('new')">
+                <svg lucidePlus aria-hidden="true"></svg> New version
+              </button>
+              @if (store.versions().length > 1) {
+                <button class="menu__item" type="button" (click)="closeMenu(); openCompare()">
+                  <svg lucideColumns2 aria-hidden="true"></svg> Compare
+                </button>
+              }
+              @if (!store.isCurrentState()) {
+                <button class="menu__item" type="button" (click)="closeMenu(); openVersionDialog('rename')">
+                  <svg lucidePencil aria-hidden="true"></svg> Rename
+                </button>
+                <button
+                  class="menu__item menu__item--danger"
+                  type="button"
+                  (click)="closeMenu(); deleteVersion()"
+                >
+                  <svg lucideTrash2 aria-hidden="true"></svg> Delete version
+                </button>
+              }
+            </div>
+          </div>
+          <div class="menu menu--end">
+            <button
+              class="menu__button menu__button--icon"
+              type="button"
+              id="sc-menu-more"
+              aria-controls="sc-menu-more-body"
+              aria-label="More"
+              title="More"
+              [attr.aria-expanded]="menu() === 'more'"
+              (click)="toggleMenu('more')"
+            >
+              <svg lucideEllipsis aria-hidden="true"></svg>
+            </button>
+            <div
+              id="sc-menu-more-body"
+              class="menu__body"
+              role="group"
+              aria-label="More"
+              [hidden]="menu() !== 'more'"
+            >
+              <button
+                class="menu__item"
+                type="button"
+                title="Save the current view as an image"
+                [disabled]="exporting()"
+                (click)="closeMenu(); exportView()"
+              >
+                <svg lucideDownload aria-hidden="true"></svg> Export image
+              </button>
+              <p class="menu__title" id="sc-units">Units</p>
+              <div class="choice" role="radiogroup" aria-labelledby="sc-units">
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="units() === 'metric'"
+                  (click)="units.set('metric')"
+                >
+                  Metres
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="units() === 'imperial'"
+                  (click)="units.set('imperial')"
+                >
+                  Feet, inches
+                </button>
+              </div>
+            </div>
+          </div>
           <button
             scButton
             size="sm"
@@ -425,120 +848,6 @@ const NUDGE_FAR_MM = 100;
           >
             <svg lucideSave aria-hidden="true"></svg> Save
           </button>
-        </div>
-      </div>
-
-      <div class="floors" role="group" aria-label="Floors">
-        @if (narrow()) {
-          <label class="select-label floors__menu">
-            <span class="sc-visually-hidden">Floor</span>
-            <select
-              class="toolbar__select"
-              data-testid="floor-menu"
-              [value]="store.level()"
-              (change)="setLevel(+text($event))"
-            >
-              @for (f of floorsTopDown(); track f.level) {
-                <option [value]="f.level" [selected]="f.level === store.level()">{{ f.name }}</option>
-              }
-            </select>
-          </label>
-        } @else {
-          <div class="floors__tabs" role="tablist" aria-label="Floor">
-            @for (f of floorsTopDown(); track f.level) {
-              <button
-                class="segment"
-                type="button"
-                role="tab"
-                [id]="'sc-floor-' + f.level"
-                [attr.aria-selected]="f.level === store.level()"
-                [attr.tabindex]="f.level === store.level() ? 0 : -1"
-                (click)="setLevel(f.level)"
-                (keydown)="onFloorKey($event)"
-              >
-                {{ f.name }}
-              </button>
-            }
-          </div>
-        }
-        @if (narrow()) {
-          <button
-            scButton="ghost"
-            size="sm"
-            type="button"
-            aria-controls="sc-floor-options"
-            [attr.aria-expanded]="floorOptionsOpen()"
-            (click)="floorOptionsOpen.set(!floorOptionsOpen())"
-          >
-            <svg lucideLayers aria-hidden="true"></svg> Floor options
-          </button>
-        }
-        <div id="sc-floor-options" class="floors__more" [hidden]="narrow() && !floorOptionsOpen()">
-          <button
-            scButton="ghost"
-            size="sm"
-            type="button"
-            [disabled]="store.floors().length >= maxFloors"
-            (click)="addFloor('above')"
-          >
-            <svg lucidePlus aria-hidden="true"></svg> Floor above
-          </button>
-          <button
-            scButton="ghost"
-            size="sm"
-            type="button"
-            [disabled]="store.floors().length >= maxFloors"
-            (click)="addFloor('below')"
-          >
-            <svg lucidePlus aria-hidden="true"></svg> Floor below
-          </button>
-          @if (floor(); as f) {
-            <div class="floors__height">
-              <sc-length-field
-                label="Floor height"
-                [valueMm]="f.heightMm"
-                [units]="units()"
-                [minMm]="limits.minFloorHeightMm"
-                [maxMm]="limits.maxFloorHeightMm"
-                (committed)="store.updateFloor(f.level, { heightMm: $event })"
-              />
-            </div>
-            @if (f.level !== 0 && store.roomsOnLevel().length === 0) {
-              <button scButton="ghost" size="sm" type="button" (click)="store.removeFloor(f.level)">
-                Remove this floor
-              </button>
-            }
-          }
-          <div class="floors__options">
-            <label class="check">
-              <input
-                type="checkbox"
-                [checked]="store.show().showAbove"
-                (change)="store.setShow({ showAbove: checked($event) })"
-              />
-              Floors above
-            </label>
-            <label class="check">
-              <input
-                type="checkbox"
-                [checked]="store.show().showRoofs"
-                (change)="store.setShow({ showRoofs: checked($event) })"
-              />
-              Roofs
-            </label>
-            <label class="select-label">
-              <span>Walls</span>
-              <select
-                class="toolbar__select"
-                [value]="store.show().walls"
-                (change)="store.setShow({ walls: $any(text($event)) })"
-              >
-                <option value="full">Full</option>
-                <option value="cut">Cut away</option>
-                <option value="low">Low</option>
-              </select>
-            </label>
-          </div>
         </div>
       </div>
 
@@ -561,6 +870,7 @@ const NUDGE_FAR_MM = 100;
         class="workspace"
         [class.workspace--narrow]="narrow()"
         [class.workspace--panel]="panel() !== null && !narrow()"
+        [class.workspace--wide-panel]="panel() !== null && expanded() && !narrow()"
         [class.workspace--selected]="inspectorOpen()"
       >
         <div
@@ -614,6 +924,23 @@ const NUDGE_FAR_MM = 100;
           >
             <div class="tools__head">
               <h2 id="sc-tool-panel-title" class="tools__title" tabindex="-1">{{ panelTitle() }}</h2>
+              @if (!narrow()) {
+                <button
+                  scButton="ghost"
+                  size="sm"
+                  type="button"
+                  [attr.aria-pressed]="expanded()"
+                  [attr.aria-label]="expanded() ? 'Narrow the panel' : 'Widen the panel'"
+                  [title]="expanded() ? 'Narrow the panel' : 'Widen the panel'"
+                  (click)="expanded.set(!expanded())"
+                >
+                  @if (expanded()) {
+                    <svg lucideMinimize2 aria-hidden="true"></svg>
+                  } @else {
+                    <svg lucideMaximize2 aria-hidden="true"></svg>
+                  }
+                </button>
+              }
               <button
                 scButton="ghost"
                 size="sm"
@@ -645,7 +972,18 @@ const NUDGE_FAR_MM = 100;
                   <sc-house-build-panel
                     [units]="units()"
                     [hasFloorAbove]="hasFloorAbove()"
+                    [stairsFrom]="stairsFrom()"
+                    [items]="store.catalogue()"
+                    [resolveUrl]="resolveMedia"
+                    [favourites]="myItems.favouriteIds()"
+                    [openingTarget]="openingTarget()?.name ?? null"
                     (room)="createRoom($event)"
+                    (opening)="buildOpening($event)"
+                    (drawWalls)="startWalls()"
+                    (addWall)="addWall()"
+                    (floorAbove)="addFloorAboveStairs()"
+                    (added)="addItem($event)"
+                    (favourite)="toggleFavourite($event)"
                     (wizard)="openWizard()"
                     (stair)="addStair($event)"
                     (roof)="coverHouse($event)"
@@ -785,12 +1123,12 @@ const NUDGE_FAR_MM = 100;
             <div class="drawing-bar" role="status" data-testid="drawing-bar">
               <p>
                 {{ d.prompt }}
-                @if (d.mode !== 'point') {
+                @if (d.mode === 'line' || d.mode === 'outline') {
                   ({{ draft().length }} {{ draft().length === 1 ? 'point' : 'points' }})
                 }
               </p>
               <div class="drawing-bar__actions">
-                @if (d.mode !== 'point') {
+                @if (d.mode === 'line' || d.mode === 'outline') {
                   <button
                     scButton="ghost"
                     size="sm"
@@ -802,9 +1140,9 @@ const NUDGE_FAR_MM = 100;
                   </button>
                 }
                 <button scButton="ghost" size="sm" type="button" (click)="cancelTool()">
-                  {{ d.mode === 'point' ? 'Done' : 'Cancel' }}
+                  {{ d.mode === 'point' || d.mode === 'wall' ? 'Done' : 'Cancel' }}
                 </button>
-                @if (d.mode !== 'point') {
+                @if (d.mode === 'line' || d.mode === 'outline') {
                   <button
                     scButton
                     size="sm"
@@ -816,6 +1154,28 @@ const NUDGE_FAR_MM = 100;
                     Done
                   </button>
                 }
+              </div>
+            </div>
+          }
+          <!-- Over the top of the view: under it, the message was below the fold (and behind a phone's sheet). -->
+          @if (store.notice(); as notice) {
+            <div class="notice-place">
+              <div class="notice" role="status">
+                <p>{{ notice }}</p>
+                @if (nextStep(); as next) {
+                  <button scButton size="sm" type="button" data-testid="notice-action" (click)="next.run()">
+                    {{ next.label }}
+                  </button>
+                }
+                <button
+                  scButton="ghost"
+                  size="sm"
+                  type="button"
+                  aria-label="Dismiss this message"
+                  (click)="store.dismissNotice()"
+                >
+                  <svg lucideX aria-hidden="true"></svg>
+                </button>
               </div>
             </div>
           }
@@ -837,7 +1197,7 @@ const NUDGE_FAR_MM = 100;
               (drawPoint)="onDrawPoint($event)"
               (drawDone)="finishTool()"
               (addCorner)="store.addPlotCorner($event)"
-              (viewChanged)="viewTick.set(viewTick() + 1)"
+              (viewChanged)="onViewChanged()"
             />
           } @else {
             <sc-house-view-3d
@@ -855,7 +1215,7 @@ const NUDGE_FAR_MM = 100;
               (gesture)="onGesture($event)"
               (dropped)="onDrop($event)"
               (levelChanged)="store.setLevel($event)"
-              (viewChanged)="viewTick.set(viewTick() + 1)"
+              (viewChanged)="onViewChanged()"
             />
           }
           @if (ring(); as r) {
@@ -867,20 +1227,6 @@ const NUDGE_FAR_MM = 100;
               (action)="onRingAction($event)"
               (dismissed)="deselect()"
             />
-          }
-          @if (store.notice(); as notice) {
-            <div class="notice" role="status">
-              <p>{{ notice }}</p>
-              <button
-                scButton="ghost"
-                size="sm"
-                type="button"
-                aria-label="Dismiss this message"
-                (click)="store.dismissNotice()"
-              >
-                <svg lucideX aria-hidden="true"></svg>
-              </button>
-            </div>
           }
           @if (store.warned().size > 0) {
             <p class="badge" role="status">
@@ -948,6 +1294,7 @@ const NUDGE_FAR_MM = 100;
                 [wallLabels]="w.labels"
                 (edited)="onRoomEdited(w.room.id, $event)"
                 (selected)="onPlanSelection(w.room.id, $event)"
+                (wallRemoved)="removeWall(w.room.id, $event)"
                 (said)="$event && store.say($event)"
               />
             } @else if (outdoorSelection(); as o) {
@@ -970,6 +1317,9 @@ const NUDGE_FAR_MM = 100;
               />
             } @else {
               <sc-house-inspector
+                [insideWall]="insideWall()"
+                (wallLength)="setInsideWallLength($event)"
+                (wallThickness)="setInsideWallThickness($event)"
                 [room]="store.selection()?.kind === 'room' ? store.selectedRoom() : null"
                 [stair]="store.selectedStair()"
                 [roof]="store.selectedRoof()"
@@ -981,6 +1331,9 @@ const NUDGE_FAR_MM = 100;
                 (ceiling)="setRoomCeiling($event)"
                 (turned)="turnSelected()"
                 (removed)="removeSelected()"
+                [openings]="roomOpenings()"
+                (openingPicked)="pickOpening($event)"
+                (openingRemoved)="removeListed($event)"
                 (stairChanged)="store.updateStair($event)"
                 (roofChanged)="store.updateRoof($event)"
               />
@@ -1083,6 +1436,7 @@ export class HouseEditor implements FlushesChanges {
 
   protected readonly panels = PANELS;
   protected readonly finishTabs = FINISH_TABS;
+  protected readonly wallViews = WALL_VIEWS;
   protected readonly noBuildEntries = BUILD_ENTRIES.filter(() => false);
   protected readonly limits = HOUSE_LIMITS;
   protected readonly maxFloors = HOUSE_LIMITS.maxFloors;
@@ -1094,7 +1448,7 @@ export class HouseEditor implements FlushesChanges {
   protected readonly railFocus = signal<HousePanel>('build');
   protected readonly garden = GARDEN;
   /** An Outdoor tool running in the plan, and the points placed so far (PLAN section 21). */
-  protected readonly tool = signal<OutdoorTool | null>(null);
+  protected readonly tool = signal<OutdoorTool | { readonly kind: 'wall' } | null>(null);
   protected readonly draft = signal<readonly Point[]>([]);
   protected readonly finishTab = signal<FinishTab>('paint');
   protected readonly units = signal<LengthUnits>('metric');
@@ -1103,13 +1457,19 @@ export class HouseEditor implements FlushesChanges {
   protected readonly exporting = signal(false);
   protected readonly wizardOpen = signal(false);
   protected readonly versionMode = signal<'new' | 'rename' | null>(null);
-  /** On a phone the version, units and export controls, and the floor's options, fold away (PLAN section 20.1). */
-  protected readonly moreOpen = signal(false);
-  protected readonly floorOptionsOpen = signal(false);
+  /** The toolbar menu that is open, if any (ADR-157). */
+  protected readonly menu = signal<ToolbarMenu | null>(null);
+  /** The panel is wider (more tiles across) on wide screens. */
+  protected readonly expanded = signal(false);
   protected readonly versionName = signal('');
   protected readonly versionCopy = signal(true);
   protected readonly confirmText = signal('');
   protected readonly viewTick = signal(0);
+
+  /** The view was redrawn. The ring follows it, except in a drag, when there is none to place. */
+  protected onViewChanged(): void {
+    if (!this.store.gesture()) this.viewTick.update((n) => n + 1);
+  }
 
   private readonly view3d = viewChild(HouseView3d);
   private readonly planView = viewChild(HousePlanView);
@@ -1126,6 +1486,17 @@ export class HouseEditor implements FlushesChanges {
   protected readonly hasFloorAbove = computed(() =>
     this.store.floors().some((f) => f.level === this.store.level() + 1),
   );
+  /** The floor below, when that is where a stair added here starts (the top floor has nothing to climb to). */
+  protected readonly stairsFrom = computed(() => {
+    const level = stairStartLevel(this.store.floors(), this.store.rooms(), this.store.level());
+    return level === this.store.level() ? null : this.floorName(level);
+  });
+  /** The button in the message: what would do what was asked. It goes when the message does. */
+  protected readonly nextStep = computed(() => {
+    const step = this.suggested();
+    return step && step.notice === this.store.notice() ? step : null;
+  });
+  private readonly suggested = signal<{ notice: string; label: string; run: () => void } | null>(null);
   protected readonly evening = computed(() => {
     const doc = this.store.doc();
     const first = doc ? Object.values(doc.scenes)[0] : undefined;
@@ -1161,6 +1532,24 @@ export class HouseEditor implements FlushesChanges {
     };
   });
 
+  /** A wall drawn inside a room (ADR-158). */
+  protected readonly insideWall = computed(() => {
+    const s = this.store.selection();
+    const room = this.store.selectedRoom();
+    if (s?.kind !== 'wall' || !room) return null;
+    const index = (room.geometry.interiorWalls ?? []).findIndex((w) => w.id === s.wallId);
+    const wall = room.geometry.interiorWalls?.[index];
+    return wall
+      ? {
+          room,
+          wall,
+          name: `Inside wall ${index + 1} of ${room.name}`,
+          lengthMm: Math.round(interiorWallLength(wall)),
+          thicknessMm: wall.thicknessMm,
+        }
+      : null;
+  });
+
   /** The plot, a height point or a garden shape, for the outdoor side bar. */
   protected readonly outdoorSelection = computed(() => {
     const s = this.store.selection();
@@ -1187,11 +1576,18 @@ export class HouseEditor implements FlushesChanges {
   /**
    * The side bar, held as it is while a finger or button is down in the view: opening it narrows the view, which
    * re-frames the plan under the pointer, and a drag that began by selecting an item then carried it metres away.
+   * Nor does it open for an item just dragged: the view would narrow the moment the item was let go, and the item slide
+   * off from where it was put (on a phone, the bar would cover it). A click on the item opens it.
    */
   protected readonly inspectorOpen = linkedSignal<{ wanted: boolean; pressing: boolean }, boolean>({
-    source: () => ({ wanted: this.inspectorWanted(), pressing: this.pressing() }),
+    source: () => ({
+      wanted: this.inspectorWanted() && this.draggedKey() !== this.selectionKey(),
+      pressing: this.pressing(),
+    }),
     computation: (now, before) => (now.pressing && before ? before.value : now.wanted),
   });
+  /** The item last dragged with the side bar closed, as {@link selectionKey}; null once anything is selected again. */
+  private readonly draggedKey = signal<string | null>(null);
   /** A pointer is down in the plan or 3D view. */
   protected readonly pressing = signal(false);
 
@@ -1203,7 +1599,7 @@ export class HouseEditor implements FlushesChanges {
     if (s.kind === 'stair') return !!this.store.selectedStair();
     if (s.kind === 'roof') return !!this.store.selectedRoof();
     if (s.kind === 'room') return !!this.store.selectedRoom();
-    return !!this.wallOrOpening();
+    return !!this.wallOrOpening() || !!this.insideWall();
   });
 
   protected readonly inspectorLabel = computed(() => {
@@ -1236,9 +1632,13 @@ export class HouseEditor implements FlushesChanges {
     const id = this.finishRoomId();
     return id ? this.store.selectedRoom() : (this.store.roomsOnLevel()[0] ?? null);
   });
-  protected readonly finishWalls = computed(() =>
-    (this.store.selectedRoom()?.geometry.walls ?? []).map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
-  );
+  protected readonly finishWalls = computed(() => {
+    const g = this.store.selectedRoom()?.geometry;
+    return [
+      ...(g?.walls ?? []).map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
+      ...(g?.interiorWalls ?? []).map((w, i) => ({ id: w.id, label: `Inside wall ${i + 1}` })),
+    ];
+  });
   protected readonly photoWalls = computed(() => {
     const id = this.finishRoomId();
     return new Set(id ? (this.store.textures()[id] ?? []).map((t) => t.wallId) : []);
@@ -1311,12 +1711,20 @@ export class HouseEditor implements FlushesChanges {
 
   constructor() {
     // In the capture phase: the views stop their own pointer events from bubbling.
-    const press = (event: Event) =>
+    const press = (event: Event) => {
+      if (
+        event.type === 'pointerdown' &&
+        this.menu() &&
+        !(event.target instanceof Element && event.target.closest('.menu'))
+      ) {
+        this.menu.set(null);
+      }
       this.pressing.set(
         event.type === 'pointerdown' &&
           event.target instanceof Element &&
           !!event.target.closest('.canvas .stage'),
       );
+    };
     const events = ['pointerdown', 'pointerup', 'pointercancel'];
     for (const type of events) this.document.addEventListener(type, press, true);
     inject(DestroyRef).onDestroy(() => {
@@ -1407,6 +1815,14 @@ export class HouseEditor implements FlushesChanges {
 
   protected select(selection: HouseEditorSelection | null): void {
     this.ringClosed.set(null);
+    if (selection?.kind === 'wall') {
+      // A wall that was removed is selected by the opening it left.
+      const { roomId, wallId } = selection;
+      const room = this.store.rooms().find((r) => r.id === roomId);
+      const open = room ? openWallOf(room.geometry, wallId) : null;
+      if (open) selection = { kind: 'opening', roomId, openingId: open.id };
+    }
+    this.draggedKey.set(null);
     // A room clicked while something in it is selected deselects first, as in the room planner.
     const s = this.store.selection();
     if (selection?.kind === 'room' && s && s.kind !== 'room') {
@@ -1463,20 +1879,14 @@ export class HouseEditor implements FlushesChanges {
         return;
       case 'wall':
         if (action === 'paint') this.openFinishes('paint', s.wallId);
+        else if (action === 'delete') void this.removeSelected();
         else if (action === 'add-door')
           this.addOpening(s.roomId, s.wallId, { type: 'door', style: 'single' });
         else if (action === 'add-window')
           this.addOpening(s.roomId, s.wallId, { type: 'window', style: 'casement' });
         return;
       case 'opening':
-        if (action === 'delete') {
-          const room = this.store.selectedRoom();
-          const o = room?.geometry.openings.find((x) => x.id === s.openingId);
-          if (room && o && this.store.editRoom(room.id, (g) => removeOpening(g, o.id))) {
-            this.store.select(null);
-            this.announce(`${openingName(o)} removed. Press Ctrl+Z to undo.`);
-          }
-        }
+        if (action === 'delete') void this.removeSelected();
         return;
       case 'stair':
       case 'roof':
@@ -1508,9 +1918,13 @@ export class HouseEditor implements FlushesChanges {
 
   protected onGesture(g: HousePlanGesture): void {
     switch (g.kind) {
-      case 'item':
+      case 'item': {
+        const closed = !this.inspectorOpen();
         this.store.dragItem(g.roomId, g.itemId, g.centre, g.phase);
+        // It may have a new id, in another room.
+        if (closed) this.draggedKey.set(this.selectionKey());
         break;
+      }
       case 'rotate':
         this.store.rotateItemTo(g.roomId, g.itemId, g.degrees, g.phase, g.free);
         break;
@@ -1521,6 +1935,9 @@ export class HouseEditor implements FlushesChanges {
       case 'wall':
         this.store.dragWall(g.roomId, g.wallId, g.offsetMm, g.phase);
         if (g.phase === 'end') this.announce(this.store.notice() ?? 'Wall moved.');
+        break;
+      case 'inside-wall':
+        this.dragInsideWall(g);
         break;
       case 'plot-corner':
         this.store.dragPlotCorner(g.index, g.at, g.phase);
@@ -1552,17 +1969,26 @@ export class HouseEditor implements FlushesChanges {
   // ---- Rooms ----
 
   protected createRoom(choice: NewRoomChoice): void {
+    const name = choice.name ?? this.nextRoomName();
     const rect = buildGeometry(
       { kind: 'rectangle', widthMm: choice.widthMm, depthMm: choice.lengthMm },
       this.defaultCeiling(),
     );
     const geometry =
       choice.shape === 'rectangle' ? rect : (applyRoomShape(rect, choice.shape)?.geometry ?? rect);
-    const id = this.store.addRoom(choice.name, geometry, this.newRoomSpot(geometry));
+    const id = this.store.addRoom(name, geometry, this.newRoomSpot(geometry));
     if (id) {
-      this.announce(`${choice.name} added. Drag it into place, or type its size in the side bar.`);
+      this.announce(`${name} added. Drag it into place, or type its name and size in the side bar.`);
       if (this.narrow()) this.panel.set(null);
     }
+  }
+
+  /** "Room 3" and so on: the first number no room has yet. */
+  private nextRoomName(): string {
+    const taken = new Set(this.store.rooms().map((r) => r.name));
+    let n = this.store.rooms().length + 1;
+    while (taken.has(`Room ${n}`)) n++;
+    return `Room ${n}`;
   }
 
   /**
@@ -1648,16 +2074,56 @@ export class HouseEditor implements FlushesChanges {
     }
   }
 
-  private addOpening(roomId: string, wallId: string, choice: OpeningChoice): void {
+  /**
+   * Where a door or window from Build goes: the selected wall, the room something is selected in, or the floor's only
+   * room. Null when none of those says which room is meant.
+   */
+  protected readonly openingTarget = computed(() => {
+    const s = this.store.selection();
+    const onLevel = this.store.roomsOnLevel();
+    const selected = s && 'roomId' in s ? onLevel.find((r) => r.id === s.roomId) : undefined;
+    const room = selected ?? (onLevel.length === 1 ? onLevel[0] : undefined);
+    if (!room) return null;
+    const wall = s?.kind === 'wall' ? room.geometry.walls.findIndex((w) => w.id === s.wallId) : -1;
+    return {
+      roomId: room.id,
+      wallId: wall >= 0 ? room.geometry.walls[wall].id : null,
+      name: wall >= 0 ? `on wall ${wall + 1} of ${room.name}` : `in ${room.name}`,
+    };
+  });
+
+  protected buildOpening(choice: OpeningChoice): void {
+    const target = this.openingTarget();
+    if (!target) {
+      this.store.say('Select the wall or room it belongs to first, then press it again.');
+      return;
+    }
+    this.addOpening(target.roomId, target.wallId, choice);
+    if (this.narrow()) this.panel.set(null);
+  }
+
+  private addOpening(roomId: string, wallId: string | null, choice: OpeningChoice): void {
     const room = this.store.rooms().find((r) => r.id === roomId);
     const result = room ? addOpeningAnywhere(room.geometry, choice.type, choice.style, wallId) : null;
     if (!room || !result) {
-      this.store.say(`There is no space for a ${choice.type} on this wall.`);
+      const what = choice.type === 'passage' ? 'an archway' : `a ${choice.type}`;
+      this.store.say(`There is no space for ${what} in ${room?.name ?? 'this room'}.`);
+      return;
+    }
+    const added = result.geometry.openings.find((o) => o.id === result.openingId);
+    const middle = added ? added.offsetMm + added.widthMm / 2 : 0;
+    const open =
+      this.store
+        .openStretches()
+        .get(roomId)
+        ?.get(added?.wallId ?? '') ?? [];
+    if (open.some((s) => middle >= s.from && middle <= s.to)) {
+      this.store.say('That part of the wall was removed from the room next to it. Put the wall back first.');
       return;
     }
     if (this.store.editRoom(roomId, () => result.geometry)) {
       this.store.select({ kind: 'opening', roomId, openingId: result.openingId });
-      this.announce(`${choice.type === 'door' ? 'Door' : 'Window'} added.`);
+      this.announce(`${added ? openingName(added) : 'Opening'} added to ${room.name}.`);
     }
   }
 
@@ -1686,6 +2152,16 @@ export class HouseEditor implements FlushesChanges {
         this.store.removeRoom(s.roomId);
         this.announce(`${room?.name ?? 'Room'} deleted.`);
       }
+    } else if (s?.kind === 'opening') {
+      if (this.removeOpeningOf(s.roomId, s.openingId)) this.store.select(null);
+    } else if (s?.kind === 'wall') {
+      const w = this.insideWall();
+      if (w && this.store.editRoom(w.room.id, (g) => removeInteriorWall(g, w.wall.id))) {
+        this.store.select(null);
+        this.announce(`${w.name} removed. Press Ctrl+Z to undo.`);
+      } else if (!w) {
+        this.removeWall(s.roomId, s.wallId);
+      }
     } else if (s?.kind === 'stair') {
       this.store.removeStair(s.stairId);
       this.announce('Stair deleted. Press Ctrl+Z to undo.');
@@ -1701,6 +2177,209 @@ export class HouseEditor implements FlushesChanges {
     }
   }
 
+  /** Removes a door or window, or puts a removed wall back; says why when it can't. */
+  private removeOpeningOf(roomId: string, openingId: string): boolean {
+    const room = this.store.rooms().find((r) => r.id === roomId);
+    const o = room?.geometry.openings.find((x) => x.id === openingId);
+    if (!room || !o) return false;
+    const label = openingLabel(room.geometry, o);
+    if (!this.store.editRoom(roomId, (g) => removeOpening(g, openingId))) {
+      if (!this.store.notice()) {
+        this.store.say(`${label} can't be removed while the room's shape has a problem.`);
+      }
+      return false;
+    }
+    if (isOpenWall(room.geometry, o)) {
+      this.store.say(`${this.ownWallName(room, o.wallId)} is back.`);
+    } else {
+      this.announce(`${openingName(o)} removed. Press Ctrl+Z to undo.`);
+    }
+    return true;
+  }
+
+  private ownWallName(room: HouseRoom, wallId: string): string {
+    return `Wall ${room.geometry.walls.findIndex((w) => w.id === wallId) + 1} of ${room.name}`;
+  }
+
+  /**
+   * Removes one of a room's own walls. The rooms on its two sides become one (ADR-165); an outside wall leaves the room
+   * open there, its place still on the plan and on the floor, to put the wall back.
+   */
+  protected removeWall(roomId: string, wallId: string): void {
+    const room = this.store.rooms().find((r) => r.id === roomId);
+    if (!room) return;
+    const openings = () => this.store.rooms().reduce((n, r) => n + r.geometry.openings.length, 0);
+    const before = openings();
+    const done = this.store.removeWall(roomId, wallId);
+    if (!done) return;
+    if (done.merged) {
+      const { roomId: into, names } = done.merged;
+      this.store.select({ kind: 'room', roomId: into });
+      const name = this.store.rooms().find((r) => r.id === into)?.name ?? room.name;
+      const others = names.length > 0 ? names.join(' and ') : 'the room next to it';
+      this.store.say(
+        `The wall is removed: ${others} and ${name} are now one room, ${name}. Undo splits them again.`,
+      );
+      return;
+    }
+    this.store.select(null);
+    // The removed wall itself counts as one opening more.
+    const lost = before - (openings() - 1);
+    this.store.say(
+      `${this.ownWallName(room, wallId)} is removed${lost > 0 ? ', with the doors and windows in it' : ''}. ` +
+        (done.apart
+          ? `The rooms are open to each other but stay separate, because ${done.apart}. `
+          : 'The room is open there. ') +
+        'Undo brings it back, or select its line on the floor and press Put the wall back.',
+    );
+  }
+
+  /** The selected room's doors, windows and removed walls, with those its neighbours have on shared walls. */
+  protected readonly roomOpenings = computed((): OpeningRow[] => {
+    const room = this.store.selectedRoom();
+    if (!room) return [];
+    const rooms = this.store.rooms().filter((r) => r.floorLevel === room.floorLevel);
+    const rows = new Map<string, OpeningRow>();
+    for (const piece of wallPieces(rooms)) {
+      if (piece.roomId !== room.id && piece.other?.roomId !== room.id) continue;
+      for (const { roomId, openingId } of [...(piece.open ? [piece.open] : []), ...piece.openings]) {
+        const owner = rooms.find((r) => r.id === roomId);
+        const o = owner?.geometry.openings.find((x) => x.id === openingId);
+        if (!owner || !o) continue;
+        const removed = isOpenWall(owner.geometry, o);
+        const wall = `wall ${owner.geometry.walls.findIndex((w) => w.id === o.wallId) + 1}`;
+        const where = owner.id === room.id ? wall : `${wall} of ${owner.name}`;
+        const key = `${roomId}/${openingId}`;
+        rows.set(key, { key, name: removed ? `Removed ${where}` : `${openingName(o)} in ${where}`, removed });
+      }
+    }
+    return [...rows.values()];
+  });
+
+  protected pickOpening(key: string): void {
+    const [roomId, openingId] = key.split('/');
+    this.select({ kind: 'opening', roomId, openingId });
+  }
+
+  /** Removed from the room's list: the room stays selected. */
+  protected removeListed(key: string): void {
+    const [roomId, openingId] = key.split('/');
+    this.removeOpeningOf(roomId, openingId);
+  }
+
+  // ---- Walls inside a room (PLAN section 24.2) ----
+
+  /** Draws walls on the plan: each second click makes one, and the next starts there. */
+  protected startWalls(): void {
+    if (this.store.roomsOnLevel().length === 0) {
+      this.store.say('Add a room to this floor first: walls are drawn inside a room.');
+      return;
+    }
+    this.store.select(null);
+    this.view.set('plan');
+    this.draft.set([]);
+    this.tool.set({ kind: 'wall' });
+    if (this.narrow()) this.panel.set(null);
+    this.announce(this.drawing()?.prompt ?? '');
+  }
+
+  private drawWallTo(p: Point): void {
+    const from = this.draft().at(-1);
+    const room = roomForWall(this.store.roomsOnLevel(), from ?? null, p);
+    if (!from) {
+      if (room) this.draft.set([p]);
+      else this.store.say('Start inside a room.');
+      return;
+    }
+    // The second half of a double click, which ends the drawing.
+    if (distance(from, p) < GEOMETRY_LIMITS.minWallLengthMm) return;
+    if (!room || !lineInRoom(room, from, p)) {
+      this.store.say('A wall has to stay inside one room. Click again inside the room it starts in.');
+      return;
+    }
+    if (
+      this.store.editRoom(
+        room.id,
+        (g) => addInteriorWall(g, toRoom(room, from), toRoom(room, p))?.geometry ?? null,
+      )
+    ) {
+      this.store.dismissNotice();
+      this.draft.set([p]);
+      this.announce(
+        `Wall of ${formatLength(Math.round(distance(from, p)), this.units())} added to ${room.name}.`,
+      );
+    } else {
+      this.store.say(`${room.name} can't take another wall there.`);
+    }
+  }
+
+  /** One wall in the middle of the room, selected so it can be moved and sized. */
+  protected addWall(): void {
+    const target = this.openingTarget();
+    if (!target) {
+      this.store.say('Select the room it belongs to first, then press it again.');
+      return;
+    }
+    let wallId: string | null = null;
+    const added = this.store.editRoom(target.roomId, (g) => {
+      const result = addInteriorWallInMiddle(g);
+      wallId = result?.wallId ?? null;
+      return result?.geometry ?? null;
+    });
+    if (!added || !wallId) {
+      this.store.say("This room can't take another wall.");
+      return;
+    }
+    this.store.select({ kind: 'wall', roomId: target.roomId, wallId, interior: true });
+    if (this.narrow()) this.panel.set(null);
+    this.announce(`${this.insideWall()?.name ?? 'Wall'} added. Drag it on the plan, or type its length.`);
+  }
+
+  /** Applies a change to the selected inside wall, unless it would leave its room. */
+  private changeInsideWall(change: (g: RoomGeometry, wallId: string) => RoomGeometry | null): void {
+    const w = this.insideWall();
+    if (!w) return;
+    const next = change(w.room.geometry, w.wall.id);
+    if (!next || !this.wallFits(w.room, next, w.wall.id)) {
+      this.store.say('That would take the wall outside its room.');
+      return;
+    }
+    this.store.editRoom(w.room.id, () => next);
+  }
+
+  private wallFits(room: HouseRoom, geometry: RoomGeometry, wallId: string): boolean {
+    const wall = interiorWall(geometry, wallId);
+    return !!wall && lineInRoom(room, toHouse(room, wall.from), toHouse(room, wall.to));
+  }
+
+  protected setInsideWallLength(lengthMm: number): void {
+    this.changeInsideWall((g, id) => setInteriorWallLength(g, id, lengthMm));
+  }
+
+  protected setInsideWallThickness(thicknessMm: number): void {
+    this.changeInsideWall((g, id) => setInteriorWallThickness(g, id, thicknessMm));
+  }
+
+  /** The room as it was when the drag began: every step moves the wall from there, as one undo step. */
+  private insideDrag: { readonly key: string; readonly base: RoomGeometry } | null = null;
+  private insideDrags = 0;
+
+  private dragInsideWall(g: Extract<HousePlanGesture, { kind: 'inside-wall' }>): void {
+    const room = this.store.rooms().find((r) => r.id === g.roomId);
+    if (!room) return;
+    this.insideDrag ??= { key: `inside:${g.wallId}:${++this.insideDrags}`, base: room.geometry };
+    const { key, base } = this.insideDrag;
+    this.store.setGesture(g.phase === 'move');
+    const d = rotatePoint({ x: g.dx, y: g.dy }, -room.rotationDeg);
+    const next = moveInteriorWall(base, g.wallId, d.x, d.y);
+    // A step past the room's walls leaves it where it last fitted.
+    if (next && this.wallFits(room, next, g.wallId)) this.store.editRoom(room.id, () => next, key);
+    if (g.phase === 'end') {
+      this.insideDrag = null;
+      this.announce('Wall moved.');
+    }
+  }
+
   // ---- Outdoors (PLAN section 21) ----
 
   /** What the plan is drawing for the running tool. */
@@ -1708,6 +2387,11 @@ export class HouseEditor implements FlushesChanges {
     const t = this.tool();
     if (!t) return null;
     switch (t.kind) {
+      case 'wall':
+        return {
+          mode: 'wall',
+          prompt: 'Click where a wall starts, then where it ends. The next one starts there',
+        };
       case 'surface':
         return t.shape === 'rectangle'
           ? { mode: 'point', prompt: 'Click where the surface goes (4 × 3 m; change it in the side bar)' }
@@ -1811,6 +2495,10 @@ export class HouseEditor implements FlushesChanges {
   protected onDrawPoint(p: Point): void {
     const tool = this.tool();
     if (!tool) return;
+    if (tool.kind === 'wall') {
+      this.drawWallTo(p);
+      return;
+    }
     if (this.drawing()?.mode === 'point') {
       this.applyPoint(tool, p);
       return;
@@ -1821,6 +2509,10 @@ export class HouseEditor implements FlushesChanges {
   protected finishTool(): void {
     const tool = this.tool();
     const points = this.draft();
+    if (tool?.kind === 'wall') {
+      this.cancelTool();
+      return;
+    }
     if (!tool || points.length < this.minDraft()) return;
     let done: boolean;
     switch (tool.kind) {
@@ -1985,6 +2677,8 @@ export class HouseEditor implements FlushesChanges {
 
   protected setLevel(level: number): void {
     this.store.setLevel(level);
+    // A wall started on the other floor doesn't carry over.
+    if (this.tool()?.kind === 'wall') this.draft.set([]);
     this.announce(`${this.floor()?.name ?? 'Floor'}.`);
   }
 
@@ -1993,41 +2687,84 @@ export class HouseEditor implements FlushesChanges {
     this.announce(`${this.floor()?.name ?? 'A floor'} added.`);
   }
 
+  /** From Build's Stairs: a floor to climb to, staying on this one, where the stair stands. */
+  protected addFloorAboveStairs(): void {
+    const level = this.store.level();
+    this.store.addFloor('above');
+    this.store.setLevel(level);
+    this.announce('A floor above added. It needs a room for the stair to arrive in.');
+  }
+
   protected onFloorKey(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const floors = this.floorsTopDown();
     const index = floors.findIndex((f) => f.level === this.store.level());
-    const next = floors[(index + (event.key === 'ArrowRight' ? 1 : -1) + floors.length) % floors.length];
+    const next = floors[(index + (event.key === 'ArrowDown' ? 1 : -1) + floors.length) % floors.length];
     this.setLevel(next.level);
     queueMicrotask(() => document.getElementById(`sc-floor-${next.level}`)?.focus());
   }
 
-  /** In the middle of the selected room, or else of the first room on the floor where it fits. */
-  protected addStair(type: StairType): void {
-    const selected = this.store.selectedRoom();
-    const onLevel = this.store.roomsOnLevel();
-    const rooms =
-      selected && selected.floorLevel === this.store.level()
-        ? [selected, ...onLevel.filter((r) => r !== selected)]
-        : onLevel;
-    if (rooms.length === 0) {
-      this.store.say('A stair stands inside a room. Add a room to this floor first.');
+  private floorName(level: number): string {
+    return this.store.floors().find((f) => f.level === level)?.name ?? 'the floor above';
+  }
+
+  /**
+   * In the selected room, or else the first where it fits. When something is missing, the message over the view says
+   * what, with a button that adds it and the stair together.
+   */
+  protected addStair(type: StairType, roomAbove = false): void {
+    const from = this.store.level();
+    const answer = this.store.addStair(type, roomAbove);
+    if (!answer) return;
+    if (answer.kind === 'added') {
+      const { level } = answer.stair;
+      const climb = `from ${this.floorName(level)} up to ${this.floorName(level + 1)}`;
+      // The walkthrough doesn't show what is selected.
+      if (this.view() === 'walk') this.view.set('orbit');
+      if (this.narrow()) this.panel.set(null);
+      this.announce(`Stair added in ${answer.room.name}, ${climb}. Drag it on the plan to move it.`);
+      if (level !== from) {
+        this.store.say(`Stair added. You're now on ${this.floorName(level)}, where it starts.`);
+      }
       return;
     }
-    for (const room of rooms) {
-      const polygon = placedPolygon(room);
-      const xs = polygon.map((p) => p.x);
-      const ys = polygon.map((p) => p.y);
-      const at = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
-      if (this.store.addStair(type, at)) {
-        this.store.dismissNotice();
-        this.announce(`Stair added in ${room.name}. Drag it on the plan to move it.`);
-        return;
-      }
-      // With no floor above, no room will do: the store has said why.
-      if (!this.hasFloorAbove()) return;
+    const start = this.floorName(answer.level);
+    const end = this.floorName(answer.level + 1);
+    const { offer, why } = answer;
+    const notice =
+      why === 'no-room'
+        ? `A stair starts inside a room, and ${start} has none yet.`
+        : why === 'no-floor-above'
+          ? 'Stairs need a floor to climb to, with a room to arrive in.'
+          : why === 'no-room-above'
+            ? `${end} has no room for the stair to arrive in.`
+            : why === 'does-not-fit'
+              ? `There is no space for ${A_STAIR[type]} in the rooms on ${start} and ${end}.`
+              : (answer.reason ?? 'The stair could not be added.');
+    this.store.say(offer ? notice : why === 'does-not-fit' ? `${notice} Make a room bigger first.` : notice);
+    if (why === 'no-room') {
+      this.suggest(`Add a room to ${start}`, () => {
+        this.setLevel(answer.level);
+        this.createRoom({ name: null, shape: 'rectangle', widthMm: 4000, lengthMm: 4000 });
+      });
+    } else if (offer) {
+      const stair = offer.type === type ? 'the stair' : A_STAIR[offer.type];
+      this.suggest(
+        offer.floorAbove
+          ? `Add a floor, a room and ${stair}`
+          : offer.roomAbove
+            ? `Add a room above and ${stair}`
+            : `Add ${stair} instead`,
+        () => this.addStair(offer.type, offer.roomAbove),
+      );
     }
+  }
+
+  /** Puts a button in the message now showing. */
+  private suggest(label: string, run: () => void): void {
+    const notice = this.store.notice();
+    if (notice) this.suggested.set({ notice, label, run });
   }
 
   protected coverHouse(type: RoofType): void {
@@ -2062,7 +2799,10 @@ export class HouseEditor implements FlushesChanges {
 
   protected removeItem(roomId: string, itemId: string): void {
     const item = this.store.selectedItem();
-    if (item?.locked) return;
+    if (item?.locked) {
+      this.store.say('It is locked in place. Unlock it first, then delete it.');
+      return;
+    }
     const name = item ? (item.label ?? this.store.catalogueById().get(item.catalogueItemId)?.name) : null;
     this.store.removeItem(roomId, itemId);
     this.announce(`Deleted ${name ?? 'the item'}. Press Ctrl+Z to undo.`);
@@ -2177,7 +2917,18 @@ export class HouseEditor implements FlushesChanges {
     }
   }
 
-  // ---- Panels and keys ----
+  // ---- Menus, panels and keys ----
+
+  protected toggleMenu(menu: ToolbarMenu): void {
+    this.menu.set(this.menu() === menu ? null : menu);
+  }
+
+  /** Closes the open menu, with the focus back on its button. */
+  protected closeMenu(): void {
+    const was = this.menu();
+    this.menu.set(null);
+    if (was) this.document.getElementById(`sc-menu-${was}`)?.focus();
+  }
 
   protected togglePanel(panel: HousePanel): void {
     this.railFocus.set(panel);
@@ -2227,15 +2978,15 @@ export class HouseEditor implements FlushesChanges {
 
   protected onKey(event: KeyboardEvent): void {
     if (event.defaultPrevented) return;
-    const target = event.target;
-    if (
-      target instanceof Element &&
-      (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.closest('dialog, [contenteditable]'))
-    ) {
+    if (event.key === 'Escape' && this.menu()) {
+      event.preventDefault();
+      this.closeMenu();
       return;
     }
+    const target = event.target;
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
+    if (keyBelongsToControl(target, key)) return;
     const s = this.store.selection();
     if (mod) {
       if (key === 'z' && !event.shiftKey) {
@@ -2266,17 +3017,18 @@ export class HouseEditor implements FlushesChanges {
       this.store.select(null);
       return;
     }
-    if ((key === 'delete' || key === 'backspace') && (s?.kind === 'garden' || s?.kind === 'height')) {
+    if (isDeleteKey(key) && s) {
       event.preventDefault();
-      void this.removeSelected();
+      if (this.view() === 'walk') this.store.say('Go to 3D or Plan to delete things.');
+      else if (s.kind === 'item') this.removeItem(s.roomId, s.itemId);
+      else if (s.kind === 'plot') {
+        this.store.say("The plot itself can't be deleted. Select something on it to delete that.");
+      } else void this.removeSelected();
       return;
     }
     if (s?.kind !== 'item' || this.view() === 'walk') return;
     const inCanvas = target instanceof Element && target.closest('.canvas') !== null;
-    if (key === 'delete' || key === 'backspace') {
-      event.preventDefault();
-      this.removeItem(s.roomId, s.itemId);
-    } else if ((key === 'q' || key === 'e') && inCanvas) {
+    if ((key === 'q' || key === 'e') && inCanvas) {
       event.preventDefault();
       this.store.rotateItemBy(s.roomId, s.itemId, key === 'q' ? 15 : -15);
     } else if (key === 'l' && inCanvas) {

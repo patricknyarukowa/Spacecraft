@@ -21,8 +21,10 @@ import {
   moveOpening,
   neighbourCorners,
   interiorWallOutline,
+  isOpenWall,
   openingName,
   openingSymbol,
+  openWall,
   removeCorner,
   removeOpening,
   resizeOpening,
@@ -89,7 +91,7 @@ let serial = 0;
       } @else {
         Tab moves between corners, walls and openings. Arrow keys move the focused corner, wall or opening by
         1 cm, with Shift by 10 cm; a wall moves in or out and its neighbours stretch to meet it. Delete
-        removes a corner or opening.
+        removes a corner, a wall or an opening.
       }
     </p>
     <svg
@@ -388,7 +390,7 @@ export class GeometryEditor {
     const byWall = new Map(this.frames().map((f) => [f.wall.id, f]));
     return this.geometry().openings.flatMap((o) => {
       const frame = byWall.get(o.wallId);
-      return frame ? [openingShape(o, frame, this.format(o.widthMm))] : [];
+      return frame ? [openingShape(o, frame, this.format(o.widthMm), isOpenWall(this.geometry(), o))] : [];
     });
   });
 
@@ -724,9 +726,10 @@ export class GeometryEditor {
       });
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
+      const wall = isOpenWall(geometry, opening);
       this.edited.emit({ geometry: removeOpening(geometry, id), mergeKey: null });
       this.selected.emit(null);
-      this.announcement.set('Opening removed.');
+      this.announcement.set(wall ? 'The wall is back.' : 'Opening removed.');
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.selected.emit({ kind: 'opening', id });
@@ -749,6 +752,13 @@ export class GeometryEditor {
       } else {
         this.announcement.set('The wall cannot move further that way.');
       }
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && !this.tagging()) {
+      event.preventDefault();
+      const next = openWall(this.geometry(), id);
+      if (!next) return;
+      this.edited.emit({ geometry: next.geometry, mergeKey: null });
+      this.selected.emit(null);
+      this.announcement.set('Wall removed: the room is open on that side.');
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.selected.emit({ kind: 'wall', id });
@@ -882,7 +892,12 @@ interface OpeningShape {
 }
 
 /** Plan symbols (ADR-123): door leaves and swings by style, window faces and glass, an open gap for a passage. */
-function openingShape(o: RoomGeometry['openings'][number], frame: WallFrame, width: string): OpeningShape {
+function openingShape(
+  o: RoomGeometry['openings'][number],
+  frame: WallFrame,
+  width: string,
+  removed: boolean,
+): OpeningShape {
   const symbol = openingSymbol(o, frame);
   const seg = ([a, b]: readonly [Point, Point]): readonly [number, number, number, number] => [
     a.x,
@@ -890,7 +905,7 @@ function openingShape(o: RoomGeometry['openings'][number], frame: WallFrame, wid
     b.x,
     -b.y,
   ];
-  const name = openingName(o);
+  const name = o.type === 'passage' && removed ? 'Removed wall' : openingName(o);
   const door =
     o.type !== 'door'
       ? ''

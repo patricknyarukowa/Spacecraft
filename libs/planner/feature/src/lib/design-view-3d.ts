@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  computed,
   Component,
   DestroyRef,
   ElementRef,
@@ -135,6 +136,7 @@ export interface RotateEvent3d {
       [attr.aria-label]="label()"
       [attr.data-state]="state()"
       (pointerdown)="stage.focus({ preventScroll: true })"
+      (keydown)="onTurnKey($event)"
       (dragover)="onDragOver($event)"
       (drop)="onDrop($event)"
     ></div>
@@ -178,10 +180,13 @@ export class DesignView3d {
   readonly resolveUrl = input<(path: string) => string | null>((path) => path);
   /** The Room tab is open: dragging a wall in the orbit view moves it (ADR-121). */
   readonly roomEditing = input(false);
-  /** The selected wall (room or interior), outlined (ADR-132). */
+  /** The selected wall (room or interior), door or window, outlined (ADR-132). */
   readonly selectedWallId = input<string | null>(null);
   /** Walls hidden for this visit (ADR-132). */
   readonly hiddenWalls = input<ReadonlySet<string>>(new Set());
+
+  /** Only looking: any drag turns the view, and so do the left and right arrow keys (the room wizard). */
+  readonly lookOnly = input(false);
 
   readonly selected = output<string | null>();
   /** A wall drag step: `offsetMm` out of the room from where the wall was when the drag began. */
@@ -209,9 +214,26 @@ export class DesignView3d {
   protected readonly label = () =>
     this.mode() === 'walk'
       ? '3D walkthrough of the design. Drag to look around; walk with the arrow keys, WASD or the on-screen pad.'
-      : this.roomEditing()
-        ? '3D view of the design. Drag a wall to move it in or out; drag empty space to orbit, scroll or pinch to zoom.'
-        : '3D view of the design. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it.';
+      : this.lookOnly()
+        ? '3D view of the room. Drag, or press the left and right arrow keys, to turn it; scroll or pinch to zoom.'
+        : this.roomEditing()
+          ? '3D view of the design. Drag a wall to move it in or out; drag empty space to orbit, scroll or pinch to zoom.'
+          : '3D view of the design. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it.';
+
+  /** The same function until the catalogue changes, so an edit doesn't look every item's model up again. */
+  private readonly lookup = computed<FurnitureLookup>(() => {
+    const catalogue = this.catalogue();
+    const resolve = this.resolveUrl();
+    return (id) => {
+      const item = catalogue.get(id);
+      return item
+        ? {
+            modelUrl: item.modelUrl ? resolve(item.modelUrl) : null,
+            variants: new Map(item.variants.map((v) => [v.name, v.colourHex])),
+          }
+        : undefined;
+    };
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -260,22 +282,12 @@ export class DesignView3d {
     effect(() => {
       const view = this.view();
       if (!view) return;
-      const catalogue = this.catalogue();
-      const resolve = this.resolveUrl();
-      const lookup: FurnitureLookup = (id) => {
-        const item = catalogue.get(id);
-        return item
-          ? {
-              modelUrl: item.modelUrl ? resolve(item.modelUrl) : null,
-              variants: new Map(item.variants.map((v) => [v.name, v.colourHex])),
-            }
-          : undefined;
-      };
-      view.setDesign(this.scene(), lookup, this.selectedId(), this.warnedIds());
+      view.setDesign(this.scene(), this.lookup(), this.selectedId(), this.warnedIds());
     });
 
     effect(() => this.view()?.setCameraMode(this.mode()));
     effect(() => this.view()?.setRoomEditing(this.roomEditing()));
+    effect(() => this.view()?.setLookOnly(this.lookOnly()));
     effect(() => this.view()?.setSelectedWall(this.selectedWallId()));
     effect(() => this.view()?.setHiddenWalls(this.hiddenWalls()));
   }
@@ -313,6 +325,17 @@ export class DesignView3d {
   /** The design from the default corner view, for its thumbnail (null before the room is shown). */
   renderThumbnail(): Promise<Blob> | null {
     return this.view()?.renderThumbnail() ?? null;
+  }
+
+  /** Turns the room under the camera, clockwise seen from above. */
+  turnBy(degrees: number): void {
+    this.view()?.turnBy(degrees);
+  }
+
+  protected onTurnKey(event: KeyboardEvent): void {
+    if (!this.lookOnly() || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    this.turnBy(event.key === 'ArrowRight' ? 15 : -15);
   }
 
   resetCamera(): void {

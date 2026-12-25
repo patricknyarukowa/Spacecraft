@@ -95,7 +95,7 @@ test.describe('Phase 16 Find rooms', () => {
 
     await page.getByRole('button', { name: 'Create 2 rooms' }).click();
     await expect(page.getByText('2 rooms were created from the plan.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('link', { name: 'Room 1' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Room 2' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Room 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Room 2', exact: true })).toBeVisible();
   });
 });

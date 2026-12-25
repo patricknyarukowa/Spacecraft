@@ -1,7 +1,7 @@
 import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ApiError, provideApiConfig } from '@spacecraft/shared/data-access';
+import { ApiError, UploadsInProgress, provideApiConfig } from '@spacecraft/shared/data-access';
 import type { DesignSummary, PhotoResponse, ProjectResponse, RoomResponse } from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PHOTO_RULES, formatBytes, hasPhotoConsent, photoProblem } from './photo-rules';
@@ -425,6 +425,26 @@ describe('projects state', () => {
     expect(store.consentRequired()).toBe(false);
     http.expectOne({ method: 'POST', url: '/api/v1/rooms/r1/photos' }).flush(photo('a'));
     expect(store.photos()).toHaveLength(1);
+  });
+
+  it('counts as uploading from the first file to the last, a failed or cancelled one included', async () => {
+    const uploads = TestBed.inject(UploadsInProgress);
+    const store = await loadedRoom();
+    expect(uploads.running()).toBe(false);
+    store.enqueue([file('1.jpg'), file('2.jpg'), file('3.jpg'), file('4.jpg')]);
+    const sent = http.match({ method: 'POST', url: '/api/v1/rooms/r1/photos' });
+    sent[0].flush(photo('a'));
+    sent[1].flush({ title: 'Bad' }, { status: 400, statusText: 'Bad Request' });
+    store.cancel(store.uploads()[2].id);
+    expect(uploads.running()).toBe(true);
+    http.expectOne({ method: 'POST', url: '/api/v1/rooms/r1/photos' }).flush(photo('d'));
+    expect(uploads.running()).toBe(false);
+
+    store.enqueue([file('5.jpg')]);
+    http.expectOne({ method: 'POST', url: '/api/v1/rooms/r1/photos' });
+    expect(uploads.running()).toBe(true);
+    store.stopAll();
+    expect(uploads.running()).toBe(false);
   });
 
   it('cancels an upload by aborting its request', async () => {

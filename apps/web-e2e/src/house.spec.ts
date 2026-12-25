@@ -1,18 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from './support/fixtures';
 import {
+  buildGroups,
   deselect,
   drag,
   closePanel,
   floor,
   generatedHouse,
   openHouse,
+  openMenu,
+  openRoomBySize,
   plan,
   PNG_SIGNATURE,
   press,
   saveState,
   signedInUser,
-  unfold,
   view,
 } from './support/house';
 import { openPanel } from './support/planner';
@@ -76,6 +78,21 @@ test.describe('Phase 14 house editor', () => {
     await expect(plan(page).getByRole('button', { name: /chair in Kitchen/i })).toHaveCount(1);
     await expect(plan(page).locator('polygon.opening')).toHaveCount(1);
     await expect(saveState(page)).toHaveText('All changes saved');
+
+    // The door again, by pressing it on the plan: removed, and gone after a reload.
+    await press(page, plan(page).getByRole('button', { name: /^Door of / }));
+    const door = page.getByRole('complementary', { name: 'Selected door or window' });
+    await scan(page);
+    await door.getByRole('button', { name: 'Remove door' }).click();
+    await expect(plan(page).locator('polygon.opening')).toHaveCount(0);
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+    await page.reload();
+    await expect(page.locator('sc-house-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
+      timeout: 20_000,
+    });
+    await view(page, 'Plan');
+    await expect(plan(page).locator('polygon.floor')).toHaveCount(2);
+    await expect(plan(page).locator('polygon.opening')).toHaveCount(0);
   });
 
   test('a room added in 3D and sized; a floor, a straight stair and a gable roof survive a reload', async ({
@@ -87,6 +104,7 @@ test.describe('Phase 14 house editor', () => {
 
     // In 3D: a new room next to the others, then its exact width typed in the side bar.
     await openPanel(page, 'Build');
+    await openRoomBySize(page);
     await page.getByTestId('new-room-name').fill('Study');
     await page.getByTestId('add-room').click();
     const bar = page.getByRole('complementary', { name: 'Selected room' });
@@ -97,9 +115,11 @@ test.describe('Phase 14 house editor', () => {
     await deselect(page);
 
     // A floor above, with one room over the whole house for the stair to arrive in.
-    await unfold(page, 'Floor options');
-    await page.getByRole('button', { name: 'Floor above' }).click();
+    await openMenu(page, 'floors');
+    await page.getByRole('button', { name: 'Floor above', exact: true }).click();
+    await page.keyboard.press('Escape');
     await openPanel(page, 'Build');
+    await openRoomBySize(page);
     await page.getByTestId('new-room-name').fill('Upstairs');
     // Wide enough to be over the lounge, wherever the house's middle is.
     await page.getByLabel('Width (west to east)').fill('12');
@@ -111,12 +131,14 @@ test.describe('Phase 14 house editor', () => {
     await deselect(page);
     // A gable roof over the top floor.
     await openPanel(page, 'Build');
+    await buildGroups(page);
     await page.getByRole('button', { name: 'Gable (two slopes)' }).click();
 
     // A straight stair up to it: in the lounge, the first room where it fits (turned east to west).
     await floor(page, 'Ground floor');
     await view(page, 'Plan');
     await openPanel(page, 'Build');
+    await buildGroups(page);
     await page.getByRole('button', { name: 'Straight', exact: true }).click();
     const stairBar = page.getByRole('complementary', { name: 'Selected stair' });
     await expect(stairBar.getByRole('heading', { name: 'Stair up to First floor' })).toBeVisible();
@@ -151,12 +173,187 @@ test.describe('Phase 14 house editor', () => {
     ).toHaveValue(/^2\.5/);
   });
 
+  test('a stair pressed on a new, empty top floor: the message adds its room and the stair, and it stays', async ({
+    page,
+  }) => {
+    await signedInUser(page);
+    await traceTwoRoomHouse(page, 'Stairs from the top');
+    await openHouse(page);
+    await openMenu(page, 'floors');
+    await page.getByRole('button', { name: 'Floor above', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#sc-menu-floors')).toContainText('First floor');
+
+    // The new floor has nothing above it and no room: the press says so, in view, with the next step.
+    await openPanel(page, 'Build');
+    await page.getByRole('button', { name: 'Spiral', exact: true }).click();
+    const message = page.locator('.canvas .notice');
+    await expect(message).toContainText('First floor has no room for the stair to arrive in.');
+    await expect(message).toBeInViewport({ ratio: 1 });
+    await scan(page);
+    await page.getByTestId('notice-action').click();
+
+    // The stair stands on the floor below, which is shown, selected.
+    const stairBar = page.getByRole('complementary', { name: 'Selected stair' });
+    await expect(stairBar.getByRole('heading', { name: 'Stair up to First floor' })).toBeVisible();
+    await expect(page.locator('#sc-menu-floors')).toContainText('Ground floor');
+    await deselect(page);
+
+    // One step: undo takes the room and the stair away together, redo brings both back.
+    await view(page, 'Plan');
+    const stair = plan(page).getByRole('button', { name: /^Stair up to First floor/ });
+    await expect(stair).toHaveCount(1);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(stair).toHaveCount(0);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect(stair).toHaveCount(1);
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+
+    await page.reload();
+    await expect(page.locator('sc-house-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
+      timeout: 20_000,
+    });
+    await view(page, 'Plan');
+    await stair.focus();
+    await page.keyboard.press('Enter');
+    await stairBar.getByRole('button', { name: 'Delete stair' }).click();
+    await expect(stair).toHaveCount(0);
+
+    // From the top floor with a room, a press goes straight in, up from the floor below.
+    await floor(page, 'First floor');
+    await expect(plan(page).getByRole('button', { name: /^Landing, / })).toHaveCount(1);
+    await openPanel(page, 'Build');
+    await page.getByRole('button', { name: 'Spiral', exact: true }).click();
+    await expect(page.locator('#sc-menu-floors')).toContainText('Ground floor');
+    await expect(stair).toHaveCount(1);
+  });
+
+  test('walls are drawn inside a room, survive a reload, and can be removed (ADR-158)', async ({ page }) => {
+    await signedInUser(page);
+    await traceTwoRoomHouse(page, 'Inside walls');
+    await openHouse(page);
+    await openPanel(page, 'Build');
+    await page.getByRole('button', { name: 'Draw walls' }).click();
+    const lounge = plan(page).getByRole('button', { name: /^Lounge, / });
+    await lounge.scrollIntoViewIfNeeded();
+    const box = await lounge.boundingBox();
+    if (!box) throw new Error('No lounge');
+    const click = (fx: number, fy: number) =>
+      page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+    await click(0.3, 0.3);
+    await click(0.3, 0.7);
+    await click(0.7, 0.7);
+    const walls = plan(page).getByRole('button', { name: /^Inside wall \d of Lounge/ });
+    await expect(walls).toHaveCount(2);
+    await page.locator('sc-house-editor').getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+
+    await page.reload();
+    await expect(page.locator('sc-house-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
+      timeout: 20_000,
+    });
+    await view(page, 'Plan');
+    await expect(walls).toHaveCount(2);
+    await walls.first().focus();
+    await page.keyboard.press('Enter');
+    const bar = page.getByRole('complementary', { name: 'Selected wall' });
+    await expect(bar.getByLabel('Length')).toBeVisible();
+    await scan(page);
+    await bar.getByRole('button', { name: 'Remove wall' }).click();
+    await expect(walls).toHaveCount(1);
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+  });
+
+  test('removing the wall between two rooms makes them one, saved and undone; an outside wall is put back', async ({
+    page,
+  }) => {
+    await signedInUser(page);
+    await traceTwoRoomHouse(page, 'Open plan');
+    await openHouse(page);
+    await closePanel(page);
+    await view(page, 'Plan');
+    const shared = plan(page).getByRole('button', { name: /^Wall \d of .+, shared with / });
+    const floors = plan(page).locator('polygon.floor');
+    const saved = () => expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+    const reload = async () => {
+      await page.reload();
+      await expect(page.locator('sc-house-view-3d .stage')).toHaveAttribute('data-state', 'ready', {
+        timeout: 20_000,
+      });
+      await closePanel(page);
+      await view(page, 'Plan');
+    };
+    const removeShared = async () => {
+      await shared.focus();
+      await page.keyboard.press('Enter');
+      const wall = page.getByRole('complementary', { name: 'Selected wall' });
+      await expect(wall.getByRole('button', { name: 'Remove wall' })).toBeVisible();
+      await page.keyboard.press('Delete');
+      await expect(page.getByText(/are now one room, .+\. Undo splits them again\./)).toBeVisible();
+      await expect(floors).toHaveCount(1);
+      await expect(shared).toHaveCount(0);
+      await saved();
+    };
+    await expect(shared).toHaveCount(1);
+    await removeShared();
+    await scan(page);
+
+    // Undone after its save: the room that had gone is saved again.
+    await page.keyboard.press('Control+z');
+    await expect(floors).toHaveCount(2);
+    await expect(saveState(page)).not.toHaveText('Saved');
+    await saved();
+    await reload();
+    await expect(floors).toHaveCount(2);
+    await expect(shared).toHaveCount(1);
+
+    await removeShared();
+    await reload();
+    await expect(floors).toHaveCount(1);
+
+    const outside = plan(page).getByRole('button', { name: /^Wall \d of / });
+    const gap = plan(page).getByRole('button', { name: /^Removed wall \d of / });
+    const walls = await outside.count();
+    await outside.first().focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Delete');
+    await expect(page.getByText(/^Wall \d of .+ is removed\./)).toBeVisible();
+    await saved();
+    await gap.focus();
+    await page.keyboard.press('Enter');
+    await page
+      .getByRole('complementary', { name: 'Selected door or window' })
+      .getByRole('button', { name: 'Put the wall back' })
+      .click();
+    await expect(gap).toHaveCount(0);
+    await expect(outside).toHaveCount(walls);
+    await saved();
+  });
+
+  test('a room is deleted with the Delete key, after its question', async ({ page }) => {
+    await signedInUser(page);
+    await traceTwoRoomHouse(page, 'One less');
+    await openHouse(page);
+    await closePanel(page);
+    await view(page, 'Plan');
+    await plan(page)
+      .getByRole('button', { name: /^Lounge, / })
+      .focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Delete');
+    const dialog = page.getByRole('dialog', { name: /Delete/ });
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole('button', { name: /^Delete/ }).click();
+    await expect(plan(page).locator('polygon.floor')).toHaveCount(1);
+    await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
+  });
+
   test('Proposal A covers the whole house, and compares with the current state', async ({ page }) => {
     await signedInUser(page);
     await traceTwoRoomHouse(page, 'Proposals');
     await openHouse(page);
 
-    await unfold(page, 'Versions and more');
+    await openMenu(page, 'version');
     await page.getByRole('button', { name: 'New version' }).click();
     const dialog = page.getByRole('dialog', { name: 'New version of the house' });
     await expect(dialog.getByTestId('version-name')).toHaveValue('Proposal A');
@@ -170,6 +367,7 @@ test.describe('Phase 14 house editor', () => {
     await page.getByLabel('Outside walls').fill('#7a8f7b');
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
 
+    await openMenu(page, 'version');
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
     await expect(page).toHaveURL(/\/house\/compare\?a=[0-9a-f-]{36}&b=[0-9a-f-]{36}$/, { timeout: 20_000 });
     await expect(page.locator('sc-house-view-3d .stage').first()).toHaveAttribute('data-state', 'ready', {

@@ -3,6 +3,7 @@ import {
   borrowedOpenings,
   floorElevations,
   holesIn,
+  openStretchesOf,
   type HouseFinishes,
   type HouseLayout,
   type HouseRoof,
@@ -38,7 +39,13 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { buildOpening, openingHole, openingMaterials, type OpeningMaterials } from './openings';
+import {
+  buildOpening,
+  buildThreshold,
+  openingHole,
+  openingMaterials,
+  type OpeningMaterials,
+} from './openings';
 import { buildRoom, DEFAULT_LOOK, MM } from './room-builder';
 
 /**
@@ -62,6 +69,8 @@ export const HOUSE_PART = {
   walls: (level: number) => `house-walls:${level}`,
   piece: (roomId: string, wallId: string, fromMm: number) =>
     `house-wall:${roomId}:${wallId}:${Math.round(fromMm)}`,
+  /** The floor's edge above a removed wall: between its rooms' ceilings, and under what stands on it. */
+  band: 'house-band',
   opening: (roomId: string, openingId: string) => `house-opening:${roomId}:${openingId}`,
   stair: (id: string) => `stair:${id}`,
   railing: (id: string) => `stair-railing:${id}`,
@@ -146,6 +155,7 @@ export function buildHouse(model: HouseModel): BuiltHouse {
     const onFloor = model.rooms.filter((r) => r.floorLevel === level);
     const insets = faceInsets(onFloor);
     const borrowed = borrowedOpenings(onFloor);
+    const openStretches = openStretchesOf(onFloor);
     const floorHoles = holesIn(level, model.layout.floors, model.layout.stairs);
     const ceilingHoles = holesIn(level + 1, model.layout.floors, model.layout.stairs);
 
@@ -162,6 +172,7 @@ export function buildHouse(model: HouseModel): BuiltHouse {
           openings: false,
           faceInsetMm: insets.get(room.id),
           extraOpenings: borrowed.filter((b) => b.roomId === room.id).map((b) => b.opening),
+          openStretches: openStretches.get(room.id),
           floorHoles: local(floorHoles),
           ceilingHoles: local(ceilingHoles),
         },
@@ -241,8 +252,41 @@ function buildWalls(
 
   for (const piece of wallPieces(rooms)) {
     const length = piece.to - piece.from;
-    const band = piece.outer - piece.inner;
-    if (length < 1 || band < 1) continue;
+    const depth = piece.outer - piece.inner;
+    if (length < 1 || depth < 1) continue;
+
+    const along = new Vector3(piece.b.x - piece.a.x, 0, -(piece.b.y - piece.a.y)).normalize();
+    const outward = new Vector3(piece.n.x, 0, -piece.n.y);
+
+    if (piece.open) {
+      const at = basis(along, outward, scenePoint(piece.a));
+      const { roomId, openingId } = piece.open;
+      const strip = buildThreshold(
+        openingId,
+        { lengthMm: length, innerMm: piece.inner, outerMm: piece.outer },
+        openingLook,
+      );
+      strip.applyMatrix4(at);
+      strip.name = HOUSE_PART.opening(roomId, openingId);
+      strip.userData = { roomId, openingId };
+      walls.add(strip);
+      if (heightMm > piece.heightMm) {
+        const band = new Mesh(
+          new BoxGeometry(length * MM, (heightMm - piece.heightMm) * MM, depth * MM),
+          piece.kind === 'outside' ? materials.outside : materials.inside,
+        );
+        band.position.set(
+          (length / 2) * MM,
+          ((heightMm + piece.heightMm) / 2) * MM,
+          ((piece.inner + piece.outer) / 2) * MM,
+        );
+        band.applyMatrix4(at);
+        band.name = HOUSE_PART.band;
+        band.castShadow = true;
+        walls.add(band);
+      }
+      continue;
+    }
 
     // Outside pieces reach into convex corners, as a room's own walls do, so the outside corners close.
     let startExtension = 0;
@@ -265,11 +309,9 @@ function buildWalls(
       shape.holes.push(openingHole(asOpening(o, piece.wallId, o.offsetMm), piece.heightMm));
     }
     const slab = new Mesh(
-      new ExtrudeGeometry(shape, { depth: band * MM, bevelEnabled: false }),
+      new ExtrudeGeometry(shape, { depth: depth * MM, bevelEnabled: false }),
       piece.kind === 'outside' ? materials.outside : materials.inside,
     );
-    const along = new Vector3(piece.b.x - piece.a.x, 0, -(piece.b.y - piece.a.y)).normalize();
-    const outward = new Vector3(piece.n.x, 0, -piece.n.y);
     const origin = scenePoint({
       x: piece.a.x + piece.n.x * piece.inner,
       y: piece.a.y + piece.n.y * piece.inner,
@@ -292,7 +334,7 @@ function buildWalls(
     for (const o of openings) {
       const parts = buildOpening(
         asOpening(o, piece.wallId, o.fromOtherSide ? 0 : o.offsetMm),
-        { lengthMm: length, thicknessMm: band, ceilingMm: piece.heightMm },
+        { lengthMm: length, thicknessMm: depth, ceilingMm: piece.heightMm },
         openingLook,
       );
       if (o.fromOtherSide) {

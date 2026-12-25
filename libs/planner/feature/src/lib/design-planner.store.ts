@@ -2,6 +2,7 @@ import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withHooks, withMethods, withState } from '@ngrx/signals';
 import {
   addItem,
+  boundsOf as extentOf,
   type CatalogueBounds,
   createHistory,
   addMeasure,
@@ -26,6 +27,7 @@ import {
   resetItemSize,
   resizeItem,
   roomCentre,
+  roomPolygon,
   rotateItem,
   seal,
   setCeilingColour,
@@ -39,6 +41,8 @@ import {
   setWallFinish,
   snapDegrees,
   snapToWalls,
+  WALL_DRAG_SNAP_MM,
+  WALL_SNAP_DISTANCE_MM,
   tryMoveWall,
   trySetRoomSize,
   undo,
@@ -325,6 +329,9 @@ export const DesignPlannerStore = signalStore(
       if (!store.gesture()) schedule();
     };
 
+    /** How the item being dragged was turned when the drag began: a wall it only passes doesn't leave it turned. */
+    let itemDrag: { id: string; rotationDeg: number } | null = null;
+
     /** The room before the current wall drag began, so each step is measured from it. */
     let wallDrag: { wallId: string; base: PlannerDocument } | null = null;
 
@@ -548,6 +555,7 @@ export const DesignPlannerStore = signalStore(
       endGesture(): void {
         const history = store.history();
         if (history) patchState(store, { history: seal(history), gesture: false });
+        itemDrag = null;
         schedule();
       },
 
@@ -618,18 +626,32 @@ export const DesignPlannerStore = signalStore(
         return added.id;
       },
 
-      /** A drag step: moves the item, snapping it against walls within 150 mm. */
-      dragTo(id: string, centre: Point, phase: 'move' | 'end', snap = true): void {
+      /**
+       * A drag step: moves the item, snapping it against walls. Its centre stays within the room's extent, however far
+       * out the pointer goes: towards the horizon in 3D, a few pixels are tens of metres.
+       */
+      dragTo(id: string, pointed: Point, phase: 'move' | 'end', snap = true): void {
         const scene = store.scene();
         const item = scene ? findItem(scene, id) : undefined;
         const room = geometry();
         if (!scene || !item || item.locked || !room) return;
         patchState(store, { gesture: phase === 'move' });
+        if (itemDrag?.id !== id) itemDrag = { id, rotationDeg: item.rotationDeg };
+        const { w, d } = item.dimensionsMm;
+        const extent = extentOf(roomPolygon(room));
+        const centre = {
+          x: Math.min(Math.max(pointed.x, extent.minX), extent.maxX),
+          y: Math.min(Math.max(pointed.y, extent.minY), extent.maxY),
+        };
+        const turn = itemDrag.rotationDeg;
         const snapped = snap
-          ? snapToWalls(centre, item.rotationDeg, item.dimensionsMm.w, item.dimensionsMm.d, room)
+          ? snapToWalls(centre, turn, w, d, room, WALL_SNAP_DISTANCE_MM, WALL_DRAG_SNAP_MM)
           : null;
-        let next = moveItem(scene, id, snapped?.position ?? centre);
-        if (snapped) next = rotateItem(next, id, snapped.rotationDeg);
+        const next = rotateItem(
+          moveItem(scene, id, snapped?.position ?? centre),
+          id,
+          snapped?.rotationDeg ?? turn,
+        );
         apply(next, `drag:${id}`);
         if (phase === 'end') this.endGesture();
       },

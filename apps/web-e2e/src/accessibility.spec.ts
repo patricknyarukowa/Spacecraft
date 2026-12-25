@@ -93,7 +93,7 @@ test.describe('Phase 8 accessibility sweep', () => {
     const addRoom = page.getByRole('dialog', { name: 'Add room' });
     await addRoom.getByLabel('Name').fill('Study');
     await addRoom.getByRole('button', { name: 'Add room' }).click();
-    await page.getByRole('link', { name: 'Study' }).click();
+    await expect(page).toHaveURL(/\/app\/rooms\/[^/]+$/);
     await settled(page);
     await expectNoAxeViolations(page);
 

@@ -7,6 +7,7 @@ import {
   emptyScene,
   placedPolygon,
   wallFrames,
+  toHouse,
 } from '@spacecraft/planner/engine';
 import { ProjectsApi } from '@spacecraft/projects/state';
 import { ApiError } from '@spacecraft/shared/data-access';
@@ -21,7 +22,7 @@ import type {
 } from '@spacecraft/shared/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTOSAVE_DELAY_MS } from './design-planner.store';
-import { HouseEditorStore, renameRooms } from './house-editor.store';
+import { HouseEditorStore, remembered, renameRooms } from './house-editor.store';
 import { ROCK_ITEM_IDS } from './outdoor-groups.generated';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -328,6 +329,113 @@ describe('HouseEditorStore', () => {
     expect(store.selection()).toBeNull();
   });
 
+  it.each([
+    ['a', 'w2'],
+    ['b', 'w4'],
+  ])('drags an item freely through a wall removed between two rooms (from %s)', async (roomId, wallId) => {
+    const store = await loaded();
+    const added = store.addItem('c-lamp', { x: 1000, y: 1500 });
+    const lamp = () => Object.values(docOf(store).scenes).flatMap((s) => s.items)[0];
+    const against = 4000 - lamp().dimensionsMm.w / 2;
+    // A drag that ends 40 mm short of the shared wall lands against it while it stands.
+    store.dragItem('a', itemOf(added), { x: against - 40, y: 1500 }, 'end');
+    expect(lamp().position.x).toBe(against);
+
+    expect(store.removeWall(roomId, wallId)?.merged?.roomId).toBe(roomId);
+    const inHouse = () => {
+      const [room] = docOf(store).rooms;
+      return toHouse(room, lamp().position).x;
+    };
+    expect(inHouse()).toBe(against);
+    store.dragItem(roomId, lamp().id, { x: against - 40, y: 1500 }, 'end');
+    expect(inHouse()).toBe(against - 40);
+    // Standing where the wall was is not outside the room any more.
+    store.dragItem(roomId, lamp().id, { x: 3950, y: 1500 }, 'end');
+    expect(inHouse()).toBe(3950);
+    expect(store.warned().size).toBe(0);
+
+    // The drags and the wall come back one at a time; with the wall, the same place is outside again.
+    store.undo();
+    store.undo();
+    store.undo();
+    expect(lamp().position.x).toBe(against);
+    store.dragItem('a', itemOf(added), { x: against - 40, y: 1500 }, 'end');
+    expect(lamp().position.x).toBe(against);
+  });
+
+  it('saves two rooms made one, and an undo after the save makes them two again', async () => {
+    const store = await loaded();
+    store.addItem('c-lamp', { x: 5000, y: 1500 });
+    await store.flush();
+    const edit = store.removeWall('a', 'w2');
+    expect(edit).toEqual({ merged: { roomId: 'a', names: ['Kitchen'] }, apart: null });
+    await store.flush();
+    const merge = saves[saves.length - 1];
+    expect(merge.deleted.map((d) => d.id)).toEqual(['b']);
+    expect(merge.rooms.map((r) => r.id)).toEqual(['a']);
+    expect(merge.scenes.map((s) => [s.roomId, s.scene.items.length])).toEqual([['a', 1]]);
+    expect(merge.merges).toMatchObject([{ from: 'b', into: 'a', rotationDeg: 0 }]);
+
+    // The next save has nothing more to say about it.
+    store.renameRoom('a', 'Open plan');
+    await store.flush();
+    expect(saves[saves.length - 1].merges).toEqual([]);
+
+    store.undo();
+    store.undo();
+    await store.flush();
+    const back = saves[saves.length - 1];
+    expect(back.created).toHaveLength(1);
+    // The server takes 1 to 16 letters, digits and dashes; the old id is longer than that.
+    expect(back.created[0].key).toMatch(/^[A-Za-z0-9_-]{1,16}$/);
+    expect(back.created[0].name).toBe('Kitchen');
+    expect(store.error()).toBeNull();
+    expect(store.dirty()).toBe(false);
+    expect(docOf(store).rooms.map((r) => r.id)).toEqual(['a', `saved-${back.created[0].key}`]);
+
+    // And a redo merges the room it has become.
+    store.redo();
+    await store.flush();
+    const again = saves[saves.length - 1];
+    expect(again.merges?.map((m) => m.from)).toEqual([`saved-${back.created[0].key}`]);
+    expect(again.deleted.map((d) => d.id)).toEqual([`saved-${back.created[0].key}`]);
+  });
+
+  it('gives a deleted room that an undo brings back after a save a name the server takes', async () => {
+    const long = '0194c0de-0000-7000-8000-0123456789ab';
+    house = { ...house, rooms: house.rooms.map((r) => (r.id === 'b' ? { ...r, id: long } : r)) };
+    version = {
+      ...version,
+      rooms: version.rooms.map((r) => (r.roomId === 'b' ? { ...r, roomId: long } : r)),
+    };
+    const store = await loaded();
+    store.removeRoom(long);
+    await store.flush();
+    store.undo();
+    await store.flush();
+    expect(saves[1].created.map((c) => c.key)).toEqual(['back-123456789ab']);
+    expect(store.dirty()).toBe(false);
+  });
+
+  it('checks only the room a drag is in for warnings, and keeps the answer while it is the same', async () => {
+    const store = await loaded();
+    const added = store.addItem('c-lamp', { x: 1000, y: 1500 });
+    const before = store.warned();
+    store.dragItem('a', itemOf(added), { x: 1500, y: 1500 }, 'move');
+    // Same set object: nothing that shows warnings is updated.
+    expect(store.warned()).toBe(before);
+
+    const work = vi.fn((key: object, n: number) => ({ key, n }));
+    const answer = remembered(work);
+    const [a, b] = [{}, {}];
+    expect(answer(a, 1)).toBe(answer(a, 1));
+    answer(b, 1);
+    answer(a, 1);
+    expect(work).toHaveBeenCalledTimes(2);
+    answer(a, 2);
+    expect(work).toHaveBeenCalledTimes(3);
+  });
+
   it('draws a sloped plot round the house when it first opens, and the first save keeps it (ADR-147)', async () => {
     house = {
       ...house,
@@ -450,8 +558,8 @@ describe('HouseEditorStore', () => {
 
   it('adds floors, refuses a stair with no floor above, and covers the floor with a roof', async () => {
     const store = await loaded();
-    expect(store.addStair('straight', { x: 2000, y: 1500 })).toBeNull();
-    expect(store.notice()).toContain('Add a floor above');
+    expect(store.addStair('straight')).toMatchObject({ kind: 'missing', why: 'no-floor-above' });
+    expect(docOf(store).layout.stairs).toEqual([]);
 
     store.addFloor('above');
     expect(store.floors().map((f) => f.level)).toEqual([0, 1]);
@@ -464,7 +572,7 @@ describe('HouseEditorStore', () => {
     };
     store.addRoom('Landing', buildGeometry({ kind: 'rectangle', widthMm: 4000, depthMm: 3000 }), centre);
     store.setLevel(0);
-    expect(store.addStair('straight', centre)).not.toBeNull();
+    expect(store.addStair('straight')?.kind).toBe('added');
     expect([90, 270]).toContain(docOf(store).layout.stairs[0].rotationDeg);
 
     // Furniture on the stair is flagged like an overlap; moved off it, the flag goes.

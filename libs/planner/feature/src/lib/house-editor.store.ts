@@ -4,11 +4,11 @@ import {
   addHouseFloor,
   addItem,
   addRoom,
+  addStairToHouse,
   autoLayout,
   type CatalogueBounds,
   coverHouse,
   createHistory,
-  DEFAULT_STAIR,
   duplicateItem,
   emptyScene,
   followRoomChange,
@@ -33,7 +33,6 @@ import {
   moveItemInHouse,
   moveRoom,
   newRoomKey,
-  nextLayoutId,
   normaliseDegrees,
   normaliseTurn,
   paintFloor,
@@ -43,6 +42,9 @@ import {
   putStair,
   record,
   redo,
+  removeHouseWall,
+  type OpenStretches,
+  openStretchesOf,
   removeHouseFloor,
   removeItem,
   removeRoof,
@@ -69,6 +71,9 @@ import {
   snapDegrees,
   snapRoom,
   snapToWalls,
+  WALL_DRAG_SNAP_MM,
+  WALL_SNAP_DISTANCE_MM,
+  type StairAnswer,
   type StairType,
   toHouse,
   toPlanPosition,
@@ -87,7 +92,6 @@ import {
   warnedItemIds,
   type RoofType,
   fromPlanPosition,
-  stairProblem,
   findGardenElement,
   GARDEN,
   type GardenKind,
@@ -287,12 +291,25 @@ function storedDocumentOf(house: HouseResponse, version: HouseVersionResponse): 
   };
 }
 
+/** A room's name in a save that creates it: short, as the server asks, also for a deleted room an undo brought back. */
+const saveKey = (id: string): string =>
+  isNewRoom(id) ? id : `back-${id.replace(/[^0-9a-z]/gi, '').slice(-11)}`;
+
 /** Gives rooms made in the editor the ids the save gave them, everywhere they appear. */
 export function renameRooms(doc: HouseDocument, ids: Readonly<Record<string, string>>): HouseDocument {
-  if (!doc.rooms.some((r) => ids[r.id])) return doc;
+  if (!doc.rooms.some((r) => ids[r.id]) && !doc.merges?.some((m) => ids[m.from] || ids[m.into])) return doc;
   const scenes: Record<string, SceneDocument> = {};
   for (const [id, scene] of Object.entries(doc.scenes)) scenes[ids[id] ?? id] = scene;
-  return { ...doc, rooms: doc.rooms.map((r) => (ids[r.id] ? { ...r, id: ids[r.id] } : r)), scenes };
+  return {
+    ...doc,
+    rooms: doc.rooms.map((r) => (ids[r.id] ? { ...r, id: ids[r.id] } : r)),
+    scenes,
+    ...(doc.merges
+      ? {
+          merges: doc.merges.map((m) => ({ ...m, from: ids[m.from] ?? m.from, into: ids[m.into] ?? m.into })),
+        }
+      : {}),
+  };
 }
 
 /** The middle of the house's ground floor (the plot's middle with no rooms): where a tilt is level. */
@@ -339,6 +356,20 @@ function freeGardenSpot(doc: HouseDocument, item: CatalogueItemResponse): Point 
   return spots.find(clear) ?? null;
 }
 
+/** `work`, done again for its first argument only when one of the others has changed. Arguments compare by identity. */
+export function remembered<K extends object, A extends readonly unknown[], R>(
+  work: (key: K, ...rest: A) => R,
+): (key: K, ...rest: A) => R {
+  const last = new WeakMap<K, { rest: A; result: R }>();
+  return (key, ...rest) => {
+    const before = last.get(key);
+    if (before && before.rest.every((v, i) => v === rest[i])) return before.result;
+    const result = work(key, ...rest);
+    last.set(key, { rest, result });
+    return result;
+  };
+}
+
 const placeable = (item: CatalogueItemResponse) => ({
   id: item.id,
   widthMm: item.widthMm,
@@ -360,6 +391,19 @@ export const HouseEditorStore = signalStore(
   withState<HouseEditorState>(INITIAL),
   withComputed((store) => {
     const doc = computed(() => store.history()?.present ?? null);
+    const rooms = computed(() => doc()?.rooms ?? []);
+    /** Where a neighbour's side of a shared wall was removed, by room: furniture passes there. */
+    const openStretches = computed(() => openStretchesOf(rooms()));
+    // A drag step changes one room: the others, and the garden, keep the answer they had.
+    const roomWarnings = remembered(
+      (room: HouseRoom, scene: SceneDocument, layout: HouseLayout, open: OpenStretches | undefined) => [
+        ...warnedItemIds(layoutWarnings(scene, room.geometry, open)),
+        ...itemsOnStairs(room, scene, layout.floors, layout.stairs),
+      ],
+    );
+    const outdoorWarnings = remembered((garden: HouseGarden, plot: HouseLayout['plot']) => [
+      ...gardenWarnings(garden, plot, (c) => POOL_ITEMS.has(c)),
+    ]);
     const catalogueById = computed(() => {
       const map = new Map<string, CatalogueItemResponse>();
       for (const item of store.placed()) map.set(item.id, item);
@@ -388,22 +432,23 @@ export const HouseEditorStore = signalStore(
       return saved && present ? houseChanges(saved, present) : null;
     });
     /** `roomId/itemId` for every item standing outside its walls, overlapping another, or on a stair or its hole. */
-    const warned = computed(() => {
-      const d = doc();
-      const out = new Set<string>();
-      if (!d) return out;
-      for (const room of d.rooms) {
-        const scene = d.scenes[room.id];
-        if (!scene) continue;
-        for (const id of warnedItemIds(layoutWarnings(scene, room.geometry))) out.add(`${room.id}/${id}`);
-        for (const id of itemsOnStairs(room, scene, d.layout.floors, d.layout.stairs))
-          out.add(`${room.id}/${id}`);
-      }
-      // The garden's items and shapes (overlaps, things in a pool, anything past the plot): `garden/{id}`.
-      for (const id of gardenWarnings(d.garden, d.layout.plot, (c) => POOL_ITEMS.has(c)))
-        out.add(`${GARDEN}/${id}`);
-      return out;
-    });
+    const warned = computed(
+      () => {
+        const d = doc();
+        const out = new Set<string>();
+        if (!d) return out;
+        for (const room of d.rooms) {
+          const scene = d.scenes[room.id];
+          if (!scene) continue;
+          for (const id of roomWarnings(room, scene, d.layout, openStretches().get(room.id)))
+            out.add(`${room.id}/${id}`);
+        }
+        // The garden's items and shapes (overlaps, things in a pool, anything past the plot): `garden/{id}`.
+        for (const id of outdoorWarnings(d.garden, d.layout.plot)) out.add(`${GARDEN}/${id}`);
+        return out;
+      },
+      { equal: (a, b) => a.size === b.size && [...a].every((key) => b.has(key)) },
+    );
     /** Rooms on the ground floor that reach past the plot: outlined in red, not refused (PLAN section 21.2). */
     const roomsOffPlot = computed(() => {
       const d = doc();
@@ -421,7 +466,8 @@ export const HouseEditorStore = signalStore(
     return {
       doc,
       ground,
-      rooms: computed(() => doc()?.rooms ?? []),
+      rooms,
+      openStretches,
       floors: computed(() => [...(doc()?.layout.floors ?? [])].sort((a, b) => a.level - b.level)),
       roomsOnLevel: computed(() => (doc()?.rooms ?? []).filter((r) => r.floorLevel === store.level())),
       catalogueById,
@@ -482,8 +528,11 @@ export const HouseEditorStore = signalStore(
     let pendingSave: Promise<boolean> | null = null;
     /** The house before the current room or wall drag began, so each step is measured from it. */
     let drag: { key: string; base: HouseDocument } | null = null;
-    /** An item being dragged keeps its id until it crosses into another room: where it is now. */
-    let itemDrag: { from: string; roomId: string; itemId: string } | null = null;
+    /**
+     * An item being dragged keeps its id until it crosses into another room: where it is now, and how it was turned in
+     * the house when the drag began, so a wall it only passes doesn't leave it turned.
+     */
+    let itemDrag: { from: string; roomId: string; itemId: string; turn: number } | null = null;
     let gestureCount = 0;
 
     const message = (error: unknown, fallback: string): string =>
@@ -551,8 +600,12 @@ export const HouseEditorStore = signalStore(
       if (!s || !doc) return;
       const inGarden = 'roomId' in s && s.roomId === GARDEN;
       const items = inGarden ? doc.garden.items : 'roomId' in s ? doc.scenes[s.roomId]?.items : undefined;
+      const geometry = 'roomId' in s ? doc.rooms.find((r) => r.id === s.roomId)?.geometry : undefined;
       const gone =
         (s.kind === 'item' && !items?.some((i) => i.id === s.itemId)) ||
+        (s.kind === 'opening' && !geometry?.openings.some((o) => o.id === s.openingId)) ||
+        (s.kind === 'wall' &&
+          ![...(geometry?.walls ?? []), ...(geometry?.interiorWalls ?? [])].some((w) => w.id === s.wallId)) ||
         ('roomId' in s && !inGarden && !doc.rooms.some((r) => r.id === s.roomId)) ||
         (s.kind === 'garden' && !findGardenElement(doc.garden, s.id)) ||
         (s.kind === 'height' && !doc.layout.plot?.ground.points.some((p) => p.id === s.id)) ||
@@ -560,6 +613,14 @@ export const HouseEditorStore = signalStore(
         (s.kind === 'stair' && !doc.layout.stairs.some((x) => x.id === s.stairId)) ||
         (s.kind === 'roof' && !doc.layout.roofs.some((x) => x.id === s.roofId));
       if (gone) patchState(store, { selection: null });
+    };
+
+    /** An undo can take away the floor being edited: the nearest one left takes over. */
+    const checkLevel = (): void => {
+      const levels = store.floors().map((f) => f.level);
+      if (!levels.length || levels.includes(store.level())) return;
+      const level = store.level() > 0 ? Math.max(...levels) : Math.min(...levels);
+      patchState(store, { level, selection: null });
     };
 
     const request = (
@@ -571,6 +632,8 @@ export const HouseEditorStore = signalStore(
       const c = houseChanges(saved, sent);
       const room = (id: string) => sent.rooms.find((r) => r.id === id) as HouseRoom;
       const created = new Set(c.created);
+      const deleted = new Set(c.deleted);
+      const wasSaved = new Set(saved.rooms.map((r) => r.id));
       return {
         versionId,
         layout: c.layout ? sent.layout : null,
@@ -579,16 +642,16 @@ export const HouseEditorStore = signalStore(
         // The garden is the version's too, so it is sent with the version's row version (ADR-149).
         garden: c.garden ? sent.garden : null,
         finishesVersion: c.finishes || c.garden ? read.finishes : null,
-        created: c.created.map((key) => {
-          const r = room(key);
+        created: c.created.map((id) => {
+          const r = room(id);
           return {
-            key,
+            key: saveKey(id),
             name: r.name,
             floorLevel: r.floorLevel,
             ...toPlanPosition(r),
             planRotationDeg: r.rotationDeg,
             geometry: r.geometry,
-            scene: sent.scenes[key],
+            scene: sent.scenes[id],
           };
         }),
         rooms: c.rooms.map((id) => {
@@ -612,6 +675,8 @@ export const HouseEditorStore = signalStore(
             scene: sent.scenes[id],
           })),
         deleted: c.deleted.map((id) => ({ id, version: read.rooms[id] })),
+        // Rooms that went into others: the server moves their photos and the other versions' furniture (ADR-165).
+        merges: (sent.merges ?? []).filter((m) => deleted.has(m.from) && wasSaved.has(m.into)),
       } as SaveHouseRequest;
     };
 
@@ -629,7 +694,10 @@ export const HouseEditorStore = signalStore(
       patchState(store, { saving: true, error: null });
       try {
         const response = await api.saveHouse(projectId, request(sent, saved, read, versionId));
-        const ids = response.created;
+        // By the ids the rooms have here: a deleted room brought back by an undo still has its old one.
+        const ids = Object.fromEntries(
+          houseChanges(saved, sent).created.map((id) => [id, response.created[saveKey(id)]]),
+        );
         const rooms: Record<string, string> = {};
         const designs: Record<string, { designId: string; version: string }> = {};
         for (const [id, value] of Object.entries(read.rooms)) rooms[id] = value;
@@ -879,6 +947,33 @@ export const HouseEditorStore = signalStore(
         return commit(reshapeRoom(doc, roomId, next, followed), mergeKey);
       },
 
+      /**
+       * Removes a room's own wall: rooms that shared it become one (ADR-165), an outside wall is opened. Null when it is
+       * already open or the house refuses it; `apart` says why rooms that shared the wall stayed separate.
+       */
+      removeWall(
+        roomId: string,
+        wallId: string,
+      ): { merged: { roomId: string; names: readonly string[] } | null; apart: string | null } | null {
+        const doc = present();
+        if (!doc) return null;
+        const edit = removeHouseWall(doc, roomId, wallId);
+        if (!commit(edit)) return null;
+        if (edit.ok && edit.merged) {
+          // Photos on the walls that moved show at once; the save moves them on the server.
+          const textures: Record<string, readonly WallTextureResponse[]> = { ...store.textures() };
+          for (const m of (edit.doc.merges ?? []).slice(doc.merges?.length ?? 0)) {
+            const own = textures[m.into] ?? [];
+            const moved = (textures[m.from] ?? [])
+              .filter((t) => m.walls[t.wallId] && !own.some((o) => o.wallId === m.walls[t.wallId]))
+              .map((t) => ({ ...t, wallId: m.walls[t.wallId] }));
+            textures[m.into] = [...own, ...moved];
+          }
+          patchState(store, { textures });
+        }
+        return { merged: edit.merged ?? null, apart: edit.apart ?? null };
+      },
+
       /** A wall-drag step: the wall `offsetMm` out of its room from where it was when the drag began. */
       dragWall(roomId: string, wallId: string, offsetMm: number, phase: 'move' | 'end'): void {
         const history = store.history();
@@ -925,30 +1020,25 @@ export const HouseEditorStore = signalStore(
 
       // ---- Stairs and roofs ----
 
-      /** A stair of `type` centred on `at` on the edited floor, up to the floor above. */
-      addStair(type: StairType, at: Point): string | null {
+      /**
+       * A stair of `type` where it fits, selected and with its floor shown: up from the edited floor, or up to it from
+       * the one below when it is the top one (PLAN section 20.5). With `roomAbove`, a room for it to arrive in (and
+       * its floor) is added in the same step. Otherwise the answer says what is missing.
+       */
+      addStair(type: StairType, roomAbove = false): StairAnswer | null {
         const doc = present();
         if (!doc) return null;
-        if (!doc.layout.floors.some((f) => f.level === store.level() + 1)) {
-          patchState(store, { notice: 'Add a floor above first: a stair climbs to the floor above.' });
-          return null;
+        const selected = store.selectedRoom();
+        const answer = addStairToHouse(
+          doc,
+          { type, level: store.level(), preferRoomId: selected?.id ?? null },
+          roomAbove ? emptyScene() : null,
+        );
+        if (answer.kind === 'added' && commit({ ok: true, doc: answer.doc })) {
+          const { level, id } = answer.stair;
+          patchState(store, { level, selection: { kind: 'stair', stairId: id } });
         }
-        const first: HouseStair = {
-          ...DEFAULT_STAIR,
-          id: nextLayoutId(doc.layout, 's'),
-          level: store.level(),
-          type,
-          x: Math.round(at.x),
-          y: Math.round(at.y),
-        };
-        // A flight that doesn't fit one way often fits turned (a 3.75 m straight stair across a 4 x 3 m room).
-        const stair =
-          [0, 90, 180, 270]
-            .map((rotationDeg) => ({ ...first, rotationDeg }))
-            .find((s) => !stairProblem(s, doc.layout.floors, doc.rooms, doc.layout.stairs)) ?? first;
-        if (!commit(putStair(doc, stair))) return null;
-        patchState(store, { selection: { kind: 'stair', stairId: stair.id } });
-        return stair.id;
+        return answer;
       },
 
       updateStair(stair: HouseStair, mergeKey: string | null = null): boolean {
@@ -1039,10 +1129,21 @@ export const HouseEditorStore = signalStore(
           return null;
         }
         let next = added.scene;
-        const snap = snapToWalls(point, 0, item.widthMm, item.depthMm, room.geometry);
+        const open = store.openStretches().get(room.id);
+        const snap = snapToWalls(
+          point,
+          0,
+          item.widthMm,
+          item.depthMm,
+          room.geometry,
+          WALL_SNAP_DISTANCE_MM,
+          WALL_SNAP_DISTANCE_MM,
+          open,
+        );
         if (snap) {
           const snapped = rotateItem(moveItem(next, added.id, snap.position), added.id, snap.rotationDeg);
-          const warned = (s: SceneDocument) => warnedItemIds(layoutWarnings(s, room.geometry)).has(added.id);
+          const warned = (s: SceneDocument) =>
+            warnedItemIds(layoutWarnings(s, room.geometry, open)).has(added.id);
           if (!warned(snapped) || warned(next)) next = snapped;
         }
         if (!commit(setRoomScene(doc, room.id, next))) return null;
@@ -1056,9 +1157,8 @@ export const HouseEditorStore = signalStore(
        */
       dragItem(roomId: string, itemId: string, centre: Point, phase: 'move' | 'end', snap = true): void {
         const from = `${roomId}/${itemId}`;
-        if (itemDrag?.from !== from) itemDrag = { from, roomId, itemId };
         const doc = present();
-        const now = itemDrag;
+        const now = itemDrag?.from === from ? itemDrag : { from, roomId, itemId, turn: null };
         const room = doc ? placeOf(doc, now.roomId) : undefined;
         const item = (now.roomId === GARDEN ? doc?.garden.items : doc?.scenes[now.roomId]?.items)?.find(
           (i) => i.id === now.itemId,
@@ -1068,13 +1168,8 @@ export const HouseEditorStore = signalStore(
           return;
         }
         patchState(store, { gesture: phase === 'move' });
-        const moved = moveItemInHouse(
-          doc,
-          now.roomId,
-          now.itemId,
-          centre,
-          item.rotationDeg + room.rotationDeg,
-        );
+        const turn = now.turn ?? item.rotationDeg + room.rotationDeg;
+        const moved = moveItemInHouse(doc, now.roomId, now.itemId, centre, turn);
         if (moved.ok && moved.roomId && moved.itemId) {
           let next = moved.doc;
           const target = next.rooms.find((r) => r.id === moved.roomId);
@@ -1087,6 +1182,9 @@ export const HouseEditorStore = signalStore(
                   placed.dimensionsMm.w,
                   placed.dimensionsMm.d,
                   target.geometry,
+                  WALL_SNAP_DISTANCE_MM,
+                  WALL_DRAG_SNAP_MM,
+                  store.openStretches().get(target.id),
                 )
               : null;
           if (snapped && placed && target) {
@@ -1098,8 +1196,11 @@ export const HouseEditorStore = signalStore(
             next = { ...next, scenes: { ...next.scenes, [target.id]: scene } };
           }
           commit({ ok: true, doc: next }, `drag:${gestureCount}`);
-          itemDrag = { from, roomId: moved.roomId, itemId: moved.itemId };
-          patchState(store, { selection: { kind: 'item', roomId: moved.roomId, itemId: moved.itemId } });
+          itemDrag = { from, roomId: moved.roomId, itemId: moved.itemId, turn };
+          // Only when it changed: a new selection object on every step redraws everything that shows the selection.
+          const s = store.selection();
+          if (s?.kind !== 'item' || s.roomId !== moved.roomId || s.itemId !== moved.itemId)
+            patchState(store, { selection: { kind: 'item', roomId: moved.roomId, itemId: moved.itemId } });
         } else if (phase === 'end' && !moved.ok) {
           patchState(store, { notice: moved.reason });
         }
@@ -1531,6 +1632,7 @@ export const HouseEditorStore = signalStore(
         if (!history) return;
         patchState(store, { history: undo(history), notice: null });
         checkSelection();
+        checkLevel();
         schedule();
       },
 
@@ -1539,6 +1641,7 @@ export const HouseEditorStore = signalStore(
         if (!history) return;
         patchState(store, { history: redo(history), notice: null });
         checkSelection();
+        checkLevel();
         schedule();
       },
 

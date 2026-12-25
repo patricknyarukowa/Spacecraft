@@ -209,8 +209,9 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
       <dl class="cookies">
         <dt><code>__Secure-sc_rt</code></dt>
         <dd>
-          Keeps you signed in. It can't be read by scripts and is sent only to the sign-in service. It expires
-          after 14 days without use, or 30 days at most.
+          Keeps you signed in. It can't be read by scripts and is sent only to the sign-in service. You are
+          signed out after 10 minutes without activity, and the cookie expires 15 minutes after its last use,
+          or after 30 days at most.
         </dd>
         <dt><code>__Secure-sc_session</code></dt>
         <dd>Tells the app that a sign-in cookie exists. It contains no personal data and expires with it.</dd>

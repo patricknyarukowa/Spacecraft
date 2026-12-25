@@ -20,7 +20,7 @@ import {
   LucideWandSparkles,
 } from '@lucide/angular';
 import type { LengthUnits, OpeningType, RoomShape } from '@spacecraft/planner/engine';
-import { OpeningGallery, OpeningSymbol, type OpeningChoice } from '@spacecraft/planner/floorplan';
+import { OpeningGallery, OpeningPicture, type OpeningChoice } from '@spacecraft/planner/floorplan';
 import type { CatalogueItemResponse, RoomGeometry } from '@spacecraft/shared/models';
 import { CatalogueGrid } from './catalogue-grid';
 import { RoomPanel } from './room-panel';
@@ -53,7 +53,7 @@ export const BUILD_ENTRIES: readonly BuildEntry[] = [
 export type BuildPage =
   'room' | 'walls' | 'doors' | 'windows' | 'archways' | 'columns' | 'fireplaces' | 'partitions' | 'forms';
 
-type ConstructionGroup = 'columns' | 'fireplaces' | 'partitions' | 'forms';
+export type ConstructionGroup = 'columns' | 'fireplaces' | 'partitions' | 'forms';
 
 const OPENING_PAGES: Record<'doors' | 'windows' | 'archways', { type: OpeningType; choice: OpeningChoice }> =
   {
@@ -62,16 +62,20 @@ const OPENING_PAGES: Record<'doors' | 'windows' | 'archways', { type: OpeningTyp
     archways: { type: 'passage', choice: { type: 'passage', style: 'arch' } },
   };
 
+export const CONSTRUCTION_TITLES: Record<ConstructionGroup, string> = {
+  columns: 'Columns',
+  fireplaces: 'Fireplaces and stoves',
+  partitions: 'Partitions',
+  forms: 'Forms',
+};
+
 const TITLES: Record<BuildPage, string> = {
   room: 'Size and shape',
   walls: 'Walls inside',
   doors: 'Doors',
   windows: 'Windows',
   archways: 'Archways',
-  columns: 'Columns',
-  fireplaces: 'Fireplaces and stoves',
-  partitions: 'Partitions',
-  forms: 'Forms',
+  ...CONSTRUCTION_TITLES,
 };
 
 /** Which construction group an item belongs to, from its name; anything else is a form. */
@@ -81,6 +85,18 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
   if (/fireplace|stove/.test(name)) return 'fireplaces';
   if (/screen|partition|divider/.test(name)) return 'partitions';
   return 'forms';
+}
+
+/** The construction groups that have active items, each with its items by name. */
+export function constructionGroups(
+  catalogue: readonly CatalogueItemResponse[],
+): { id: ConstructionGroup; items: CatalogueItemResponse[] }[] {
+  const active = catalogue
+    .filter((i) => i.isActive && i.category === 'construction')
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return (['columns', 'fireplaces', 'partitions', 'forms'] as const)
+    .map((id) => ({ id, items: active.filter((i) => constructionGroup(i) === id) }))
+    .filter((g) => g.items.length > 0);
 }
 
 /**
@@ -95,7 +111,7 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
   imports: [
     CatalogueGrid,
     OpeningGallery,
-    OpeningSymbol,
+    OpeningPicture,
     RoomPanel,
     LucideArrowLeft,
     LucideBrickWall,
@@ -104,6 +120,7 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
     LucideScaling,
     LucideWandSparkles,
   ],
+  styleUrl: './panel-tiles.scss',
   styles: `
     :host {
       display: flex;
@@ -115,135 +132,8 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
       flex-direction: column;
       gap: var(--sc-space-2);
     }
-    h3 {
+    section > h3 {
       margin: 0;
-      font-family: var(--sc-font-sans, sans-serif);
-      font-size: var(--sc-text-base, 1rem);
-      font-weight: 600;
-    }
-    .group {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      min-height: 2.75rem;
-      padding: 0 var(--sc-space-1);
-      border: none;
-      border-radius: var(--sc-radius-md);
-      background: none;
-      color: var(--sc-color-text);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .group svg {
-      width: 1.125rem;
-      height: 1.125rem;
-      transition: transform 180ms ease-out;
-    }
-    .group[aria-expanded='false'] svg {
-      transform: rotate(-90deg);
-    }
-    .tiles {
-      display: grid;
-      /* Two across in the side panel, three on a phone's wider sheet. */
-      grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
-      gap: var(--sc-space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .tile {
-      display: flex;
-      flex-direction: column;
-      gap: var(--sc-space-1);
-      width: 100%;
-      height: 100%;
-      padding: var(--sc-space-1);
-      border: var(--sc-border-width) solid var(--sc-color-border);
-      border-radius: var(--sc-radius-md);
-      background: var(--sc-color-surface);
-      color: var(--sc-color-text);
-      font: inherit;
-      font-size: var(--sc-text-sm, 0.875rem);
-      font-weight: 500;
-      text-align: start;
-      cursor: pointer;
-      transition: border-color 150ms ease-out;
-    }
-    @media (hover: hover) {
-      .tile:hover,
-      .group:hover {
-        border-color: var(--sc-color-text-muted);
-        background-color: var(--sc-color-surface-sunken);
-      }
-      .tile:hover {
-        background-color: var(--sc-color-surface);
-      }
-    }
-    .tile[aria-pressed='true'] {
-      border-color: var(--sc-color-accent-strong);
-      box-shadow: inset 0 0 0 1px var(--sc-color-accent-strong);
-    }
-    .tile:focus-visible,
-    .group:focus-visible,
-    .back:focus-visible {
-      outline: none;
-      box-shadow: var(--sc-focus-ring);
-    }
-    .picture {
-      display: grid;
-      place-items: center;
-      aspect-ratio: 4 / 3;
-      padding: var(--sc-space-2);
-      border-radius: var(--sc-radius-sm);
-      background: var(--sc-color-surface-sunken);
-      overflow: hidden;
-    }
-    .picture svg {
-      width: 2.25rem;
-      height: 2.25rem;
-      stroke-width: 1.5;
-    }
-    .picture img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    .picture sc-opening-symbol {
-      width: 100%;
-      height: 100%;
-    }
-    .label {
-      padding: 0 var(--sc-space-1) var(--sc-space-1);
-      line-height: 1.3;
-    }
-    .head {
-      display: flex;
-      align-items: center;
-      gap: var(--sc-space-2);
-    }
-    .back {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--sc-space-1);
-      min-height: 2.25rem;
-      padding: 0 var(--sc-space-2);
-      border: var(--sc-border-width) solid var(--sc-color-border);
-      border-radius: var(--sc-radius-md);
-      background: var(--sc-color-surface);
-      color: var(--sc-color-text);
-      font: inherit;
-      font-size: var(--sc-text-sm, 0.875rem);
-      cursor: pointer;
-    }
-    .back svg {
-      width: 1rem;
-      height: 1rem;
-    }
-    .small {
-      margin: 0;
-      font-size: var(--sc-text-sm, 0.875rem);
     }
     .drawing {
       margin: 0;
@@ -251,12 +141,6 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
       border-radius: var(--sc-radius-md);
       background: var(--sc-color-surface-sunken);
       font-size: var(--sc-text-sm, 0.875rem);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .group svg,
-      .tile {
-        transition: none;
-      }
     }
   `,
   template: `
@@ -397,7 +281,7 @@ export function constructionGroup(item: Pick<CatalogueItemResponse, 'name'>): Co
             @for (o of openingPages; track o.page) {
               <li>
                 <button class="tile" type="button" [attr.data-page]="o.page" (click)="openPage(o.page)">
-                  <span class="picture"><sc-opening-symbol [choice]="o.choice" /></span>
+                  <span class="picture"><sc-opening-picture [choice]="o.choice" /></span>
                   <span class="label">{{ titles[o.page] }}</span>
                 </button>
               </li>
@@ -465,21 +349,13 @@ export class BuildPanel {
       ? 'No walls inside the room yet.'
       : `${n} ${n === 1 ? 'wall' : 'walls'} inside the room. Select one in the plan or in 3D to size, move, hide or delete it.`;
   });
-  private readonly construction = computed(() =>
-    this.items()
-      .filter((i) => i.isActive && i.category === 'construction')
-      .sort((a, b) => a.name.localeCompare(b.name)),
-  );
+  private readonly construction = computed(() => constructionGroups(this.items()));
   /** The construction groups that have items, each pictured by its first item's thumbnail. */
   protected readonly groups = computed(() =>
-    (['columns', 'fireplaces', 'partitions', 'forms'] as const)
-      .map((page) => {
-        const first = this.construction().find((i) => constructionGroup(i) === page);
-        return first
-          ? { page, picture: first.thumbnailUrl ? this.resolveUrl()(first.thumbnailUrl) : null }
-          : null;
-      })
-      .filter((g) => g !== null),
+    this.construction().map(({ id, items }) => ({
+      page: id,
+      picture: items[0].thumbnailUrl ? this.resolveUrl()(items[0].thumbnailUrl) : null,
+    })),
   );
   protected readonly openingHint = computed(() => {
     const wall = this.selectedWall();
@@ -489,7 +365,7 @@ export class BuildPanel {
   });
 
   protected groupItems(page: BuildPage): CatalogueItemResponse[] {
-    return this.construction().filter((i) => constructionGroup(i) === page);
+    return this.construction().find((g) => g.id === page)?.items ?? [];
   }
 
   protected openPage(page: BuildPage): void {
