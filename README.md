@@ -117,3 +117,7 @@ Spacecraft runs on your own machine for now. Before launch it still needs hostin
 ## Credits
 
 Furniture models come from [Kenney](https://kenney.nl) and other open-licence sources, and floor and ground textures from [ambientCG](https://ambientcg.com). The fonts are Fraunces and Inter (SIL Open Font License). Every asset and its licence is listed in [ASSETS.md](ASSETS.md). The house in the pictures is made up.
+
+## Licence
+
+The code is under the [MIT Licence](LICENSE). The furniture models, textures, photos, fonts, detection model and third-party libraries keep their own licences, listed in [ASSETS.md](ASSETS.md) and in each package.
