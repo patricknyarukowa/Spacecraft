@@ -40,7 +40,6 @@ function project(overrides: Partial<ProjectResponse> = {}): ProjectResponse {
     coverThumbnailUrl: null,
     createdAt: '2026-12-03T10:00:00Z',
     updatedAt: '2026-12-03T10:00:00Z',
-    deletedAt: null,
     recentColours: [],
     version: 'AAAAAAAAB9E=',
     ...overrides,
@@ -182,34 +181,11 @@ describe('projects state', () => {
     const store = TestBed.inject(ProjectsStore);
     const loading = store.setQuery({ search: 'flat', type: null });
     const request = http.expectOne((r) => r.url === '/api/v1/projects');
-    expect(request.request.params.keys().sort()).toEqual(['deleted', 'page', 'pageSize', 'search', 'sort']);
+    expect(request.request.params.keys().sort()).toEqual(['page', 'pageSize', 'search', 'sort']);
     expect(request.request.params.get('sort')).toBe('-updatedAt');
     request.flush({ items: [project()], page: 1, pageSize: 24, totalCount: 1 });
     await loading;
     expect(store.items()).toHaveLength(1);
-  });
-
-  it('offers an undo after a delete and restores', async () => {
-    const store = TestBed.inject(ProjectsStore);
-    const removing = store.remove({ id: 'p1', name: 'Flat' });
-    http
-      .expectOne({ method: 'DELETE', url: '/api/v1/projects/p1' })
-      .flush(null, { status: 204, statusText: 'No Content' });
-    await settle();
-    http
-      .expectOne((r) => r.url === '/api/v1/projects')
-      .flush({ items: [], page: 1, pageSize: 24, totalCount: 0 });
-    await removing;
-    expect(store.lastDeleted()).toEqual({ id: 'p1', name: 'Flat' });
-
-    const restoring = store.restore('p1');
-    http.expectOne({ method: 'POST', url: '/api/v1/projects/p1/restore' }).flush(project());
-    await settle();
-    http
-      .expectOne((r) => r.url === '/api/v1/projects')
-      .flush({ items: [project()], page: 1, pageSize: 24, totalCount: 1 });
-    expect(await restoring).not.toBeNull();
-    expect(store.lastDeleted()).toBeNull();
   });
 
   it('sends If-Match with the last-seen version and encodes ids', async () => {

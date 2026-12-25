@@ -128,9 +128,8 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         </li>
         <li>
           <strong>How long we keep them:</strong> until you delete the photo, its room or project, or your
-          account. A deleted project can be restored for 30 days, then it and its photos are erased. A deleted
-          room, photo or floor plan is erased straight away; rooms you traced from a plan stay until you
-          delete them.
+          account. A deleted project, room, photo or floor plan is erased straight away and can't be restored;
+          rooms you traced from a plan stay until you delete them.
         </li>
         <li>
           <strong>Changing your mind:</strong> you can withdraw your consent at any time on your account page.

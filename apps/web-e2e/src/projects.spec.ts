@@ -59,7 +59,7 @@ async function expectImageLoaded(page: Page, selector: string): Promise<void> {
 }
 
 test.describe('Phase 4 projects, rooms and photos', () => {
-  test('create a house, add a room, consent, upload, tag, delete, and restore the project', async ({
+  test('create a house, add a room, consent, upload, tag, and delete the project for good', async ({
     page,
   }) => {
     await signedInUser(page);
@@ -111,7 +111,7 @@ test.describe('Phase 4 projects, rooms and photos', () => {
       .click();
     await expect(page.getByText('No photos yet.')).toBeVisible();
 
-    // Soft delete, then restore from "Recently deleted".
+    // Deleting the project is permanent (ADR-166).
     await page
       .getByRole('navigation', { name: 'Breadcrumb' })
       .getByRole('link', { name: 'E2E house' })
@@ -127,14 +127,11 @@ test.describe('Phase 4 projects, rooms and photos', () => {
       .getByRole('button', { name: 'Delete project' })
       .click();
     await expect(page).toHaveURL(/\/app\/projects$/);
-    await expect(page.getByText('moved to recently deleted')).toBeVisible();
+    await expect(page.getByText('“E2E house” has been deleted.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'E2E house' })).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Recently deleted projects' }).click();
-    await page.getByRole('button', { name: 'Restore' }).click();
-    await expect(page.getByText('“E2E house” has been restored.')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to projects' }).click();
-    await expect(page.getByRole('link', { name: 'E2E house' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Start your first project' })).toBeVisible();
+    await expect(page.getByText('Recently deleted')).toHaveCount(0);
   });
 
   test('another user cannot open someone else’s project or room', async ({ page, browser }) => {

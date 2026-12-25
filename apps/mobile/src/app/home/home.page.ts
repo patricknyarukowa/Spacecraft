@@ -56,7 +56,7 @@ const TONE: Record<ApiHealth, StatusTone> = {
   offline: 'danger',
 };
 
-/** Signed-in home: the person's projects, a "recently deleted" view and a new-project sheet. */
+/** Signed-in home: the person's projects and a new-project sheet. */
 @Component({
   selector: 'sc-home',
   imports: [
@@ -112,36 +112,22 @@ const TONE: Record<ApiHealth, StatusTone> = {
       @if (notice()) {
         <sc-alert tone="success">{{ notice() }}</sc-alert>
       }
-      @if (store.actionError() || store.error(); as error) {
+      @if (store.error(); as error) {
         <sc-alert tone="danger">{{ error }}</sc-alert>
       }
 
-      <ion-segment
-        [value]="deletedView() ? 'deleted' : 'projects'"
-        (ionChange)="showDeleted($event.detail.value === 'deleted')"
-      >
-        <ion-segment-button value="projects"><ion-label>Projects</ion-label></ion-segment-button>
-        <ion-segment-button value="deleted"><ion-label>Recently deleted</ion-label></ion-segment-button>
-      </ion-segment>
-
-      @if (!deletedView()) {
-        <ion-searchbar
-          placeholder="Search projects"
-          [debounce]="300"
-          maxlength="100"
-          (ionInput)="search($event.detail.value ?? '')"
-        />
-      } @else {
-        <p class="hint">Deleted projects can be restored for 30 days, then they are erased.</p>
-      }
+      <ion-searchbar
+        placeholder="Search projects"
+        [debounce]="300"
+        maxlength="100"
+        (ionInput)="search($event.detail.value ?? '')"
+      />
 
       @if (store.loading() && !store.loaded()) {
         <p class="hint" role="status">Loading projects…</p>
       } @else if (store.items().length === 0) {
         <div class="empty">
-          @if (deletedView()) {
-            <h2>Nothing here</h2>
-          } @else if (store.query().search) {
+          @if (store.query().search) {
             <h2>No projects match</h2>
           } @else {
             <h2>Start your first project</h2>
@@ -152,34 +138,22 @@ const TONE: Record<ApiHealth, StatusTone> = {
       } @else {
         <ion-list lines="full" aria-label="Projects">
           @for (project of store.items(); track project.id) {
-            @if (deletedView()) {
-              <ion-item>
-                <ion-label>
-                  <h2>{{ project.name }}</h2>
-                  <p>{{ summary(project) }}</p>
-                </ion-label>
-                <ion-button slot="end" fill="outline" size="small" (click)="restore(project)"
-                  >Restore</ion-button
-                >
-              </ion-item>
-            } @else {
-              <ion-item [routerLink]="['/projects', project.id]" detail="true">
-                <ion-thumbnail slot="start">
-                  @if (thumbnail(project); as src) {
-                    <img [src]="src" alt="" (error)="thumbnailFailed(project.id)" />
-                  } @else {
-                    <ion-icon
-                      [name]="project.type === 'house' ? 'home-outline' : 'cube-outline'"
-                      aria-hidden="true"
-                    />
-                  }
-                </ion-thumbnail>
-                <ion-label>
-                  <h2>{{ project.name }}</h2>
-                  <p>{{ summary(project) }}</p>
-                </ion-label>
-              </ion-item>
-            }
+            <ion-item [routerLink]="['/projects', project.id]" detail="true">
+              <ion-thumbnail slot="start">
+                @if (thumbnail(project); as src) {
+                  <img [src]="src" alt="" (error)="thumbnailFailed(project.id)" />
+                } @else {
+                  <ion-icon
+                    [name]="project.type === 'house' ? 'home-outline' : 'cube-outline'"
+                    aria-hidden="true"
+                  />
+                }
+              </ion-thumbnail>
+              <ion-label>
+                <h2>{{ project.name }}</h2>
+                <p>{{ summary(project) }}</p>
+              </ion-label>
+            </ion-item>
           }
         </ion-list>
         <sc-pagination
@@ -197,13 +171,11 @@ const TONE: Record<ApiHealth, StatusTone> = {
         </sc-status-badge>
       </footer>
 
-      @if (!deletedView()) {
-        <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-          <ion-fab-button aria-label="New project" (click)="openCreate()">
-            <ion-icon name="add" aria-hidden="true" />
-          </ion-fab-button>
-        </ion-fab>
-      }
+      <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+        <ion-fab-button aria-label="New project" (click)="openCreate()">
+          <ion-icon name="add" aria-hidden="true" />
+        </ion-fab-button>
+      </ion-fab>
 
       <ion-modal [isOpen]="creating()" (didDismiss)="closeCreate()">
         <ng-template>
@@ -296,7 +268,6 @@ export class HomePage implements OnInit, OnDestroy {
   protected readonly tone = TONE;
 
   protected readonly notice = signal<string | null>(null);
-  protected readonly deletedView = computed(() => this.store.query().deleted === true);
   protected readonly creating = signal(false);
   /** How the project starts (PLAN 19.1): the form for scratch, a name only for a traced house. */
   protected readonly startWith = signal<'scratch' | 'trace'>('scratch');
@@ -348,17 +319,6 @@ export class HomePage implements OnInit, OnDestroy {
 
   protected search(value: string): void {
     void this.store.setQuery({ search: value.trim() || null });
-  }
-
-  protected showDeleted(deleted: boolean): void {
-    this.notice.set(null);
-    void this.store.setQuery({ deleted, search: null });
-  }
-
-  protected async restore(project: ProjectResponse): Promise<void> {
-    if (await this.store.restore(project.id)) {
-      this.notice.set(`“${project.name}” has been restored.`);
-    }
   }
 
   protected summary(project: ProjectResponse): string {

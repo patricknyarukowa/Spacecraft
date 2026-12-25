@@ -44,8 +44,6 @@ export interface ProjectQuery {
   readonly search?: string | null;
   readonly type?: ProjectType | null;
   readonly sort?: `${'' | '-'}${ProjectSort}` | null;
-  /** `true` lists projects deleted within the restore window (the "recently deleted" view). */
-  readonly deleted?: boolean | null;
   readonly page?: number | null;
   readonly pageSize?: number | null;
 }
@@ -98,13 +96,9 @@ export class ProjectsApi {
     );
   }
 
-  /** Soft delete: the project can be restored for 30 days. */
+  /** Permanent: the project's rooms, designs and photos go with it (ADR-166). */
   deleteProject(id: string): Promise<void> {
     return this.call(this.http.delete<void>(this.url(`/projects/${enc(id)}`)));
-  }
-
-  restoreProject(id: string): Promise<ProjectResponse> {
-    return this.call(this.http.post<ProjectResponse>(this.url(`/projects/${enc(id)}/restore`), null));
   }
 
   // ---- Rooms

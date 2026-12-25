@@ -301,7 +301,10 @@ const FLOOR_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5].map((level) => ({ level, label:
       confirmLabel="Delete project"
       tone="danger"
     >
-      <p>It moves to recently deleted. You can restore it for 30 days, then it and its photos are erased.</p>
+      <p>
+        “{{ store.project()?.name }}”, its rooms, designs and photos are deleted permanently. This cannot be
+        undone.
+      </p>
     </sc-confirm-dialog>
     <sc-confirm-dialog #confirmRoom heading="Delete this room?" confirmLabel="Delete room" tone="danger">
       <p>“{{ deletingRoom()?.name }}” and all its photos are deleted permanently. This cannot be undone.</p>
@@ -487,7 +490,7 @@ export class Project {
     if (!project || !(await this.confirmProject().ask())) return;
     if (await this.store.deleteProject()) {
       await this.router.navigate(['/app/projects'], {
-        state: { notice: `“${project.name}” moved to recently deleted. You can restore it for 30 days.` },
+        state: { notice: `“${project.name}” has been deleted.` },
       });
     }
   }

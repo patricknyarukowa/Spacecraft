@@ -24,7 +24,6 @@ function project(overrides: Partial<ProjectResponse> = {}): ProjectResponse {
     coverThumbnailUrl: null,
     createdAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-02T10:00:00Z',
-    deletedAt: null,
     recentColours: [],
     version: 'v1',
     ...overrides,
@@ -180,11 +179,7 @@ describe('Projects dashboard', () => {
     expect(tile.querySelector('a')?.getAttribute('href')).toBe('/app/projects/p1');
     expect(tile.textContent).toContain('1 room');
     expect(tile.textContent).toContain('2 photos');
-
-    buttonByText(root, 'Recently deleted projects').click();
-    await settle(fixture);
-    expect(listProjects).toHaveBeenLastCalledWith(expect.objectContaining({ deleted: true, page: 1 }));
-    expect(root.textContent).toContain('Nothing here');
+    expect(root.textContent).not.toContain('Recently deleted');
   });
 
   it('creates a single-room project from a template and opens it', async () => {
@@ -300,23 +295,6 @@ describe('Projects dashboard', () => {
       ground: 'sloped',
     });
     expect(navigate).toHaveBeenCalledWith(['/app/projects', 'p7', 'plans', 'new']);
-  });
-
-  it('offers undo after a delete elsewhere and restores from recently deleted', async () => {
-    const listProjects = vi.fn().mockResolvedValue(paged([project({ deletedAt: '2026-12-02T10:00:00Z' })]));
-    const restoreProject = vi.fn().mockResolvedValue(project());
-    setup({ listProjects, restoreProject });
-    const fixture = TestBed.createComponent(Projects);
-    await settle(fixture);
-    const root = fixture.nativeElement as HTMLElement;
-    buttonByText(root, 'Recently deleted projects').click();
-    await settle(fixture);
-
-    expect(root.textContent).toContain('Erased after');
-    buttonByText(root, 'Restore').click();
-    await settle(fixture);
-    expect(restoreProject).toHaveBeenCalledWith('p1');
-    expect(root.textContent).toContain('has been restored');
   });
 });
 
@@ -452,6 +430,7 @@ describe('Project page', () => {
     buttonByText(root.querySelector('.page__header') as HTMLElement, 'Delete').click();
     await settle(fixture);
     expect(deleteProject).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('This cannot be undone');
     buttonByText(root, 'Delete project').click();
     await settle(fixture);
 

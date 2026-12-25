@@ -462,13 +462,13 @@ export class ProjectPage {
     if (!project) return;
     const ok = await this.confirm(
       'Delete this project?',
-      'It moves to recently deleted. You can restore it for 30 days, then it and its photos are erased.',
+      `“${project.name}”, its rooms, designs and photos are deleted permanently. This cannot be undone.`,
       'Delete',
     );
     if (ok && (await this.store.deleteProject())) {
       await this.router.navigate(['/'], {
         replaceUrl: true,
-        state: { notice: `“${project.name}” moved to recently deleted.` },
+        state: { notice: `“${project.name}” has been deleted.` },
       });
     }
   }

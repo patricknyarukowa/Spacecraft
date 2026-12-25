@@ -40,7 +40,6 @@ const project = (overrides: Partial<ProjectResponse> = {}): ProjectResponse => (
   coverThumbnailUrl: null,
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
-  deletedAt: null,
   recentColours: [],
   version: 'v',
   ...overrides,

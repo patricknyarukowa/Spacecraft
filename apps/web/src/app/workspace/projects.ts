@@ -14,18 +14,16 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { LucideBox, LucideHouse, LucidePlus, LucideRotateCcw } from '@lucide/angular';
+import { LucideBox, LucideHouse, LucidePlus } from '@lucide/angular';
 import { ProjectsApi, ProjectsStore, type ProjectQuery } from '@spacecraft/projects/state';
 import { ApiError, AuthService } from '@spacecraft/shared/data-access';
 import type { ProjectResponse, ProjectType, RoomTemplateResponse } from '@spacecraft/shared/models';
 import { Alert, Button, FormField, Input, Pagination, controlError } from '@spacecraft/shared/ui';
 import { StartChoices, type StartChoice } from './start-choices';
 
-const RESTORE_DAYS = 30;
-
 type SortOption = NonNullable<ProjectQuery['sort']>;
 
-/** The dashboard: the person's projects as cards, with search, filters and "recently deleted". */
+/** The dashboard: the person's projects as cards, with search and filters. */
 @Component({
   selector: 'sc-projects',
   imports: [
@@ -41,7 +39,6 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
     LucideBox,
     LucideHouse,
     LucidePlus,
-    LucideRotateCcw,
   ],
   providers: [ProjectsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,32 +51,17 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
 
       <header class="page__header">
         <div class="page__title">
-          <p class="sc-eyebrow">{{ deletedView() ? 'Recently deleted' : 'Dashboard' }}</p>
-          <h1>{{ deletedView() ? 'Recently deleted' : 'Hello, ' + firstName() }}</h1>
-          @if (deletedView()) {
-            <p class="sc-muted">
-              Deleted projects can be restored for {{ restoreDays }} days, then they are erased.
-            </p>
-          }
+          <p class="sc-eyebrow">Dashboard</p>
+          <h1>Hello, {{ firstName() }}</h1>
         </div>
         <div class="actions">
-          @if (deletedView()) {
-            <button scButton="secondary" type="button" (click)="showDeleted(false)">Back to projects</button>
-          } @else {
-            <button scButton type="button" (click)="openCreate()">
-              <svg lucidePlus aria-hidden="true"></svg> New project
-            </button>
-          }
+          <button scButton type="button" (click)="openCreate()">
+            <svg lucidePlus aria-hidden="true"></svg> New project
+          </button>
         </div>
       </header>
 
-      @if (store.lastDeleted(); as deleted) {
-        <sc-alert tone="info">
-          “{{ deleted.name }}” moved to recently deleted.
-          <button scButton="secondary" size="sm" type="button" (click)="undo(deleted.id)">Undo</button>
-        </sc-alert>
-      }
-      @if (store.actionError() || store.error(); as error) {
+      @if (store.error(); as error) {
         <sc-alert tone="danger">
           {{ error }}
           <button scButton="secondary" size="sm" type="button" (click)="store.load()">Try again</button>
@@ -118,10 +100,7 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
         <p class="sc-muted" role="status">Loading projects…</p>
       } @else if (store.items().length === 0) {
         <section class="empty" aria-labelledby="empty-title">
-          @if (deletedView()) {
-            <h2 id="empty-title">Nothing here</h2>
-            <p class="sc-muted">Projects you delete stay here for {{ restoreDays }} days.</p>
-          } @else if (hasFilters()) {
+          @if (hasFilters()) {
             <h2 id="empty-title">No projects match</h2>
             <p class="sc-muted">Try a different name or type.</p>
           } @else {
@@ -156,11 +135,7 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
               </div>
               <div class="tile__body">
                 <h2>
-                  @if (deletedView()) {
-                    {{ project.name }}
-                  } @else {
-                    <a class="tile__link" [routerLink]="['/app/projects', project.id]">{{ project.name }}</a>
-                  }
+                  <a class="tile__link" [routerLink]="['/app/projects', project.id]">{{ project.name }}</a>
                 </h2>
                 <p class="meta">
                   <span>{{ project.type === 'house' ? 'House' : 'Single room' }}</span>
@@ -169,16 +144,7 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
                   }
                   <span>{{ plural(project.photoCount, 'photo') }}</span>
                 </p>
-                @if (deletedView() && project.deletedAt) {
-                  <p class="meta">Erased after {{ restoreBy(project.deletedAt) | date: 'mediumDate' }}</p>
-                  <div class="tile__actions">
-                    <button scButton="secondary" size="sm" type="button" (click)="restore(project)">
-                      <svg lucideRotateCcw aria-hidden="true"></svg> Restore
-                    </button>
-                  </div>
-                } @else {
-                  <p class="meta">Updated {{ project.updatedAt | date: 'mediumDate' }}</p>
-                }
+                <p class="meta">Updated {{ project.updatedAt | date: 'mediumDate' }}</p>
               </div>
             </li>
           }
@@ -190,14 +156,6 @@ type SortOption = NonNullable<ProjectQuery['sort']>;
           label="Project pages"
           (pageChange)="store.goToPage($event)"
         />
-      }
-
-      @if (!deletedView()) {
-        <p class="sc-muted">
-          <button class="link-button" type="button" (click)="showDeleted(true)">
-            Recently deleted projects
-          </button>
-        </p>
       }
     </div>
 
@@ -307,10 +265,8 @@ export class Projects implements OnInit {
     );
   }
 
-  protected readonly restoreDays = RESTORE_DAYS;
   protected readonly notice = signal(readNotice(this.router));
   protected readonly firstName = computed(() => this.auth.user()?.displayName.split(' ')[0] ?? 'there');
-  protected readonly deletedView = computed(() => this.store.query().deleted === true);
   protected readonly hasFilters = computed(() => !!this.store.query().search || !!this.store.query().type);
   protected readonly resultsText = computed(() =>
     this.store.loaded() ? `${this.plural(this.store.total(), 'project')} found` : '',
@@ -359,24 +315,6 @@ export class Projects implements OnInit {
     void this.store.setQuery({ search: search.trim() || null, type: type || null, sort });
   }
 
-  protected showDeleted(deleted: boolean): void {
-    this.store.dismissUndo();
-    this.notice.set(null);
-    void this.store.setQuery({ deleted });
-  }
-
-  protected async undo(id: string): Promise<void> {
-    if (await this.store.restore(id)) {
-      this.notice.set('Project restored.');
-    }
-  }
-
-  protected async restore(project: ProjectResponse): Promise<void> {
-    if (await this.store.restore(project.id)) {
-      this.notice.set(`“${project.name}” has been restored.`);
-    }
-  }
-
   protected thumbnail(project: ProjectResponse): string | null {
     return this.brokenThumbnails().has(project.id) ? null : this.api.mediaUrl(project.coverThumbnailUrl);
   }
@@ -384,10 +322,6 @@ export class Projects implements OnInit {
   /** Signed links expire after a few minutes; an old page falls back to the icon rather than a broken image. */
   protected thumbnailFailed(id: string): void {
     this.brokenThumbnails.update((set) => new Set(set).add(id));
-  }
-
-  protected restoreBy(deletedAt: string): Date {
-    return new Date(new Date(deletedAt).getTime() + RESTORE_DAYS * 24 * 60 * 60 * 1000);
   }
 
   protected plural(count: number, noun: string): string {
