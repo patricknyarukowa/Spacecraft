@@ -111,7 +111,12 @@ export async function traceTwoRoomHouse(
   await clickPlan(page, 100, 400, size);
   await clickPlan(page, 101, 101, size);
   await expect(page.getByText(/4\.00 m × 3\.00 m, 4 walls/)).toBeVisible();
+  // Pressing the button changes the panel beside the plan; the plan itself must not move under the next click.
+  const planBox = async () => page.locator('sc-plan-tracer svg').boundingBox();
+  const height = (await planBox())?.height;
   await page.getByRole('button', { name: 'Trace a room' }).click();
+  await expect(page.getByRole('button', { name: 'Trace a room' })).toHaveCount(0);
+  expect((await planBox())?.height).toBe(height);
   await clickPlan(page, 503, 98, size);
   await clickPlan(page, 800, 100, size);
   await clickPlan(page, 800, 400, size);

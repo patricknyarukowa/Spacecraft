@@ -50,8 +50,12 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
       gap: var(--sc-space-4);
       min-height: 70vh;
     }
+    /* A height of its own: stretched to the panel's, the plan would move under the pointer as the panel changes. */
     sc-plan-tracer {
-      min-height: 60vh;
+      position: sticky;
+      top: calc(var(--sc-header-height, 0px) + var(--sc-space-4));
+      align-self: start;
+      height: min(80vh, 100vh - var(--sc-header-height, 0px) - 2 * var(--sc-space-4));
     }
     aside {
       display: flex;
@@ -191,7 +195,9 @@ const OPENING_LABELS: Readonly<Record<OpeningType, string>> = {
         grid-template-columns: 1fr;
       }
       sc-plan-tracer {
-        min-height: 55vh;
+        position: relative;
+        top: auto;
+        height: 55vh;
       }
     }
   `,
