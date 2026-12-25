@@ -152,7 +152,7 @@ public sealed class WallTexture : IOwned
 
     public static Guid NewId(DateTimeOffset now) => Ids.New(now);
 
-    public static WallTexture Create(Guid id, Photo photo, Guid projectId, string wallId, WallTextureCorners corners, int width, int height, DateTimeOffset now)
+    public static WallTexture Create(Guid id, Photo photo, string wallId, WallTextureCorners corners, int width, int height, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(photo);
         ArgumentNullException.ThrowIfNull(corners);
@@ -170,12 +170,27 @@ public sealed class WallTexture : IOwned
             PhotoId = photo.Id,
             OwnerId = photo.OwnerId,
             WallId = wallId,
-            StorageKey = StorageKeys.WallTexture(photo.OwnerId, projectId, photo.RoomId, photo.Id, id),
+            // Beside its photo's files, which stay under the room the photo was uploaded to (ADR-165).
+            StorageKey = StorageKeys.WallTexture(photo.StoragePrefix, id),
             CornersJson = System.Text.Json.JsonSerializer.Serialize(corners.Points.Select(p => new { x = p.X, y = p.Y })),
             Width = width,
             Height = height,
             CreatedAt = now,
         };
+    }
+
+    /// <summary>Covers a wall of the room its own was merged into (ADR-165); its file stays with its photo's.</summary>
+    public void MoveTo(Room room, string wallId)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentException.ThrowIfNullOrEmpty(wallId);
+        if (room.OwnerId != OwnerId)
+        {
+            throw new ArgumentException("A wall photo stays with its owner.", nameof(room));
+        }
+
+        RoomId = room.Id;
+        WallId = wallId;
     }
 
     public IReadOnlyList<PhotoPoint> Corners() =>

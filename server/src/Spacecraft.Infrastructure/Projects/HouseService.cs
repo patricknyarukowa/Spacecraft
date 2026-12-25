@@ -380,7 +380,8 @@ public sealed partial class HouseService(
 
         var rooms = await db.Rooms.Where(r => r.ProjectId == projectId).ToDictionaryAsync(r => r.Id, ct);
         if (request.Rooms.Any(c => !rooms.ContainsKey(c.Id)) || request.Deleted.Any(d => !rooms.ContainsKey(d.Id))
-            || request.Scenes.Any(s => !rooms.ContainsKey(s.RoomId)))
+            || request.Scenes.Any(s => !rooms.ContainsKey(s.RoomId))
+            || (request.Merges ?? []).Any(m => !rooms.ContainsKey(m.From) || !rooms.ContainsKey(m.Into)))
         {
             return new SaveOutcome(RoomNotFound, null, 0);
         }
@@ -447,6 +448,11 @@ public sealed partial class HouseService(
 
         // ---- The changes ----
         var now = time.GetUtcNow();
+        if (request.Merges is { Count: > 0 } merges && await MergeRoomsAsync(version, merges, rooms, now, ct) is { } refused)
+        {
+            return new SaveOutcome(refused, null, 0);
+        }
+
         if (layout is not null)
         {
             if (layoutRow is null)
@@ -486,7 +492,7 @@ public sealed partial class HouseService(
         foreach (var deleted in request.Deleted)
         {
             var room = rooms[deleted.Id];
-            db.StorageDeletions.Add(StorageDeletion.ForPrefix(StorageKeys.RoomPrefix(room.OwnerId, room.ProjectId, room.Id), "RoomDeleted", now));
+            await RoomFiles.QueueDeletionAsync(db, room, now, ct);
             db.Rooms.Remove(room);
         }
 
@@ -573,6 +579,73 @@ public sealed partial class HouseService(
             saved,
             newRooms.ToDictionary(n => n.Key, n => n.Room.Id, StringComparer.Ordinal));
         return new SaveOutcome(null, response, removedWalls.Values.Sum(w => w.Count));
+    }
+
+    /// <summary>
+    /// Rooms that went into others (ADR-165): their photos and wall photos move to the room that stays, and every version
+    /// but the open one gets their furniture there. The open version's scenes come with the save. Runs before the rooms
+    /// change, so a wall the room that stays had already keeps its own paint and photo.
+    /// </summary>
+    private async Task<AppError?> MergeRoomsAsync(HouseVersion open, IReadOnlyList<HouseRoomMerge> merges, Dictionary<Guid, Room> rooms, DateTimeOffset now, CancellationToken ct)
+    {
+        var ids = merges.SelectMany(m => new[] { m.From, m.Into }).Distinct().ToList();
+        var designs = await db.Designs.Where(d => ids.Contains(d.RoomId) && d.HouseVersionId != null && d.HouseVersionId != open.Id).ToListAsync(ct);
+        var photos = await db.Photos.Where(p => ids.Contains(p.RoomId)).ToListAsync(ct);
+        var textures = await db.WallTextures.Where(t => ids.Contains(t.RoomId)).ToListAsync(ct);
+        foreach (var merge in merges)
+        {
+            var into = rooms[merge.Into];
+            var geometry = into.Geometry();
+            var ownWalls = geometry.Walls.Select(w => w.Id).Concat((geometry.InteriorWalls ?? []).Select(w => w.Id)).ToHashSet(StringComparer.Ordinal);
+            var transform = new RoomMergeTransform(merge.Dx, merge.Dy, merge.RotationDeg, merge.Walls);
+            foreach (var target in designs.Where(d => d.RoomId == merge.Into))
+            {
+                var source = designs.SingleOrDefault(d => d.RoomId == merge.From && d.HouseVersionId == target.HouseVersionId);
+                if (source is null)
+                {
+                    continue;
+                }
+
+                var scene = await SceneCatalogue.ValidateAsync(db, SceneMerge.Join(target.Scene(), source.Scene(), transform, ownWalls), ct);
+                if (!scene.IsValid)
+                {
+                    return AppError.Conflict(
+                        "rooms_do_not_merge",
+                        $"{rooms[merge.From].Name} can't become part of {into.Name}: their furniture in the version {target.Name} doesn't fit in one room. Undo to keep them apart.");
+                }
+
+                target.ReplaceScene(scene, now);
+            }
+
+            foreach (var photo in photos.Where(p => p.RoomId == merge.From))
+            {
+                photo.MoveTo(into, photo.WallTag is { } tag ? merge.Walls.GetValueOrDefault(tag) : null);
+            }
+
+            foreach (var texture in textures.Where(t => t.RoomId == merge.From).ToList())
+            {
+                if (merge.Walls.TryGetValue(texture.WallId, out var wall) && !textures.Any(t => t.RoomId == merge.Into && t.WallId == wall))
+                {
+                    texture.MoveTo(into, wall);
+                }
+                else
+                {
+                    db.StorageDeletions.Add(StorageDeletion.ForKey(texture.StorageKey, "WallRemoved", now));
+                    db.WallTextures.Remove(texture);
+                    textures.Remove(texture);
+                }
+            }
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Stale(["unknown"]);
+        }
     }
 
     /// <summary>The ceiling rule of PLAN section 20.2, with the planner engine's message.</summary>

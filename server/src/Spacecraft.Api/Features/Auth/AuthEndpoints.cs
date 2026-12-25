@@ -37,8 +37,15 @@ public static class RefreshCookie
     {
         ArgumentNullException.ThrowIfNull(response);
         ArgumentNullException.ThrowIfNull(token);
-        response.Cookies.Append(Name, token.Token, Options(token.ExpiresAt));
-        response.Cookies.Append(HintName, "1", HintOptions(token.ExpiresAt));
+        // Max-Age as well as Expires: with a window of minutes, a device whose clock is wrong would drop the cookie.
+        var time = response.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
+        var maxAge = token.ExpiresAt - time.GetUtcNow();
+        var cookie = Options(token.ExpiresAt);
+        var hint = HintOptions(token.ExpiresAt);
+        cookie.MaxAge = maxAge;
+        hint.MaxAge = maxAge;
+        response.Cookies.Append(Name, token.Token, cookie);
+        response.Cookies.Append(HintName, "1", hint);
     }
 
     public static void Clear(HttpResponse response)

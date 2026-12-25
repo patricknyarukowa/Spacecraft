@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Spacecraft.Api.IntegrationTests.Admin;
 using Spacecraft.Api.IntegrationTests.Infrastructure;
+using Spacecraft.Application.Catalogue;
 using Spacecraft.Application.Common;
 using Spacecraft.Application.Projects;
+using Spacecraft.Domain.Catalogue;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
@@ -539,7 +541,161 @@ public sealed class HouseTests(SqlServerFixture db)
         });
     }
 
+    // ---- Rooms made one (ADR-165) ----
+
+    [Fact]
+    public async Task A_room_merged_into_another_takes_its_photos_and_every_version_s_furniture_with_it()
+    {
+        var (user, house, opened, current) = await OpenHouseAsync(rooms: 2);
+        var (kept, gone) = (opened.Rooms[0], opened.Rooms[1]);
+        await user.GiveConsentAsync();
+        var photo = await user.AddPhotoAsync(gone.Id);
+        using (var tag = await user.Send(HttpMethod.Patch, $"/api/v1/photos/{photo.Id}", new { wallTag = "w1" }))
+        {
+            tag.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var texture = await user.AddWallTextureAsync(photo.Id, "w1");
+        var lost = await user.AddWallTextureAsync(photo.Id, "w4");
+        var lamp = (await SofaAsync()).Id;
+        var proposal = await CreateVersionAsync(user, house.Id, "Proposal A", duplicateFrom: null);
+        var red = new WallFinish("paint", "#AA0000", "matte");
+        await SaveSceneAsync(user, house.Id, proposal.Id, kept.Id, SceneWith(lamp, 500, 600, 0));
+        await SaveSceneAsync(user, house.Id, proposal.Id, gone.Id, SceneWith(lamp, 1000, 200, 300) with
+        {
+            Finishes = SceneLimits.Empty().Finishes with { Walls = new Dictionary<string, WallFinish> { ["w1"] = red } },
+        });
+
+        // The other room stands turned a quarter: its (1000, 200) is (5000 - 200, 100 + 1000) in the room that stays.
+        opened = await user.GetAsync<HouseResponse>($"/api/v1/projects/{house.Id}/house");
+        var merge = new HouseRoomMerge(gone.Id, kept.Id, 5000, 100, 90, new Dictionary<string, string> { ["w1"] = "w9" });
+        using var response = await user.Send(HttpMethod.Put, $"/api/v1/projects/{house.Id}/house", Merging(current.Id, opened, merge));
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(_ct));
+
+        var scene = (await user.GetAsync<HouseVersionResponse>($"/api/v1/house-versions/{proposal.Id}")).Rooms.Should().ContainSingle().Which.Scene;
+        scene.Items.Select(i => (i.Id, i.Position.X, i.Position.Y, i.RotationDeg)).Should().Equal(("i1", 500, 600, 0), ("i2", 4800, 1100, 30));
+        scene.Finishes.Walls.Should().ContainKey("w9").WhoseValue.Should().Be(red);
+
+        // The photo and the wall photo on the wall that is still there are the kept room's; the other wall photo went.
+        var photos = await user.GetAsync<List<PhotoResponse>>($"/api/v1/rooms/{kept.Id}/photos");
+        photos.Should().ContainSingle().Which.WallTag.Should().Be("w9");
+        var textures = await user.GetAsync<List<WallTextureResponse>>($"/api/v1/rooms/{kept.Id}/wall-textures");
+        textures.Select(t => (t.Id, t.WallId)).Should().Equal((texture.Id, "w9"));
+
+        // Their files are under the room that went, whose prefix is therefore not deleted whole.
+        var gonePrefix = StorageKeys.RoomPrefix(user.Account.Id, house.Id, gone.Id);
+        var photoPrefix = StorageKeys.PhotoPrefix(user.Account.Id, house.Id, gone.Id, photo.Id);
+        await Factory.WithDbAsync(async d =>
+        {
+            var queued = await d.StorageDeletions.Where(x => x.Key.StartsWith(gonePrefix)).Select(x => x.Key).ToListAsync(_ct);
+            queued.Should().BeEquivalentTo([gonePrefix + "designs/", StorageKeys.WallTexture(photoPrefix, lost.Id)]);
+        });
+
+        // Deleting the room that stayed deletes them, by either route.
+        var after = await user.GetAsync<HouseResponse>($"/api/v1/projects/{house.Id}/house");
+        using var deleted = await user.Send(HttpMethod.Put, $"/api/v1/projects/{house.Id}/house",
+            Empty(current.Id) with { Deleted = [new DeletedHouseRoom(kept.Id, after.Rooms.Single().Version)] });
+        deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync(_ct));
+        await Factory.WithDbAsync(async d =>
+            (await d.StorageDeletions.AnyAsync(x => x.Key == photoPrefix && x.IsPrefix, _ct)).Should().BeTrue());
+    }
+
+    [Fact]
+    public async Task Rooms_merged_one_after_another_end_in_the_last()
+    {
+        var (user, house, opened, current) = await OpenHouseAsync(rooms: 3);
+        var (a, b, c) = (opened.Rooms[0], opened.Rooms[1], opened.Rooms[2]);
+        await user.GiveConsentAsync();
+        var photo = await user.AddPhotoAsync(a.Id);
+        var lamp = (await SofaAsync()).Id;
+        var proposal = await CreateVersionAsync(user, house.Id, "Proposal A", duplicateFrom: null);
+        await SaveSceneAsync(user, house.Id, proposal.Id, a.Id, SceneWith(lamp, 100, 100, 0));
+        var none = new Dictionary<string, string>();
+
+        using var response = await user.Send(HttpMethod.Put, $"/api/v1/projects/{house.Id}/house", Empty(current.Id) with
+        {
+            Deleted = [new DeletedHouseRoom(a.Id, a.Version), new DeletedHouseRoom(b.Id, b.Version)],
+            Merges = [new HouseRoomMerge(a.Id, b.Id, 1000, 0, 0, none), new HouseRoomMerge(b.Id, c.Id, 0, 2000, 180, none)],
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(_ct));
+        (await user.GetAsync<List<PhotoResponse>>($"/api/v1/rooms/{c.Id}/photos")).Should().ContainSingle().Which.Id.Should().Be(photo.Id);
+        var item = (await user.GetAsync<HouseVersionResponse>($"/api/v1/house-versions/{proposal.Id}")).Rooms.Single().Scene.Items.Single();
+        (item.Position.X, item.Position.Y, item.RotationDeg).Should().Be((-1100, 1900, 180));
+
+        // And the room's own route finds the photo's files as well.
+        using var gone = await user.Send(HttpMethod.Delete, $"/api/v1/rooms/{c.Id}");
+        gone.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var prefix = StorageKeys.PhotoPrefix(user.Account.Id, house.Id, a.Id, photo.Id);
+        await Factory.WithDbAsync(async d => (await d.StorageDeletions.AnyAsync(x => x.Key == prefix && x.IsPrefix, _ct)).Should().BeTrue());
+    }
+
+    [Fact]
+    public async Task A_merge_that_does_not_fit_or_names_the_wrong_rooms_changes_nothing()
+    {
+        var (user, house, opened, current) = await OpenHouseAsync(rooms: 2);
+        var (_, _, foreignHouse, _) = await OpenHouseAsync(rooms: 1);
+        var (kept, gone) = (opened.Rooms[0], opened.Rooms[1]);
+        var lamp = (await SofaAsync()).Id;
+        var proposal = await CreateVersionAsync(user, house.Id, "Proposal A", duplicateFrom: null);
+        var full = SceneLimits.Empty() with { Items = [.. Enumerable.Range(1, 101).Select(i => Item(lamp, $"i{i}", 0, 0, 0))] };
+        await SaveSceneAsync(user, house.Id, proposal.Id, kept.Id, full);
+        await SaveSceneAsync(user, house.Id, proposal.Id, gone.Id, full);
+        var before = await SnapshotAsync(user.Account.Id);
+        var none = new Dictionary<string, string>();
+        var merge = new HouseRoomMerge(gone.Id, kept.Id, 0, 0, 0, none);
+        var foreign = foreignHouse.Rooms[0].Id;
+
+        (SaveHouseRequest Request, HttpStatusCode Status)[] attempts =
+        [
+            (Merging(current.Id, opened, merge), HttpStatusCode.Conflict),
+            (Merging(current.Id, opened, merge with { Into = foreign }), HttpStatusCode.NotFound),
+            (Merging(current.Id, opened, merge with { Into = gone.Id }), HttpStatusCode.BadRequest),
+            (Merging(current.Id, opened, merge with { RotationDeg = 45 }), HttpStatusCode.BadRequest),
+            (Merging(current.Id, opened, merge with { Dx = int.MaxValue }), HttpStatusCode.BadRequest),
+            (Merging(current.Id, opened, merge with { Walls = new Dictionary<string, string> { ["w1"] = "../w" } }), HttpStatusCode.BadRequest),
+            (Merging(current.Id, opened, merge) with { Deleted = [] }, HttpStatusCode.BadRequest),
+        ];
+        foreach (var (request, status) in attempts)
+        {
+            using var response = await user.Send(HttpMethod.Put, $"/api/v1/projects/{house.Id}/house", request);
+            response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync(_ct));
+        }
+
+        (await SnapshotAsync(user.Account.Id)).Should().Be(before);
+    }
+
     // ---- Helpers ----
+
+    private static SaveHouseRequest Merging(Guid versionId, HouseResponse opened, HouseRoomMerge merge)
+    {
+        var gone = opened.Rooms.Single(r => r.Id == merge.From);
+        return Empty(versionId) with { Deleted = [new DeletedHouseRoom(gone.Id, gone.Version)], Merges = [merge] };
+    }
+
+    private static SceneItem Item(Guid catalogueId, string id, int x, int y, int rotation) =>
+        new(id, catalogueId, null, new ScenePosition(x, y, 0), rotation, new SceneDimensions(2000, 900, 800), false);
+
+    private static SceneDocument SceneWith(Guid catalogueId, int x, int y, int rotation) =>
+        SceneLimits.Empty() with { Items = [Item(catalogueId, "i1", x, y, rotation)] };
+
+    private async Task<CatalogueItemResponse> SofaAsync()
+    {
+        var admin = await AdminTestHelpers.SignInAsync(Factory, admin: true);
+        using var response = await admin.Send(HttpMethod.Post, "/api/v1/admin/catalogue/items",
+            new CatalogueItemRequest("Sofa " + Guid.NewGuid().ToString("N")[..8], CatalogueCategory.Living, 2000, 900, 800, 0.5m, 2m,
+                [new CatalogueVariantDto("Grey", "#A1B2C3")], "CC0-1.0", null, null));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(_ct));
+        return await response.ReadAsync<CatalogueItemResponse>();
+    }
+
+    private async Task SaveSceneAsync(SignedIn user, Guid houseId, Guid versionId, Guid roomId, SceneDocument scene)
+    {
+        var part = (await user.GetAsync<HouseVersionResponse>($"/api/v1/house-versions/{versionId}")).Rooms.Single(r => r.RoomId == roomId);
+        using var response = await user.Send(HttpMethod.Put, $"/api/v1/projects/{houseId}/house",
+            Empty(versionId) with { Scenes = [new HouseSceneChange(roomId, part.DesignId, part.Version, scene)] });
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(_ct));
+    }
 
     private static SaveHouseRequest Empty(Guid versionId) => new(versionId, null, null, null, null, [], [], [], []);
 

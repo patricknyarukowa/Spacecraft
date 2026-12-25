@@ -105,12 +105,21 @@ public sealed record HouseSceneChange(Guid RoomId, Guid DesignId, string Version
 public sealed record DeletedHouseRoom(Guid Id, string Version);
 
 /// <summary>
+/// A deleted room that became part of another (ADR-165). The open version already has its furniture;
+/// this moves its photos, wall photos and every other version's furniture. A point of <see cref="From"/> is turned
+/// anticlockwise by <see cref="RotationDeg"/>, then moved by <see cref="Dx"/> and <see cref="Dy"/>.
+/// <see cref="Walls"/> gives the walls of <see cref="From"/> that are still there the ids they have in <see cref="Into"/>.
+/// </summary>
+public sealed record HouseRoomMerge(Guid From, Guid Into, int Dx, int Dy, int RotationDeg, IReadOnlyDictionary<string, string> Walls);
+
+/// <summary>
 /// One save for everything the editor changed (PLAN section 20.7, ADR-145), all or nothing. Every part carries the
 /// version it was read at; any mismatch is a 412 naming the stale parts. <see cref="Layout"/> is null when unchanged;
 /// <see cref="LayoutVersion"/> is null when the house has never had one saved. <see cref="Finishes"/> are the open
 /// version's outside finishes, null when unchanged, and need <see cref="FinishesVersion"/> (the version's own).
 /// <see cref="Garden"/> is the open version's garden (ADR-149), null when unchanged; it is the version's too, so it
-/// also needs <see cref="FinishesVersion"/>.
+/// also needs <see cref="FinishesVersion"/>. <see cref="Merges"/> are in the order they happened, and every
+/// <see cref="HouseRoomMerge.From"/> is in <see cref="Deleted"/>.
 /// </summary>
 public sealed record SaveHouseRequest(
     Guid VersionId,
@@ -122,7 +131,8 @@ public sealed record SaveHouseRequest(
     IReadOnlyList<HouseRoomChange> Rooms,
     IReadOnlyList<HouseSceneChange> Scenes,
     IReadOnlyList<DeletedHouseRoom> Deleted,
-    HouseGardenDocument? Garden = null);
+    HouseGardenDocument? Garden = null,
+    IReadOnlyList<HouseRoomMerge>? Merges = null);
 
 /// <summary>A room the save created or changed, or whose scene it saved: its new version and its design in the open version.</summary>
 public sealed record SavedHouseRoom(Guid Id, string Version, Guid DesignId, string DesignVersion);
@@ -148,6 +158,12 @@ public sealed class SaveHouseRequestValidator : AbstractValidator<SaveHouseReque
 {
     /// <summary>A row version is 8 bytes, so its base64 form is 12 characters; anything longer is not a version.</summary>
     private const int VersionMaxLength = 64;
+
+    /// <summary>Two rooms at opposite ends of the plan, each with its corners as far from its own origin as allowed.</summary>
+    private const int MaxMergeShiftMm = 2 * (FloorPlanRules.MaxPlanCoordinateMm + RoomGeometryLimits.MaxCoordinateMm);
+
+    private static bool IsWallId(string? id) =>
+        id is { Length: > 0 and <= RoomGeometryLimits.MaxIdLength } && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c));
 
     public SaveHouseRequestValidator()
     {
@@ -193,6 +209,22 @@ public sealed class SaveHouseRequestValidator : AbstractValidator<SaveHouseReque
             scene.RuleFor(c => c.Scene).NotNull();
         });
         RuleForEach(r => r.Deleted).ChildRules(room => room.RuleFor(c => c.Version).NotEmpty().MaximumLength(VersionMaxLength));
+
+        RuleFor(r => r.Merges!.Count).LessThanOrEqualTo(HouseRules.MaxRoomsPerSave).When(r => r.Merges is not null)
+            .WithName("merges").WithMessage($"A save can merge at most {HouseRules.MaxRoomsPerSave} rooms.");
+        RuleForEach(r => r.Merges).ChildRules(merge =>
+        {
+            merge.RuleFor(m => m.RotationDeg).Must(HouseRules.IsQuarterTurn).WithMessage("A room turns in quarter turns.");
+            merge.RuleFor(m => m.Dx).InclusiveBetween(-MaxMergeShiftMm, MaxMergeShiftMm);
+            merge.RuleFor(m => m.Dy).InclusiveBetween(-MaxMergeShiftMm, MaxMergeShiftMm);
+            merge.RuleFor(m => m.Walls).NotNull();
+            merge.RuleFor(m => m.Walls).Must(w => w.Count <= RoomGeometryLimits.MaxCorners + RoomGeometryLimits.MaxInteriorWalls && w.All(p => IsWallId(p.Key) && IsWallId(p.Value)))
+                .When(m => m.Walls is not null).WithMessage("The merged room's walls are not valid.");
+        });
+        RuleFor(r => r).Must(r => r.Merges!.All(m => m.From != m.Into && r.Deleted.Any(d => d.Id == m.From))
+                && r.Merges!.Select(m => m.From).Distinct().Count() == r.Merges!.Count)
+            .When(r => r.Merges is not null && r.Deleted is not null)
+            .WithName("merges").WithMessage("A merged room is deleted by the same save, and goes into one other room.");
 
         // One part, one change: a room is changed, deleted or has its scene saved at most once in a save.
         RuleFor(r => r).Must(r => r.Rooms.Select(x => x.Id).Concat(r.Deleted.Select(x => x.Id)).Distinct().Count() == r.Rooms.Count + r.Deleted.Count

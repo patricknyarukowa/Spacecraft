@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using Azure.Core;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
@@ -39,6 +40,18 @@ public sealed class SettingsValidationTests
 
         new JwtSettingsValidator().Validate(null, new JwtSettings { Issuer = "i", Audience = "a", SigningKey = zeros })
             .Failed.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(14, false)] // shorter than the web app's longest gap between refreshes
+    [InlineData(15, true)]
+    [InlineData(60, true)]
+    [InlineData(61, false)]
+    public void The_web_refresh_window_is_bounded(int minutes, bool valid)
+    {
+        var settings = new AuthSettings { WebRefreshSlidingMinutes = minutes };
+
+        Validator.TryValidateObject(settings, new ValidationContext(settings), null, validateAllProperties: true).Should().Be(valid);
     }
 
     [Theory]

@@ -95,6 +95,22 @@ public sealed class Photo : IOwned
         };
     }
 
+    /// <summary>
+    /// The photo becomes another room's, when its room is merged into that one (ADR-165). Its files stay where they are,
+    /// so what deletes a room's files must go by its photos too, not only by the room's prefix.
+    /// </summary>
+    public void MoveTo(Room room, string? wallTag)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.OwnerId != OwnerId)
+        {
+            throw new ArgumentException("A photo stays with its owner.", nameof(room));
+        }
+
+        RoomId = room.Id;
+        TagWall(wallTag);
+    }
+
     /// <summary>Tags the photo with a wall of its room (or clears the tag with null). The caller checks the wall exists.</summary>
     public void TagWall(string? wallId)
     {

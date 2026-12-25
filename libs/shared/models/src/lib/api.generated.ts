@@ -7142,6 +7142,27 @@ export interface components {
       geometry: components['schemas']['RoomGeometry'];
     };
     /**
+     * @description A deleted room that became part of another (ADR-165). The open version already has its furniture;
+     *     this moves its photos, wall photos and every other version's furniture. A point of Guid HouseRoomMerge.From is turned
+     *     anticlockwise by int HouseRoomMerge.RotationDeg, then moved by int HouseRoomMerge.Dx and int HouseRoomMerge.Dy.
+     *     IReadOnlyDictionary&lt;string, string&gt; HouseRoomMerge.Walls gives the walls of Guid HouseRoomMerge.From that are still there the ids they have in Guid HouseRoomMerge.Into.
+     */
+    HouseRoomMerge: {
+      /** Format: uuid */
+      from: string;
+      /** Format: uuid */
+      into: string;
+      /** Format: int32 */
+      dx: number;
+      /** Format: int32 */
+      dy: number;
+      /** Format: int32 */
+      rotationDeg: number;
+      walls: {
+        [key: string]: string;
+      };
+    };
+    /**
      * @description A room as the house editor places it. bool HouseRoomResponse.Placed is false for rooms made before Phase 14 that have no
      *     position yet; the editor lays those out (ADR-142). The plan's y runs down, so the house y is -int HouseRoomResponse.PlanYMm.
      */
@@ -7779,7 +7800,8 @@ export interface components {
      *     string? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open
      *     version's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own).
      *     HouseGardenDocument? SaveHouseRequest.Garden is the open version's garden (ADR-149), null when unchanged; it is the version's too, so it
-     *     also needs string? SaveHouseRequest.FinishesVersion.
+     *     also needs string? SaveHouseRequest.FinishesVersion. IReadOnlyList&lt;HouseRoomMerge&gt;? SaveHouseRequest.Merges are in the order they happened, and every
+     *     Guid HouseRoomMerge.From is in IReadOnlyList&lt;DeletedHouseRoom&gt; SaveHouseRequest.Deleted.
      */
     SaveHouseRequest: {
       /** Format: uuid */
@@ -7793,6 +7815,7 @@ export interface components {
       scenes: components['schemas']['HouseSceneChange'][];
       deleted: components['schemas']['DeletedHouseRoom'][];
       garden?: null | components['schemas']['HouseGardenDocument'];
+      merges?: null | components['schemas']['HouseRoomMerge'][];
     };
     /** @description The new versions of what was saved, and the ids of new rooms by their keys. */
     SaveHouseResponse: {
@@ -8122,6 +8145,7 @@ export type HousePlotDocument = components['schemas']['HousePlotDocument'];
 export type HouseResponse = components['schemas']['HouseResponse'];
 export type HouseRoofDocument = components['schemas']['HouseRoofDocument'];
 export type HouseRoomChange = components['schemas']['HouseRoomChange'];
+export type HouseRoomMerge = components['schemas']['HouseRoomMerge'];
 export type HouseRoomResponse = components['schemas']['HouseRoomResponse'];
 export type HouseRoomScene = components['schemas']['HouseRoomScene'];
 export type HouseSceneChange = components['schemas']['HouseSceneChange'];

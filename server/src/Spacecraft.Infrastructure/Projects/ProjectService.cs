@@ -7,7 +7,6 @@ using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
-using Spacecraft.Domain.Storage;
 using Spacecraft.Infrastructure.Configuration;
 using Spacecraft.Infrastructure.Persistence;
 
@@ -547,7 +546,7 @@ public sealed partial class ProjectService(
         }
 
         var now = time.GetUtcNow();
-        db.StorageDeletions.Add(StorageDeletion.ForPrefix(StorageKeys.RoomPrefix(room.OwnerId, room.ProjectId, room.Id), "RoomDeleted", now));
+        await RoomFiles.QueueDeletionAsync(db, room, now, cancellationToken);
         db.Rooms.Remove(room);
         await TouchProjectAsync(room.ProjectId, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);

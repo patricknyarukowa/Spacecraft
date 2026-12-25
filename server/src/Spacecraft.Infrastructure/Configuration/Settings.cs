@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
+using Spacecraft.Domain.Auth;
 
 namespace Spacecraft.Infrastructure.Configuration;
 
@@ -64,8 +65,17 @@ public sealed class AuthSettings
     [Range(1, 15)]
     public int PasswordChangeTokenMinutes { get; init; } = 5;
 
+    /// <summary>Android: how long a refresh token lasts without use. Web has its own, much shorter window.</summary>
     [Range(1, 30)]
     public int RefreshSlidingDays { get; init; } = 14;
+
+    /// <summary>
+    /// Web: how long a refresh token lasts without use. The web app signs out after 10 minutes without activity and
+    /// refreshes on activity once its session is 4 minutes old (idle-session.ts), so refreshes of an active person are at
+    /// most 14 minutes apart. The minimum of 15 is that gap plus a minute; any lower would sign active people out.
+    /// </summary>
+    [Range(15, 60)]
+    public int WebRefreshSlidingMinutes { get; init; } = 15;
 
     [Range(1, 90)]
     public int RefreshAbsoluteDays { get; init; } = 30;
@@ -84,7 +94,9 @@ public sealed class AuthSettings
 
     public TimeSpan PasswordChangeTokenLifetime => TimeSpan.FromMinutes(PasswordChangeTokenMinutes);
 
-    public TimeSpan RefreshSlidingLifetime => TimeSpan.FromDays(RefreshSlidingDays);
+    public TimeSpan RefreshSlidingLifetime(ClientType client) => client == ClientType.Web
+        ? TimeSpan.FromMinutes(WebRefreshSlidingMinutes)
+        : TimeSpan.FromDays(RefreshSlidingDays);
 
     public TimeSpan RefreshAbsoluteLifetime => TimeSpan.FromDays(RefreshAbsoluteDays);
 }

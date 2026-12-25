@@ -96,7 +96,7 @@ public sealed partial class WallTextureService(
         }
 
         var now = time.GetUtcNow();
-        var texture = WallTexture.Create(WallTexture.NewId(now), photo, room.ProjectId, wall.Id, corners, rectified.Value.Width, rectified.Value.Height, now);
+        var texture = WallTexture.Create(WallTexture.NewId(now), photo, wall.Id, corners, rectified.Value.Width, rectified.Value.Height, now);
         try
         {
             await using (var stream = new MemoryStream(rectified.Value.Main, writable: false))

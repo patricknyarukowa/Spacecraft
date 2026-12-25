@@ -54,12 +54,12 @@ public sealed class WallTextureTests
         var photo = Photo.Create(Photo.NewId(DateTimeOffset.UtcNow), room, project.Id, "a.jpg", 10, 10, 10, new string('a', 64), DateTimeOffset.UtcNow);
         var corners = WallTextureCorners.Create(Whole).Corners!;
 
-        var texture = WallTexture.Create(Guid.NewGuid(), photo, project.Id, "w2", corners, 960, 600, DateTimeOffset.UtcNow);
+        var texture = WallTexture.Create(Guid.NewGuid(), photo, "w2", corners, 960, 600, DateTimeOffset.UtcNow);
 
         texture.StorageKey.Should().StartWith(photo.StoragePrefix + "walls/").And.EndWith(".webp");
         texture.Corners().Should().Equal(Whole);
         texture.OwnerId.Should().Be(project.OwnerId);
-        FluentActions.Invoking(() => WallTexture.Create(Guid.NewGuid(), photo, project.Id, "W2", corners, 1, 1, DateTimeOffset.UtcNow))
+        FluentActions.Invoking(() => WallTexture.Create(Guid.NewGuid(), photo, "W2", corners, 1, 1, DateTimeOffset.UtcNow))
             .Should().Throw<ArgumentException>();
     }
 

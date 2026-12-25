@@ -106,8 +106,8 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         Age(oldOrphan, TimeSpan.FromDays(2));
         Age(referenced, TimeSpan.FromDays(2));
         Age(StorageKeys.PhotoThumbnail(user.Account.Id, project.Id, room.Id, photo.Id), TimeSpan.FromDays(2));
-        var textureKey = StorageKeys.WallTexture(user.Account.Id, project.Id, room.Id, photo.Id, texture.Id);
-        var orphanTexture = StorageKeys.WallTexture(user.Account.Id, project.Id, room.Id, photo.Id, Guid.NewGuid());
+        var textureKey = StorageKeys.WallTexture(StorageKeys.PhotoPrefix(user.Account.Id, project.Id, room.Id, photo.Id), texture.Id);
+        var orphanTexture = StorageKeys.WallTexture(StorageKeys.PhotoPrefix(user.Account.Id, project.Id, room.Id, photo.Id), Guid.NewGuid());
         await storage.PutAsync(orphanTexture, new MemoryStream([1, 2, 3]), "image/webp", _ct);
         Age(textureKey, TimeSpan.FromDays(2));
         Age(orphanTexture, TimeSpan.FromDays(2));

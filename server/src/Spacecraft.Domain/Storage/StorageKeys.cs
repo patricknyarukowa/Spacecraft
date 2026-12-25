@@ -58,8 +58,7 @@ public static partial class StorageKeys
     /// A wall texture rectified from a photo (ADR-034). It sits under the photo's prefix, so deleting the photo, room,
     /// project or account removes it with the photo.
     /// </summary>
-    public static string WallTexture(Guid ownerId, Guid projectId, Guid roomId, Guid photoId, Guid textureId) =>
-        $"{PhotoPrefix(ownerId, projectId, roomId, photoId)}walls/{textureId:D}.webp";
+    public static string WallTexture(string photoPrefix, Guid textureId) => $"{photoPrefix}walls/{textureId:D}.webp";
 
     /// <summary>
     /// A floor-plan image and its thumbnail (ADR-138), under the project's prefix, so deleting the plan, the project

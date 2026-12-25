@@ -47,7 +47,7 @@ public sealed partial class RefreshTokenService(
         var (token, hash) = RefreshTokenCodec.Generate();
         var entity = RefreshToken.StartFamily(
             userId, hash, client, request.UserAgent, time.GetUtcNow(),
-            _settings.RefreshSlidingLifetime, _settings.RefreshAbsoluteLifetime, multiFactor);
+            _settings.RefreshSlidingLifetime(client), _settings.RefreshAbsoluteLifetime, multiFactor);
 
         db.RefreshTokens.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
@@ -87,7 +87,10 @@ public sealed partial class RefreshTokenService(
             return (RefreshOutcome.ReuseDetected, current, null);
         }
 
-        if (!current.IsActive(now))
+        // The configured web window also binds tokens issued under a longer one, so shortening it takes effect at once.
+        var sliding = _settings.RefreshSlidingLifetime(current.ClientType);
+        var outlived = current.ClientType == ClientType.Web && now >= current.CreatedAt + sliding;
+        if (outlived || !current.IsActive(now))
         {
             return (RefreshOutcome.Invalid, current, null);
         }
@@ -99,7 +102,7 @@ public sealed partial class RefreshTokenService(
         }
 
         var (token, nextHash) = RefreshTokenCodec.Generate();
-        var successor = current.CreateSuccessor(nextHash, request.UserAgent, now, _settings.RefreshSlidingLifetime);
+        var successor = current.CreateSuccessor(nextHash, request.UserAgent, now, sliding);
 
         var rotated = await db.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
         {
