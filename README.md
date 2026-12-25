@@ -110,9 +110,6 @@ docs/            guides, decisions, screenshots and the demo gif
 | [Production](docs/PRODUCTION.md) and [Android release](docs/RELEASE.md) | Putting it online |
 | [Project brief](CLAUDE.md) | What was asked for, phase by phase |
 
-## Not online yet
-
-Spacecraft runs on your own machine for now. Before launch it still needs hosting, an email provider, a domain, and the legal contact details its privacy notice shows. [docs/PRODUCTION.md](docs/PRODUCTION.md) has the steps. The Android app hasn't been published.
 
 ## Credits
 
