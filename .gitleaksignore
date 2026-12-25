@@ -2,8 +2,8 @@
 # Never add a real secret here: rotate it and remove it from history instead.
 
 # Prose in the project brief ("...including auth, ownership/IDOR...").
-8ea2f46b67932103daca35722823c2f9e1980d0c:CLAUDE.md:generic-api-key:265
+a807901491a1b1530a9ec1b5b2ce23a8cc51b0d8:CLAUDE.md:generic-api-key:265
 # Fixed sample value in a unit test proving a temporary password goes only in the request body.
-3d7ad6ea6b23c40724c9d95b5b2028299918c009:libs/admin/state/src/lib/admin-api.spec.ts:generic-api-key:78
+7693858a27ac0758ca593b2e3942062148bdbe03:libs/admin/state/src/lib/admin-api.spec.ts:generic-api-key:78
 # The public 56-symbol alphabet temporary passwords are drawn from.
-3d7ad6ea6b23c40724c9d95b5b2028299918c009:libs/admin/state/src/lib/temporary-password.ts:generic-api-key:2
+7693858a27ac0758ca593b2e3942062148bdbe03:libs/admin/state/src/lib/temporary-password.ts:generic-api-key:2
