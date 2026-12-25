@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Spacecraft.Application.Common;
-using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Reconstructions;
 using Spacecraft.Domain.Storage;
 using Spacecraft.Infrastructure.Persistence;
@@ -18,8 +17,8 @@ public interface IMaintenanceJob
 }
 
 /// <summary>
-/// Hard-deletes projects soft-deleted more than 30 days ago (the restore window), with their rooms and photos (database
-/// cascade). Their files go to the deletion outbox in the same transaction, so erasure survives a storage outage.
+/// Erases projects that were in the old "recently deleted" list (ADR-166: deleting is permanent now, so nothing new is
+/// marked), with their rooms and photos (database cascade). Their files go to the deletion outbox in the same transaction, so erasure survives a storage outage.
 /// </summary>
 public sealed partial class SoftDeletePurgeJob(AppDbContext db, TimeProvider time, ILogger<SoftDeletePurgeJob> logger) : IMaintenanceJob
 {
@@ -32,10 +31,9 @@ public sealed partial class SoftDeletePurgeJob(AppDbContext db, TimeProvider tim
         var purged = 0;
         while (true)
         {
-            var cutoff = time.GetUtcNow() - ProjectRules.RestoreWindow;
             db.ChangeTracker.Clear();
             var expired = await db.Projects.IgnoreQueryFilters([QueryFilterNames.Owner, QueryFilterNames.SoftDelete])
-                .Where(p => p.DeletedAt != null && p.DeletedAt < cutoff)
+                .Where(p => p.DeletedAt != null)
                 .OrderBy(p => p.DeletedAt)
                 .Take(BatchSize)
                 .ToListAsync(cancellationToken);
@@ -67,7 +65,7 @@ public sealed partial class SoftDeletePurgeJob(AppDbContext db, TimeProvider tim
         return purged;
     }
 
-    [LoggerMessage(EventId = 5001, EventName = "ProjectsPurged", Level = LogLevel.Information, Message = "Purged {Count} projects deleted more than 30 days ago.")]
+    [LoggerMessage(EventId = 5001, EventName = "ProjectsPurged", Level = LogLevel.Information, Message = "Purged {Count} projects left in the old recently deleted list.")]
     private static partial void LogPurged(ILogger logger, int count);
 }
 

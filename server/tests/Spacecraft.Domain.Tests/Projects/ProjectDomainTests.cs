@@ -65,23 +65,6 @@ public sealed class ProjectDomainTests
     }
 
     [Fact]
-    public void Soft_delete_can_be_undone_within_30_days_only()
-    {
-        var project = Project.Create(Owner, "X", ProjectType.House, null, Now);
-        project.Restore(Now).Should().BeTrue("restoring a live project is a no-op");
-
-        project.SoftDelete(Now);
-        project.SoftDelete(Now.AddDays(1));
-        project.DeletedAt.Should().Be(Now, "deleting twice keeps the first time");
-        project.Restore(Now.AddDays(30)).Should().BeTrue();
-        project.IsDeleted.Should().BeFalse();
-
-        project.SoftDelete(Now);
-        project.Restore(Now.AddDays(30).AddSeconds(1)).Should().BeFalse();
-        project.IsDeleted.Should().BeTrue();
-    }
-
-    [Fact]
     public void Rooms_take_their_owner_from_the_project_and_validate_input()
     {
         var project = Project.Create(Owner, "X", ProjectType.House, null, Now);

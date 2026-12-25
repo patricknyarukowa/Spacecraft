@@ -38,8 +38,6 @@ public static class ProjectEndpoints
         projects.MapPut("/{id:guid}", UpdateProject).Validate<UpdateProjectRequest>().Produces<ProjectResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed);
         projects.MapDelete("/{id:guid}", DeleteProject).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
-        projects.MapPost("/{id:guid}/restore", RestoreProject).Produces<ProjectResponse>()
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         projects.MapPut("/{id:guid}/recent-colours", UpdateRecentColours).Validate<RecentColoursRequest>().Produces<RecentColoursResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -228,9 +226,6 @@ public static class ProjectEndpoints
 
     private static async Task<IResult> DeleteProject(Guid id, ProjectService service, CancellationToken ct) =>
         (await service.DeleteAsync(id, ct)).ToHttp(() => TypedResults.NoContent());
-
-    private static async Task<IResult> RestoreProject(Guid id, HttpContext http, ProjectService service, CancellationToken ct) =>
-        (await service.RestoreAsync(id, ct)).ToHttp(p => WithETag(http, p.Version, p));
 
     // ---- Rooms ----
 

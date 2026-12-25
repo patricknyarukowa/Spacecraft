@@ -7,6 +7,7 @@ using Spacecraft.Application.Projects;
 using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
+using Spacecraft.Domain.Storage;
 using Spacecraft.Infrastructure.Configuration;
 using Spacecraft.Infrastructure.Persistence;
 
@@ -43,18 +44,7 @@ public sealed partial class ProjectService(
     {
         ArgumentNullException.ThrowIfNull(query);
         var (page, pageSize, skip) = PageRules.Normalise(query.Page, query.PageSize);
-        var deleted = query.Deleted == true;
-        IQueryable<Project> projects;
-        if (deleted)
-        {
-            // Recently deleted (restorable) projects only. The Owner filter still applies.
-            var cutoff = time.GetUtcNow() - ProjectRules.RestoreWindow;
-            projects = db.Projects.IgnoreQueryFilters([QueryFilterNames.SoftDelete]).Where(p => p.DeletedAt != null && p.DeletedAt > cutoff);
-        }
-        else
-        {
-            projects = db.Projects;
-        }
+        IQueryable<Project> projects = db.Projects;
 
         if (QueryFilters.Parse<ProjectType>(query.Type) is { } type)
         {
@@ -79,7 +69,7 @@ public sealed partial class ProjectService(
         };
 
         var total = await projects.CountAsync(cancellationToken);
-        var rows = await Summaries(projects.Skip(skip).Take(pageSize), includeDeletedChildren: deleted).ToListAsync(cancellationToken);
+        var rows = await Summaries(projects.Skip(skip).Take(pageSize)).ToListAsync(cancellationToken);
         var items = new List<ProjectResponse>(rows.Count);
         foreach (var row in rows)
         {
@@ -91,7 +81,7 @@ public sealed partial class ProjectService(
 
     public async Task<Result<ProjectResponse>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        var row = await Summaries(db.Projects.Where(p => p.Id == id), includeDeletedChildren: false).FirstOrDefaultAsync(cancellationToken);
+        var row = await Summaries(db.Projects.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
         return row is null ? ProjectNotFound : await ToResponseAsync(row, cancellationToken);
     }
 
@@ -222,7 +212,6 @@ public sealed partial class ProjectService(
         return error ?? await GetAsync(id, cancellationToken);
     }
 
-    /// <summary>Soft delete: hidden at once, restorable for 30 days, then purged with its files by the maintenance job.</summary>
     /// <summary>
     /// Replaces the planner's recent colours. Last write wins without a version check: the list is a convenience,
     /// and a set-based update never conflicts with an edit of the project's details.
@@ -237,52 +226,31 @@ public sealed partial class ProjectService(
         return updated == 0 ? ProjectNotFound : new RecentColoursResponse(colours);
     }
 
+    /// <summary>
+    /// Deletes the project for good (ADR-166): its rows go now, and its files go to the deletion outbox in the same
+    /// transaction, so erasure survives a storage outage. A set-based delete, so an edit saved meanwhile can't stop it.
+    /// </summary>
     public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
-        if (project is null)
-        {
-            return ProjectNotFound;
-        }
-
-        project.SoftDelete(time.GetUtcNow());
-        await db.SaveChangesAsync(cancellationToken);
-        LogProjectDeleted(logger, UserId, id);
-        return Result.Success();
-    }
-
-    public async Task<Result<ProjectResponse>> RestoreAsync(Guid id, CancellationToken cancellationToken)
-    {
         var userId = UserId;
-        var outcome = await InTransactionAsync(AppLocks.Projects(userId), async ct =>
+        var error = await InTransactionAsync(AppLocks.Projects(userId), async ct =>
         {
-            var project = await db.Projects.IgnoreQueryFilters([QueryFilterNames.SoftDelete]).FirstOrDefaultAsync(p => p.Id == id, ct);
-            if (project is null)
+            if (await db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct) == 0)
             {
                 return ProjectNotFound;
             }
 
-            if (!project.IsDeleted)
-            {
-                return null;
-            }
-
-            if (await db.Projects.CountAsync(ct) >= ProjectRules.MaxProjectsPerUser)
-            {
-                return ProjectLimit;
-            }
-
-            if (!project.Restore(time.GetUtcNow()))
-            {
-                // Past the window the purge job may already be deleting it; behave as if it is gone.
-                return ProjectNotFound;
-            }
-
+            db.StorageDeletions.Add(StorageDeletion.ForPrefix(StorageKeys.ProjectPrefix(userId, id), "ProjectDeleted", time.GetUtcNow()));
             await db.SaveChangesAsync(ct);
             return null;
         }, cancellationToken);
+        if (error is not null)
+        {
+            return error;
+        }
 
-        return outcome ?? await GetAsync(id, cancellationToken);
+        LogProjectDeleted(logger, userId, id);
+        return Result.Success();
     }
 
     // ---- Rooms ----
@@ -693,12 +661,12 @@ public sealed partial class ProjectService(
 
     private sealed record RoomRow(Room Room, int PhotoCount, int DesignCount, string? CoverKey, Guid? CurrentDesignId);
 
-    private IQueryable<ProjectRow> Summaries(IQueryable<Project> projects, bool includeDeletedChildren)
+    private IQueryable<ProjectRow> Summaries(IQueryable<Project> projects)
     {
-        var rooms = includeDeletedChildren ? db.Rooms.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.Rooms;
-        var photos = includeDeletedChildren ? db.Photos.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.Photos;
-        var designs = includeDeletedChildren ? db.Designs.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.Designs;
-        var renders = includeDeletedChildren ? db.DesignThumbnails.IgnoreQueryFilters([QueryFilterNames.SoftDelete]) : db.DesignThumbnails;
+        var rooms = db.Rooms;
+        var photos = db.Photos;
+        var designs = db.Designs;
+        var renders = db.DesignThumbnails;
 
         // The cover is the latest design render, or failing that the latest photo.
         return projects.Select(p => new ProjectRow(
@@ -734,7 +702,6 @@ public sealed partial class ProjectService(
             await CoverUrlAsync(row.CoverKey, cancellationToken),
             p.CreatedAt,
             p.UpdatedAt,
-            p.DeletedAt,
             RecentColours.Read(p.RecentColoursJson),
             Convert.ToBase64String(p.RowVersion));
     }
@@ -771,7 +738,7 @@ public sealed partial class ProjectService(
     [LoggerMessage(EventId = 4001, EventName = "ProjectCreated", Level = LogLevel.Information, Message = "User {UserId} created project {ProjectId} ({Type}).")]
     private static partial void LogProjectCreated(ILogger logger, Guid userId, Guid projectId, ProjectType type);
 
-    [LoggerMessage(EventId = 4002, EventName = "ProjectDeleted", Level = LogLevel.Information, Message = "User {UserId} deleted project {ProjectId} (restorable).")]
+    [LoggerMessage(EventId = 4002, EventName = "ProjectDeleted", Level = LogLevel.Information, Message = "User {UserId} deleted project {ProjectId}.")]
     private static partial void LogProjectDeleted(ILogger logger, Guid userId, Guid projectId);
 
     [LoggerMessage(EventId = 4003, EventName = "RoomDeleted", Level = LogLevel.Information, Message = "User {UserId} deleted room {RoomId}.")]

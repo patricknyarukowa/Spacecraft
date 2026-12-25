@@ -28,9 +28,6 @@ public static class ProjectRules
     public const int MaxRoomsPerProject = 50;
     public const int MaxRoomsInRoomProject = 1;
 
-    /// <summary>Soft-deleted projects can be restored for this long, then the purge job removes them and their files.</summary>
-    public static readonly TimeSpan RestoreWindow = TimeSpan.FromDays(30);
-
     /// <summary>The planner's "recently used colours" list, newest first (CLAUDE.md section 5).</summary>
     public const int MaxRecentColours = 16;
 
@@ -38,8 +35,8 @@ public static class ProjectRules
 }
 
 /// <summary>
-/// A user's project: one room, or a house of rooms (CLAUDE.md section 1). Deleting a project is soft: it disappears at
-/// once and can be restored for <see cref="ProjectRules.RestoreWindow"/>, after which it is purged with its files.
+/// A user's project: one room, or a house of rooms (CLAUDE.md section 1). Deleting a project is
+/// permanent (ADR-166).
 /// </summary>
 public sealed class Project : IOwned
 {
@@ -59,6 +56,7 @@ public sealed class Project : IOwned
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Set on projects deleted before ADR-166, until the purge job erases them.</summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
     /// <summary>JSON array of up to <see cref="ProjectRules.MaxRecentColours"/> <c>#RRGGBB</c> colours.</summary>
@@ -98,24 +96,6 @@ public sealed class Project : IOwned
             DeletedAt = now;
             UpdatedAt = now;
         }
-    }
-
-    /// <summary>Undoes a soft delete. Returns false when the restore window has passed.</summary>
-    public bool Restore(DateTimeOffset now)
-    {
-        if (DeletedAt is null)
-        {
-            return true;
-        }
-
-        if (now - DeletedAt.Value > ProjectRules.RestoreWindow)
-        {
-            return false;
-        }
-
-        DeletedAt = null;
-        UpdatedAt = now;
-        return true;
     }
 
     private void Apply(string name, ProjectType type, string? description, DateTimeOffset now)

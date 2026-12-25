@@ -21,7 +21,7 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
     private DatabaseApiFactory Factory => db.Factory;
 
     [Fact]
-    public async Task Projects_deleted_more_than_30_days_ago_are_purged_with_their_files()
+    public async Task Projects_left_in_the_old_deleted_list_are_purged_with_their_files()
     {
         var user = await ProjectTestHelpers.SignInUserAsync(Factory);
         await user.GiveConsentAsync();
@@ -40,7 +40,7 @@ public sealed class MaintenanceJobTests(SqlServerFixture db)
         await Factory.WithDbAsync(async d =>
         {
             var remaining = await d.Projects.IgnoreQueryFilters().Where(p => p.OwnerId == user.Account.Id).Select(p => p.Name).ToListAsync(_ct);
-            remaining.Should().BeEquivalentTo(["Recent", "Active"]);
+            remaining.Should().BeEquivalentTo(["Active"]);
             (await d.Rooms.IgnoreQueryFilters().AnyAsync(r => r.ProjectId == expired.Id, _ct)).Should().BeFalse("rooms cascade with the project");
             var prefix = StorageKeys.ProjectPrefix(user.Account.Id, expired.Id);
             (await d.StorageDeletions.AnyAsync(s => s.Key == prefix && s.IsPrefix && s.Reason == "ProjectPurged", _ct)).Should().BeTrue();

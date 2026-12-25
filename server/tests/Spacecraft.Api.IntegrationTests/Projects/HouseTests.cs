@@ -11,7 +11,6 @@ using Spacecraft.Domain.Geometry;
 using Spacecraft.Domain.Projects;
 using Spacecraft.Domain.Scenes;
 using Spacecraft.Domain.Storage;
-using Spacecraft.Infrastructure.Maintenance;
 
 namespace Spacecraft.Api.IntegrationTests.Projects;
 
@@ -515,7 +514,7 @@ public sealed class HouseTests(SqlServerFixture db)
     }
 
     [Fact]
-    public async Task Purging_a_deleted_house_removes_its_versions_and_layout()
+    public async Task Deleting_a_house_removes_its_versions_and_layout()
     {
         var (user, house, _, current) = await OpenHouseAsync(rooms: 2);
         await CreateVersionAsync(user, house.Id, "Proposal A", duplicateFrom: current.Id);
@@ -524,14 +523,8 @@ public sealed class HouseTests(SqlServerFixture db)
             Layout = new HouseLayoutDocument(1, [new HouseFloorDocument(0, "Ground", 2800)], [], []),
         });
         layout.StatusCode.Should().Be(HttpStatusCode.OK);
-        await Factory.WithDbAsync(d => d.Projects.IgnoreQueryFilters().Where(p => p.Id == house.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, DateTimeOffset.UtcNow.AddDays(-31)), _ct));
-
-        await using (var scope = Factory.Services.CreateAsyncScope())
-        {
-            var job = scope.ServiceProvider.GetRequiredService<SoftDeletePurgeJob>();
-            await scope.ServiceProvider.GetRequiredService<MaintenanceRunner>().RunAsync(job, _ct);
-        }
+        using var deleted = await user.Send(HttpMethod.Delete, $"/api/v1/projects/{house.Id}");
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         await Factory.WithDbAsync(async d =>
         {

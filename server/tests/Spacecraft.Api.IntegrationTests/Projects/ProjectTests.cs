@@ -31,7 +31,6 @@ public sealed class ProjectTests(SqlServerFixture db)
         created.Headers.CacheControl!.NoStore.Should().BeTrue("project responses contain personal data and signed photo URLs");
         project.Name.Should().Be("Our flat");
         project.RoomCount.Should().Be(0);
-        project.DeletedAt.Should().BeNull();
 
         var second = await user.CreateProjectAsync(ProjectType.Room, "Studio");
         second.RoomCount.Should().Be(1, "a single-room project starts with its room");
@@ -173,7 +172,7 @@ public sealed class ProjectTests(SqlServerFixture db)
     }
 
     [Fact]
-    public async Task Deleted_projects_disappear_with_their_rooms_and_can_be_restored_for_30_days()
+    public async Task Deleting_a_project_erases_it_with_its_rooms_photos_and_files_for_good()
     {
         var user = await ProjectTestHelpers.SignInUserAsync(Factory);
         await user.GiveConsentAsync();
@@ -192,26 +191,21 @@ public sealed class ProjectTests(SqlServerFixture db)
 
         using var active = await user.Get(Projects);
         (await active.ReadAsync<PagedResponse<ProjectResponse>>()).Items.Should().BeEmpty();
-        using var trash = await user.Get($"{Projects}?deleted=true");
-        var trashed = (await trash.ReadAsync<PagedResponse<ProjectResponse>>()).Items.Should().ContainSingle().Subject;
-        trashed.DeletedAt.Should().NotBeNull();
-        trashed.RoomCount.Should().Be(1, "the recently deleted list shows what a restore brings back");
-        trashed.PhotoCount.Should().Be(1);
 
-        using var restored = await user.Send(HttpMethod.Post, $"{Projects}/{project.Id}/restore");
-        restored.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await restored.ReadAsync<ProjectResponse>()).DeletedAt.Should().BeNull();
-        using var photoBack = await user.Get($"/api/v1/photos/{photo.Id}");
-        photoBack.StatusCode.Should().Be(HttpStatusCode.OK);
+        await Factory.WithDbAsync(async d =>
+        {
+            (await d.Projects.IgnoreQueryFilters().AnyAsync(p => p.Id == project.Id, _ct)).Should().BeFalse();
+            (await d.Rooms.IgnoreQueryFilters().AnyAsync(r => r.Id == room.Id, _ct)).Should().BeFalse();
+            (await d.Photos.IgnoreQueryFilters().AnyAsync(p => p.Id == photo.Id, _ct)).Should().BeFalse();
+            var prefix = StorageKeys.ProjectPrefix(user.Account.Id, project.Id);
+            (await d.StorageDeletions.AnyAsync(s => s.Key == prefix && s.IsPrefix && s.Reason == "ProjectDeleted", _ct)).Should().BeTrue();
+        });
 
-        // Past the window a project cannot come back (the purge job removes it).
-        (await user.Send(HttpMethod.Delete, $"{Projects}/{project.Id}")).Dispose();
-        await Factory.WithDbAsync(d => d.Projects.IgnoreQueryFilters().Where(p => p.Id == project.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, DateTimeOffset.UtcNow.AddDays(-31)), _ct));
-        using var tooLate = await user.Send(HttpMethod.Post, $"{Projects}/{project.Id}/restore");
-        tooLate.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        using var trashLater = await user.Get($"{Projects}?deleted=true");
-        (await trashLater.ReadAsync<PagedResponse<ProjectResponse>>()).Items.Should().BeEmpty();
+        // Nothing brings it back, and deleting it twice is "not found".
+        using var restore = await user.Send(HttpMethod.Post, $"{Projects}/{project.Id}/restore");
+        restore.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var again = await user.Send(HttpMethod.Delete, $"{Projects}/{project.Id}");
+        again.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

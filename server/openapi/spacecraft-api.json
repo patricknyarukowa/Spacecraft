@@ -1143,13 +1143,6 @@
             }
           },
           {
-            "name": "Deleted",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
             "name": "Page",
             "in": "query",
             "schema": {
@@ -1434,64 +1427,6 @@
           },
           "404": {
             "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{id}/restore": {
-      "post": {
-        "tags": ["Projects"],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9086,7 +9021,6 @@
           "coverThumbnailUrl",
           "createdAt",
           "updatedAt",
-          "deletedAt",
           "recentColours",
           "version"
         ],
@@ -9122,10 +9056,6 @@
           },
           "updatedAt": {
             "type": "string",
-            "format": "date-time"
-          },
-          "deletedAt": {
-            "type": ["null", "string"],
             "format": "date-time"
           },
           "recentColours": {

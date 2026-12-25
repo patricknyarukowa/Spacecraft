@@ -389,14 +389,6 @@ public sealed class FloorPlanTests(SqlServerFixture db)
         (await user.Get($"/api/v1/floor-plans/{plan.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await user.Get($"/api/v1/projects/{project.Id}/floor-plans")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        await Factory.WithDbAsync(d => d.Projects.IgnoreQueryFilters().Where(p => p.Id == project.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, DateTimeOffset.UtcNow.AddDays(-31)), _ct));
-        await using (var scope = Factory.Services.CreateAsyncScope())
-        {
-            var job = scope.ServiceProvider.GetRequiredService<Spacecraft.Infrastructure.Maintenance.SoftDeletePurgeJob>();
-            (await job.RunAsync(_ct)).Should().BeGreaterThanOrEqualTo(1);
-        }
-
         (await Factory.WithDbAsync(d => d.FloorPlans.IgnoreQueryFilters().AnyAsync(p => p.ProjectId == project.Id, _ct))).Should().BeFalse();
         (await Factory.WithDbAsync(d => d.Rooms.IgnoreQueryFilters().AnyAsync(r => r.ProjectId == project.Id, _ct))).Should().BeFalse();
         await DrainOutboxAsync();

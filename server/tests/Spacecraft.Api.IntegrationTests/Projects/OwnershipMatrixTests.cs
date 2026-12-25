@@ -63,10 +63,8 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         failures.Should().BeEmpty();
         (await SnapshotAsync(owner.Account.Id, project.Id)).Should().Be(before, "the intruder's requests must change nothing");
 
-        using var list = await intruder.Get("/api/v1/projects?deleted=false");
+        using var list = await intruder.Get("/api/v1/projects");
         (await list.ReadAsync<PagedResponse<ProjectResponse>>()).Items.Should().BeEmpty();
-        using var trash = await intruder.Get("/api/v1/projects?deleted=true");
-        (await trash.ReadAsync<PagedResponse<ProjectResponse>>()).Items.Should().BeEmpty();
     }
 
     [Fact]
@@ -242,7 +240,6 @@ public sealed partial class OwnershipMatrixTests(SqlServerFixture db)
         object? json = (method.Method, pattern) switch
         {
             ("GET", _) or ("DELETE", _) => null,
-            ("POST", "/api/v1/projects/{id:guid}/restore") => null,
             ("PUT", "/api/v1/projects/{id:guid}") => new UpdateProjectRequest("Hijacked", ProjectType.House, "x"),
             ("POST", "/api/v1/projects/{projectId:guid}/rooms") => new CreateRoomRequest("Intruder room", 0, null),
             ("POST", "/api/v1/projects/{projectId:guid}/rooms/batch") => new CreateRoomsBatchRequest(

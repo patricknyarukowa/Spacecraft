@@ -38,7 +38,6 @@ public sealed record ProjectResponse(
     string? CoverThumbnailUrl,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? DeletedAt,
     IReadOnlyList<string> RecentColours,
     string Version);
 
@@ -46,7 +45,7 @@ public sealed record ProjectResponse(
 /// <c>type</c>: room | house. <c>sort</c>: name, createdAt, updatedAt (prefix <c>-</c> for descending; default
 /// <c>-updatedAt</c>). <c>deleted=true</c> lists projects deleted within the restore window instead.
 /// </summary>
-public sealed record ProjectQuery(string? Search, string? Type, string? Sort, bool? Deleted, int? Page, int? PageSize);
+public sealed record ProjectQuery(string? Search, string? Type, string? Sort, int? Page, int? PageSize);
 
 public enum ProjectSortField
 {

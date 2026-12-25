@@ -14,7 +14,7 @@ public sealed class ProjectValidatorTests
         new UpdateRoomRequestValidator().Validate(new UpdateRoomRequest(null, 2)).IsValid.Should().BeTrue();
         new ReorderRoomsRequestValidator().Validate(new ReorderRoomsRequest([Guid.NewGuid(), Guid.NewGuid()])).IsValid.Should().BeTrue();
         new UpdatePhotoRequestValidator().Validate(new UpdatePhotoRequest(null)).IsValid.Should().BeTrue();
-        new ProjectQueryValidator().Validate(new ProjectQuery("flat", "room", "-name", null, 1, 10)).IsValid.Should().BeTrue();
+        new ProjectQueryValidator().Validate(new ProjectQuery("flat", "room", "-name", 1, 10)).IsValid.Should().BeTrue();
     }
 
     [Theory]
@@ -44,7 +44,7 @@ public sealed class ProjectValidatorTests
     [InlineData("1")]
     [InlineData("room;drop")]
     public void Unknown_type_filters_fail(string type) =>
-        new ProjectQueryValidator().Validate(new ProjectQuery(null, type, null, null, null, null)).IsValid.Should().BeFalse();
+        new ProjectQueryValidator().Validate(new ProjectQuery(null, type, null, null, null)).IsValid.Should().BeFalse();
 
     [Fact]
     public void A_room_comes_from_a_template_or_a_shape_and_a_design_needs_the_shape()
