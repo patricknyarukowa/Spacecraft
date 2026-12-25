@@ -5,7 +5,7 @@ import { downloadImage, type ImageSaver } from '@spacecraft/planner/feature';
 const EXPORT_DIR = 'exports';
 
 /**
- * Android: writes the image to the app's private cache and opens the share sheet, so the user chooses where it
+ * Android: writes the image or document to the app's private cache and opens the share sheet, so the user chooses where it
  * goes (Photos, Files, a message). Nothing is written to shared storage without that choice, and no storage
  * permission is needed. The cache file is shared through the app's FileProvider, one URI grant at a time. In a
  * browser (`nx serve mobile`) it downloads instead.
@@ -30,7 +30,7 @@ export function createImageShare(native = Capacitor.isNativePlatform()): ImageSa
         recursive: true,
       });
       try {
-        await Share.share({ title: fileName, files: [uri], dialogTitle: 'Save or share the image' });
+        await Share.share({ title: fileName, files: [uri], dialogTitle: 'Save or share' });
         return 'shared';
       } catch (error) {
         if (isCancelled(error)) return 'cancelled';

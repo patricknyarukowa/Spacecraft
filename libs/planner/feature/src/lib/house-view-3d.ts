@@ -19,6 +19,7 @@ import { CATALOGUE_DRAG_TYPE, type CameraMode, markOnce, MODELS_MARK } from './d
 /** Performance mark: the house's rooms are first on screen (PLAN section 20.8); models follow with MODELS_MARK. */
 export const HOUSE_MARK = 'sc:house-shown';
 import type { HouseEditorSelection, HouseShow } from './house-editor.store';
+import { furnitureLookup } from './export/export-content';
 
 type HouseView = import('@spacecraft/planner/three').HouseView;
 type FurnitureLookup = import('@spacecraft/planner/three').FurnitureLookup;
@@ -46,6 +47,14 @@ export type HouseGesture3d =
       readonly roomId: string;
       readonly dx: number;
       readonly dy: number;
+      readonly phase: 'move' | 'end';
+    }
+  | {
+      /** A stair's middle, in the house. */
+      readonly kind: 'stair';
+      readonly stairId: string;
+      readonly x: number;
+      readonly y: number;
       readonly phase: 'move' | 'end';
     }
   | {
@@ -208,19 +217,9 @@ export class HouseView3d {
       : '3D view of the house. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it into any room.');
 
   /** The same function until the catalogue changes, so a drag step doesn't make every room look its models up again. */
-  private readonly lookup = computed<FurnitureLookup>(() => {
-    const catalogue = this.catalogue();
-    const resolve = this.resolveUrl();
-    return (id) => {
-      const item = catalogue.get(id);
-      return item
-        ? {
-            modelUrl: item.modelUrl ? resolve(item.modelUrl) : null,
-            variants: new Map(item.variants.map((v) => [v.name, v.colourHex])),
-          }
-        : undefined;
-    };
-  });
+  private readonly lookup = computed<FurnitureLookup>(() =>
+    furnitureLookup(this.catalogue(), this.resolveUrl()),
+  );
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -246,6 +245,7 @@ export class HouseView3d {
               room: (roomId, dx, dy, phase) => this.gesture.emit({ kind: 'room', roomId, dx, dy, phase }),
               wall: (roomId, wallId, offsetMm, phase) =>
                 this.gesture.emit({ kind: 'wall', roomId, wallId, offsetMm, phase }),
+              stair: (stairId, x, y, phase) => this.gesture.emit({ kind: 'stair', stairId, x, y, phase }),
               level: (level) => this.levelChanged.emit(level),
               modelsPending: (count) => this.onModelsPending(count),
               rendered: () => this.viewChanged.emit(),

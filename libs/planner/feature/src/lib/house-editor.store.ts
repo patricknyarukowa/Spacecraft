@@ -39,7 +39,8 @@ import {
   type Point,
   pushRecentColour,
   putRoof,
-  putStair,
+  placeStair,
+  turnStair,
   record,
   redo,
   removeHouseWall,
@@ -74,6 +75,7 @@ import {
   WALL_DRAG_SNAP_MM,
   WALL_SNAP_DISTANCE_MM,
   type StairAnswer,
+  type StairPlacement,
   type StairType,
   toHouse,
   toPlanPosition,
@@ -563,6 +565,14 @@ export const HouseEditorStore = signalStore(
 
     const present = (): HouseDocument | null => store.history()?.present ?? null;
 
+    /** The stair being dragged, as it was, and its undo step. */
+    let stairDrag: { readonly stair: HouseStair; readonly key: string } | null = null;
+    let stairDrags = 0;
+    const settleStair = (placed: StairPlacement): StairPlacement => {
+      commit(placed);
+      return placed;
+    };
+
     /** A change to one room's scene. */
     const editScene = (
       roomId: string,
@@ -1021,18 +1031,17 @@ export const HouseEditorStore = signalStore(
       // ---- Stairs and roofs ----
 
       /**
-       * A stair of `type` where it fits, selected and with its floor shown: up from the edited floor, or up to it from
-       * the one below when it is the top one (PLAN section 20.5). With `roomAbove`, a room for it to arrive in (and
-       * its floor) is added in the same step. Otherwise the answer says what is missing.
+       * A stair of `type` where it fits, selected and with its floor shown: in the selected room, or up to it, or in the
+       * first that takes it (PLAN section 27). With nothing above it there, a landing (and its floor) is added in the
+       * same step. Otherwise the answer says what is missing.
        */
-      addStair(type: StairType, roomAbove = false): StairAnswer | null {
+      addStair(type: StairType): StairAnswer | null {
         const doc = present();
         if (!doc) return null;
-        const selected = store.selectedRoom();
         const answer = addStairToHouse(
           doc,
-          { type, level: store.level(), preferRoomId: selected?.id ?? null },
-          roomAbove ? emptyScene() : null,
+          { type, level: store.level(), preferRoomId: store.selectedRoom()?.id ?? null },
+          emptyScene(),
         );
         if (answer.kind === 'added' && commit({ ok: true, doc: answer.doc })) {
           const { level, id } = answer.stair;
@@ -1041,9 +1050,52 @@ export const HouseEditorStore = signalStore(
         return answer;
       },
 
-      updateStair(stair: HouseStair, mergeKey: string | null = null): boolean {
+      /** A stair changed (its type, width or turn), in the nearest place that takes it. */
+      updateStair(stair: HouseStair): StairPlacement | null {
         const doc = present();
-        return !!doc && commit(putStair(doc, stair), mergeKey);
+        return doc && settleStair(placeStair(doc, stair, emptyScene()));
+      },
+
+      /** Turned a quarter, or on to the next turn that fits. */
+      turnStair(stairId: string, by: 1 | -1 = 1): StairPlacement | null {
+        const doc = present();
+        const stair = doc?.layout.stairs.find((s) => s.id === stairId);
+        return doc && stair ? settleStair(turnStair(doc, stair, by, emptyScene())) : null;
+      },
+
+      /**
+       * A stair dragged so that its middle is at `at`. It follows the pointer freely, over walls too, and is put in the
+       * nearest place that takes it when it is let go, or back where it was. One undo step.
+       */
+      dragStair(stairId: string, at: Point, phase: 'move' | 'end'): StairPlacement | null {
+        const doc = present();
+        const stair = doc?.layout.stairs.find((s) => s.id === stairId);
+        if (!doc || !stair) return null;
+        if (stairDrag?.stair.id !== stairId) {
+          stairDrag = { stair, key: `stair:${stairId}:${++stairDrags}` };
+          if (store.selection()?.kind !== 'stair' || store.selectedStair()?.id !== stairId)
+            patchState(store, { selection: { kind: 'stair', stairId } });
+        }
+        const { key, stair: from } = stairDrag;
+        const put = (s: HouseStair): HouseEdit => ({
+          ok: true,
+          doc: {
+            ...doc,
+            layout: { ...doc.layout, stairs: doc.layout.stairs.map((x) => (x.id === stairId ? s : x)) },
+          },
+        });
+        const wanted = { ...stair, x: Math.round(at.x), y: Math.round(at.y) };
+        if (phase === 'move') {
+          patchState(store, { gesture: true });
+          commit(put(wanted), key);
+          return null;
+        }
+        stairDrag = null;
+        const placed = placeStair(doc, wanted, emptyScene());
+        commit(placed.ok ? { ok: true, doc: placed.doc } : put(from), key);
+        endGesture();
+        if (!placed.ok) patchState(store, { notice: `${placed.reason} It is back where it was.` });
+        return placed;
       },
 
       removeStair(id: string): void {

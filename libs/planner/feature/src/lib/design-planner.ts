@@ -19,6 +19,7 @@ import {
 import {
   LucideBox,
   LucideDownload,
+  LucideFileDown,
   LucideFootprints,
   LucideHammer,
   LucideHeart,
@@ -79,6 +80,8 @@ import { type MeasureEvent } from './design-plan-view';
 import { DesignView3d, type DragEvent3d, type RotateEvent3d, type WallMoveEvent } from './design-view-3d';
 import { FinishesPanel } from './finishes-panel';
 import { FurnishPanel } from './furnish-panel';
+import { ExportDialog } from './export/export-dialog';
+import { furnitureLookup, houseOfOneRoom } from './export/export-content';
 import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
 import { ItemInspector } from './item-inspector';
 import { MyItemsPanel } from './my-items-panel';
@@ -133,6 +136,7 @@ const NUDGE_FAR_MM = 100;
     Alert,
     Button,
     ConfirmDialog,
+    ExportDialog,
     RoomWizard,
     DesignPlanView,
     DesignView3d,
@@ -146,6 +150,7 @@ const NUDGE_FAR_MM = 100;
     SearchPanel,
     LucideBox,
     LucideDownload,
+    LucideFileDown,
     LucideFootprints,
     LucideHammer,
     LucideHeart,
@@ -254,6 +259,16 @@ const NUDGE_FAR_MM = 100;
             } @else {
               <svg lucideSun aria-hidden="true"></svg> Day
             }
+          </button>
+
+          <button
+            scButton="ghost"
+            size="sm"
+            type="button"
+            title="Save the plan and 3D pictures as a PDF, a Word document or images"
+            (click)="openExport()"
+          >
+            <svg lucideFileDown aria-hidden="true"></svg> Export project
           </button>
 
           <button
@@ -695,6 +710,8 @@ const NUDGE_FAR_MM = 100;
     } @else if (store.loading()) {
       <p class="sc-muted loading">Loading the design…</p>
     }
+    <sc-export-dialog (finished)="announce($event)" />
+
     <dialog
       #wizardDialog
       class="sc-dialog--wide wizard-dialog"
@@ -809,6 +826,7 @@ export class DesignPlanner implements FlushesChanges {
   private readonly view3d = viewChild(DesignView3d);
   private readonly finishesPanel = viewChild(FinishesPanel);
   private readonly planView = viewChild(DesignPlanView);
+  private readonly exportDialog = viewChild.required(ExportDialog);
   private readonly wizardDialog = viewChild<ElementRef<HTMLDialogElement>>('wizardDialog');
   private readonly confirmWizard = viewChild.required<ConfirmDialog>('confirmWizard');
   /** The room wizard is mounted only while its dialog is open, so its 3D preview isn't kept running. */
@@ -1055,6 +1073,22 @@ export class DesignPlanner implements FlushesChanges {
   }
 
   /** Saves what is on screen (3D or plan) as a PNG: a download on the web, the share sheet on Android. */
+  protected openExport(): void {
+    const { room, design, geometry, scene, units, catalogueById } = this.store;
+    const [r, g, sc] = [room(), geometry(), scene()];
+    if (!r || !g || !sc) return;
+    this.exportDialog().open({
+      kind: 'room',
+      projectName: r.name,
+      versionName: design()?.name ?? '',
+      house: houseOfOneRoom(r.id, r.name, g, sc),
+      units: units(),
+      lookup: furnitureLookup(catalogueById(), this.resolveMedia),
+      itemName: (item) => item.label ?? catalogueById().get(item.catalogueItemId)?.name ?? 'Item',
+      wallTextureUrls: new Map([[r.id, this.textureUrls()]]),
+    });
+  }
+
   protected async exportView(): Promise<void> {
     const render = this.view() === 'plan' ? this.planView()?.exportImage(2) : this.view3d()?.exportImage(2);
     if (!render) return;

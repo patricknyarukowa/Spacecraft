@@ -556,11 +556,8 @@ describe('HouseEditorStore', () => {
     expect(Math.max(...roomOf(store, 'b').geometry.corners.map((c) => c.y))).toBe(3000);
   });
 
-  it('adds floors, refuses a stair with no floor above, and covers the floor with a roof', async () => {
+  it('adds floors and a stair, and covers the floor with a roof', async () => {
     const store = await loaded();
-    expect(store.addStair('straight')).toMatchObject({ kind: 'missing', why: 'no-floor-above' });
-    expect(docOf(store).layout.stairs).toEqual([]);
-
     store.addFloor('above');
     expect(store.floors().map((f) => f.level)).toEqual([0, 1]);
     expect(store.level()).toBe(1);
@@ -585,6 +582,33 @@ describe('HouseEditorStore', () => {
     expect(docOf(store).layout.roofs.length).toBeGreaterThan(0);
     expect(store.show().showRoofs).toBe(true);
     expect(store.changes()?.layout).toBe(true);
+  });
+
+  it('drags a stair freely, puts it where it fits when let go, and undoes the drag in one step', async () => {
+    const store = await loaded();
+    store.select({ kind: 'room', roomId: 'a' });
+    expect(store.addStair('spiral')).toMatchObject({ kind: 'added', landing: { name: 'Landing' } });
+    const before = docOf(store);
+    const stair = before.layout.stairs[0];
+    const steps = store.history()?.past.length ?? 0;
+
+    // Over the wall between the rooms it stays under the pointer.
+    store.dragStair(stair.id, { x: 4050, y: 1500 }, 'move');
+    expect(docOf(store).layout.stairs[0]).toMatchObject({ x: 4050, y: 1500 });
+    store.dragStair(stair.id, { x: 6000, y: 1500 }, 'move');
+    const placed = store.dragStair(stair.id, { x: 6000, y: 1500 }, 'end');
+    expect(placed).toMatchObject({ ok: true, landing: { floorLevel: 1 } });
+    expect(docOf(store).layout.stairs[0]).toMatchObject({ x: 6000, y: 1500 });
+    expect(store.gesture()).toBe(false);
+    expect(store.history()?.past.length).toBe(steps + 1);
+    store.undo();
+    expect(docOf(store)).toBe(before);
+
+    // Turned on the spot, or as near as it fits.
+    expect(store.turnStair(stair.id)).toMatchObject({
+      ok: true,
+      stair: { rotationDeg: (stair.rotationDeg + 90) % 360 },
+    });
   });
 
   it('paints every wall on the floor and sets the outside finishes, one step each', async () => {

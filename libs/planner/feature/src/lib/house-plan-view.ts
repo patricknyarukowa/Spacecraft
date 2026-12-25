@@ -27,6 +27,7 @@ import {
   type Point,
   pointAlong,
   poolOutline,
+  stairArrow,
   stairPlan,
   toHouse,
   wallPieces,
@@ -346,6 +347,15 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
     .stair--selected polygon {
       stroke: var(--sc-color-accent-strong);
       stroke-width: 2;
+    }
+    .stair .stair-way {
+      fill: none;
+      stroke: var(--sc-color-text);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+    }
+    .stair .stair-way--head {
+      fill: var(--sc-color-text);
     }
     .hole {
       fill: none;
@@ -743,6 +753,8 @@ const along = (p: Point, n: Point, d: number): Point => ({ x: p.x + n.x * d, y: 
           @for (t of s.treads; track $index) {
             <polygon [attr.points]="t" />
           }
+          <polyline class="stair-way" [attr.points]="s.way" />
+          <polygon class="stair-way stair-way--head" [attr.points]="s.head" />
         </g>
       }
       <g aria-hidden="true">
@@ -1307,10 +1319,14 @@ export class HousePlanView {
       .map((st) => {
         const height = floors.find((f) => f.level === st.level)?.heightMm ?? 2800;
         const plan = stairPlan(st, height);
+        // Which way is up: without it, a stair turned right round looks the same.
+        const arrow = stairArrow(plan, st.widthMm * 0.35);
         return {
           id: st.id,
           to: floors.find((f) => f.level === st.level + 1)?.name ?? 'the floor above',
           treads: plan.treads.map((t) => pts(t.outline)),
+          way: pts(arrow.line),
+          head: pts(arrow.head),
           selected: s?.kind === 'stair' && s.stairId === st.id,
         };
       });
@@ -1664,11 +1680,9 @@ export class HousePlanView {
     event.stopPropagation();
     const s = this.selection();
     const stair = this.house().layout.stairs.find((x) => x.id === stairId);
-    if (s?.kind === 'stair' && s.stairId === stairId && stair) {
-      this.begin(event, 'stair', '', stairId, { offset: { x: stair.x, y: stair.y } });
-    } else {
-      this.selected.emit({ kind: 'stair', stairId });
-    }
+    if (!stair) return;
+    if (s?.kind !== 'stair' || s.stairId !== stairId) this.selected.emit({ kind: 'stair', stairId });
+    this.begin(event, 'stair', '', stairId, { offset: { x: stair.x, y: stair.y } });
   }
 
   private begin(

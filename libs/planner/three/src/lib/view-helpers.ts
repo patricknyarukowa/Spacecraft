@@ -15,6 +15,8 @@ export function createRenderer(lowPower: boolean): WebGLRenderer {
   const renderer = new WebGLRenderer({
     antialias: !lowPower,
     alpha: false,
+    // A pool's opening is marked in it, so the ground beyond the plot isn't drawn over the water.
+    stencil: true,
     // Keeps the last frame readable for PNG export and thumbnails without forcing a fresh render first.
     preserveDrawingBuffer: true,
   });

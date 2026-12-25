@@ -116,6 +116,16 @@ export class AssetCache {
     return { color, normal, roughness };
   }
 
+  /** Resolves once everything asked for so far, and whatever that asked for in turn, has loaded or failed. */
+  async settled(): Promise<void> {
+    for (let seen = -1; seen !== this.models.size + this.textures.size;) {
+      seen = this.models.size + this.textures.size;
+      await Promise.allSettled([...this.models.values(), ...this.textures.values()]);
+      // What waited for them places its furniture and maps, and may ask for more.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
   /** Registers something created from cached assets (a tinted material) so it is released with them. */
   own<T extends { dispose(): void }>(resource: T): T {
     this.owned.add(resource);

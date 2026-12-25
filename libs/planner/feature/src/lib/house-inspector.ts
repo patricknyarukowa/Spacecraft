@@ -163,12 +163,7 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
     } @else if (stair(); as st) {
       <h3>Stair up to {{ floorName(st.level + 1) }}</h3>
       <div class="row">
-        <button
-          scButton="secondary"
-          size="sm"
-          type="button"
-          (click)="stairChanged.emit({ ...st, rotationDeg: (st.rotationDeg + 90) % 360 })"
-        >
+        <button scButton="secondary" size="sm" type="button" (click)="stairTurned.emit()">
           <svg lucideRotateCw aria-hidden="true"></svg> Turn 90°
         </button>
         <button scButton="danger" size="sm" type="button" (click)="removed.emit()">
@@ -222,7 +217,8 @@ const HANDRAIL_NAMES: Record<(typeof HANDRAILS)[number], string> = {
         <p class="sc-muted small" data-testid="stair-facts">{{ f }}</p>
       }
       <p class="sc-muted small">
-        Drag the stair on the plan to move it. It must stand inside a room, with room above.
+        Drag the stair into any room to move it, or turn it with Q and E. It goes to the nearest place that
+        fits. If nothing is above it there, a landing is added.
       </p>
     } @else if (roof(); as rf) {
       <h3>Roof over {{ floorName(rf.level) }}</h3>
@@ -312,6 +308,8 @@ export class HouseInspector {
   readonly openingPicked = output<string>();
   readonly openingRemoved = output<string>();
   readonly stairChanged = output<HouseStair>();
+  /** Turn it a quarter: the editor finds where it fits. */
+  readonly stairTurned = output<void>();
   readonly roofChanged = output<HouseRoof>();
 
   protected readonly limits = HOUSE_LIMITS;

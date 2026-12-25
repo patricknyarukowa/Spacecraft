@@ -87,6 +87,29 @@ export interface StairPlan {
   readonly railings: ReadonlyArray<readonly [Point, Point]>;
 }
 
+/** The way up a stair, as plans draw it: a line through its steps, and an arrowhead `sizeMm` long at the top. */
+export function stairArrow(plan: StairPlan, sizeMm: number): { line: Point[]; head: Point[] } {
+  const line = plan.treads.map((t) => ({
+    x: t.outline.reduce((s, p) => s + p.x, 0) / t.outline.length,
+    y: t.outline.reduce((s, p) => s + p.y, 0) / t.outline.length,
+  }));
+  return {
+    line,
+    head: line.length > 1 ? arrowHead(line[line.length - 2], line[line.length - 1], sizeMm) : [],
+  };
+}
+
+/** An arrowhead just past `tip`, pointing away from `before`. */
+export function arrowHead(before: Point, tip: Point, size: number): Point[] {
+  const d = Math.hypot(tip.x - before.x, tip.y - before.y) || 1;
+  const u = { x: (tip.x - before.x) / d, y: (tip.y - before.y) / d };
+  return [
+    { x: tip.x + u.x * size, y: tip.y + u.y * size },
+    { x: tip.x - u.y * size * 0.5, y: tip.y + u.x * size * 0.5 },
+    { x: tip.x + u.y * size * 0.5, y: tip.y - u.x * size * 0.5 },
+  ];
+}
+
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [
   { x: x0, y: y0 },
   { x: x1, y: y0 },
@@ -332,6 +355,8 @@ export function stairProblem(
   floors: readonly HouseFloor[],
   rooms: readonly HouseRoom[],
   stairs: readonly HouseStair[],
+  /** `ignoreAbove`: only what is on its own floor, for a stair whose landing is still to be added. */
+  options: { readonly ignoreAbove?: boolean } = {},
 ): string | null {
   const step = stair.type === 'spiral' ? 15 : 90;
   if (stair.rotationDeg % step !== 0) {
@@ -340,7 +365,7 @@ export function stairProblem(
       : 'A stair turns in 90 degree steps.';
   }
   const floor = floors.find((f) => f.level === stair.level);
-  if (!floor || !floors.some((f) => f.level === stair.level + 1)) {
+  if (!floor || (!options.ignoreAbove && !floors.some((f) => f.level === stair.level + 1))) {
     return 'Add a floor above first: a stair climbs to the floor above.';
   }
   const rule = stepRule(floor.heightMm);
@@ -354,7 +379,7 @@ export function stairProblem(
     return 'The stair has to fit inside one room.';
   }
   const above = rooms.filter((r) => r.floorLevel === stair.level + 1);
-  if (!above.some((room) => polygonInside(plan.hole, placedPolygon(room)))) {
+  if (!options.ignoreAbove && !above.some((room) => polygonInside(plan.hole, placedPolygon(room)))) {
     return 'The stair needs a room above it to arrive in, big enough for the opening.';
   }
   for (const other of stairs) {

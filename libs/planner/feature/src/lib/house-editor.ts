@@ -23,6 +23,7 @@ import {
   LucideColumns2,
   LucideCopy,
   LucideDownload,
+  LucideFileDown,
   LucideEye,
   LucideFootprints,
   LucideHammer,
@@ -82,6 +83,8 @@ import {
   setInteriorWallLength,
   setInteriorWallThickness,
   stairStartLevel,
+  type HouseStair,
+  type StairPlacement,
   type StairType,
   toHouse,
   toRoom,
@@ -108,6 +111,8 @@ import { HousePlanView, type HousePlanGesture, type PlanBackdrop, type PlanDrawi
 import { lineInRoom, roomForWall } from './house-wall-draw';
 import { houseRingActions, houseRingName, houseRingPoints, houseRingShape } from './house-ring';
 import { HouseView3d } from './house-view-3d';
+import { ExportDialog } from './export/export-dialog';
+import { furnitureLookup } from './export/export-content';
 import { exportFileName, IMAGE_SAVER, shouldCaptureThumbnail } from './image-export';
 import { ItemInspector } from './item-inspector';
 import { MyItemsPanel } from './my-items-panel';
@@ -193,6 +198,7 @@ const A_STAIR: Record<StairType, string> = {
     Alert,
     Button,
     ConfirmDialog,
+    ExportDialog,
     FinishesPanel,
     FormField,
     FurnishPanel,
@@ -214,6 +220,7 @@ const A_STAIR: Record<StairType, string> = {
     LucideColumns2,
     LucideCopy,
     LucideDownload,
+    LucideFileDown,
     LucideEye,
     LucideFootprints,
     LucideHammer,
@@ -811,6 +818,14 @@ const A_STAIR: Record<StairType, string> = {
               <button
                 class="menu__item"
                 type="button"
+                title="Save the plans and 3D pictures as a PDF, a Word document or images"
+                (click)="closeMenu(); openExport()"
+              >
+                <svg lucideFileDown aria-hidden="true"></svg> Export project
+              </button>
+              <button
+                class="menu__item"
+                type="button"
                 title="Save the current view as an image"
                 [disabled]="exporting()"
                 (click)="closeMenu(); exportView()"
@@ -1334,7 +1349,8 @@ const A_STAIR: Record<StairType, string> = {
                 [openings]="roomOpenings()"
                 (openingPicked)="pickOpening($event)"
                 (openingRemoved)="removeListed($event)"
-                (stairChanged)="store.updateStair($event)"
+                (stairChanged)="changeStair($event)"
+                (stairTurned)="turnStair(1)"
                 (roofChanged)="store.updateRoof($event)"
               />
             }
@@ -1345,6 +1361,8 @@ const A_STAIR: Record<StairType, string> = {
     } @else if (store.loading()) {
       <p class="sc-muted loading">Loading the house…</p>
     }
+
+    <sc-export-dialog (finished)="announce($event)" />
 
     <dialog
       #wizardDialog
@@ -1475,6 +1493,7 @@ export class HouseEditor implements FlushesChanges {
   private readonly planView = viewChild(HousePlanView);
   private readonly finishesPanel = viewChild(FinishesPanel);
   private readonly wizardDialog = viewChild<ElementRef<HTMLDialogElement>>('wizardDialog');
+  private readonly exportDialog = viewChild.required(ExportDialog);
   private readonly versionDialog = viewChild<ElementRef<HTMLDialogElement>>('versionDialog');
   private readonly confirmDelete = viewChild.required<ConfirmDialog>('confirmDelete');
 
@@ -1953,14 +1972,8 @@ export class HouseEditor implements FlushesChanges {
         if (g.phase === 'end') this.announce(this.store.notice() ?? 'Moved.');
         break;
       case 'stair': {
-        const stair = this.store.doc()?.layout.stairs.find((s) => s.id === g.stairId);
-        if (!stair) return;
-        this.store.setGesture(g.phase === 'move');
-        const moved = this.store.updateStair({ ...stair, x: g.x, y: g.y }, `stair:${g.stairId}`);
-        if (g.phase === 'end') {
-          this.store.setGesture(false);
-          if (moved) this.announce('Stair moved.');
-        }
+        const placed = this.store.dragStair(g.stairId, { x: g.x, y: g.y }, g.phase);
+        if (placed?.ok) this.stairPlaced(placed, 'Stair moved.');
         break;
       }
     }
@@ -2131,8 +2144,7 @@ export class HouseEditor implements FlushesChanges {
     const s = this.store.selection();
     if (s?.kind === 'room') this.store.turnRoom(s.roomId);
     else if (s?.kind === 'stair') {
-      const st = this.store.selectedStair();
-      if (st) this.store.updateStair({ ...st, rotationDeg: (st.rotationDeg + 90) % 360 });
+      this.turnStair(1);
     } else if (s?.kind === 'roof') {
       const rf = this.store.selectedRoof();
       if (rf)
@@ -2709,13 +2721,10 @@ export class HouseEditor implements FlushesChanges {
     return this.store.floors().find((f) => f.level === level)?.name ?? 'the floor above';
   }
 
-  /**
-   * In the selected room, or else the first where it fits. When something is missing, the message over the view says
-   * what, with a button that adds it and the stair together.
-   */
-  protected addStair(type: StairType, roomAbove = false): void {
+  /** In (or up to) the selected room, or else the first where it fits, with a landing above when nothing is there. */
+  protected addStair(type: StairType): void {
     const from = this.store.level();
-    const answer = this.store.addStair(type, roomAbove);
+    const answer = this.store.addStair(type);
     if (!answer) return;
     if (answer.kind === 'added') {
       const { level } = answer.stair;
@@ -2723,42 +2732,51 @@ export class HouseEditor implements FlushesChanges {
       // The walkthrough doesn't show what is selected.
       if (this.view() === 'walk') this.view.set('orbit');
       if (this.narrow()) this.panel.set(null);
-      this.announce(`Stair added in ${answer.room.name}, ${climb}. Drag it on the plan to move it.`);
-      if (level !== from) {
-        this.store.say(`Stair added. You're now on ${this.floorName(level)}, where it starts.`);
-      }
+      this.announce(`Stair added in ${answer.room.name}, ${climb}. Drag it to move it.`);
+      const said = [
+        answer.landing ? this.landingAdded(answer.landing) : null,
+        level !== from ? `You're now on ${this.floorName(level)}, where the stair starts.` : null,
+      ].filter(Boolean);
+      if (said.length) this.store.say(`Stair added in ${answer.room.name}. ${said.join(' ')}`);
       return;
     }
     const start = this.floorName(answer.level);
-    const end = this.floorName(answer.level + 1);
     const { offer, why } = answer;
-    const notice =
-      why === 'no-room'
-        ? `A stair starts inside a room, and ${start} has none yet.`
-        : why === 'no-floor-above'
-          ? 'Stairs need a floor to climb to, with a room to arrive in.'
-          : why === 'no-room-above'
-            ? `${end} has no room for the stair to arrive in.`
-            : why === 'does-not-fit'
-              ? `There is no space for ${A_STAIR[type]} in the rooms on ${start} and ${end}.`
-              : (answer.reason ?? 'The stair could not be added.');
-    this.store.say(offer ? notice : why === 'does-not-fit' ? `${notice} Make a room bigger first.` : notice);
     if (why === 'no-room') {
+      this.store.say(`A stair starts inside a room, and ${start} has none yet.`);
       this.suggest(`Add a room to ${start}`, () => {
         this.setLevel(answer.level);
         this.createRoom({ name: null, shape: 'rectangle', widthMm: 4000, lengthMm: 4000 });
       });
-    } else if (offer) {
-      const stair = offer.type === type ? 'the stair' : A_STAIR[offer.type];
-      this.suggest(
-        offer.floorAbove
-          ? `Add a floor, a room and ${stair}`
-          : offer.roomAbove
-            ? `Add a room above and ${stair}`
-            : `Add ${stair} instead`,
-        () => this.addStair(offer.type, offer.roomAbove),
-      );
+      return;
     }
+    const notice =
+      why === 'does-not-fit'
+        ? `There is no space for ${A_STAIR[type]} in the rooms on ${start}.`
+        : (answer.reason ?? 'The stair could not be added.');
+    this.store.say(why === 'does-not-fit' && !offer ? `${notice} Make a room bigger first.` : notice);
+    if (offer) this.suggest(`Add ${A_STAIR[offer]} instead`, () => this.addStair(offer));
+  }
+
+  private landingAdded(landing: HouseRoom): string {
+    return `${landing.name} was added on ${this.floorName(landing.floorLevel)} for it to arrive in.`;
+  }
+
+  /** What happened to a stair that found its place; a landing added for it is said over the view. */
+  private stairPlaced(placed: StairPlacement & { ok: true }, done: string): void {
+    this.announce(done);
+    if (placed.landing) this.store.say(`${done} ${this.landingAdded(placed.landing)}`);
+  }
+
+  protected changeStair(stair: HouseStair): void {
+    const placed = this.store.updateStair(stair);
+    if (placed?.ok) this.stairPlaced(placed, 'Stair changed.');
+  }
+
+  protected turnStair(by: 1 | -1): void {
+    const stair = this.store.selectedStair();
+    const placed = stair && this.store.turnStair(stair.id, by);
+    if (placed?.ok) this.stairPlaced(placed, 'Stair turned.');
   }
 
   /** Puts a button in the message now showing. */
@@ -2897,6 +2915,21 @@ export class HouseEditor implements FlushesChanges {
 
   // ---- Export ----
 
+  protected openExport(): void {
+    const house = this.store.doc();
+    if (!house) return;
+    this.exportDialog().open({
+      kind: 'house',
+      projectName: this.store.projectName() ?? 'House',
+      versionName: this.store.versionName() ?? '',
+      house,
+      units: this.units(),
+      lookup: furnitureLookup(this.store.catalogueById(), this.resolveMedia),
+      itemName: (item) => item.label ?? this.store.catalogueById().get(item.catalogueItemId)?.name ?? 'Item',
+      wallTextureUrls: this.textureUrls(),
+    });
+  }
+
   protected async exportView(): Promise<void> {
     const render = this.view() === 'plan' ? this.planView()?.exportImage(2) : this.view3d()?.exportImage(2);
     if (!render) return;
@@ -3026,8 +3059,14 @@ export class HouseEditor implements FlushesChanges {
       } else void this.removeSelected();
       return;
     }
-    if (s?.kind !== 'item' || this.view() === 'walk') return;
+    if (this.view() === 'walk') return;
     const inCanvas = target instanceof Element && target.closest('.canvas') !== null;
+    if (s?.kind === 'stair' && inCanvas && (key === 'q' || key === 'e')) {
+      event.preventDefault();
+      this.turnStair(key === 'q' ? 1 : -1);
+      return;
+    }
+    if (s?.kind !== 'item') return;
     if ((key === 'q' || key === 'e') && inCanvas) {
       event.preventDefault();
       this.store.rotateItemBy(s.roomId, s.itemId, key === 'q' ? 15 : -15);

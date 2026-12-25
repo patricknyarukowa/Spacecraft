@@ -45,3 +45,15 @@ export * from './lib/house/stairs';
 export * from './lib/house/types';
 export * from './lib/house/validate';
 export * from './lib/house/walk';
+export * from './lib/sheet/schedule';
+export {
+  placeText,
+  type LineMark,
+  type PolygonMark,
+  type Sheet,
+  type SheetFont,
+  type SheetMark,
+  type TextMark,
+} from './lib/sheet/sheet';
+export * from './lib/sheet/plan-sheet';
+export * from './lib/sheet/viewpoint';

@@ -287,7 +287,7 @@ const QUICK_ROOM = { widthMm: 4000, lengthMm: 3000 };
                 @if (stairsFrom(); as from) {
                   On the top floor, a stair comes up from {{ from }}. To climb higher:
                 } @else {
-                  Stairs need a floor to climb to.
+                  A stair adds the floor above and a landing. For an empty floor:
                 }
                 <button class="link" type="button" data-testid="stairs-add-floor" (click)="floorAbove.emit()">
                   Add a floor above

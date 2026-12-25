@@ -361,35 +361,32 @@ describe('HouseEditor', () => {
     expect(store.doc()?.layout.stairs).toEqual([]);
   });
 
-  it('on a new floor with no rooms, says so over the view and adds the room and the stair in one step', async () => {
+  it('on a new floor with no rooms, adds a landing with the stair in one step and says so', async () => {
     button(/Floor above/).click();
     await render();
     const before = store.doc();
     button('Straight').click();
     await render();
-    expect(store.doc()?.layout.stairs).toEqual([]);
-    expect(notice()).toMatch(/First floor has no room/);
-    expect(noticeAction()?.textContent?.trim()).toBe('Add a room above and the stair');
-
-    noticeAction()?.click();
-    await render();
     expect(store.doc()?.layout.stairs).toHaveLength(1);
     expect(store.rooms().find((r) => r.floorLevel === 1)?.name).toBe('Landing');
+    expect(notice()).toMatch(/Landing was added on First floor.*now on Ground floor/);
     expect(store.level()).toBe(0);
     expect(el().querySelector('aside.inspector')?.getAttribute('aria-label')).toBe('Selected stair');
     store.undo();
     expect(store.doc()).toBe(before);
   });
 
-  it('in a one-floor house, offers the floor, the room and the stair together, and undo goes back to one floor', async () => {
+  it('in a one-floor house, adds the floor, a landing and the stair together, turns it, and undo goes back to one floor', async () => {
     button('Spiral').click();
     await render();
-    expect(notice()).toMatch(/floor to climb to/);
-    expect(noticeAction()?.textContent?.trim()).toBe('Add a floor, a room and the stair');
-    noticeAction()?.click();
-    await render();
+    expect(notice()).toMatch(/Landing was added on First floor/);
     expect(store.floors()).toHaveLength(2);
     expect(store.doc()?.layout.stairs).toHaveLength(1);
+    const turn = store.selectedStair()?.rotationDeg ?? 0;
+    button(/Turn 90°/).click();
+    await render();
+    expect(store.selectedStair()?.rotationDeg).toBe((turn + 90) % 360);
+    store.undo();
     store.setLevel(1);
     store.undo();
     expect(store.floors()).toHaveLength(1);
@@ -398,6 +395,9 @@ describe('HouseEditor', () => {
   });
 
   it('offers the stair that fits when the pressed one does not', async () => {
+    // Two small rooms: no straight flight fits in either.
+    for (const id of ['a', 'b'])
+      store.editRoom(id, () => buildGeometry({ kind: 'rectangle', widthMm: 2900, depthMm: 2900 }));
     button(/Floor above/).click();
     await render();
     store.addRoom('Box room', buildGeometry({ kind: 'rectangle', widthMm: 2900, depthMm: 2900 }), {

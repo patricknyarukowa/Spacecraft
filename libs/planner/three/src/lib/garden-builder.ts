@@ -31,13 +31,16 @@ import {
   type Material,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
   Quaternion,
+  ReplaceStencilOp,
   ShapeUtils,
   Vector2,
   Vector3,
 } from 'three';
+import { POOL_STENCIL } from './sky';
 import { MM } from './room-builder';
 
 /**
@@ -136,6 +139,7 @@ export class GardenMaterials {
   private readonly byTexture = new Map<string, MeshStandardMaterial>();
   private readonly byColour = new Map<string, MeshStandardMaterial>();
   private water: MeshStandardMaterial | null = null;
+  private opening: MeshBasicMaterial | null = null;
 
   /** The material for a texture set; `userData.texture` says which, for the stage to load. */
   textured(texture: GardenTexture): MeshStandardMaterial {
@@ -166,6 +170,19 @@ export class GardenMaterials {
     return material;
   }
 
+  /** Draws nothing; marks where a pool's opening is on screen, for the ground beyond the plot to leave out. */
+  openingMaterial(): MeshBasicMaterial {
+    this.opening ??= new MeshBasicMaterial({
+      name: 'garden-pool-opening',
+      colorWrite: false,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilRef: POOL_STENCIL,
+      stencilZPass: ReplaceStencilOp,
+    });
+    return this.opening;
+  }
+
   waterMaterial(): MeshStandardMaterial {
     this.water ??= new MeshStandardMaterial({
       color: new Color('#5FA8BC'),
@@ -188,9 +205,11 @@ export class GardenMaterials {
     for (const m of this.byTexture.values()) m.dispose();
     for (const m of this.byColour.values()) m.dispose();
     this.water?.dispose();
+    this.opening?.dispose();
     this.byTexture.clear();
     this.byColour.clear();
     this.water = null;
+    this.opening = null;
   }
 }
 
@@ -698,6 +717,18 @@ function buildPool(
   waterMesh.castShadow = false;
   waterMesh.renderOrder = 1;
   group.add(waterMesh);
+
+  const opening = ownedMesh(
+    flatPolygons([outline], rim, inside),
+    materials.openingMaterial(),
+    'pool-opening',
+    owner,
+  );
+  opening.castShadow = opening.receiveShadow = false;
+  // Before anything else in the world, the ground included.
+  opening.renderOrder = -1;
+  opening.raycast = () => undefined;
+  group.add(opening);
 
   // The surround (a pool's coping and paving), and a skirt down to the ground where the rim stands above it.
   const outer = !pond && pool.surroundMm > 0 ? ccw(offsetPolygon(outline, pool.surroundMm)) : outline;

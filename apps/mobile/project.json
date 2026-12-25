@@ -41,6 +41,7 @@
           "node_modules/@fontsource-variable/inter/opsz.css",
           "apps/mobile/src/styles.scss"
         ],
+        "externalDependencies": ["html2canvas", "dompurify", "canvg"],
         "stylePreprocessorOptions": {
           "includePaths": ["libs/shared/ui/src/styles"]
         },

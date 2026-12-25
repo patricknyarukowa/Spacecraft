@@ -7,6 +7,7 @@ import {
   DoubleSide,
   Group,
   Mesh,
+  NotEqualStencilFunc,
   PlaneGeometry,
   Points,
   PointsMaterial,
@@ -39,6 +40,9 @@ export const MOON_DIRECTION = new Vector3(-0.35, 0.34, -0.8).normalize();
 
 /** Of the camera's far plane: the dome sits just inside it, whatever the camera. */
 const REACH = 0.92;
+/** What a pool's opening writes to the stencil buffer, so the ground leaves it alone. */
+export const POOL_STENCIL = 1;
+
 /** The ground sits a little below the floor, so the floor always wins. */
 const GROUND_Y = -0.02;
 
@@ -269,6 +273,10 @@ export class Sky {
         vertexShader: GROUND_VERTEX,
         fragmentShader: GROUND_FRAGMENT,
         fog: false,
+        // Not drawn through a pool: it lies just under a flat plot, above the pool's water and floor.
+        stencilWrite: true,
+        stencilFunc: NotEqualStencilFunc,
+        stencilRef: POOL_STENCIL,
       }),
     );
     this.ground.name = 'sky-ground';

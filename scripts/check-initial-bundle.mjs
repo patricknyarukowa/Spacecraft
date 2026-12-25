@@ -1,4 +1,4 @@
-// Fails if Three.js or the icon library leaks into the web app's initial bundle (CLAUDE.md §5 performance).
+// Fails if Three.js, the icon library or the PDF and Word writers leak into the web app's initial bundle (CLAUDE.md §5 performance).
 // Initial files = scripts, module preloads and stylesheets referenced by the built index.html.
 // Usage: node scripts/check-initial-bundle.mjs [dist/apps/web/browser]
 import { readFileSync } from 'node:fs';
@@ -20,6 +20,8 @@ const forbidden = [
     what: '@lucide/angular',
     fix: 'import icons only from lazy routes (apps/web/src/app/icons.ts)',
   },
+  { re: /addFileToVFS|jsPDF/, what: 'jsPDF', fix: 'load it with the export' },
+  { re: /wordprocessingml/, what: 'docx', fix: 'load it with the export' },
 ];
 
 let failed = false;
@@ -31,6 +33,6 @@ for (const file of files) {
   }
 }
 console.log(
-  `Checked ${files.length} initial file(s): ${failed ? 'forbidden code found' : 'no Three.js or icon library'}.`,
+  `Checked ${files.length} initial file(s): ${failed ? 'forbidden code found' : 'no Three.js, icon library or export writers'}.`,
 );
 process.exit(failed ? 1 : 0);

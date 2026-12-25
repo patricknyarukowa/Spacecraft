@@ -70,6 +70,8 @@ export interface HouseViewEvents {
   room?(roomId: string, dx: number, dy: number, phase: GesturePhase): void;
   /** A wall of the selected room is being dragged `offsetMm` out of it (negative: in), as in the room planner. */
   wall?(roomId: string, wallId: string, offsetMm: number, phase: GesturePhase): void;
+  /** A stair is being dragged; `x`, `y` is where its middle would be in the house (mm). */
+  stair?(stairId: string, x: number, y: number, phase: GesturePhase): void;
   /** The walkthrough climbed or came down to another floor. */
   level?(level: number): void;
   modelsPending?(count: number): void;
@@ -95,7 +97,7 @@ interface Gesture {
   readonly pointerId: number;
   readonly start: Vector2;
   readonly last: Vector2;
-  kind: 'pending' | 'drag' | 'rotate' | 'look' | 'room' | 'wall';
+  kind: 'pending' | 'drag' | 'rotate' | 'look' | 'room' | 'wall' | 'stair';
   readonly target: { roomId: string; id: string } | null;
   readonly plane: Plane;
   /** Item drag: pointer-to-centre offset (house mm). Room and wall drags: where the pointer started (house mm). */
@@ -582,6 +584,23 @@ export class HouseView {
         return;
       }
     }
+    const stair =
+      pick?.kind === 'stair' && this.options.events.stair
+        ? this.stage.house?.layout.stairs.find((s) => s.id === pick.stairId)
+        : undefined;
+    if (stair && pick?.kind === 'stair') {
+      const plane = new Plane(new Vector3(0, 1, 0), -pick.point.y);
+      const p = this.planPointOnPlane(event, plane) ?? { x: stair.x, y: stair.y };
+      this.controls.enabled = false;
+      this.beginGesture(event, {
+        kind: 'stair',
+        target: { roomId: '', id: stair.id },
+        start,
+        plane,
+        offset: { x: stair.x - p.x, y: stair.y - p.y },
+      });
+      return;
+    }
     const sel = this.selection;
     if (
       pick?.kind === 'room' &&
@@ -657,6 +676,12 @@ export class HouseView {
         g.last2 = { x: round10(p.x - g.offset.x), y: round10(p.y - g.offset.y) };
         events.room?.(g.target.roomId, g.last2.x, g.last2.y, 'move');
       }
+    } else if (g.kind === 'stair' && g.target) {
+      const p = this.planPointOnPlane(event, g.plane);
+      if (p) {
+        g.last2 = { x: round10(p.x + g.offset.x), y: round10(p.y + g.offset.y) };
+        events.stair?.(g.target.id, g.last2.x, g.last2.y, 'move');
+      }
     } else if (g.kind === 'wall' && g.target) {
       const p = this.planPointOnPlane(event, g.plane);
       if (p) {
@@ -700,6 +725,8 @@ export class HouseView {
       if (found) events.rotate(g.target.roomId, g.target.id, found.item.rotationDeg, 'end', event.shiftKey);
     } else if (g.kind === 'room' && g.target) {
       events.room?.(g.target.roomId, g.last2?.x ?? 0, g.last2?.y ?? 0, 'end');
+    } else if (g.kind === 'stair' && g.target) {
+      if (g.last2) events.stair?.(g.target.id, g.last2.x, g.last2.y, 'end');
     } else if (g.kind === 'wall' && g.target) {
       events.wall?.(g.target.roomId, g.target.id, g.last2?.x ?? 0, 'end');
     }
@@ -758,6 +785,7 @@ export class HouseView {
     if (g.kind === 'rotate' && found)
       events.rotate(g.target.roomId, g.target.id, found.item.rotationDeg, 'end', false);
     if (g.kind === 'room') events.room?.(g.target.roomId, 0, 0, 'end');
+    if (g.kind === 'stair' && g.last2) events.stair?.(g.target.id, g.last2.x, g.last2.y, 'end');
     if (g.kind === 'wall') events.wall?.(g.target.roomId, g.target.id, 0, 'end');
   }
 

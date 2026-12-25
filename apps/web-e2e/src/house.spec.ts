@@ -173,7 +173,7 @@ test.describe('Phase 14 house editor', () => {
     ).toHaveValue(/^2\.5/);
   });
 
-  test('a stair pressed on a new, empty top floor: the message adds its room and the stair, and it stays', async ({
+  test('a stair pressed on a new, empty top floor brings its landing, turns, moves to another room, and stays', async ({
     page,
   }) => {
     await signedInUser(page);
@@ -184,19 +184,24 @@ test.describe('Phase 14 house editor', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#sc-menu-floors')).toContainText('First floor');
 
-    // The new floor has nothing above it and no room: the press says so, in view, with the next step.
+    // The new floor has no room: the stair comes with a landing on it, and the message says so, in view.
     await openPanel(page, 'Build');
     await page.getByRole('button', { name: 'Spiral', exact: true }).click();
     const message = page.locator('.canvas .notice');
-    await expect(message).toContainText('First floor has no room for the stair to arrive in.');
+    await expect(message).toContainText('Landing was added on First floor');
     await expect(message).toBeInViewport({ ratio: 1 });
     await scan(page);
-    await page.getByTestId('notice-action').click();
 
     // The stair stands on the floor below, which is shown, selected.
     const stairBar = page.getByRole('complementary', { name: 'Selected stair' });
     await expect(stairBar.getByRole('heading', { name: 'Stair up to First floor' })).toBeVisible();
     await expect(page.locator('#sc-menu-floors')).toContainText('Ground floor');
+    // Turned from the side bar, or stood the other way round, but never refused.
+    await stairBar.getByLabel('Type').selectOption('u');
+    await stairBar.getByRole('button', { name: 'Turn 90°' }).click();
+    await expect(message).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await deselect(page);
 
     // One step: undo takes the room and the stair away together, redo brings both back.

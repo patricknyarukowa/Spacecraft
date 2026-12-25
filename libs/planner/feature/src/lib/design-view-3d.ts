@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import type { CatalogueItemResponse, RoomGeometry, SceneDocument } from '@spacecraft/shared/models';
 import type { Point } from '@spacecraft/planner/engine';
+import { furnitureLookup } from './export/export-content';
 
 type PlannerView = import('@spacecraft/planner/three').PlannerView;
 type FurnitureLookup = import('@spacecraft/planner/three').FurnitureLookup;
@@ -221,19 +222,9 @@ export class DesignView3d {
           : '3D view of the design. Drag empty space to orbit, scroll or pinch to zoom, drag furniture to move it.';
 
   /** The same function until the catalogue changes, so an edit doesn't look every item's model up again. */
-  private readonly lookup = computed<FurnitureLookup>(() => {
-    const catalogue = this.catalogue();
-    const resolve = this.resolveUrl();
-    return (id) => {
-      const item = catalogue.get(id);
-      return item
-        ? {
-            modelUrl: item.modelUrl ? resolve(item.modelUrl) : null,
-            variants: new Map(item.variants.map((v) => [v.name, v.colourHex])),
-          }
-        : undefined;
-    };
-  });
+  private readonly lookup = computed<FurnitureLookup>(() =>
+    furnitureLookup(this.catalogue(), this.resolveUrl()),
+  );
 
   constructor() {
     const destroyRef = inject(DestroyRef);

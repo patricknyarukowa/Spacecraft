@@ -24,6 +24,8 @@ import {
   Raycaster,
   Vector3,
   type WebGLRenderer,
+  type Material,
+  NotEqualStencilFunc,
 } from 'three';
 import type { AssetCache, ModelTemplate } from './assets';
 import { FurnitureLayer, type FurnitureLookup } from './furniture';
@@ -37,6 +39,7 @@ import {
   stripOutline,
 } from './garden-builder';
 import type { HouseModel } from './house-builder';
+import { Sky } from './sky';
 import { HouseStage } from './house-stage';
 import { MM } from './room-builder';
 
@@ -244,6 +247,13 @@ describe('the garden', () => {
     expect(planArea(named(group, 'pool-surround').geometry)).toBeCloseTo(4 * 5 - 12, 3);
     // Standing 300 mm proud of flat ground, it has a skirt down to it.
     expect(group.getObjectByName('pool-skirt')).toBeTruthy();
+    // Its opening is marked before the ground beyond the plot is drawn, which leaves it out.
+    const opening = named(group, 'pool-opening');
+    const ground = new Sky().ground;
+    expect(opening.renderOrder).toBeLessThan(ground.renderOrder);
+    expect((opening.material as Material).stencilRef).toBe(ground.material.stencilRef);
+    expect(ground.material.stencilFunc).toBe(NotEqualStencilFunc);
+    expect(planArea(opening.geometry)).toBeCloseTo(12, 3);
     expect(group.getObjectByName(GARDEN_PART.pool('po1'))?.userData['garden']).toEqual({
       kind: 'pools',
       id: 'po1',
