@@ -6,7 +6,7 @@ Targets (CLAUDE.md section 5) and how each is checked: what CI guards on every c
 |---|---|---|
 | A typical room (≤ 30 items) loads in under 3 s on a mid-range Android phone | E2E: 30-item room, design on screen < 2 s and every model loaded < 8 s after navigation (`planner.spec.ts`, ADR-094) | §2.2 |
 | 60 fps on desktop, ≥ 30 fps on mid-range Android | — | §2.3 |
-| Three.js and the planner don't bloat the landing or auth bundles | `scripts/check-initial-bundle.mjs` fails the build if Three.js or the icon library reaches the initial bundle; every route except the landing page is lazy (`app.spec.ts`) | — |
+| Three.js and the planner don't bloat the landing or auth bundles | `scripts/check-initial-bundle.mjs` fails the build if Three.js, the icon library or the PDF and Word writers reach the initial bundle; every route except the landing page is lazy (`app.spec.ts`) | — |
 | Compressed models and textures where it pays off | Seed GLBs are 20 kB on average; floors are WebP; Draco, meshopt and KTX2 decoders are self-hosted for admin uploads (ADR-088) | — |
 | Geometries and materials are disposed | Unit tests for the scene's dispose paths (`libs/planner/three`) | §2.4 |
 

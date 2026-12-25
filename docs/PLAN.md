@@ -260,7 +260,7 @@ These are `BackgroundService` instances with a `PeriodicTimer`. Each run takes a
 |---|---|---|
 | `StorageDeletionWorker` | 1 min | Drain the `StorageDeletion` outbox (keys and prefixes) with retry and backoff. Guarantees erasure even if storage was down during account deletion. |
 | `OrphanBlobSweep` | daily | Delete files under `users/`, `catalogue/` and `templates/` that no row references and that are older than 24 h. Stops without deleting if more than 1,000 files (or more than half of 20+) look orphaned (ADR-074). |
-| `SoftDeletePurge` | daily | Hard-delete projects that were soft-deleted more than 30 days ago, and enqueue their files (batches of 50). |
+| `SoftDeletePurge` | daily | Erase any project still marked as deleted from before ADR-166, and enqueue its files (batches of 50). |
 | `TokenCleanup` | daily | Remove refresh tokens that expired more than 30 days ago (a revoked token expires within 30 days of issue). |
 | `AuditRetention` | daily | Null the IP addresses on audit rows older than 12 months (POPIA minimisation). |
 
@@ -611,10 +611,9 @@ Conventions:
 | `POST /account/logout-everywhere` | User | Revokes all families. |
 | `DELETE /account` | User, RL | `{password}` → 202. Full erasure (§4.7). |
 | **Projects** | | |
-| `GET /projects` | User | `search`, `type`, `sort`, `deleted`, `page`, `pageSize`. `deleted=true` lists projects deleted within the 30-day restore window. |
+| `GET /projects` | User | `search`, `type`, `sort`, `page`, `pageSize`. |
 | `POST /projects` | User | `{name, type, description, templateId}`. A single-room project is created with its room. 100 per user. |
 | `GET / PUT / DELETE /projects/{id}` | Owner | PUT honours `If-Match` (412 when stale). DELETE is soft. |
-| `POST /projects/{id}/restore` | Owner | Within 30 days of deletion, subject to the quota (ADR-073). |
 | `PUT /projects/{id}/recent-colours` | Owner | `{colours}`: at most 16 `#RRGGBB`, last write wins (ADR-090). Projects return `recentColours`. |
 | **Rooms** | | |
 | `GET /projects/{projectId}/rooms` · `POST …` | Owner | POST takes an optional `templateId` (active templates only), otherwise a 3×4 m rectangle. 50 per house, 1 per single-room project. |
@@ -966,11 +965,11 @@ Each phase ends with the Definition of Done from CLAUDE.md §11, a summary, and 
   - [x] Tests: 356 server (Domain 94.3%, Application 95.9% coverage; including Azurite storage tests and a route-discovered vertical-escalation matrix), 52 data-access, 32 util, 20 UI, 25 admin-state, 43 web, 19 mobile, 45 Playwright E2E (two consecutive green runs).
   - [ ] Gap: the admin console is web-only, as planned (ADR-024). The 3D template preview waits for the Phase 6 engine (ADR-061).
 - [x] **Phase 4: Projects, rooms & photos.** (approved 2026-12-03)
-  - [x] Domain and API: projects (single room or house), rooms by floor with ordering and templates, photos with wall tags. Ownership as EF Core named query filters (ADR-070), soft delete with a 30-day restore (ADR-073), quotas held exact by application locks (ADR-072), hierarchical storage keys deleted by prefix (ADR-071).
+  - [x] Domain and API: projects (single room or house), rooms by floor with ordering and templates, photos with wall tags. Ownership as EF Core named query filters (ADR-070), soft delete with a 30-day restore (ADR-073; since ADR-166 a project is deleted for good), quotas held exact by application locks (ADR-072), hierarchical storage keys deleted by prefix (ADR-071).
   - [x] Photos through the Phase 3 pipeline: consent gate, magic bytes, size and dimension checks (oversized PNG headers now report "too large"), re-encode with metadata stripped, thumbnails, signed URLs.
   - [x] Jobs: soft-delete purge, token cleanup, audit IP retention and the orphan sweep with a safety stop (ADR-074).
   - [x] Fix found while testing: account deletion counted wrong passwords with a racy read-modify-write. Now one shared atomic counter (ADR-075). Photo consent is atomic and audited.
-  - [x] Web: dashboard (search, type filter, sort, recently deleted with undo and restore), new-project dialog, project page (rooms by floor, add, rename, reorder, delete), room page (drag-and-drop and file picker, upload queue with progress, cancel and retry, gallery, wall tags, viewer, delete), consent dialog, privacy notice photo and retention sections.
+  - [x] Web: dashboard (search, type filter, sort, recently deleted with undo and restore until ADR-166), new-project dialog, project page (rooms by floor, add, rename, reorder, delete), room page (drag-and-drop and file picker, upload queue with progress, cancel and retry, gallery, wall tags, viewer, delete), consent dialog, privacy notice photo and retention sections.
   - [x] Android: project list, project and room pages, camera and gallery through `@capacitor/camera` 8.2.7 with no extra permissions (ADR-077), consent sheet.
   - [x] Shared `projects-state` library (ADR-076).
   - [x] Tests: route-discovered IDOR matrix (another user gets 404 with no side effects, anonymous callers get 401, queries without a user see no rows), quota races proven to fail without the lock, hostile-file theory, maintenance jobs, domain and validator tests. Store, web and mobile component tests. Playwright flows. Totals: 445 server (Domain 95.3%, Application 96.6% coverage), 52 data-access, 32 util, 20 UI, 25 admin-state, 20 projects-state, 56 web, 28 mobile, 53 Playwright E2E (two consecutive green runs).
@@ -2284,3 +2283,19 @@ Decisions in ADR-162 to ADR-165.
 4. **Messages** show over the top of the view, in the house editor and the room planner.
 5. **Uploads and the idle sign-out:** the sign-out waits while photos or a floor plan are being sent, for at most 30 minutes after the last activity (ADR-160).
 6. **API:** the house save takes `merges`. The saved formats and the database are unchanged. A stair is still moved on the plan, not in 3D.
+
+---
+
+## 27. Deleting for good, stairs again, and exporting (owner's request, 2026-12-25)
+
+Decisions in ADR-166 to ADR-168.
+
+1. **Deleting a project** erases it at once, after one question. There is no Recently deleted list and no Undo. Projects deleted earlier are erased by the first maintenance run.
+2. **Stairs** go in any room. A landing is added upstairs if nothing is there. Turning finds the nearest place where the turned stair fits, and a stair can be dragged in Plan and 3D.
+3. **Export project**, in the house editor's More menu and the room planner's toolbar, on the web and Android: PDF, Word or images.
+   - **Outside:** from the front and the back.
+   - **Inside:** each floor from above, and the four standout rooms. Any other room can be ticked.
+   - **Plans:** each floor to a standard scale with measurements, a site plan if there is a plot, and a list of rooms, doors and windows. Furniture on the plans can be turned off.
+   - The document is made on the device. On Android the share sheet opens with the file.
+4. **Export image** still saves the current view alone.
+5. **Not included:** CAD formats (DXF, IFC), elevations and sections, and a north arrow, because the app doesn't know which way the house faces.

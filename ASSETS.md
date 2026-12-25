@@ -8,6 +8,8 @@ Every non-code asset shipped in Spacecraft, with its source, licence and require
 |---|---|---|---|
 | Fraunces Variable (opsz, wght) | [@fontsource-variable/fraunces](https://fontsource.org/fonts/fraunces) 5.3.0 · designed by Undercase Type | SIL Open Font License 1.1 | Display and headings. Self-hosted from the npm package; no CDN. |
 | Inter Variable (opsz, wght) | [@fontsource-variable/inter](https://fontsource.org/fonts/inter) 5.3.0 · designed by Rasmus Andersson | SIL Open Font License 1.1 | UI and body text. Self-hosted. |
+| Inter Regular and SemiBold, static TrueType (`libs/planner/three/src/assets/fonts/inter-*.ttf`) | [@expo-google-fonts/inter](https://www.npmjs.com/package/@expo-google-fonts/inter) 0.4.2 · The Inter Project Authors | SIL Open Font License 1.1 (`OFL-inter.txt` beside them) | Embedded in exported PDFs (ADR-168). |
+| Fraunces Medium, static TrueType (`libs/planner/three/src/assets/fonts/fraunces-medium.ttf`) | [@expo-google-fonts/fraunces](https://www.npmjs.com/package/@expo-google-fonts/fraunces) 0.4.3 · The Fraunces Project Authors | SIL Open Font License 1.1 (`OFL-fraunces.txt` beside it) | Titles in exported PDFs. |
 
 ## Icons
 

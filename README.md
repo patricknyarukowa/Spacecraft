@@ -84,7 +84,7 @@ npm ci
   - catalogue items: details, GLB model and thumbnail uploads, retire and restore;
   - room templates: the four built-ins are read-only (duplicate them to change them).
 - **Projects and photos:** after signing in, the dashboard (http://localhost:4200/app/projects) creates a single-room or house project. Open a room to add photos. The first upload asks you to accept the photo privacy notice, which is recorded once per account.
-- **A whole house:** a house project's page has **Open house** (http://localhost:4200/app/projects/{id}/house), one editor for building and furnishing every room: floors, joined rooms, doors through shared walls, stairs and roofs in 2D and 3D, and whole-house versions with **Compare** (PLAN.md §20). Deleted projects stay under **Recently deleted** for 30 days.
+- **A whole house:** a house project's page has **Open house** (http://localhost:4200/app/projects/{id}/house), one editor for building and furnishing every room: floors, joined rooms, doors through shared walls, stairs and roofs in 2D and 3D, and whole-house versions with **Compare** (PLAN.md §20). **More → Export project** saves the plans and 3D pictures as a PDF, a Word document or images (PLAN.md §27). Deleting a project is for good.
 - **Daily maintenance jobs** (purge of deleted projects, token cleanup, audit IP retention, orphaned-file sweep) start 10 minutes after the API starts and then run every 24 hours. Set `Maintenance:IntervalMinutes` to `0` to turn them off, or to a few minutes to watch them in the logs.
 - **Uploaded files** go to `.data/storage` (git-ignored) in development. `dev-up.ps1` creates the media signing key in user-secrets. Set `Storage:Provider` to `Azure` to use Blob Storage (see `docs/SECURITY.md` §2.14).
 

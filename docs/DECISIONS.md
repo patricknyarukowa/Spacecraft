@@ -424,7 +424,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Decision:**
   - Projects, rooms and photos carry `OwnerId`. `AppDbContext` adds a named `Owner` query filter (`OwnerId == CurrentUserId`) to each. `CurrentUserId` comes from a scoped `ICurrentUser`, which the API implements from the JWT `sub` claim.
   - With no signed-in user (background jobs, design-time tools) the id is `Guid.Empty`, so filtered queries return nothing (deny by default). Jobs opt out explicitly with `IgnoreQueryFilters`.
-  - A second named filter, `SoftDelete`, hides deleted projects. Rooms and photos inherit it through their project. Only the "recently deleted" list turns it off, by name.
+  - A second named filter, `SoftDelete`, hides deleted projects. Rooms and photos inherit it through their project. (The "recently deleted" list that turned it off has gone: ADR-166.)
   - Rooms and photos repeat `OwnerId` (denormalised, with no foreign key, because SQL Server allows one cascade path), so the filter needs no join.
   - Another user's ids get 404, never 403, so their existence is never confirmed.
 - **Consequences:** Ownership can't be forgotten in a new query. `OwnershipMatrixTests` discovers every route under `/projects`, `/rooms` and `/photos` from the endpoint list and checks that another user gets 404 with no side effects, and that anonymous callers get 401. A new route without a test body fails the test.
@@ -439,6 +439,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Consequences:** Limits are exact. The parallel tests (3 or 5 requests racing for the last slot) failed with the lock removed (2 or 3 winners) and pass with it.
 
 ### ADR-073: Single-room and house projects; soft delete with a 30-day restore
+**Status:** amended by ADR-166: a project is now deleted for good
 - **Decision:**
   - A single-room project is created with its room, from an optional template or the default 3 × 4 m rectangle. It can never have a second room. Switching a house with more rooms to single-room is refused (409).
   - Deleting a project is soft. The dashboard offers Undo and a "Recently deleted" view, and `POST /projects/{id}/restore` works for 30 days, subject to the quota. Deleting a room or photo is permanent and immediate, behind a confirmation.
@@ -446,7 +447,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 
 ### ADR-074: Daily maintenance jobs with a safety stop
 - **Decision:** A hosted `MaintenanceWorker` runs four jobs once a day, each under a session-owned application lock (`spacecraft:job:{name}`), so only one instance runs a job at a time:
-  - **SoftDeletePurge:** projects deleted more than 30 days ago get a prefix deletion queued and are hard-deleted, in batches of 50.
+  - **SoftDeletePurge:** projects deleted more than 30 days ago (since ADR-166, any still marked as deleted) get a prefix deletion queued and are hard-deleted, in batches of 50.
   - **TokenCleanup:** refresh tokens that expired more than 30 days ago are deleted.
   - **AuditRetention:** IP addresses on audit entries older than 12 months are set to null. The entries themselves are kept.
   - **OrphanBlobSweep:** files under `users/`, `catalogue/` and `templates/` that are older than 24 hours and referenced by no row are deleted. The referenced columns are listed in `CheckedColumns`, and a test fails if a new `*Key` column is missing from that list. If more than 1,000 files, or more than half of 20 or more scanned, look orphaned, the job deletes nothing and logs an error, because that pattern points to a bug or a wrong database rather than real orphans.
@@ -1232,7 +1233,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Consequences:** a new page inside a project passes its steps to the bar instead of writing its own path. On a phone the first step is only an icon, and the middle names shorten before the current one does.
 
 ### ADR-162: A stair finds its own floor, room and place, and messages show over the view
-**Status:** Accepted (2026-12-25)
+**Status:** Accepted (2026-12-25); amended by ADR-167
 - **Context:** the owner added a second floor, pressed a stair and nothing happened. Adding a floor moves to it, and there the stair tiles were disabled, because nothing was above. Elsewhere a stair was tried only in the middle of one room, and the refusal was written under the view, below the fold.
 - **Decision:**
   - **Which floor.** A stair starts on the edited floor. On the top floor, or on one with no rooms, it starts on the floor below and comes up to it. The editor then shows the floor the stair stands on and says so.
@@ -1276,3 +1277,36 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - **The save carries what the editor doesn't hold.** `PUT /projects/{id}/house` takes `merges`: which room went into which, how it was turned and moved, and what its walls are called now. In the same transaction the server moves its photos, wall tags and wall photos, and its furniture and paint in every other version. If a version would have too many items the whole save is refused (409 `rooms_do_not_merge`).
   - **Photo files stay where they are**, under the room they were uploaded to, so deleting a room now goes by its photos as well as its folder.
 - **Consequences:** other versions show the merged room too, because every version shares the rooms (ADR-141). After an undo that follows a save, the photos stay with the room that stayed, the room that came back has the open version's furniture in every version, and other versions keep the furniture that was moved. The merged room keeps one floor finish. Deleting a room, saving and undoing used to fail, because the editor sent the old id as the new room's key; it now sends a short one.
+
+### ADR-166: Deleting a project is for good
+**Status:** Accepted (2026-12-25); amends ADR-073 and ADR-074
+- **Context:** the owner doesn't want a "Recently deleted" list: once a project is deleted it should be gone.
+- **Decision:**
+  - `DELETE /projects/{id}` removes the project and everything under it in one transaction, and queues the deletion of its files. The apps ask once first and say it can't be undone.
+  - The restore endpoint, the `deleted` filter, `deletedAt` in the response, and Undo and "Recently deleted" in both apps are gone.
+  - Projects that were already marked as deleted are erased by the daily purge job on its next run, whatever their age. The owner chose this for every account. The column and its query filter stay, so such a row never shows before the job reaches it.
+- **Consequences:** a mistaken delete can't be taken back in the app, only from a database backup. Personal data goes at once instead of within 30 days (POPIA). Files go when the outbox next runs, normally within a minute.
+
+### ADR-167: A stair goes in any room, and brings its landing
+**Status:** Accepted (2026-12-25); amends ADR-162
+- **Context:** the owner still couldn't join the ground floor to the first floor, or turn a stair. The house had one room upstairs, over one of three rooms below, so a stair fitted in that room only. A quarter turn was refused whenever the turned stair crossed a wall where it stood.
+- **Decision:**
+  - **A landing comes with the stair.** Where nothing is above the chosen room, the stair is added with a room called Landing over it: a copy of the room below, or a smaller rectangle round the opening if other rooms upstairs are in the way. The floor is added too if there is none. It is all one undo step, and a message says what was added.
+  - **Turning finds room.** Turn (side bar, ring, Q and E) goes to the next quarter turn that fits, moved to the nearest place where it does.
+  - **Dragging works in Plan and 3D.** The stair follows the pointer freely. On release it goes to the nearest place that fits, in any room, with a landing if needed; if there is none it goes back and a message says why.
+  - **The plan shows the way up** with an arrow, so a stair turned right round (all that fits in a narrow hall) looks turned.
+- **Consequences:** a stair can add a room the user didn't draw. It is an ordinary room, to be resized, renamed or removed. The saved format and the server don't change.
+
+### ADR-168: Projects are exported on the user's device, as PDF, Word or images
+**Status:** Accepted (2026-12-25)
+- **Context:** the owner wants to hand a finished project to others: 3D views of the outside and of three or four standout rooms, and plans an architect can use.
+- **Decision:**
+  - **Made on the device.** Nothing is sent to the server, so no new endpoint, storage or personal data. The PDF writer (jsPDF), the Word writer (docx), ZIP (fflate) and Three.js each load only when an export needs them, and `check-initial-bundle.mjs` fails the build if one reaches the first page.
+  - **One drawing, every format.** The planner engine lays each plan out as a sheet: polygons, lines and text in paper millimetres. The PDF writes it as vectors and real text. Word and the images draw it on a canvas.
+  - **Plans are to scale.** The largest standard scale that fits is used (1:20 to 1:2500; 1:24, 1:48, 1:96 and so on in feet and inches). The PDF has them on A3 and Word on A4 (the owner's choice). Walls are cut and filled, doors show their swing, stairs their direction, and there are wall lengths, room sizes and areas, numbered doors and windows, overall sizes, a scale bar and a title block. A house with a plot has a site plan. A list of all rooms, doors and windows follows.
+  - **Pictures.** The outside from two corners, each floor from above, and the four most furnished or largest rooms, each from the corner with the best view. The user can tick others. They are taken on a canvas of their own, so the editor's view doesn't move.
+  - **Images** are PNG: one alone, several in a ZIP.
+  - **Fonts.** The PDF embeds Inter and Fraunces (OFL). A page with a name in a script they lack is drawn as an image with the device's fonts.
+  - jsPDF's optional HTML features (html2canvas, dompurify, canvg) are never used, so both apps' builds mark them external and don't ship them.
+- **Consequences:** an export shows the version as it is on screen, saved or not. A slow phone takes longer, and a device without WebGL gets the plans only, with a message. The drawings show what the user measured, not a survey, and say so in the title block. Word can't hold the plans as vectors in every version, so there they are pictures of about 280 dots per inch.
+- **Also:** on a flat plot the background ground was drawn over a pool's water in every 3D view. A pool's opening is now marked in the stencil buffer and the ground leaves it out.
