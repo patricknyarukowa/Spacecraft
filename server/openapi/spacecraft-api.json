@@ -6396,7 +6396,7 @@
             "type": "string"
           }
         },
-        "description": "Accepts a proposal. `items` are the kept items, each with the proposed catalogue item or one of its\r\nalternatives; `openingIds` the kept doors and windows. Refused (412) when the room changed since the job started."
+        "description": "Accepts a proposal. `items` are the kept items, each with the proposed catalogue item or one of its\nalternatives; `openingIds` the kept doors and windows. Refused (412) when the room changed since the job started."
       },
       "AcceptReconstructionResponse": {
         "required": ["roomId", "designId"],
@@ -6821,7 +6821,7 @@
             }
           }
         },
-        "description": "My items (ADR-129): the signed-in user's favourite and recently used catalogue items, newest first. Retired items\r\nare left out."
+        "description": "My items (ADR-129): the signed-in user's favourite and recently used catalogue items, newest first. Retired items\nare left out."
       },
       "CatalogueVariantDto": {
         "required": ["name", "colourHex"],
@@ -6878,7 +6878,7 @@
             "type": ["null", "string"]
           }
         },
-        "description": "An advice code for the apps to turn into a sentence and an action. bool CheckAdvice.Blocking advice stops building;\r\nthe rest are warnings the user may build past."
+        "description": "An advice code for the apps to turn into a sentence and an action. bool CheckAdvice.Blocking advice stops building;\nthe rest are warnings the user may build past."
       },
       "CheckResult": {
         "required": ["schemaVersion", "verdict", "photos", "advice"],
@@ -7000,7 +7000,7 @@
             "type": ["null", "string"]
           }
         },
-        "description": "`templateId` applies to Room projects, which are created with their one room. `room` gives that first room\r\n        instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with\r\n        one too. The project, room and design are saved together or not at all."
+        "description": "`templateId` applies to Room projects, which are created with their one room. `room` gives that first room\n        instead (the room wizard, ADR-137): its geometry and, optionally, its first design's scene. A house can start with\n        one too. The project, room and design are saved together or not at all."
       },
       "CreateRoomRequest": {
         "required": ["name", "floorLevel", "templateId"],
@@ -7038,7 +7038,7 @@
             ]
           }
         },
-        "description": "`geometry` gives the room's shape instead of a template (the room wizard), and `scene` its first design;\r\n        a scene needs a geometry."
+        "description": "`geometry` gives the room's shape instead of a template (the room wizard), and `scene` its first design;\n        a scene needs a geometry."
       },
       "CreateRoomsBatchRequest": {
         "required": ["floorPlanId", "floorLevel", "rooms"],
@@ -7059,7 +7059,7 @@
             }
           }
         },
-        "description": "Creates rooms traced from a floor plan, all or none (ADR-138, ADR-139). `floorPlanId` is the plan they were\r\ntraced from (or null); each room's geometry carries its ceiling height."
+        "description": "Creates rooms traced from a floor plan, all or none (ADR-138, ADR-139). `floorPlanId` is the plan they were\ntraced from (or null); each room's geometry carries its ceiling height."
       },
       "CreateWallTextureRequest": {
         "required": ["wallId", "corners"],
@@ -7075,7 +7075,7 @@
             }
           }
         },
-        "description": "Marks a wall on a photo to use as its texture (ADR-034). `corners` are fractions of the photo's width and\r\nheight (0..1), in the order top-left, top-right, bottom-right, bottom-left as the wall is seen."
+        "description": "Marks a wall on a photo to use as its texture (ADR-034). `corners` are fractions of the photo's width and\nheight (0..1), in the order top-left, top-right, bottom-right, bottom-left as the wall is seen."
       },
       "DeleteAccountRequest": {
         "required": ["password"],
@@ -7153,7 +7153,7 @@
             "type": "string"
           }
         },
-        "description": "A design with its scene. IReadOnlyList&lt;CatalogueItemResponse&gt; DesignResponse.Catalogue lists every catalogue item the scene places, retired ones\r\nincluded (the public catalogue hides those), so the planner can draw and check the whole design."
+        "description": "A design with its scene. IReadOnlyList&lt;CatalogueItemResponse&gt; DesignResponse.Catalogue lists every catalogue item the scene places, retired ones\nincluded (the public catalogue hides those), so the planner can draw and check the whole design."
       },
       "DesignRoomResponse": {
         "required": ["room", "design"],
@@ -7220,7 +7220,7 @@
             "type": "string"
           }
         },
-        "description": "string? DesignSummary.ThumbnailUrl is a signed, short-lived link to the latest render (null until the planner has made\r\n        one). Guid? DesignSummary.DuplicatedFromId names the design this one was copied from, if it still exists."
+        "description": "string? DesignSummary.ThumbnailUrl is a signed, short-lived link to the latest render (null until the planner has made\n        one). Guid? DesignSummary.DuplicatedFromId names the design this one was copied from, if it still exists."
       },
       "DisableTwoFactorRequest": {
         "required": ["password", "code"],
@@ -7337,7 +7337,7 @@
             "format": "int32"
           }
         },
-        "description": "Rooms found on the plan by Find rooms (PLAN 22.2, ADR-152, ADR-153), as draft rooms marked `suggested`, with\r\nhow many doors, windows and passages they carry. Nothing is saved: merge them into the draft and save it with\r\n`PUT /floor-plans/{id}`. An empty list means nothing was found."
+        "description": "Rooms found on the plan by Find rooms (PLAN 22.2, ADR-152, ADR-153), as draft rooms marked `suggested`, with\nhow many doors, windows and passages they carry. Nothing is saved: merge them into the draft and save it with\n`PUT /floor-plans/{id}`. An empty list means nothing was found."
       },
       "FloorFinish": {
         "required": ["materialId", "rotationDeg"],
@@ -7367,7 +7367,7 @@
             }
           }
         },
-        "description": "The outlines traced on a plan but not yet made into rooms (PLAN 19.4). Points are image pixels before any turn, so\r\nsetting the scale again or turning the plan moves them with it; openings sit on a wall as fractions of its length.\r\nThe client's engine (`draftProblems` in planner/engine) applies the same rules."
+        "description": "The outlines traced on a plan but not yet made into rooms (PLAN 19.4). Points are image pixels before any turn, so\nsetting the scale again or turning the plan moves them with it; openings sit on a wall as fractions of its length.\nThe client's engine (`draftProblems` in planner/engine) applies the same rules."
       },
       "FloorPlanResponse": {
         "required": [
@@ -7466,7 +7466,7 @@
             "type": "string"
           }
         },
-        "description": "URLs are signed and short-lived (`urlsExpireAt`), like photo URLs; fetch the plan again for fresh ones.\r\n`mmPerPixel` is null until the scale is set. `roomCount` is how many rooms were created from it."
+        "description": "URLs are signed and short-lived (`urlsExpireAt`), like photo URLs; fetch the plan again for fresh ones.\n`mmPerPixel` is null until the scale is set. `roomCount` is how many rooms were created from it."
       },
       "FloorPlanScaleDto": {
         "required": ["ax", "ay", "bx", "by", "lengthMm"],
@@ -7965,7 +7965,7 @@
             ]
           }
         },
-        "description": "The structure every version of a house shares (ADR-141): floors, stairs and roofs, and from version 2 the plot\r\nand its ground (ADR-147, ADR-150). Rooms are rows of their own."
+        "description": "The structure every version of a house shares (ADR-141): floors, stairs and roofs, and from version 2 the plot\nand its ground (ADR-147, ADR-150). Rooms are rows of their own."
       },
       "HousePlotDocument": {
         "required": ["outline", "ground"],
@@ -8013,7 +8013,7 @@
             }
           }
         },
-        "description": "Everything the house editor opens with, apart from the furniture: the layout (with its version, null until the\r\nhouse is first saved), the rooms and the versions."
+        "description": "Everything the house editor opens with, apart from the furniture: the layout (with its version, null until the\nhouse is first saved), the rooms and the versions."
       },
       "HouseRoofDocument": {
         "required": [
@@ -8147,7 +8147,7 @@
             }
           }
         },
-        "description": "A deleted room that became part of another (ADR-165). The open version already has its furniture;\r\nthis moves its photos, wall photos and every other version's furniture. A point of Guid HouseRoomMerge.From is turned\r\nanticlockwise by int HouseRoomMerge.RotationDeg, then moved by int HouseRoomMerge.Dx and int HouseRoomMerge.Dy.\r\nIReadOnlyDictionary&lt;string, string&gt; HouseRoomMerge.Walls gives the walls of Guid HouseRoomMerge.From that are still there the ids they have in Guid HouseRoomMerge.Into."
+        "description": "A deleted room that became part of another (ADR-165). The open version already has its furniture;\nthis moves its photos, wall photos and every other version's furniture. A point of Guid HouseRoomMerge.From is turned\nanticlockwise by int HouseRoomMerge.RotationDeg, then moved by int HouseRoomMerge.Dx and int HouseRoomMerge.Dy.\nIReadOnlyDictionary&lt;string, string&gt; HouseRoomMerge.Walls gives the walls of Guid HouseRoomMerge.From that are still there the ids they have in Guid HouseRoomMerge.Into."
       },
       "HouseRoomResponse": {
         "required": [
@@ -8201,7 +8201,7 @@
             "type": "string"
           }
         },
-        "description": "A room as the house editor places it. bool HouseRoomResponse.Placed is false for rooms made before Phase 14 that have no\r\nposition yet; the editor lays those out (ADR-142). The plan's y runs down, so the house y is -int HouseRoomResponse.PlanYMm."
+        "description": "A room as the house editor places it. bool HouseRoomResponse.Placed is false for rooms made before Phase 14 that have no\nposition yet; the editor lays those out (ADR-142). The plan's y runs down, so the house y is -int HouseRoomResponse.PlanYMm."
       },
       "HouseRoomScene": {
         "required": ["roomId", "designId", "scene", "version"],
@@ -8358,7 +8358,7 @@
             "type": "string"
           }
         },
-        "description": "A house version with every room's scene and its garden. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the\r\nscenes and the garden place, retired ones included, as for a design."
+        "description": "A house version with every room's scene and its garden. IReadOnlyList&lt;CatalogueItemResponse&gt; HouseVersionResponse.Catalogue lists every catalogue item the\nscenes and the garden place, retired ones included, as for a design."
       },
       "HouseVersionSummary": {
         "required": [
@@ -8552,7 +8552,7 @@
             "$ref": "#/components/schemas/SceneDocument"
           }
         },
-        "description": "A room made in the editor. string NewHouseRoom.Key is the editor's own name for it until the save gives it an id. Its\r\nSceneDocument NewHouseRoom.Scene starts its design in every version."
+        "description": "A room made in the editor. string NewHouseRoom.Key is the editor's own name for it until the save gives it an id. Its\nSceneDocument NewHouseRoom.Scene starts its design in every version."
       },
       "NewRoomContent": {
         "required": ["name", "geometry", "scene"],
@@ -8575,7 +8575,7 @@
             ]
           }
         },
-        "description": "A room's shape and its first design (ADR-137). `name` defaults to the project's name. The geometry goes through\r\nthe room-geometry checks and the scene through the scene checks, as for their own endpoints."
+        "description": "A room's shape and its first design (ADR-137). `name` defaults to the project's name. The geometry goes through\nthe room-geometry checks and the scene through the scene checks, as for their own endpoints."
       },
       "OutsideWallsFinish": {
         "required": ["colour"],
@@ -8800,7 +8800,7 @@
             }
           }
         },
-        "description": "One photo's result. IReadOnlyList&lt;string&gt; PhotoCheck.Codes are the per-photo advice codes; bool PhotoCheck.Usable is false when the photo\r\ncan't help at all (blurry, too dark or too bright). PhotoQuality? PhotoCheck.Quality is null when the stored file couldn't be read."
+        "description": "One photo's result. IReadOnlyList&lt;string&gt; PhotoCheck.Codes are the per-photo advice codes; bool PhotoCheck.Usable is false when the photo\ncan't help at all (blurry, too dark or too bright). PhotoQuality? PhotoCheck.Quality is null when the stored file couldn't be read."
       },
       "PhotoConsentRequest": {
         "required": ["version"],
@@ -8836,7 +8836,7 @@
             "type": "string"
           }
         },
-        "description": "What the job works from. RoomGeometry PhotoJobInput.Geometry is the validated target floor plan: the rectangle the user entered,\r\nor a copy of the room's plan when they kept it (string PhotoJobInput.ShapeKind`current`). string PhotoJobInput.RoomVersion\r\nis the room's version when the job started: accepting requires it unchanged, so a plan edited meanwhile isn't\r\noverwritten."
+        "description": "What the job works from. RoomGeometry PhotoJobInput.Geometry is the validated target floor plan: the rectangle the user entered,\nor a copy of the room's plan when they kept it (string PhotoJobInput.ShapeKind`current`). string PhotoJobInput.RoomVersion\nis the room's version when the job started: accepting requires it unchanged, so a plan edited meanwhile isn't\noverwritten."
       },
       "PhotoQuality": {
         "required": [
@@ -8884,7 +8884,7 @@
             "format": "double"
           }
         },
-        "description": "Measured on a copy with a 1024 px long edge. double? PhotoQuality.TiltDeg is null when the photo has too few\r\nnear-vertical lines to tell."
+        "description": "Measured on a copy with a 1024 px long edge. double? PhotoQuality.TiltDeg is null when the photo has too few\nnear-vertical lines to tell."
       },
       "PhotoResponse": {
         "required": [
@@ -9189,7 +9189,7 @@
             "default": false
           }
         },
-        "description": "A detected piece of furniture as a catalogue item. int ProposedItem.AlongMm (from the wall's start corner) and\r\nint ProposedItem.ExtraMm (distance beyond standing against the wall) let the server place an alternative the same way.\r\nbool ProposedItem.AnotherRoom: seen through a doorway, so not kept by default. int ProposedItem.Sightings: photos it was seen\r\nin (merged). bool ProposedItem.Suggested: ticked in the review to start with (a confident score, not through a doorway).\r\nbool ProposedItem.IsBox: the catalogue has no model for string ProposedItem.Label, so this is the \"Box\" item at the size seen in\r\nthe photo, labelled with what was found (ADR-119)."
+        "description": "A detected piece of furniture as a catalogue item. int ProposedItem.AlongMm (from the wall's start corner) and\nint ProposedItem.ExtraMm (distance beyond standing against the wall) let the server place an alternative the same way.\nbool ProposedItem.AnotherRoom: seen through a doorway, so not kept by default. int ProposedItem.Sightings: photos it was seen\nin (merged). bool ProposedItem.Suggested: ticked in the review to start with (a confident score, not through a doorway).\nbool ProposedItem.IsBox: the catalogue has no model for string ProposedItem.Label, so this is the \"Box\" item at the size seen in\nthe photo, labelled with what was found (ADR-119)."
       },
       "ProposedOpening": {
         "required": [
@@ -9251,7 +9251,7 @@
             "default": false
           }
         },
-        "description": "A door or window found on a wall, ready to add to the floor plan. bool ProposedOpening.Suggested says whether it starts ticked\r\nin the review; a window worked out from curtains or blinds (bool ProposedOpening.BehindCurtains, ADR-124) does not."
+        "description": "A door or window found on a wall, ready to add to the floor plan. bool ProposedOpening.Suggested says whether it starts ticked\nin the review; a window worked out from curtains or blinds (bool ProposedOpening.BehindCurtains, ADR-124) does not."
       },
       "RecentColoursRequest": {
         "required": ["colours"],
@@ -9382,7 +9382,7 @@
             "format": "date-time"
           }
         },
-        "description": "A job. `check` appears once the photo check has run and `proposal` once furniture was found; both are\r\ncleared when the job is accepted, cancelled or expires. `catalogue` holds the items the proposal refers to.\r\nPhoto crops use the room's photos (`GET /rooms/{roomId}/photos`)."
+        "description": "A job. `check` appears once the photo check has run and `proposal` once furniture was found; both are\ncleared when the job is accepted, cancelled or expires. `catalogue` holds the items the proposal refers to.\nPhoto crops use the room's photos (`GET /rooms/{roomId}/photos`)."
       },
       "ReconstructionStatus": {
         "enum": [
@@ -9397,7 +9397,7 @@
           "cancelled",
           "expired"
         ],
-        "description": "Where a rooms-from-photos job is (PLAN section 15.4). Workers move a job from ReconstructionStatus.Queued to\r\nReconstructionStatus.Checking and from ReconstructionStatus.BuildQueued to ReconstructionStatus.Building with an atomic claim; every other\r\nchange goes through Reconstruction."
+        "description": "Where a rooms-from-photos job is (PLAN section 15.4). Workers move a job from ReconstructionStatus.Queued to\nReconstructionStatus.Checking and from ReconstructionStatus.BuildQueued to ReconstructionStatus.Building with an atomic claim; every other\nchange goes through Reconstruction."
       },
       "ReconstructionSummary": {
         "required": [
@@ -9603,7 +9603,7 @@
             }
           }
         },
-        "description": "`RoomGeometry` v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the\r\n        planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls. Interior walls\r\n        (ADR-130) are optional free-standing walls inside the room, full ceiling height."
+        "description": "`RoomGeometry` v1 (PLAN section 5.2, ADR-018): the contract every reconstruction provider produces and the\n        planner consumes. Lengths are integer millimetres; the polygon is the interior face of the walls. Interior walls\n        (ADR-130) are optional free-standing walls inside the room, full ceiling height."
       },
       "RoomResponse": {
         "required": [
@@ -9722,7 +9722,7 @@
             }
           }
         },
-        "description": "`kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`), `current`, or\r\n        `walls` (with `walls`: right-angled walls counter-clockwise, which must close; their ids are w1..wN in order)."
+        "description": "`kind`: `rectangle` (with `lengthMm` along the plan's x axis and `widthMm`), `current`, or\n        `walls` (with `walls`: right-angled walls counter-clockwise, which must close; their ids are w1..wN in order)."
       },
       "RoomTemplateRequest": {
         "required": ["name", "description", "geometry"],
@@ -9891,7 +9891,7 @@
             }
           }
         },
-        "description": "One save for everything the editor changed (PLAN section 20.7, ADR-145), all or nothing. Every part carries the\r\nversion it was read at; any mismatch is a 412 naming the stale parts. HouseLayoutDocument? SaveHouseRequest.Layout is null when unchanged;\r\nstring? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open\r\nversion's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own).\r\nHouseGardenDocument? SaveHouseRequest.Garden is the open version's garden (ADR-149), null when unchanged; it is the version's too, so it\r\nalso needs string? SaveHouseRequest.FinishesVersion. IReadOnlyList&lt;HouseRoomMerge&gt;? SaveHouseRequest.Merges are in the order they happened, and every\r\nGuid HouseRoomMerge.From is in IReadOnlyList&lt;DeletedHouseRoom&gt; SaveHouseRequest.Deleted."
+        "description": "One save for everything the editor changed (PLAN section 20.7, ADR-145), all or nothing. Every part carries the\nversion it was read at; any mismatch is a 412 naming the stale parts. HouseLayoutDocument? SaveHouseRequest.Layout is null when unchanged;\nstring? SaveHouseRequest.LayoutVersion is null when the house has never had one saved. HouseFinishesDocument? SaveHouseRequest.Finishes are the open\nversion's outside finishes, null when unchanged, and need string? SaveHouseRequest.FinishesVersion (the version's own).\nHouseGardenDocument? SaveHouseRequest.Garden is the open version's garden (ADR-149), null when unchanged; it is the version's too, so it\nalso needs string? SaveHouseRequest.FinishesVersion. IReadOnlyList&lt;HouseRoomMerge&gt;? SaveHouseRequest.Merges are in the order they happened, and every\nGuid HouseRoomMerge.From is in IReadOnlyList&lt;DeletedHouseRoom&gt; SaveHouseRequest.Deleted."
       },
       "SaveHouseResponse": {
         "required": ["layoutVersion", "finishesVersion", "rooms", "created"],
@@ -9964,7 +9964,7 @@
             }
           }
         },
-        "description": "`SceneDocument` v2 (PLAN section 5.3, ADR-018; v2 adds item labels, ADR-119): what a design adds to its room. Lengths are integer\r\n        millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis."
+        "description": "`SceneDocument` v2 (PLAN section 5.3, ADR-018; v2 adds item labels, ADR-119): what a design adds to its room. Lengths are integer\n        millimetres in plan coordinates (the room's), angles are whole degrees counter-clockwise from the plan's x axis."
       },
       "SceneFinishes": {
         "required": ["wallDefault", "walls", "floor", "ceiling"],
@@ -9986,7 +9986,7 @@
             "$ref": "#/components/schemas/CeilingFinish"
           }
         },
-        "description": "Surface finishes. A wall uses its entry in IReadOnlyDictionary&lt;string, WallFinish&gt; SceneFinishes.Walls if there is one, otherwise WallFinish SceneFinishes.WallDefault.\r\nEntries for walls that no longer exist are kept and ignored when drawing."
+        "description": "Surface finishes. A wall uses its entry in IReadOnlyDictionary&lt;string, WallFinish&gt; SceneFinishes.Walls if there is one, otherwise WallFinish SceneFinishes.WallDefault.\nEntries for walls that no longer exist are kept and ignored when drawing."
       },
       "SceneItem": {
         "required": ["id", "catalogueItemId", "variant", "position", "rotationDeg", "dimensionsMm", "locked"],
@@ -10019,7 +10019,7 @@
             "type": ["null", "string"]
           }
         },
-        "description": "A placed catalogue item. ScenePosition SceneItem.Position is the centre of its footprint; at rotation 0 its width runs\r\nalong the plan's x axis and its front faces south (towards negative y). string? SceneItem.Label (v2) is the user's\r\nown name for it, such as \"Fan\" on a labelled box: plain text, shown only as text."
+        "description": "A placed catalogue item. ScenePosition SceneItem.Position is the centre of its footprint; at rotation 0 its width runs\nalong the plan's x axis and its front faces south (towards negative y). string? SceneItem.Label (v2) is the user's\nown name for it, such as \"Fan\" on a labelled box: plain text, shown only as text."
       },
       "SceneLighting": {
         "required": ["mode"],
@@ -10044,7 +10044,7 @@
             "$ref": "#/components/schemas/ScenePoint"
           }
         },
-        "description": "A dimension line the user drew on the 2D plan (ADR-126): from ScenePoint SceneMeasure.A to ScenePoint SceneMeasure.B in plan\r\nmillimetres. Optional and additive, so it needs no schema version of its own."
+        "description": "A dimension line the user drew on the 2D plan (ADR-126): from ScenePoint SceneMeasure.A to ScenePoint SceneMeasure.B in plan\nmillimetres. Optional and additive, so it needs no schema version of its own."
       },
       "ScenePoint": {
         "required": ["x", "y"],
@@ -10097,7 +10097,7 @@
             "format": "double"
           }
         },
-        "description": "Something found that the catalogue has no model for (a fan, say). Listed only when there is no \"Box\" item to stand in\r\nfor it (an admin retired it)."
+        "description": "Something found that the catalogue has no model for (a fan, say). Listed only when there is no \"Box\" item to stand in\nfor it (an admin retired it)."
       },
       "StartReconstructionRequest": {
         "required": ["shape", "ceilingHeightMm", "photos"],
@@ -10117,7 +10117,7 @@
             }
           }
         },
-        "description": "Starts a job. Each photo must belong to the room and be assigned to a wall of the target plan (the rectangle's walls\r\nare w1..w4, w1 running along the x axis). `ceilingHeightMm` defaults to the room's current ceiling."
+        "description": "Starts a job. Each photo must belong to the room and be assigned to a wall of the target plan (the rectangle's walls\nare w1..w4, w1 running along the x axis). `ceilingHeightMm` defaults to the room's current ceiling."
       },
       "TemporaryPasswordRequest": {
         "required": ["temporaryPassword"],
@@ -10170,7 +10170,7 @@
             "default": false
           }
         },
-        "description": "An outline traced on the plan. `Suggested` marks one Find rooms added that the user hasn't kept yet (ADR-155);\r\nit is optional and false by default. The API always sends it; the stored JSON leaves it out when false, so drafts\r\nsaved before Phase 16 read and store unchanged."
+        "description": "An outline traced on the plan. `Suggested` marks one Find rooms added that the user hasn't kept yet (ADR-155);\nit is optional and false by default. The API always sends it; the stored JSON leaves it out when false, so drafts\nsaved before Phase 16 read and store unchanged."
       },
       "TracedRoomRequest": {
         "required": ["name", "geometry", "planXMm", "planYMm"],
@@ -10302,7 +10302,7 @@
             "$ref": "#/components/schemas/SceneDocument"
           }
         },
-        "description": "Changes the room's shape from the planner (ADR-121): the room's new geometry and this design's scene, with its\r\nfurniture moved to suit, saved in one transaction. `If-Match` carries the design's version and\r\nstring UpdateDesignRoomRequest.RoomVersion the room's; either being stale is a 412 and nothing is written."
+        "description": "Changes the room's shape from the planner (ADR-121): the room's new geometry and this design's scene, with its\nfurniture moved to suit, saved in one transaction. `If-Match` carries the design's version and\nstring UpdateDesignRoomRequest.RoomVersion the room's; either being stale is a 412 and nothing is written."
       },
       "UpdateFloorPlanRequest": {
         "required": ["scale", "rotation", "floorLevel", "draft"],
@@ -10330,7 +10330,7 @@
             "$ref": "#/components/schemas/FloorPlanDraft"
           }
         },
-        "description": "Replaces the plan's settings and draft. `scale` null clears it. Send the version from the last response as\r\n`If-Match`."
+        "description": "Replaces the plan's settings and draft. `scale` null clears it. Send the version from the last response as\n`If-Match`."
       },
       "UpdateHouseVersionRequest": {
         "required": ["name"],
@@ -10408,7 +10408,7 @@
             "type": "string"
           }
         },
-        "description": "`paint`: string WallFinish.Colour with a string WallFinish.Sheen. `photo`: the wall's own photo texture (a wall\r\n        has at most one, ADR-082), or the paint as a fallback where the wall has none."
+        "description": "`paint`: string WallFinish.Colour with a string WallFinish.Sheen. `photo`: the wall's own photo texture (a wall\n        has at most one, ADR-082), or the paint as a fallback where the wall has none."
       },
       "WallTextureResponse": {
         "required": [

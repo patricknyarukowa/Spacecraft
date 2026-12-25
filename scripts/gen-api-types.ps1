@@ -27,6 +27,10 @@ $tools = Join-Path $root 'tools/openapi'
 Write-Host '==> Generating OpenAPI document' -ForegroundColor Cyan
 Invoke-Native dotnet @('build', (Join-Path $root 'server/src/Spacecraft.Api'), '-c', 'Release', '-p:OpenApiGenerateDocuments=true', '--nologo', '-v', 'quiet')
 
+# Descriptions come from XML comments, with the line ends of the checkout: the same document on Windows and Linux.
+$document = [IO.File]::ReadAllText($openApiJson).Replace('\r\n', '\n')
+[IO.File]::WriteAllText($openApiJson, $document, (New-Object Text.UTF8Encoding $false))
+
 if (-not (Test-Path (Join-Path $tools 'node_modules'))) {
     Write-Host '==> Installing openapi tools (locked)' -ForegroundColor Cyan
     Invoke-Native npm @('ci', '--prefix', $tools, '--no-audit', '--no-fund')
