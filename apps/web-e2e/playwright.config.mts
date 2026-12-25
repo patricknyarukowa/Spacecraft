@@ -33,6 +33,8 @@ export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // CI has two cores and no GPU: building a house and garden in 3D blocks the page for longer than the default 5 s.
+  expect: { timeout: isCI ? 30_000 : 5_000 },
   use: {
     baseURL,
     ignoreHTTPSErrors: true,

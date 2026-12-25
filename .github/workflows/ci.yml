@@ -177,6 +177,7 @@ jobs:
         if: failure()
         with:
           name: playwright-report
+          include-hidden-files: true # the results are under dist/.playwright
           path: dist/.playwright/**
           retention-days: 7
 
