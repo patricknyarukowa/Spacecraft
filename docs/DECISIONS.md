@@ -95,7 +95,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
   - Tokens are 32 random bytes, and only their SHA-256 is stored. A plain hash suffices because the entropy is high.
   - Each use rotates the token: the old one is marked revoked and points to its successor.
   - Presenting a revoked or rotated token revokes the **whole family**, writes an audit entry and logs `RefreshReuseDetected`.
-  - Expiry is sliding at 14 days, with a 30-day absolute cap per family.
+  - Expiry is sliding at 14 days (Android; the web's is 15 minutes since ADR-160), with a 30-day absolute cap per family.
   - There is **no reuse grace window**. Instead, the web client serialises refreshes across tabs with the Web Locks API.
 - **Consequences:** Maximum detection strength. A dropped response after a successful rotation logs that one device out, which is an accepted trade-off.
 
@@ -1186,3 +1186,93 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 - **Context:** photo notice version 3 covers floor plans and says nothing reads or analyses them. Find rooms reads a stored plan on our server when the user presses it. ADR-116 settled the same question for rooms from photos: analysis is something the photo notice must describe, and changing what it promises means asking again.
 - **Decision:** photo notice 4 and privacy notice 5 describe Find rooms (only when pressed, on our own server, open-licence software, never sent to an outside AI service or used to train AI, nothing saved until the suggestions are kept). `POST /floor-plans/{id}/find-rooms` requires current photo consent after the ownership check (403 `photo_consent_required`), and the apps ask with a plan-reading wording in the existing consent dialog and sheet.
 - **Consequences:** everyone is asked once to agree again before their next upload, photo job or Find rooms, and signed-in users are asked to read the notice again (ADR-104). The new wording joins the lawyer review with the rest of the notice.
+
+### ADR-157: The house editor's panels are tiles, its toolbar one bar with menus, and everything can be removed
+**Status:** Accepted (2026-12-24)
+- **Context:** the owner added a door and a window in the house editor and found no way to remove them. On the plan they couldn't be selected at all, Delete ignored them in every view, and the Remove button was at the bottom of a long side bar. They also found Build "just a list" and too much on screen at once, and asked for picture tiles, clear spacing between categories and a panel that expands, as in Planner 5D (behaviour only; CLAUDE.md section 0 rule 8), while keeping the floor, roof and wall controls.
+- **Decision:**
+  - **Removing.** Doors and windows are buttons on the plan, by pointer, touch and keyboard. "Remove door" (or window, or doorway) is the first thing in the side bar and in the action ring, and Delete or Backspace removes the selected opening, stair, roof, room (after its question) or garden object. The plot can't be deleted, and Walk ignores the key. (Walls couldn't be either; ADR-163 changed that.)
+  - **Tiles.** Build, Outdoor, Furnish, Finishes and My items share one tile look (`panel-tiles.scss`). A room shape is added with one press; its name and lengths are on an Exact size page or in the side bar afterwards. Doors, windows, stairs, roofs and construction items are in Build, and a door goes in the selected wall, else the selected room, else the floor's only room. Outdoor is a home of tiles, each opening a page. The drawings are our own SVG; doors and windows are drawn from the front, because on the plan the windows all look the same.
+  - **Widen the panel**, as the room planner already had.
+  - **One toolbar.** The floors bar is gone. Floors (tabs, add, height, remove), Show (walls, roofs, floors above, evening light), Versions (open, new, compare, rename, delete) and More (export, units) are menus, the same on a phone.
+- **Consequences:** less on screen, and one more press to change floor or hide the roofs. A menu stays open while its switches are used, and closes with Escape or a press outside it.
+
+### ADR-158: Walls drawn inside a house's rooms belong to one room, and the wizard's preview only looks
+**Status:** Accepted (2026-12-24)
+- **Context:** the owner couldn't find Draw walls. The single-room planner has it (ADR-130), but the house editor, which opens every house room since Phase 14, never did, and its plan didn't show such walls. In the room wizard, pressing on furniture started a drag the wizard ignores, so the preview often wouldn't turn.
+- **Decision:** the house editor draws walls on the plan as the room's own interior walls, so the saved format and the server don't change. The wall's room is the one the line sets off into; a line that leaves it is refused with a message, as is a drag or a length that would. Each wall is one undo step. The 3D view gets a look-only mode, used by the wizard, where every drag orbits, with turn buttons and arrow keys as well.
+- **Consequences:** a wall across two rooms is drawn as two. Splitting a room into two named rooms is still done by adding a room, not by drawing a wall. In 3D an inside wall can be selected but not dragged; it moves on the plan.
+
+### ADR-159: Existing projects open in the editor, and the room page is only a step of creating one
+**Status:** Accepted (2026-12-24)
+- **Context:** the owner asked for the room page to go from the way into an existing project, to stay only while creating one, and to lose its designs and photos.
+- **Decision:** a room on the project page links to its editor (the house on that room, or a single room's current design). The room page follows creating a single-room project or a house's first room, and shows only the floor, the name and the three ways to start. A single room's designs moved to its project page. Photos moved to `/rooms/:id/photos` behind each room's camera button, with the same upload, consent, wall tags and delete.
+- **Consequences:** photos are personal information that people must be able to see and delete one at a time (CLAUDE.md section 7), also when rooms from photos is switched off, so they keep a page of their own rather than living only in that flow. Old links to `/app/rooms/:id` still work. The API doesn't change.
+
+### ADR-160: The web app signs out after 10 minutes without activity
+**Status:** Accepted (2026-12-24)
+- **Context:** the owner noticed that a session never ends and asked for 10 minutes of inactivity, or something better. The web app refreshed its session on a timer, so an open page stayed signed in for up to 30 days, and a closed one for 14. The projects hold photos of people's homes, and the web app may be open on a shared computer.
+- **Decision:**
+  - **10 minutes, with a warning at 9.** The warning counts down and offers Stay signed in and Sign out now. While it shows, only Stay signed in or Escape keeps the session; moving the mouse does not.
+  - **What counts as activity:** pointer, wheel, touch, keys and typing, in any tab. API calls, polling, autosave and refreshes do not. The clock is the computer's own, so a page that slept past its limit signs out as soon as it wakes, and the click that woke it does nothing.
+  - **Tabs share one limit** through a BroadcastChannel that carries times and outcomes only. Signing out in one tab, by any route, signs out the others.
+  - **Signing out** saves the open page (at most 5 s), revokes the session on the server (at most 3 s), and goes to sign-in with a way back to the same page. The page stays covered meanwhile, and "Leave without saving?" is not asked, because nobody is there to answer. What could not be saved is said in the warning and on the sign-in page.
+  - **The server enforces its own limit.** A web refresh token lasts 15 minutes without use (`Auth:WebRefreshSlidingMinutes`, 15 to 60), also for tokens issued under the old 14 days. The page refreshes on activity once its session is 4 minutes old, so refreshes of someone who is active or answers the warning are at most 14 minutes apart (4 + 10). The timer refresh is gone on the web.
+  - **Android is unchanged:** 14 days, on a personal device behind its own lock screen.
+- **Consequences:** someone who reads or watches for 10 minutes without touching anything has to answer the warning. Uploads hold the sign-out off (added 2026-12-25 on the owner's answer): while a photo or floor plan is being sent the limit moves on, for at most 30 minutes after the person last did something, so an upload that hangs can't keep a session. A computer that slept past the limit signs out all the same. Other work still running at the limit stops. Closing the browser and coming back within 15 minutes of the last refresh still finds the session. An active page refreshes about every 4 minutes instead of 9, so a refresh whose answer is lost on a bad connection, which signs the device out (ADR-013), is a little more likely.
+
+### ADR-161: The path is a bar joined to the header, drawn as rooms and doors
+**Status:** Accepted (2026-12-24)
+- **Context:** the owner disliked the gap between the header and the path to the project, and found that part of the page bland. The path was a small line of grey text, repeated in each page's own markup.
+- **Decision:**
+  - **One component** (`sc-path-bar`), directly under the header on the project, room, photos, plan, design, house and compare pages. Each step is a room with an icon, and between the steps is a floor plan's door symbol. The current page is the lit room, in the heading typeface with a sage line under it.
+  - **Motion:** a door swings open only for a step that is new since the previous page, and not at all with `prefers-reduced-motion`.
+  - **The header is full width,** so the wordmark lines up with the path and the editors. The active link has the same sage line, and Projects is marked on every page inside a project (`aria-current="page"` on the list itself, `"true"` inside).
+  - **The editors use the space gained:** the canvas height comes from `--sc-editor-offset`, which the web sets and Android leaves at its default.
+- **Consequences:** a new page inside a project passes its steps to the bar instead of writing its own path. On a phone the first step is only an icon, and the middle names shorten before the current one does.
+
+### ADR-162: A stair finds its own floor, room and place, and messages show over the view
+**Status:** Accepted (2026-12-25)
+- **Context:** the owner added a second floor, pressed a stair and nothing happened. Adding a floor moves to it, and there the stair tiles were disabled, because nothing was above. Elsewhere a stair was tried only in the middle of one room, and the refusal was written under the view, below the fold.
+- **Decision:**
+  - **Which floor.** A stair starts on the edited floor. On the top floor, or on one with no rooms, it starts on the floor below and comes up to it. The editor then shows the floor the stair stands on and says so.
+  - **Where.** The selected room is tried first, then the others, in every quarter turn and at stops across the room, nearest the middle first. A place clear of furniture on both floors wins.
+  - **What is missing.** The tiles are always enabled. If the stair can't be added, a message says why and has a button for the one step that would do it: a room above (with its floor if needed) and the stair together, another type of stair that fits, or a first room on the floor. The room and the stair are one undo step.
+  - **Messages** lie over the top of the view in the house editor and the room planner. They take no height, so the view doesn't move under the pointer, and they stay below the page header when it scrolls.
+- **Consequences:** a room added for a stair copies the outline of the one below and is called Landing, to be resized or renamed. A message covers a strip at the top of the view until it is closed or the next edit is made. The saved format and the server don't change.
+
+### ADR-163: One of a room's own walls can be removed, and is stored as an opening as big as the wall
+**Status:** Accepted (2026-12-25); amends ADR-157; amended by ADR-165, which makes one room of two when the wall between them goes
+- **Context:** the owner couldn't delete walls, nor doors and windows in some places. ADR-157 left a room's own walls out, because a room is a closed outline: its floor, its area, the furniture's limits and shared walls all come from it.
+- **Decision:**
+  - **The outline stays and the wall goes.** A removed wall is a plain doorway as wide as the wall and as high as the ceiling. The saved format and the server's checks already accept that, so nothing is migrated. It is drawn as a dashed line on the plan and a flat strip on the floor in 3D, and nothing is built there.
+  - **Put the wall back** removes that opening. The wall's doors and windows went with it, and only Undo brings those back.
+  - **It stays removed.** Resizing the room, moving a corner, changing the ceiling, and splitting or joining the wall keep it open from end to end and to the ceiling.
+  - **Between two rooms** (only where they can't become one, ADR-165) the stretch they share opens for both, and the neighbour's doors and windows in it go too, in one undo step. Furniture is dragged through without catching on it and may stand across the line without a warning, and Walk goes through.
+  - **Remove is the same everywhere:** in the side bar, the action ring and the Delete key, in Plan and 3D, in the house editor, the room planner and the floor-plan editor. A selected room lists its doors, windows and removed walls, because 3D hides the walls nearest the camera. In Walk the key only says where to go.
+  - **A door or window just added is selected**, in the room planner as in the house editor. The wall used to stay selected there, so Delete would have taken the wall instead of the new window.
+- **Consequences:** someone who makes a plain doorway exactly as big as its wall gets a removed wall.  A room project's only room is deleted with its project, and the planner says so.
+
+### ADR-164: What is dragged stays under the pointer
+**Status:** Accepted (2026-12-25)
+- **Context:** the owner found that things "drag a little" when moved. Several causes added up: the side bar opened at the press and re-framed the view; the item moved across the floor's plane although it was grabbed higher up; walls held it from 150 mm away; the first 6 pixels were swallowed and then jumped; a release outside the canvas was missed; and every step rebuilt more than the item.
+- **Decision:**
+  - **The side bar waits.** It never opens or closes while a button or finger is down in the view, and doesn't open for an item just dragged, on a phone either, where it would cover the item. A click or tap on the item opens it. The action ring shows after the drag.
+  - **The grabbed spot stays under the pointer:** the item moves across a level plane at the height where it was grabbed, or at its own height when the view is nearly level. Outdoors that plane follows the ground.
+  - **Walls hold less.** While dragging, a wall takes an item 60 mm away inside the room, still 150 mm past the wall. An item turned by a wall it only passes gets its own turn back.
+  - **A drag starts after 3 pixels with a mouse**, 6 with a finger, and the canvas captures the pointer. A drag that is cancelled or loses its button ends once, where it last was.
+  - **A step redraws only what changed.** Other rooms, the garden and their warnings keep what they had.
+- **Consequences:** a new item's sizes are one click further away after dragging it. Snapping by hand needs a slightly closer aim; dropping from the catalogue and pushing an item into a wall still use 150 mm.
+
+### ADR-165: Removing the wall between two rooms makes them one room
+**Status:** Accepted (2026-12-25); amends ADR-163
+- **Context:** ADR-163 left two rooms with an opening between them. Asked, the owner chose one room.
+- **Decision:**
+  - **The bigger room stays** (the selected one if they are the same size), with its id, name, floor, ceiling and position. A room that is already saved is never merged into a new one, whatever their sizes, because its photos need a room the server knows.
+  - **The other joins it:** outline, doors and windows (except those in the wall that went), inside walls, wall paint, furniture and dimension lines, all where they stood. The new room has the higher of the two ceilings. The strip where the wall stood becomes floor. The part of a longer wall that the rooms didn't share stays.
+  - **Other walls the two rooms shared become walls inside the room.** A wall with two rooms along its other side makes one room of all three, and the wall between those two stands inside it.
+  - **When it can't be done, the wall is opened as in ADR-163 and the message says why:** another shared wall has a door or window (a wall inside a room can't hold one), one room would have more than 200 items, or the outlines don't meet cleanly.
+  - **One undo step**, also after a save. Undo then saves the room that had gone as a new room.
+  - **The save carries what the editor doesn't hold.** `PUT /projects/{id}/house` takes `merges`: which room went into which, how it was turned and moved, and what its walls are called now. In the same transaction the server moves its photos, wall tags and wall photos, and its furniture and paint in every other version. If a version would have too many items the whole save is refused (409 `rooms_do_not_merge`).
+  - **Photo files stay where they are**, under the room they were uploaded to, so deleting a room now goes by its photos as well as its folder.
+- **Consequences:** other versions show the merged room too, because every version shares the rooms (ADR-141). After an undo that follows a save, the photos stay with the room that stayed, the room that came back has the open version's furniture in every version, and other versions keep the furniture that was moved. The merged room keeps one floor finish. Deleting a room, saving and undoing used to fail, because the editor sent the old id as the new room's key; it now sends a short one.

@@ -25,6 +25,8 @@ Target: **WCAG 2.2 AA** for all non-3D UI (forms, navigation, dashboards, admin 
 
 In the planner's Room tab, each wall in the plan view is a button: arrow keys along its normal move it 10 mm (100 mm with Shift), and the move and what furniture followed are announced. With the dimension-line tool on, each line is a button that Delete removes. On the photo review, the plan's items, doors and windows are buttons (Enter or Space) that pick their row, and every row has a Remove (or Put back) button named after the item, so nothing depends on dragging or on the small checkboxes alone.
 
+**Removing with the keyboard (ADR-163).** On the plan, every wall, door, window, removed wall, item and stair is a button: Enter selects it and Delete (or Backspace) removes it, also while the focus is still on a tick box or menu of the toolbar, but never in a text field. A selected room lists its doors, windows and removed walls with a button each to select and to remove or put back, so nothing depends on finding them in 3D. A stair is added with its tile alone, and the button in a message is reached with Tab. Messages over the view are status regions, read out without taking the focus, and can be closed (`house.spec.ts` and `planner.spec.ts` remove and put back walls and add a stair, with axe on the wall bar and the message in the house).
+
 Other keyboard E2E: the room plan editor's corners and walls are moved with arrow keys (`modelling.spec.ts`), and furniture is selected, turned, locked, deleted and restored with the keyboard (`planner.spec.ts`). A labelled box is renamed by typing in the item panel's Name field and pressing Enter, and replaced through a native `<select>` and a button, with both changes announced (`photos.spec.ts`, `planner.spec.ts`).
 
 **Unit tests** cover landmarks and the skip link (`apps/web/src/app/app.spec.ts`), dialog focus and error announcement in the forms, and the planner's keyboard rules (`libs/planner/feature/src/lib/planner.spec.ts`).
@@ -52,6 +54,10 @@ A WebGL canvas can't be read by a screen reader, so every 3D task has a non-visu
 - The **item panel** shows the selected item's name, size, position and angle as form fields, so everything a drag does can be typed.
 - The **compare view** includes a table of differences between the two designs (ADR-100).
 - Layout warnings are announced in a status region.
+
+## 4a. Time limit (2.2.1)
+
+The web app signs out after 10 minutes without activity (ADR-160). A minute before, an alert dialog takes the focus with Stay signed in selected, so one key extends the session, as often as needed. It is announced when it opens and again at 30 and 10 seconds; the visible countdown is hidden from screen readers. Reading with a screen reader's own cursor may not reach the page as activity, so the warning can come up while someone is reading.
 
 ## 5. Manual checks before a release
 

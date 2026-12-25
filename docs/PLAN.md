@@ -156,7 +156,7 @@ There is no MediatR and no AutoMapper, because both are now commercially license
 | Token | Details |
 |---|---|
 | **Access token** | JWT, HS256 with a ≥256-bit key from secrets (key-id header to allow rotation). Lifetime 10 min. Claims: `sub`, `jti`, `role`, `sstamp` (hash of the security stamp), `sid` (refresh family id), `iss`, `aud`, `iat`, `nbf`, `exp`. No email or name. Validation covers issuer, audience, lifetime (30 s clock skew), signing key and algorithm pinning. |
-| **Refresh token** | 32 random bytes, base64url, stored as **SHA-256 hash** only. Sliding 14 days, absolute 30 days per family. Rotated on every use (`ReplacedById` chain). **Reuse of a rotated token revokes the entire family**, writes an audit entry and logs a security warning. No grace window (ADR-013). |
+| **Refresh token** | 32 random bytes, base64url, stored as **SHA-256 hash** only. Sliding 14 days (web: 15 minutes since ADR-160), absolute 30 days per family. Rotated on every use (`ReplacedById` chain). **Reuse of a rotated token revokes the entire family**, writes an audit entry and logs a security warning. No grace window (ADR-013). |
 | **Password-change token** | When `MustChangePassword` is set, login returns no session. It returns a 5-minute JWT with `scope=pwd-change`, accepted only by `POST /auth/change-password`. |
 
 **Web flow.** The access token lives only in a signal in memory. The refresh token is a cookie named `__Secure-sc_rt` with `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. At bootstrap the app calls `GET /auth/csrf`, which sets the antiforgery cookie plus a readable `XSRF-TOKEN` cookie, then `POST /auth/refresh` to restore the session silently. Angular's built-in XSRF support sends `X-XSRF-TOKEN`, and the server validates antiforgery on `refresh` and `logout`. Concurrent refreshes across tabs are serialised with the **Web Locks API** so a strict no-grace rotation never logs the user out by accident.
@@ -2238,3 +2238,49 @@ Nothing new is stored and the image never leaves our server. The photo notice (v
   Two-line plans are the weak case: furniture against a wall and cupboard lines fill in with the walls and split rooms, and a plan whose outside walls are much thicker than its inside ones can be read at the outside thickness. The user corrects or deletes these suggestions. The thresholds pinned in tests are below the measurements (all rooms on solid, grey and scanned plans; 85 % hatched; 60 % two-line, seeds 1 to 6). Thickness is the fragile step: a few hundred dark pixels of text can move the ink threshold enough to change it. A thinner wall peak now counts as the inside walls when it stands for at least 2 m of wall, which fixed a two-room plan read as one room.
 - **Not built:** recognition of rendered or historic plans beyond what the spike measured; reading dimension text to set the scale; PDFs (still images only).
 - **Found in the gate: Serializable leaked through the connection pool.** SQL Server keeps a session's isolation level after a transaction, and a pooled connection keeps it for its next user. After an admin deactivation or an account deletion (both Serializable, Phase 3 and Phase 8), later requests ran Serializable: the photo job worker's READPAST claim failed and was retried (hundreds of times since 2026-12-16), and reads took range locks that held two project creates up for 6 s, which failed one E2E test on its time budget. An EF transaction interceptor (`IsolationLevelReset`) now puts the connection back at READ COMMITTED when such a transaction ends; `PooledIsolationTests` read Serializable after commit and rollback before the fix. The worker logged each failure at Error the whole time; it went unseen because the API log wasn't read after green E2E runs, which the gate now does.
+
+---
+
+## 23. House editor tidy-up (owner's feedback, 2026-12-24)
+
+The owner's feedback from using the house editor; the decisions are in ADR-157.
+
+- **Remove a door or window:** select it in Plan or 3D, then use Remove in the side bar or ring, or press Delete. Undo brings it back.
+- **Panels as tiles:** Build (Create room, Doors and windows, Stairs, Roof, Construction), Outdoor (a home of tiles, each opening a page), Furnish, Finishes and My items, with a Widen button on wide screens.
+- **One toolbar:** the Floors, Show, Versions and More menus replace the floors bar and the phone's folded sections.
+- **Not changed:** the server, the saved house document, and the single-room planner's toolbar. The room planner shares the new door and window pictures, tile look and length fields.
+
+---
+
+## 24. Tweaks after running it (owner's feedback, 2026-12-24)
+
+Decisions in ADR-158 and ADR-159.
+
+1. **Room wizard: turn the room.** Dragging anywhere on the preview, furniture included, turns it; so do Turn left and Turn right (45° each) and the left and right arrow keys (15°).
+2. **Walls inside a room, in the house editor.** Build has a Walls group: **Draw walls** (on the plan, each second click makes a wall and the next starts there; Done, Enter, Escape or a double click ends it) and **Add a wall** (1 m in the middle of the room, no pointer needed). A drawn wall can be selected in Plan or 3D, dragged on the plan, sized, painted and removed. It belongs to one room and can't leave it. The single-room planner already had this (ADR-130); the house editor didn't.
+3. **Existing projects open straight in the editor.** A room on the project page opens the house editor on that room, or a single room's current design in the planner. The room page (`/app/rooms/:id`) comes only after making a single-room project or a house's first room, and holds just the floor, the name and the three ways to start.
+4. **Where the rest went.** A single room's designs are on its project page (a house's versions are in its editor). Photos have their own page, `/app/rooms/:id/photos`, behind the camera button on each room (Photos in the room's actions on Android).
+
+---
+
+## 25. Path bar and idle sign-out (owner's feedback, 2026-12-24)
+
+Decisions in ADR-160 and ADR-161.
+
+1. **The path under the header.** The gap is gone: the path is a full-width bar joined to the header on every page inside a project, drawn as rooms with door symbols between them. Doors open for new steps only. The header is full width, and its Projects link stays marked inside a project.
+2. **Signed out after 10 minutes without activity, on the web.** A warning comes up for the last minute. The work is saved, the session is revoked on the server, all tabs sign out together, and signing in again returns to the same page. The server refuses a web session that was not refreshed for 15 minutes, whatever the page does.
+3. **Unsaved work.** The house editor, planner and floor-plan tracer are saved by the sign-out. The single-room floor plan is saved by hand, and photos still uploading stop, so in those cases the warning and the sign-in page say so. Half-filled forms and the room wizard's choices are lost without a message.
+4. **Not changed:** the Android app, its 14-day session, and the 30-day cap on any session.
+
+---
+
+## 26. Stairs, removing and dragging (owner's feedback, 2026-12-25)
+
+Decisions in ADR-162 to ADR-165.
+
+1. **Stairs.** Every stair tile works on every floor. A stair is put where it fits, in the selected room first; from the top floor it comes up from the floor below. If something is missing, a message over the view says what, with a button that adds it and the stair together (a room above, or a stair that does fit).
+2. **Removing.** Doors, windows, rooms, items and walls, a room's own walls included, are removed from the side bar, the action ring or with Delete, in Plan and 3D, in both editors; doors, windows and walls in the floor-plan editor too. Removing a room's own wall opens the room on that side: a dashed line on the plan and a strip on the floor show where, and Put the wall back closes it. Removing the wall between two rooms makes them one room (ADR-165): the bigger one stays and the other's furniture, doors, paint and photos join it, in every version. Where that isn't possible the rooms are only opened to each other, and the message says why.
+3. **Dragging.** The spot that was grabbed stays under the pointer in Plan and 3D, for a mouse and a finger. The side bar stays closed after a drag, and a click on the item opens it.
+4. **Messages** show over the top of the view, in the house editor and the room planner.
+5. **Uploads and the idle sign-out:** the sign-out waits while photos or a floor plan are being sent, for at most 30 minutes after the last activity (ADR-160).
+6. **API:** the house save takes `merges`. The saved formats and the database are unchanged. A stair is still moved on the plan, not in 3D.

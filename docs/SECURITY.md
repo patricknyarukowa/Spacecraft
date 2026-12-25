@@ -140,7 +140,7 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
   All values are in `RateLimits:*`.
 - **Access tokens:** HS256 JWT, 10 minutes, carrying only `sub`, `jti`, a session id, roles and a hash of the security stamp. Every request re-checks the stamp and account status through a 30-second cache that is invalidated on change (ADR-015). So password change, reset, sign-out-everywhere and deactivation end existing access tokens within one request. A forced password change issues a 5-minute token scoped to the change-password endpoint only.
 - **Refresh tokens:**
-  - 256-bit random values stored as SHA-256 hashes, in families with rotation on every use. Sliding lifetime is 14 days and the absolute lifetime is 30 days.
+  - 256-bit random values stored as SHA-256 hashes, in families with rotation on every use. The sliding lifetime is 15 minutes on the web (`Auth:WebRefreshSlidingMinutes`) and 14 days on Android (`Auth:RefreshSlidingDays`); the absolute lifetime is 30 days. The web window also binds tokens issued before it was shortened.
   - Reuse of a rotated token revokes the whole family and is audited (`Security.RefreshToken.Reuse`).
   - Rotation is an atomic conditional update, and tokens are bound to the channel they were issued for (ADR-013, ADR-052).
 - **Web token handling:**
@@ -149,6 +149,16 @@ Set by `Security/SecurityHeadersMiddleware.cs` and covered by `SecurityHeadersTe
   - Cookie-credential endpoints (refresh, logout) require a matching `Origin` and the antiforgery pair (`__Host-sc_af` cookie plus `X-XSRF-TOKEN` header echoing `XSRF-TOKEN`; ADR-014).
   - A non-secret `__Secure-sc_session` hint replaces any web storage (ADR-053), and a lint rule bans `localStorage`.
   - Refreshes are single-flight and serialised across tabs with Web Locks.
+- **Idle sign-out, web (ADR-160):** after 10 minutes without activity in any tab, with a warning at 9, the page saves its work, revokes the session family and goes to sign-in. Uploads in progress hold this off for at most 30 minutes after the last activity.
+  - Past the limit the client refuses to refresh. A refresh that is answered after the sign-out is discarded and its new token revoked.
+  - Tabs exchange times and outcomes over a BroadcastChannel, never tokens or personal data. Times in the future are cut to now, and malformed messages are ignored.
+  - The leave guards stand aside only for the navigation that carries the sign-out's own in-memory marker, which no URL can set. The way back is the app's own current path, checked again by `safeReturnUrl`.
+  - Residual risks:
+    - The 10 minutes are kept by the page. The server's own limit is 15 minutes since the last refresh, so a closed, crashed or frozen page leaves a session that can be resumed for up to that long.
+    - If the server can't be reached at sign-out, the page still signs out, but the token is not revoked and expires by itself within the same 15 minutes.
+    - An access token already issued stays valid for up to 10 minutes after an idle or ordinary sign-out, because only a password change, reset, sign-out everywhere or deactivation changes the stamp. It exists only in the page's memory.
+    - A page that was asleep can show its content for a moment before it is covered.
+    - Anything that sends real input, such as a mouse on an unsteady surface, counts as activity. The 30-day cap still applies.
 - **Mobile token handling:** the access token is kept in memory. The refresh token is sent in the request body and stored in the Android Keystore (`@aparajita/capacitor-secure-storage`). Outside a device it is kept in memory, never in web storage (ADR-059). No cookies are used.
 - **Email links** carry their tokens in the URL fragment, which is removed from history after reading (ADR-049). Confirmation links are valid for 24 hours. Reset links are single-use and valid for 60 minutes.
 - **Client-side guards and redirects:** guards are cosmetic (the server enforces everything). `returnUrl` accepts same-app absolute paths only (`safeReturnUrl`), which blocks open redirects.
@@ -330,7 +340,7 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `SettingsValidationTests` | Weak, missing or malformed JWT keys, wildcard CORS origins, and CSP extra sources that aren't bare https origins (or miss the Azure storage origin) fail startup |
 | `HealthTests` | No detail leakage on 503 |
 | `RegistrationAndLoginTests` | Confirmation required, identical responses for known and unknown accounts (owner notified), weak passwords rejected alike for new and existing emails, generic login errors, lockout escalation, parallel wrong guesses all counted (one lockout), overlapping sign-ins all succeed, deactivated accounts refused, no personal data in tokens, auth responses never cached |
-| `SessionTests` | Refresh cookie flags, antiforgery and Origin checks on cookie refresh, channel binding, rotation, family revocation on reuse (and death of existing access tokens), hashed storage, expiry, logout |
+| `SessionTests` | Refresh cookie flags, antiforgery and Origin checks on cookie refresh, channel binding, rotation, family revocation on reuse (and death of existing access tokens), hashed storage, expiry, logout; a web session ends after 15 minutes without a refresh, also when issued under a longer window, and Android keeps 14 days |
 | `TokenValidationTests` | Tokens for unknown users, with a forged security stamp or with a foreign scope are refused |
 | `PasswordTests` | Resend and forgot answer the same for unknown addresses; tampered confirmation tokens refused; reset works once and ends every session; change needs the current password and signs out other sessions; forced change issues only a scoped token |
 | `AccountTests` | Profile, photo-consent version (recorded atomically and audited), sign-out everywhere, deletion with password erases everything, parallel wrong passwords on deletion all counted (one lockout), last-admin protection, deactivation revokes outstanding access tokens, authentication required |
@@ -362,6 +372,7 @@ Images are always re-encoded, so raw user bytes are never served. Scanning is de
 | `RequestLogLevelTests` | Error level only for server faults; client aborts are Information |
 | Domain/Application auth unit tests | Lockout escalation, refresh-token lifetimes and rotation chain, validators, token codec, email masking |
 | `libs/shared/data-access` specs | In-memory access token, single-flight and cross-tab refresh, 401 retry once, guards, `safeReturnUrl` open-redirect cases |
+| `idle-session.spec.ts`, `apps/web` `idle.spec.ts`, E2E `idle.spec.ts` | Idle sign-out: warning, saving, revoking and the way back; background work and still pointers don't count; no refresh past the limit and late answers revoked; tabs end together and exchange no tokens; leave guards skipped only by the sign-out |
 | E2E `auth.spec.ts` | Register → confirm (real email via Mailpit) → sign in → reload restores session → sign out; refresh cookie flags in a real browser; no web storage used; generic errors; reset flow; deletion; seeded admin forced change; WCAG 2.2 AA on auth pages |
 | E2E `admin.spec.ts` | Ordinary users never see or reach the console; deactivate blocks sign-in and activate restores it, both in the audit trail; temporary password forces a change; reset email via Mailpit; catalogue GLB and PNG uploads (a fake GLB refused), thumbnail served, retire; built-in templates read-only, parametric template created; WCAG 2.2 AA on admin pages; no sideways page scroll on a phone |
 | E2E `projects.spec.ts` | Create a house and room, consent before the first upload, upload and see the re-encoded image through a signed `/media` link, tag a wall (persists after reload), view, delete, soft delete and restore; another user gets "not found" for a foreign project and room; unsupported files refused before upload; WCAG 2.2 AA and no sideways scroll on dashboard, project and room pages |
