@@ -100,6 +100,23 @@ describe('Privacy notice', () => {
     expect(el.querySelector('a[href="https://inforegulator.org.za/complaints/"]')).not.toBeNull();
   });
 
+  it('shows only the names while no address or email is configured', async () => {
+    const party = { name: 'Ada Owner', address: '', email: '' };
+    setup(user(), {
+      privacyContacts: () =>
+        Promise.resolve({ responsibleParty: party, informationOfficer: party, configured: false }),
+    });
+    const { fixture, el } = await render(Privacy);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const who = el.querySelector('[data-testid="privacy-contacts"]');
+    expect(who?.textContent?.match(/Ada Owner/g)).toHaveLength(2);
+    expect(who?.querySelector('a, br')).toBeNull();
+    expect(el.textContent).not.toContain('Write to the Information Officer');
+    expect(el.textContent).toContain(`Version ${PRIVACY_NOTICE_VERSION}.`);
+  });
+
   it('says so when the contact details cannot be loaded', async () => {
     setup(user(), { privacyContacts: () => Promise.reject(new Error('offline')) });
     const { fixture, el } = await render(Privacy);

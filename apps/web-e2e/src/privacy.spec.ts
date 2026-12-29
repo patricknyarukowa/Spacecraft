@@ -11,9 +11,9 @@ test.describe('Phase 8 privacy', () => {
     await expect(
       page.getByRole('heading', { name: 'Who is responsible for your information' }),
     ).toBeVisible();
-    // Development runs with the configuration placeholders, which production refuses to start with.
+    // The repository holds the names only; the address and emails are set at deployment.
     await expect(page.getByTestId('privacy-contacts')).toContainText('Information Officer');
-    await expect(page.getByTestId('privacy-contacts')).toContainText('[Responsible party');
+    await expect(page.getByTestId('privacy-contacts')).toContainText('Patrick Nyarukowa');
     await expect(page.getByRole('link', { name: 'how to lodge a complaint' })).toHaveAttribute(
       'href',
       'https://inforegulator.org.za/complaints/',

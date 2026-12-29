@@ -7,7 +7,8 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
  * changing it means bumping that version, so signed-in users are asked to read it again (ADR-104).
  * The "Room photos and floor plans" section is photo notice version 4 (CurrentPhotoNoticeVersion): changing what it promises also
  * means bumping that version, so everyone is asked to consent to photos again.
- * The responsible party and Information Officer come from the API's Legal configuration.
+ * The responsible party and Information Officer come from the API's Legal configuration;
+ * an address or email that isn't set there is left out.
  */
 @Component({
   selector: 'sc-privacy',
@@ -19,7 +20,7 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
       <h1>Privacy notice</h1>
       <p>
         Spacecraft collects only what it needs to run the service, in line with the Protection of Personal
-        Information Act (POPIA). Version 4.
+        Information Act (POPIA). Version 5.
       </p>
 
       <h2 id="who">Who is responsible for your information</h2>
@@ -27,17 +28,23 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
         <dl class="cookies" data-testid="privacy-contacts">
           <dt>Responsible party</dt>
           <dd>
-            {{ c.responsibleParty.name }}<br />
-            {{ c.responsibleParty.address }}<br />
-            <a [href]="'mailto:' + c.responsibleParty.email">{{ c.responsibleParty.email }}</a>
+            {{ c.responsibleParty.name }}
+            @if (c.responsibleParty.address) {
+              <br />{{ c.responsibleParty.address }}
+            }
+            @if (c.responsibleParty.email) {
+              <br /><a [href]="'mailto:' + c.responsibleParty.email">{{ c.responsibleParty.email }}</a>
+            }
           </dd>
           <dt>Information Officer</dt>
           <dd>
-            {{ c.informationOfficer.name }}<br />
+            {{ c.informationOfficer.name }}
             @if (c.informationOfficer.address) {
-              {{ c.informationOfficer.address }}<br />
+              <br />{{ c.informationOfficer.address }}
             }
-            <a [href]="'mailto:' + c.informationOfficer.email">{{ c.informationOfficer.email }}</a>
+            @if (c.informationOfficer.email) {
+              <br /><a [href]="'mailto:' + c.informationOfficer.email">{{ c.informationOfficer.email }}</a>
+            }
           </dd>
         </dl>
       } @else if (contactsFailed()) {
@@ -47,9 +54,11 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
       } @else {
         <p role="status">Loading contact details…</p>
       }
-      <p>
-        Write to the Information Officer about anything in this notice, or to use any of your rights below.
-      </p>
+      @if (contacts()?.informationOfficer?.email) {
+        <p>
+          Write to the Information Officer about anything in this notice, or to use any of your rights below.
+        </p>
+      }
 
       <h2>Why we process it, and on what basis</h2>
       <ul>
@@ -180,9 +189,7 @@ import type { PrivacyContactsResponse } from '@spacecraft/shared/models';
           or project, or delete your whole account.
         </li>
         <li><strong>Withdraw consent</strong> to room photos, on your account page.</li>
-        <li>
-          <strong>Object</strong> to how we process your information, by writing to the Information Officer.
-        </li>
+        <li><strong>Object</strong> to how we process your information.</li>
         <li>
           <strong>Complain to the Information Regulator</strong> if you're unhappy with how we handle your
           information: see

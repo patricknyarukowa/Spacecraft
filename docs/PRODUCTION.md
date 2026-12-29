@@ -229,7 +229,7 @@ Uploads pass through `IMalwareScanner` before decoding (SECURITY.md §4). Produc
 
 ## 8. Owner checklist before launch
 
-- [ ] Fill in the responsible party and Information Officer (`Legal__*`); the privacy notice shows them. **Have a lawyer review the privacy notice** (POPIA sections 18, 22 and 72) before launch.
+- [ ] Fill in the address and email of the responsible party and the email of the Information Officer (`Legal__*`); the repository holds only their names, and the API won't start in production without the rest. The privacy notice shows them. **Have a lawyer review the privacy notice** (POPIA sections 18, 22 and 72) before launch.
 - [ ] Name the email provider and any processor outside South Africa in the notice's cross-border section, and check where each stores data.
 - [ ] Sender domain: SPF, DKIM and DMARC records for `Email__FromAddress`'s domain.
 - [ ] Custom domain with a managed certificate on the web app; `App__PublicBaseUrl`, `Jwt__Issuer` and the Blob CORS rule use it.
