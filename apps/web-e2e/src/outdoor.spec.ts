@@ -67,6 +67,15 @@ async function outdoorGroup(page: Page, name: RegExp): Promise<Locator> {
 
 const drawingBar = (page: Page) => page.getByTestId('drawing-bar');
 
+/**
+ * Presses a drawing tool and waits for its bar: the bar and the closing side panel move the plan, so a point worked out
+ * before they are on screen would land somewhere else.
+ */
+async function startDrawing(page: Page, tool: Locator): Promise<void> {
+  await tool.click();
+  await expect(drawingBar(page)).toBeVisible();
+}
+
 async function done(page: Page): Promise<void> {
   await page.getByTestId('drawing-done').click();
   await expect(drawingBar(page)).toHaveCount(0);
@@ -123,37 +132,37 @@ test.describe('Phase 15 outdoors', () => {
     await ground.getByLabel('Falls towards the').selectOption({ label: 'south' });
     await ground.getByRole('button', { name: 'Tilt the plot' }).click();
     await expect(saveState(page)).toHaveText('Saved', { timeout: 15_000 });
-    await (
-      await outdoorGroup(page, /^\s*Ground\s*$/)
-    )
-      .getByRole('button', { name: 'Hill', exact: true })
-      .click();
+    await startDrawing(
+      page,
+      (await outdoorGroup(page, /^\s*Ground\s*$/)).getByRole('button', { name: 'Hill', exact: true }),
+    );
     await expect(drawingBar(page)).toContainText('Click the middle of the hill');
     await clickAt(page, site, -1500, 7300);
     await expect(drawingBar(page)).toHaveCount(0);
     await expect(plan(page).locator('[data-height]').first()).toBeAttached();
 
     // A lawn to the south-east, a gravel path between it and the pond, a picket fence along the north with a gate.
-    await (
-      await outdoorGroup(page, /^\s*Surfaces\s*$/)
-    )
-      .getByRole('button', { name: 'Lawn', exact: true })
-      .click();
+    await startDrawing(
+      page,
+      (await outdoorGroup(page, /^\s*Surfaces\s*$/)).getByRole('button', { name: 'Lawn', exact: true }),
+    );
     await clickAt(page, site, 9500, 6500);
     await expect(plan(page).getByRole('button', { name: 'Lawn', exact: true })).toBeVisible();
 
-    await (
-      await outdoorGroup(page, /Paths and driveways/)
-    )
-      .getByRole('button', { name: 'Gravel', exact: true })
-      .click();
+    await startDrawing(
+      page,
+      (await outdoorGroup(page, /Paths and driveways/)).getByRole('button', { name: 'Gravel', exact: true }),
+    );
     await clickAt(page, site, 5000, 5000);
     await clickAt(page, site, 5000, 8300);
     await done(page);
     // A straight line has no area, so lines are counted rather than checked for visibility.
     await expect(plan(page).getByRole('button', { name: /^Gravel path, 3\.30 m long/ })).toHaveCount(1);
 
-    await (await outdoorGroup(page, /Fences, walls and hedges/)).getByTestId('draw-fence').click();
+    await startDrawing(
+      page,
+      (await outdoorGroup(page, /Fences, walls and hedges/)).getByTestId('draw-fence'),
+    );
     await clickAt(page, site, -2500, -2500);
     await clickAt(page, site, 11_500, -2500);
     await done(page);
@@ -167,11 +176,10 @@ test.describe('Phase 15 outdoors', () => {
     await deselect(page);
 
     // A pond south-west of the house, and an oak tree wherever there is room.
-    await (
-      await outdoorGroup(page, /Pools and water/)
-    )
-      .getByRole('button', { name: 'Pond', exact: true })
-      .click();
+    await startDrawing(
+      page,
+      (await outdoorGroup(page, /Pools and water/)).getByRole('button', { name: 'Pond', exact: true }),
+    );
     await clickAt(page, site, 2500, 6500);
     await expect(plan(page).getByRole('button', { name: 'Pond', exact: true })).toBeVisible();
     const trees = await outdoorGroup(page, /^\s*Trees\s*$/);
@@ -285,7 +293,7 @@ test.describe('Phase 15 outdoors', () => {
       x1: 30_000,
       y1: 30_000,
     };
-    await (await outdoorGroup(page, /Pools and water/)).getByTestId('add-pool').click();
+    await startDrawing(page, (await outdoorGroup(page, /Pools and water/)).getByTestId('add-pool'));
     await clickAt(page, site, 6000, 22_500);
     await expect(plan(page).getByRole('button', { name: 'Pool', exact: true })).toBeVisible();
     await expect(page.getByText(/needs? attention: outlined in red/)).toHaveCount(0);
