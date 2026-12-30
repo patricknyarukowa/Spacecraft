@@ -354,7 +354,7 @@ Phase 0 entries (ADR-001 to ADR-038) were **Accepted** when the plan was approve
 
 ### ADR-058: Capacitor 8.6.3 and a tar override
 - **Context:** `npm audit` reported GHSA-rvm3-566m-v7fv (critical, Capacitor Android 8.3.5 to 8.4.2: remote content loadable at the app origin through the internal proxy path) and a set of `tar` ≤ 8.0.1 extraction advisories (high) through `@capacitor/cli`.
-- **Decision:** Pin `@capacitor/core`, `cli` and `android` to 8.6.3. Add an npm `overrides` entry pinning the CLI's `tar` to 8.0.5. The CLI only calls `tar.extract`, which 8.x still exports for CommonJS (checked before applying). Supersedes the Capacitor pin in ADR-003/048.
+- **Decision:** Pin `@capacitor/core`, `cli` and `android` to 8.6.3. Add an npm `overrides` entry pinning the CLI's `tar` to 8.2.3 (8.0.5 until 2026-12-30, when new advisories covered 8.2.0 and older). The CLI only calls `tar.extract`, which 8.x still exports for CommonJS (checked before applying). Supersedes the Capacitor pin in ADR-003/048.
 - **Consequences:** `npm audit` reports 0 vulnerabilities. Remove the override once the CLI depends on a fixed tar.
 
 ### ADR-059: Mobile auth scope and bundle hygiene
