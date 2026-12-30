@@ -17,7 +17,7 @@
     "@angular/compiler-cli": "22.3.2",
     "@angular/language-service": "22.3.2",
     "@axe-core/playwright": "4.14.1",
-    "@capacitor/cli": "8.6.3",
+    "@capacitor/cli": "9.2.1",
     "@eslint/js": "10.0.1",
     "@nx/angular": "24.1.0",
     "@nx/devkit": "24.1.0",
