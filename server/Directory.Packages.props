@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup Label="IdentityModel: token minting (Infrastructure) and validation (JwtBearer) on one version">
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.26.0" />
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
   </ItemGroup>
 
