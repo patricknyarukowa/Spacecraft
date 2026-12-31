@@ -38,7 +38,7 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.2" />
     <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />
     <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.0" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Vision for rooms from photos (Phase 9, ADR-109): CPU inference and classical image statistics">
